@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>习惯 · Dock</title>
+<link rel="stylesheet" href="../assets/module.css">
+<style>
+.addrow { display:flex; gap:8px; margin-bottom:14px; }
+.addrow input { flex:1; }
+.addrow .btn { flex:0 0 auto; }
+.h-item {
+  display:flex; align-items:center; gap:10px; padding:9px 12px;
+  border:1px solid var(--dock-border); border-radius:8px; margin-bottom:8px;
+  background:var(--dock-card); transition:border-color .15s;
+}
+.h-item:hover { border-color:var(--dock-accent); }
+.h-item .txt { flex:1 1 auto; font-size:.9rem; word-break:break-all; }
+.h-item .streak { flex:0 0 auto; font-size:.74rem; color:var(--dock-sub); }
+.h-item .streak b { color:var(--dock-accent); font-size:.9rem; }
+.h-item .check {
+  flex:0 0 auto; font-size:.76rem; padding:3px 10px; border-radius:6px; cursor:pointer;
+  border:1px solid var(--dock-border); color:var(--dock-sub); background:transparent; font-family:inherit;
+}
+.h-item .check.on { color:var(--dock-bg); background:var(--dock-ok); border-color:var(--dock-ok); font-weight:700; }
+.h-item .del { flex:0 0 auto; opacity:.35; cursor:pointer; }
+.h-item .del:hover { opacity:1; color:var(--dock-danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <h1>习惯打卡</h1>
+    <span class="hint">每天点一下「打卡」，连续天数自动累计；数据 data/habits.json</span>
+  </div>
+  <div class="addrow">
+    <input type="text" id="addIn" placeholder="养成一个好习惯（如：读 30 分钟书）" maxlength="60">
+    <button class="btn primary" id="addBtn">添加</button>
+  </div>
+  <div id="list"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../assets/theme.js"></script>
+<script>
+/* 工作台数据隔离：按 wb 参数定位各自数据目录（无 wb 回落 default） */
+var WB = new URLSearchParams(location.search).get("wb") || "default";
+function dataPath(k) { return "../data/workbenches/" + WB + "/" + k + ".json"; }
+
+var qs = new URLSearchParams(location.search);
+var theme = qs.get("theme") || "light";
+applyDockTheme(theme, null);
+fetch("../data/custom-themes.json", { cache: "no-store" })
+  .then(function (r) { return r.ok ? r.json() : {}; })
+  .then(function (ct) { applyDockTheme(theme, ct || {}); })
+  .catch(function () {});
+var data = { habits: [] };
+function toast(m) {
+  var t = document.getElementById("toast");
+  t.textContent = m; t.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 2200);
+}
+function put() {
+  return fetch(dataPath("habits"), {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+  }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); });
+}
+function ds(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function today() { return ds(new Date()); }
+function streak(days) {
+  var set = {};
+  (days || []).forEach(function (d) { set[d] = 1; });
+  var n = 0, d = new Date();
+  if (!set[ds(d)]) d.setDate(d.getDate() - 1); // 今天未打卡则从昨天起数
+  while (set[ds(d)]) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function render() {
+  var box = document.getElementById("list");
+  box.innerHTML = "";
+  if (!data.habits.length) { box.innerHTML = '<div class="empty">还没有习惯——上面输入一条，点「添加」开始</div>'; return; }
+  data.habits.slice().sort(function (a, b) { return (b.id || 0) - (a.id || 0); }).forEach(function (h) {
+    var days = h.days || [];
+    var doneToday = days.indexOf(today()) >= 0;
+    var row = document.createElement("div");
+    row.className = "h-item";
+    row.innerHTML = '<span class="txt"></span><span class="streak">连续 <b></b> 天</span>' +
+      '<button class="check"></button><span class="del" title="删除">✕</span>';
+    row.querySelector(".txt").textContent = h.text;
+    row.querySelector(".streak b").textContent = streak(days);
+    var chk = row.querySelector(".check");
+    chk.textContent = doneToday ? "已打卡" : "打卡";
+    chk.classList.toggle("on", doneToday);
+    chk.addEventListener("click", function () {
+      if (doneToday) h.days = days.filter(function (d) { return d !== today(); });
+      else h.days = (days || []).concat(today());
+      put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+    });
+    row.querySelector(".del").addEventListener("click", function () {
+      data.habits = data.habits.filter(function (x) { return x.id !== h.id; });
+      put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+    });
+    box.appendChild(row);
+  });
+}
+function add() {
+  var v = document.getElementById("addIn").value.trim();
+  if (!v) return;
+  var nextId = data.habits.reduce(function (m, h) { return Math.max(m, h.id || 0); }, 0) + 1;
+  data.habits.push({ id: nextId, text: v, days: [], ts: new Date().toISOString() });
+  document.getElementById("addIn").value = "";
+  put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+}
+document.getElementById("addBtn").addEventListener("click", add);
+document.getElementById("addIn").addEventListener("keydown", function (e) { if (e.key === "Enter") add(); });
+fetch(dataPath("habits"), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(function (v) { data = v || { habits: [] }; render(); })
+  .catch(function () { render(); });
+</script>
+</body>
+</html>

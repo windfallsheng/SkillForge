@@ -1,0 +1,66 @@
+/* ══ Dock 模块公共样式（19 套主题随 data-theme 切换，与底座同源） ══ */
+html[data-theme="night"] { --dock-bg:#0b1020; --dock-card:#131a2e; --dock-text:#e8ecf5; --dock-sub:#9aa4b2; --dock-accent:#e8b64c; --dock-accent2:#7dd3fc; --dock-border:#22304e; --dock-hover:#1a2440; --dock-shadow:0 8px 28px rgba(0,0,0,.35); --dock-ok:#4ade80; --dock-danger:#f87171; --dock-warn:#fbbf24; }
+html[data-theme="paper"] { --dock-bg:#f6f1e7; --dock-card:#fffaf0; --dock-text:#3d3629; --dock-sub:#8a7f6b; --dock-accent:#b57f2f; --dock-accent2:#3f7d6b; --dock-border:#e3d9c4; --dock-hover:#f3ead6; --dock-shadow:0 8px 24px rgba(90,70,30,.12); --dock-ok:#3f8f5f; --dock-danger:#c0553b; --dock-warn:#c08a2d; }
+html[data-theme="mint"]  { --dock-bg:#eef7f2; --dock-card:#ffffff; --dock-text:#1f332b; --dock-sub:#6b877c; --dock-accent:#2f9e77; --dock-accent2:#0f766e; --dock-border:#cfe6da; --dock-hover:#e2f1e9; --dock-shadow:0 8px 24px rgba(20,60,45,.10); --dock-ok:#2f9e77; --dock-danger:#e0584a; --dock-warn:#d99a2b; }
+html[data-theme="ink"]   { --dock-bg:#0d0d0f; --dock-card:#17171a; --dock-text:#ececec; --dock-sub:#8b8b91; --dock-accent:#f0b90b; --dock-accent2:#a1a1aa; --dock-border:#26262b; --dock-hover:#202024; --dock-shadow:0 8px 28px rgba(0,0,0,.5); --dock-ok:#4ade80; --dock-danger:#f87171; --dock-warn:#fbbf24; }
+html[data-theme="light"] { --dock-bg:#f6f8fb; --dock-card:#ffffff; --dock-text:#1f2937; --dock-sub:#6b7280; --dock-accent:#2563eb; --dock-accent2:#0891b2; --dock-border:#e5e7eb; --dock-hover:#f1f5f9; --dock-shadow:0 8px 24px rgba(30,60,120,.08); --dock-ok:#16a34a; --dock-danger:#dc2626; --dock-warn:#d97706; }
+html[data-theme="contrast"] { --dock-bg:#000000; --dock-card:#0c0c0c; --dock-text:#ffffff; --dock-sub:#e6e6e6; --dock-accent:#ffd400; --dock-accent2:#00e5ff; --dock-border:#ffffff; --dock-hover:#1c1c1c; --dock-shadow:0 8px 24px rgba(255,255,255,.18); --dock-ok:#00e676; --dock-danger:#ff5252; --dock-warn:#ffd400; }
+html[data-theme="ocean"] { --dock-bg:#eef6fb; --dock-card:#ffffff; --dock-text:#0f2a3f; --dock-sub:#5b7c99; --dock-accent:#0284c7; --dock-accent2:#0e7490; --dock-border:#d3e4f0; --dock-hover:#e3f0f8; --dock-shadow:0 8px 24px rgba(2,132,199,.12); --dock-ok:#16a34a; --dock-danger:#dc2626; --dock-warn:#d97706; }
+html[data-theme="tech"]  { --dock-bg:#0a1428; --dock-card:#111c36; --dock-text:#bae6fd; --dock-sub:#5b7fa5; --dock-accent:#0ea5e9; --dock-accent2:#14b8a6; --dock-border:#1e3a5f; --dock-hover:#172646; --dock-shadow:0 8px 28px rgba(14,165,233,.18); --dock-ok:#4ade80; --dock-danger:#f87171; --dock-warn:#fbbf24; }
+html[data-theme="warm"]  { --dock-bg:#1c0f0f; --dock-card:#2a1717; --dock-text:#fff1e6; --dock-sub:#c4a98f; --dock-accent:#fdba74; --dock-accent2:#f97316; --dock-border:#4a2f1f; --dock-hover:#3a2018; --dock-shadow:0 8px 24px rgba(249,115,22,.18); --dock-ok:#4ade80; --dock-danger:#f87171; --dock-warn:#fbbf24; }
+html[data-theme="biz"]{ --dock-bg:#e8ecf5; --dock-card:#ffffff; --dock-text:#1e293b; --dock-sub:#64748b; --dock-accent:#2563eb; --dock-accent2:#0891b2; --dock-border:#d6dde9; --dock-hover:#e0e6f1; --dock-shadow:0 8px 24px rgba(37,99,235,.12); --dock-ok:#16a34a; --dock-danger:#dc2626; --dock-warn:#d97706; }
+html[data-theme="morandi"]{ --dock-bg:#e8e4de; --dock-card:#f4f1ec; --dock-text:#4a463f; --dock-sub:#8b857b; --dock-accent:#c9a9a6; --dock-accent2:#a3b18a; --dock-border:#d6d0c7; --dock-hover:#ded9d1; --dock-shadow:0 8px 24px rgba(74,70,63,.12); --dock-ok:#6b8e5a; --dock-danger:#c2605a; --dock-warn:#b08a4a; }
+html[data-theme="nordic"]{ --dock-bg:#f7f5f1; --dock-card:#ffffff; --dock-text:#2f2e2c; --dock-sub:#8a8478; --dock-accent:#b08d57; --dock-accent2:#6b7f5e; --dock-border:#e3ded4; --dock-hover:#efeae1; --dock-shadow:0 8px 24px rgba(47,46,44,.10); --dock-ok:#5a7d4a; --dock-danger:#c2605a; --dock-warn:#b08d57; }
+html[data-theme="coral"]{ --dock-bg:#fff1ec; --dock-card:#ffffff; --dock-text:#463530; --dock-sub:#97827a; --dock-accent:#ff6f61; --dock-accent2:#ff8e72; --dock-border:#f3d5cb; --dock-hover:#fde6df; --dock-shadow:0 8px 24px rgba(255,111,97,.15); --dock-ok:#2f9e6e; --dock-danger:#d64545; --dock-warn:#c87a2a; }
+html[data-theme="mono"]{ --dock-bg:#1e1f22; --dock-card:#2b2d30; --dock-text:#dfe1e5; --dock-sub:#9aa0a6; --dock-accent:#3574f0; --dock-accent2:#5e9aff; --dock-border:#3c3f44; --dock-hover:#35383c; --dock-shadow:0 8px 28px rgba(0,0,0,.4); --dock-ok:#4ade80; --dock-danger:#f87171; --dock-warn:#fbbf24; }
+html[data-theme="jade"]{ --dock-bg:#0c1f1a; --dock-card:#0d261f; --dock-text:#d1f0e2; --dock-sub:#5f8f7e; --dock-accent:#2dd4a7; --dock-accent2:#34d399; --dock-border:#1e4a3a; --dock-hover:#113a2e; --dock-shadow:0 8px 28px rgba(45,212,167,.18); --dock-ok:#34d399; --dock-danger:#f87171; --dock-warn:#fbbf24; }
+html[data-theme="rose"]{ --dock-bg:#2a1520; --dock-card:#301826; --dock-text:#fbd8e4; --dock-sub:#a56b80; --dock-accent:#f472b6; --dock-accent2:#fb7185; --dock-border:#4a2438; --dock-hover:#3a1d2e; --dock-shadow:0 8px 28px rgba(244,114,182,.2); --dock-ok:#34d399; --dock-danger:#f87171; --dock-warn:#fbbf24; }
+html[data-theme="midnight"]{ --dock-bg:#12100c; --dock-card:#1c1812; --dock-text:#f3e8d0; --dock-sub:#8d8168; --dock-accent:#e3b341; --dock-accent2:#f59e0b; --dock-border:#3a3226; --dock-hover:#262019; --dock-shadow:0 8px 28px rgba(227,179,65,.18); --dock-ok:#4ade80; --dock-danger:#f87171; --dock-warn:#fbbf24; }
+html[data-theme="violet"]{ --dock-bg:#140b26; --dock-card:#1c1034; --dock-text:#e4dcfb; --dock-sub:#8b7bb8; --dock-accent:#a78bfa; --dock-accent2:#e879f9; --dock-border:#34224f; --dock-hover:#24173e; --dock-shadow:0 8px 28px rgba(167,139,250,.22); --dock-ok:#4ade80; --dock-danger:#f87171; --dock-warn:#fbbf24; }
+html[data-theme="classicblue"]{ --dock-bg:#0a2f52; --dock-card:#0f4c81; --dock-text:#e3f0fa; --dock-sub:#7fa8cc; --dock-accent:#7fb3d5; --dock-accent2:#f4c20d; --dock-border:#1d5a94; --dock-hover:#123d6b; --dock-shadow:0 8px 28px rgba(127,179,213,.2); --dock-ok:#4ade80; --dock-danger:#f87171; --dock-warn:#fbbf24; }
+
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family:system-ui,'Source Han Sans SC','Noto Sans CJK SC',sans-serif;
+  background:var(--dock-bg); color:var(--dock-text); min-height:100vh; font-size:15px;
+}
+.wrap { max-width:920px; margin:0 auto; padding:22px 18px 60px; }
+.hd { display:flex; align-items:baseline; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
+.hd h1 { font-size:1.25rem; letter-spacing:.5px; }
+.hd h1::before { content:""; display:inline-block; width:4px; height:1.05em; background:var(--dock-accent); border-radius:2px; vertical-align:-.18em; margin-right:9px; }
+.hd .hint { font-size:.78rem; color:var(--dock-sub); }
+.card {
+  background:var(--dock-card); border:1px solid var(--dock-border);
+  border-radius:10px; box-shadow:var(--dock-shadow); padding:14px 16px; margin-bottom:14px;
+}
+.card h2 { font-size:.98rem; color:var(--dock-accent2); margin-bottom:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.btn {
+  display:inline-flex; align-items:center; gap:5px; padding:6px 13px;
+  border-radius:8px; font-size:.82rem; cursor:pointer; font-family:inherit;
+  background:transparent; color:var(--dock-text); border:1px solid var(--dock-border);
+}
+.btn:hover { border-color:var(--dock-accent); color:var(--dock-accent); }
+.btn.primary { background:var(--dock-accent); border-color:var(--dock-accent); color:var(--dock-bg); font-weight:700; }
+.btn.primary:hover { opacity:.88; color:var(--dock-bg); }
+.btn.danger:hover { border-color:var(--dock-danger); color:var(--dock-danger); }
+.btn.mini { padding:3px 9px; font-size:.74rem; border-radius:6px; }
+input[type="text"], textarea, select {
+  font-family:inherit; font-size:.88rem; color:var(--dock-text);
+  background:var(--dock-hover); border:1px solid var(--dock-border); border-radius:8px;
+  padding:7px 10px; outline:none; width:100%;
+}
+input[type="text"]:focus, textarea:focus { border-color:var(--dock-accent); }
+textarea { resize:vertical; line-height:1.7; }
+.empty { color:var(--dock-sub); font-size:.84rem; padding:12px 0; text-align:center; }
+.muted { color:var(--dock-sub); font-size:.76rem; }
+.toast {
+  position:fixed; bottom:26px; left:50%; transform:translateX(-50%); z-index:80;
+  background:var(--dock-card); color:var(--dock-text); border:1px solid var(--dock-accent);
+  border-radius:8px; padding:8px 16px; font-size:.8rem; box-shadow:var(--dock-shadow);
+  opacity:0; pointer-events:none; transition:opacity .25s; max-width:76vw;
+}
+.toast.on { opacity:1; }
+table.tb { width:100%; border-collapse:collapse; font-size:.84rem; }
+.tb th { text-align:left; color:var(--dock-sub); font-weight:600; padding:7px 8px; border-bottom:1px solid var(--dock-border); font-size:.76rem; }
+.tb td { padding:8px; border-bottom:1px solid var(--dock-border); vertical-align:middle; }
+.tb tr:nth-child(even) td { background:var(--dock-hover); }

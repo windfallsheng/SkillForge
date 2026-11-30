@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>持仓 · Dock</title>
+<link rel="stylesheet" href="../assets/module.css">
+<style>
+.addrow { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.addrow input { flex:1 1 96px; min-width:80px; }
+.addrow .btn { flex:0 0 auto; }
+.sum { display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px; }
+.sum .cell { flex:1 1 120px; background:var(--dock-card); border:1px solid var(--dock-border); border-radius:8px; padding:10px 12px; }
+.sum .cell .k { font-size:.72rem; color:var(--dock-sub); margin-bottom:4px; }
+.sum .cell .v { font-size:1.02rem; font-weight:700; }
+.sum .cell .v.up { color:var(--dock-ok); }
+.sum .cell .v.down { color:var(--dock-danger); }
+.h-item {
+  display:flex; align-items:center; gap:10px; padding:10px 12px;
+  border:1px solid var(--dock-border); border-radius:8px; margin-bottom:8px;
+  background:var(--dock-card); transition:border-color .15s;
+}
+.h-item:hover { border-color:var(--dock-accent); }
+.h-item .nm { flex:1 1 auto; min-width:0; }
+.h-item .nm .t { font-size:.9rem; font-weight:600; word-break:break-all; }
+.h-item .nm .c { font-size:.72rem; color:var(--dock-sub); }
+.h-item .cell { flex:0 0 auto; text-align:right; min-width:74px; }
+.h-item .cell .k { font-size:.68rem; color:var(--dock-sub); }
+.h-item .cell .v { font-size:.84rem; }
+.h-item .cell .v.up { color:var(--dock-ok); }
+.h-item .cell .v.down { color:var(--dock-danger); }
+.h-item input.px {
+  flex:0 0 74px; width:74px; text-align:right; font-size:.82rem; padding:5px 7px;
+}
+.h-item .del { flex:0 0 auto; opacity:.35; cursor:pointer; }
+.h-item .del:hover { opacity:1; color:var(--dock-danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <h1>持仓盈亏</h1>
+    <span class="hint">记录证券/基金持仓，改「现价」实时重算盈亏；数据 data/invest.json</span>
+  </div>
+  <div class="sum" id="sum"></div>
+  <div class="addrow">
+    <input type="text" id="inN" placeholder="名称（如：沪深300ETF）" maxlength="40">
+    <input type="text" id="inC" placeholder="代码" maxlength="16">
+    <input type="text" id="inQ" placeholder="数量" inputmode="decimal">
+    <input type="text" id="inCost" placeholder="成本价" inputmode="decimal">
+    <input type="text" id="inPx" placeholder="现价" inputmode="decimal">
+    <button class="btn primary" id="addBtn">记一笔</button>
+  </div>
+  <div id="list"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../assets/theme.js"></script>
+<script>
+/* 工作台数据隔离：按 wb 参数定位各自数据目录（无 wb 回落 default） */
+var WB = new URLSearchParams(location.search).get("wb") || "default";
+function dataPath(k) { return "../data/workbenches/" + WB + "/" + k + ".json"; }
+
+var qs = new URLSearchParams(location.search);
+var theme = qs.get("theme") || "light";
+applyDockTheme(theme, null);
+fetch("../data/custom-themes.json", { cache: "no-store" })
+  .then(function (r) { return r.ok ? r.json() : {}; })
+  .then(function (ct) { applyDockTheme(theme, ct || {}); })
+  .catch(function () {});
+var data = { holdings: [] };
+function toast(m) {
+  var t = document.getElementById("toast");
+  t.textContent = m; t.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 2200);
+}
+function put() {
+  return fetch(dataPath("invest"), {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+  }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); });
+}
+function num(v) { v = parseFloat(String(v == null ? "" : v).replace(/,/g, "")); return isNaN(v) ? 0 : v; }
+function money(n) { return "¥" + n.toFixed(2); }
+function sign(n) { return (n >= 0 ? "+" : "") + n.toFixed(2); }
+function pnlOf(h) {
+  var cost = num(h.qty) * num(h.cost);
+  var value = num(h.qty) * num(h.price);
+  return { cost: cost, value: value, pnl: value - cost, rate: cost ? (value - cost) / cost * 100 : 0 };
+}
+function renderSum() {
+  var totalCost = 0, totalValue = 0;
+  data.holdings.forEach(function (h) { var p = pnlOf(h); totalCost += p.cost; totalValue += p.value; });
+  var pnl = totalValue - totalCost, rate = totalCost ? pnl / totalCost * 100 : 0;
+  var box = document.getElementById("sum");
+  box.innerHTML =
+    '<div class="cell"><div class="k">总成本</div><div class="v">' + money(totalCost) + '</div></div>' +
+    '<div class="cell"><div class="k">总市值</div><div class="v">' + money(totalValue) + '</div></div>' +
+    '<div class="cell"><div class="k">浮动盈亏</div><div class="v ' + (pnl >= 0 ? "up" : "down") + '">' + sign(pnl) + '</div></div>' +
+    '<div class="cell"><div class="k">盈亏率</div><div class="v ' + (pnl >= 0 ? "up" : "down") + '">' + sign(rate) + '%</div></div>';
+}
+function render() {
+  var box = document.getElementById("list");
+  box.innerHTML = "";
+  if (!data.holdings.length) { box.innerHTML = '<div class="empty">还没有持仓——上面填名称/数量/成本价/现价点「记一笔」</div>'; return; }
+  data.holdings.slice().sort(function (a, b) { return (b.id || 0) - (a.id || 0); }).forEach(function (h) {
+    var p = pnlOf(h);
+    var row = document.createElement("div");
+    row.className = "h-item";
+    row.innerHTML = '<div class="nm"><div class="t"></div><div class="c"></div></div>' +
+      '<div class="cell qty"><div class="k">数量</div><div class="v"></div></div>' +
+      '<div class="cell cost"><div class="k">成本价</div><div class="v"></div></div>' +
+      '<input class="px" inputmode="decimal" title="现价">' +
+      '<div class="cell pnl"><div class="k">盈亏</div><div class="v"></div></div>' +
+      '<span class="del" title="删除">✕</span>';
+    row.querySelector(".nm .t").textContent = h.name;
+    row.querySelector(".nm .c").textContent = h.code || "";
+    row.querySelector(".cell.qty .v").textContent = num(h.qty);
+    row.querySelector(".cell.cost .v").textContent = money(num(h.cost));
+    var px = row.querySelector("input.px");
+    px.value = num(h.price);
+    var pv = row.querySelector(".cell.pnl .v");
+    pv.textContent = sign(p.pnl) + " (" + sign(p.rate) + "%)";
+    pv.className = "v " + (p.pnl >= 0 ? "up" : "down");
+    px.addEventListener("change", function () {
+      h.price = num(px.value); px.value = num(h.price);
+      put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+    });
+    row.querySelector(".del").addEventListener("click", function () {
+      data.holdings = data.holdings.filter(function (x) { return x.id !== h.id; });
+      put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+    });
+    box.appendChild(row);
+  });
+  renderSum();
+}
+function add() {
+  var name = document.getElementById("inN").value.trim();
+  var code = document.getElementById("inC").value.trim();
+  var qty = num(document.getElementById("inQ").value);
+  var cost = num(document.getElementById("inCost").value);
+  var price = num(document.getElementById("inPx").value);
+  if (!name || qty <= 0) { toast("名称和数量必填，数量需大于 0"); return; }
+  if (price <= 0) price = cost; // 现价缺省按成本价，盈亏为 0
+  var nextId = data.holdings.reduce(function (m, h) { return Math.max(m, h.id || 0); }, 0) + 1;
+  data.holdings.push({ id: nextId, name: name, code: code, qty: qty, cost: cost, price: price, ts: new Date().toISOString() });
+  ["inN", "inC", "inQ", "inCost", "inPx"].forEach(function (k) { document.getElementById(k).value = ""; });
+  put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+}
+document.getElementById("addBtn").addEventListener("click", add);
+document.getElementById("inPx").addEventListener("keydown", function (e) { if (e.key === "Enter") add(); });
+fetch(dataPath("invest"), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(function (v) { data = v || { holdings: [] }; render(); })
+  .catch(function () { render(); });
+</script>
+</body>
+</html>

@@ -10,7 +10,7 @@
   git    —— git log 聚合：提交数 / 增删行数 / 按日·周·月分布 / 里程碑（tag+merge），
             内置生成物剔除表（node_modules / dist / *.lock / .build 等），剔除项透明记录
   file   —— 文件 Read 全文要点；目录递归扫文本文件（md/txt/csv/log/json/yaml，二进制跳过）
-  remote —— url 拉取（urllib，10s 超时），失败静默跳过不阻塞
+  remote —— url 拉取（urllib，10s 超时，支持 token 鉴权 + POST body，飞书/钉钉/Jira/TAPD/禅道等 API 走这里），失败静默跳过不阻塞
 
 增量缓存 report-state.json（默认 ~/.skillforge/report-state.json）：
   同一 git 源、同一时间窗口、上次成功 → 直接复用上次结果（from_cache: true）；
@@ -187,7 +187,15 @@ def parse_source_item(item):
         url = str(item.get("url", "")).strip()
         if not url:
             return None
-        return (name, "remote", {"name": name, "url": url})
+        token = str(item.get("token") or "").strip()
+        method = str(item.get("method") or "GET").strip().upper()
+        body = item.get("body")
+        if body is None:
+            body = ""
+        elif not isinstance(body, str):
+            body = json.dumps(body, ensure_ascii=False)
+        return (name, "remote", {"name": name, "url": url,
+                                 "token": token, "method": method, "body": body})
     return None  # 未知 type：忽略
 
 
@@ -509,15 +517,24 @@ def collect_file(payload):
 # ---------------------------------------------------------------------------
 def collect_remote(payload):
     name, url = payload["name"], payload["url"]
+    token = payload.get("token") or ""
+    method = payload.get("method") or "GET"
+    body = payload.get("body") or ""
     base = {"name": name, "url": url, "status": "skipped", "skip_reason": None,
             "chars": 0, "preview": None}
     try:
-        req = urllib.request.Request(
-            url, headers={"User-Agent": "skillforge-report-collector/%d" % REPORT_COLLECT_VERSION})
+        headers = {"User-Agent": "skillforge-report-collector/%d" % REPORT_COLLECT_VERSION}
+        if token:
+            headers["Authorization"] = "Bearer " + token
+        data = None
+        if method == "POST":
+            headers["Content-Type"] = "application/json; charset=utf-8"
+            data = body.encode("utf-8")
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
         with urllib.request.urlopen(req, timeout=REMOTE_TIMEOUT) as resp:
-            data = resp.read(MAX_REMOTE_BYTES + 1)
-        truncated = len(data) > MAX_REMOTE_BYTES
-        text = data[:MAX_REMOTE_BYTES].decode("utf-8", errors="replace")
+            raw = resp.read(MAX_REMOTE_BYTES + 1)
+        truncated = len(raw) > MAX_REMOTE_BYTES
+        text = raw[:MAX_REMOTE_BYTES].decode("utf-8", errors="replace")
         flat = re.sub(r"\s+", " ", text).strip()
         base.update({"status": "ok", "chars": len(text),
                      "preview": flat[:PREVIEW_CHARS],

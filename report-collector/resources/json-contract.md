@@ -71,6 +71,8 @@
 | preview | string\|null | 前 200 字符预览 |
 | truncated | bool | 是否被 512KB 上限截断（仅 ok） |
 
+> `token` / `method` / `body` 是采集配置项（不进入输出 JSON；token 不落盘、不回显）。
+
 ## 消费方解读要点（五统计技能必读）
 
 1. **先看 summary 再动笔**：summary.sources.ok == 0 → 自动化数据源全部失败，退回纯口述模式并告知用户

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>客户 · Dock</title>
+<link rel="stylesheet" href="../assets/module.css">
+<style>
+.addrow { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.addrow input { flex:1 1 96px; min-width:84px; }
+.addrow .btn { flex:0 0 auto; }
+.funnel { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+.funnel .cell { flex:1 1 96px; background:var(--dock-card); border:1px solid var(--dock-border); border-radius:8px; padding:9px 11px; text-align:center; }
+.funnel .cell .k { font-size:.7rem; color:var(--dock-sub); }
+.funnel .cell .v { font-size:1.02rem; font-weight:700; }
+.funnel .cell .v.won { color:var(--dock-ok); }
+.funnel .cell .v.lost { color:var(--dock-danger); }
+.c-item {
+  display:flex; align-items:center; gap:10px; padding:10px 12px;
+  border:1px solid var(--dock-border); border-radius:8px; margin-bottom:8px;
+  background:var(--dock-card); transition:border-color .15s;
+}
+.c-item:hover { border-color:var(--dock-accent); }
+.c-item .nm { flex:1 1 auto; min-width:0; }
+.c-item .nm .t { font-size:.9rem; font-weight:600; word-break:break-all; }
+.c-item .nm .p { font-size:.72rem; color:var(--dock-sub); }
+.c-item .amt { flex:0 0 auto; font-size:.86rem; font-weight:700; color:var(--dock-accent2); }
+.c-item .stage { flex:0 0 auto; font-size:.74rem; padding:3px 10px; border-radius:6px; cursor:pointer; border:1px solid var(--dock-border); color:var(--dock-sub); background:transparent; font-family:inherit; }
+.c-item .stage.won { color:var(--dock-bg); background:var(--dock-ok); border-color:var(--dock-ok); font-weight:700; }
+.c-item .stage.lost { color:var(--dock-bg); background:var(--dock-danger); border-color:var(--dock-danger); font-weight:700; }
+.c-item .stage.neg { color:var(--dock-bg); background:var(--dock-warn); border-color:var(--dock-warn); font-weight:700; }
+.c-item .del { flex:0 0 auto; opacity:.35; cursor:pointer; }
+.c-item .del:hover { opacity:1; color:var(--dock-danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <h1>客户跟进</h1>
+    <span class="hint">记录线索与客户，点「阶段」推进销售漏斗；数据 data/crm.json</span>
+  </div>
+  <div class="funnel" id="funnel"></div>
+  <div class="addrow">
+    <input type="text" id="inN" placeholder="客户/线索名" maxlength="60">
+    <input type="text" id="inP" placeholder="联系人（可选）" maxlength="30">
+    <input type="text" id="inA" placeholder="预计金额（可选）" inputmode="decimal">
+    <button class="btn primary" id="addBtn">新建线索</button>
+  </div>
+  <div id="list"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../assets/theme.js"></script>
+<script>
+/* 工作台数据隔离：按 wb 参数定位各自数据目录（无 wb 回落 default） */
+var WB = new URLSearchParams(location.search).get("wb") || "default";
+function dataPath(k) { return "../data/workbenches/" + WB + "/" + k + ".json"; }
+
+var qs = new URLSearchParams(location.search);
+var theme = qs.get("theme") || "light";
+applyDockTheme(theme, null);
+fetch("../data/custom-themes.json", { cache: "no-store" })
+  .then(function (r) { return r.ok ? r.json() : {}; })
+  .then(function (ct) { applyDockTheme(theme, ct || {}); })
+  .catch(function () {});
+var data = { leads: [] };
+var STAGES = ["lead", "contacted", "proposal", "negotiation", "won", "lost"];
+var NAMES = { lead: "新线索", contacted: "已接触", proposal: "方案中", negotiation: "谈判中", won: "已成交", lost: "已输单" };
+function toast(m) {
+  var t = document.getElementById("toast");
+  t.textContent = m; t.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 2200);
+}
+function put() {
+  return fetch(dataPath("crm"), {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+  }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); });
+}
+function num(v) { v = parseFloat(String(v == null ? "" : v).replace(/,/g, "")); return isNaN(v) ? 0 : v; }
+function money(n) { return "¥" + n.toFixed(0); }
+function renderFunnel() {
+  var counts = {}; STAGES.forEach(function (s) { counts[s] = 0; });
+  var pipeline = 0;
+  data.leads.forEach(function (l) { counts[l.stage] = (counts[l.stage] || 0) + 1; });
+  var box = document.getElementById("funnel");
+  box.innerHTML = "";
+  STAGES.forEach(function (s) {
+    var cell = document.createElement("div");
+    cell.className = "cell";
+    cell.innerHTML = '<div class="k">' + NAMES[s] + '</div><div class="v ' + s + '">' + counts[s] + '</div>';
+    box.appendChild(cell);
+  });
+}
+function render() {
+  var box = document.getElementById("list");
+  box.innerHTML = "";
+  if (!data.leads.length) { box.innerHTML = '<div class="empty">还没有客户/线索——上面填名称点「新建线索」开始跟进</div>'; return; }
+  data.leads.slice().sort(function (a, b) { return (b.id || 0) - (a.id || 0); }).forEach(function (l) {
+    var row = document.createElement("div");
+    row.className = "c-item";
+    row.innerHTML = '<div class="nm"><div class="t"></div><div class="p"></div></div>' +
+      '<span class="amt"></span><button class="stage"></button><span class="del" title="删除">✕</span>';
+    row.querySelector(".nm .t").textContent = l.name;
+    row.querySelector(".nm .p").textContent = l.contact ? "联系人：" + l.contact : "";
+    var amt = row.querySelector(".amt");
+    amt.textContent = num(l.amount) > 0 ? money(num(l.amount)) : "";
+    var stg = row.querySelector(".stage");
+    stg.textContent = NAMES[l.stage] || l.stage;
+    stg.className = "stage " + (l.stage === "negotiation" ? "neg" : l.stage);
+    stg.addEventListener("click", function () {
+      var i = STAGES.indexOf(l.stage);
+      l.stage = STAGES[(i + 1) % STAGES.length];
+      put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+    });
+    row.querySelector(".del").addEventListener("click", function () {
+      data.leads = data.leads.filter(function (x) { return x.id !== l.id; });
+      put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+    });
+    box.appendChild(row);
+  });
+  renderFunnel();
+}
+function add() {
+  var name = document.getElementById("inN").value.trim();
+  var contact = document.getElementById("inP").value.trim();
+  var amount = num(document.getElementById("inA").value);
+  if (!name) { toast("客户/线索名必填"); return; }
+  var nextId = data.leads.reduce(function (m, l) { return Math.max(m, l.id || 0); }, 0) + 1;
+  data.leads.push({ id: nextId, name: name, contact: contact, amount: amount, stage: "lead", ts: new Date().toISOString() });
+  ["inN", "inP", "inA"].forEach(function (k) { document.getElementById(k).value = ""; });
+  put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+}
+document.getElementById("addBtn").addEventListener("click", add);
+document.getElementById("inA").addEventListener("keydown", function (e) { if (e.key === "Enter") add(); });
+fetch(dataPath("crm"), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(function (v) { data = v || { leads: [] }; render(); })
+  .catch(function () { render(); });
+</script>
+</body>
+</html>

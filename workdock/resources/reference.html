@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="sf-template" content="dock@4">
+<!-- 初始化时注入 dock-id：<meta name="dock-id" content="<UUID>"> -->
+<title>Dock · 我的工作台</title>
+<style>
+/* ══ Dock 底座主题（19 套，按使用场景锚点：浅色护眼 / 浅色商务 / 海蓝清亮 / 墨绿办公 / 暖纸阅读 / 北欧原木 / 珊瑚橙 / 莫兰迪灰 / 深蓝科技 / 经典蓝 / IDEA 黑亮 / 翡翠绿 / 霓虹紫 / 玫瑰金 / 午夜金 / 暖橙夜读 / 深色专注 / 减蓝光夜读 / 高对比无障碍）══ */
+:root { --dock-tab-h: 56px; --dock-rail-w: 220px; }
+html[data-theme="night"] { --dock-bg:#0b1020; --dock-card:#131a2e; --dock-text:#e8ecf5; --dock-sub:#9aa4b2; --dock-accent:#e8b64c; --dock-accent2:#7dd3fc; --dock-border:#22304e; --dock-hover:#1a2440; --dock-shadow:0 8px 28px rgba(0,0,0,.35); }
+html[data-theme="paper"] { --dock-bg:#f6f1e7; --dock-card:#fffaf0; --dock-text:#3d3629; --dock-sub:#8a7f6b; --dock-accent:#b57f2f; --dock-accent2:#3f7d6b; --dock-border:#e3d9c4; --dock-hover:#f3ead6; --dock-shadow:0 8px 24px rgba(90,70,30,.12); }
+html[data-theme="mint"]  { --dock-bg:#eef7f2; --dock-card:#ffffff; --dock-text:#1f332b; --dock-sub:#6b877c; --dock-accent:#2f9e77; --dock-accent2:#0f766e; --dock-border:#cfe6da; --dock-hover:#e2f1e9; --dock-shadow:0 8px 24px rgba(20,60,45,.10); }
+html[data-theme="ink"]   { --dock-bg:#0d0d0f; --dock-card:#17171a; --dock-text:#ececec; --dock-sub:#8b8b91; --dock-accent:#f0b90b; --dock-accent2:#a1a1aa; --dock-border:#26262b; --dock-hover:#202024; --dock-shadow:0 8px 28px rgba(0,0,0,.5); }
+html[data-theme="light"] { --dock-bg:#f6f8fb; --dock-card:#ffffff; --dock-text:#1f2937; --dock-sub:#6b7280; --dock-accent:#2563eb; --dock-accent2:#0891b2; --dock-border:#e5e7eb; --dock-hover:#f1f5f9; --dock-shadow:0 8px 24px rgba(30,60,120,.08); }
+html[data-theme="contrast"] { --dock-bg:#000000; --dock-card:#0c0c0c; --dock-text:#ffffff; --dock-sub:#e6e6e6; --dock-accent:#ffd400; --dock-accent2:#00e5ff; --dock-border:#ffffff; --dock-hover:#1c1c1c; --dock-shadow:0 8px 24px rgba(255,255,255,.18); }
+html[data-theme="ocean"] { --dock-bg:#eef6fb; --dock-card:#ffffff; --dock-text:#0f2a3f; --dock-sub:#5b7c99; --dock-accent:#0284c7; --dock-accent2:#0e7490; --dock-border:#d3e4f0; --dock-hover:#e3f0f8; --dock-shadow:0 8px 24px rgba(2,132,199,.12); }
+html[data-theme="tech"]  { --dock-bg:#0a1428; --dock-card:#111c36; --dock-text:#bae6fd; --dock-sub:#5b7fa5; --dock-accent:#0ea5e9; --dock-accent2:#14b8a6; --dock-border:#1e3a5f; --dock-hover:#172646; --dock-shadow:0 8px 28px rgba(14,165,233,.18); }
+html[data-theme="warm"]  { --dock-bg:#1c0f0f; --dock-card:#2a1717; --dock-text:#fff1e6; --dock-sub:#c4a98f; --dock-accent:#fdba74; --dock-accent2:#f97316; --dock-border:#4a2f1f; --dock-hover:#3a2018; --dock-shadow:0 8px 24px rgba(249,115,22,.18); }
+html[data-theme="biz"]{ --dock-bg:#e8ecf5; --dock-card:#ffffff; --dock-text:#1e293b; --dock-sub:#64748b; --dock-accent:#2563eb; --dock-accent2:#0891b2; --dock-border:#d6dde9; --dock-hover:#e0e6f1; --dock-shadow:0 8px 24px rgba(37,99,235,.12); }
+html[data-theme="morandi"]{ --dock-bg:#e8e4de; --dock-card:#f4f1ec; --dock-text:#4a463f; --dock-sub:#8b857b; --dock-accent:#c9a9a6; --dock-accent2:#a3b18a; --dock-border:#d6d0c7; --dock-hover:#ded9d1; --dock-shadow:0 8px 24px rgba(74,70,63,.12); }
+html[data-theme="nordic"]{ --dock-bg:#f7f5f1; --dock-card:#ffffff; --dock-text:#2f2e2c; --dock-sub:#8a8478; --dock-accent:#b08d57; --dock-accent2:#6b7f5e; --dock-border:#e3ded4; --dock-hover:#efeae1; --dock-shadow:0 8px 24px rgba(47,46,44,.10); }
+html[data-theme="coral"]{ --dock-bg:#fff1ec; --dock-card:#ffffff; --dock-text:#463530; --dock-sub:#97827a; --dock-accent:#ff6f61; --dock-accent2:#ff8e72; --dock-border:#f3d5cb; --dock-hover:#fde6df; --dock-shadow:0 8px 24px rgba(255,111,97,.15); }
+html[data-theme="mono"]{ --dock-bg:#1e1f22; --dock-card:#2b2d30; --dock-text:#dfe1e5; --dock-sub:#9aa0a6; --dock-accent:#3574f0; --dock-accent2:#5e9aff; --dock-border:#3c3f44; --dock-hover:#35383c; --dock-shadow:0 8px 28px rgba(0,0,0,.4); }
+html[data-theme="jade"]{ --dock-bg:#0c1f1a; --dock-card:#0d261f; --dock-text:#d1f0e2; --dock-sub:#5f8f7e; --dock-accent:#2dd4a7; --dock-accent2:#34d399; --dock-border:#1e4a3a; --dock-hover:#113a2e; --dock-shadow:0 8px 28px rgba(45,212,167,.18); }
+html[data-theme="rose"]{ --dock-bg:#2a1520; --dock-card:#301826; --dock-text:#fbd8e4; --dock-sub:#a56b80; --dock-accent:#f472b6; --dock-accent2:#fb7185; --dock-border:#4a2438; --dock-hover:#3a1d2e; --dock-shadow:0 8px 28px rgba(244,114,182,.2); }
+html[data-theme="midnight"]{ --dock-bg:#12100c; --dock-card:#1c1812; --dock-text:#f3e8d0; --dock-sub:#8d8168; --dock-accent:#e3b341; --dock-accent2:#f59e0b; --dock-border:#3a3226; --dock-hover:#262019; --dock-shadow:0 8px 28px rgba(227,179,65,.18); }
+html[data-theme="violet"]{ --dock-bg:#140b26; --dock-card:#1c1034; --dock-text:#e4dcfb; --dock-sub:#8b7bb8; --dock-accent:#a78bfa; --dock-accent2:#e879f9; --dock-border:#34224f; --dock-hover:#24173e; --dock-shadow:0 8px 28px rgba(167,139,250,.22); }
+html[data-theme="classicblue"]{ --dock-bg:#0a2f52; --dock-card:#0f4c81; --dock-text:#e3f0fa; --dock-sub:#7fa8cc; --dock-accent:#7fb3d5; --dock-accent2:#f4c20d; --dock-border:#1d5a94; --dock-hover:#123d6b; --dock-shadow:0 8px 28px rgba(127,179,213,.2); }
+
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family:system-ui,'Source Han Sans SC','Noto Sans CJK SC',sans-serif;
+  background:var(--dock-bg); color:var(--dock-text); min-height:100vh;
+  background-image:
+    radial-gradient(1px 1px at 18% 30%, var(--dock-border), transparent),
+    radial-gradient(1px 1px at 68% 12%, var(--dock-border), transparent);
+  background-size:240px 240px;
+}
+/* ══ 导航轨（顶栏 / 侧栏两种布局，body[data-layout] 切换） ══ */
+.rail {
+  position:sticky; top:0; z-index:50; height:var(--dock-tab-h);
+  display:flex; align-items:center; gap:12px; padding:0 14px;
+  background:var(--dock-card); border-bottom:1px solid var(--dock-border);
+}
+.brand { display:flex; align-items:center; gap:10px; flex:0 0 auto; }
+.brand svg { width:30px; height:30px; color:var(--dock-accent); }
+.brand .nm { font-size:1.12rem; font-weight:800; letter-spacing:.5px; }
+.brand .nm b { color:var(--dock-accent); font-weight:800; }
+.brand .ws { font-size:.68rem; color:var(--dock-sub); line-height:1.1; }
+.tabs { display:flex; gap:4px; flex:1 1 auto; overflow-x:auto; scrollbar-width:none; }
+.tabs::-webkit-scrollbar { display:none; }
+.tab {
+  display:inline-flex; align-items:center; gap:6px; flex:0 0 auto;
+  padding:6px 13px; border-radius:8px; font-size:.84rem; cursor:pointer;
+  color:var(--dock-sub); border:1px solid transparent; white-space:nowrap;
+  background:transparent; font-family:inherit;
+}
+.tab:hover { color:var(--dock-text); background:var(--dock-hover); }
+.tab.on { color:var(--dock-accent); border-color:var(--dock-accent); background:transparent; font-weight:700; }
+.acts { display:flex; gap:6px; flex:0 0 auto; }
+.act {
+  display:inline-flex; align-items:center; gap:5px; padding:6px 11px;
+  border-radius:8px; font-size:.8rem; cursor:pointer; font-family:inherit;
+  color:var(--dock-sub); background:transparent; border:1px solid var(--dock-border);
+}
+.act:hover { color:var(--dock-accent); border-color:var(--dock-accent); }
+.act svg { width:14px; height:14px; }
+#wbSelect {
+  appearance:none; -webkit-appearance:none; -moz-appearance:none;
+  max-width:160px; padding:6px 24px 6px 9px; border-radius:8px; font-size:.8rem;
+  cursor:pointer; font-family:inherit; color:var(--dock-sub);
+  border:1px solid var(--dock-border); outline:none; background-color:transparent;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa4b2' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 8px center;
+}
+#wbSelect:hover { color:var(--dock-accent); border-color:var(--dock-accent); }
+#wbSelect option { color:var(--dock-text); background:var(--dock-card); }
+/* ══ 侧栏布局 ══ */
+body[data-layout="side"] .rail {
+  position:fixed; left:0; top:0; bottom:0; width:var(--dock-rail-w); height:auto;
+  flex-direction:column; align-items:stretch; gap:6px; padding:14px 12px;
+  border-bottom:none; border-right:1px solid var(--dock-border);
+}
+body[data-layout="side"] .brand { margin-bottom:8px; }
+body[data-layout="side"] .tabs {
+  flex:1 1 auto; flex-direction:column; overflow-y:auto; overflow-x:hidden; gap:3px;
+}
+body[data-layout="side"] .tab { width:100%; justify-content:flex-start; }
+body[data-layout="side"] .acts { flex-direction:column; align-items:stretch; gap:6px; margin-top:8px; }
+body[data-layout="side"] #wbSelect { max-width:none; width:100%; }
+/* ══ 主体 iframe ══ */
+main { height:calc(100vh - var(--dock-tab-h)); }
+body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; }
+#frame { width:100%; height:100%; border:0; display:block; background:var(--dock-bg); }
+/* ══ 主题选择弹框（右上角） ══ */
+.pop-mask { position:fixed; inset:0; z-index:64; display:none; }
+.theme-pop {
+  position:fixed; top:calc(var(--dock-tab-h) + 8px); right:14px; z-index:70;
+  width:300px; padding:14px; border-radius:12px; display:none; max-height:72vh; overflow-y:auto;
+  background:var(--dock-card); border:1px solid var(--dock-border); box-shadow:var(--dock-shadow);
+}
+.theme-pop.on { display:block; }
+.theme-pop h3 { font-size:.82rem; color:var(--dock-sub); font-weight:600; margin-bottom:11px; }
+.theme-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.theme-item {
+  display:flex; flex-direction:column; gap:6px; padding:8px 6px; border-radius:8px;
+  cursor:pointer; font-family:inherit; color:var(--dock-text);
+  background:var(--dock-hover); border:1px solid var(--dock-border);
+}
+.theme-item:hover { border-color:var(--dock-accent); }
+.theme-item.on { border-color:var(--dock-accent); box-shadow:inset 0 0 0 1px var(--dock-accent); }
+.theme-item .sw { height:34px; border-radius:6px; border:1px solid var(--dock-border); display:flex; align-items:flex-end; overflow:hidden; }
+.theme-item .sw i { display:block; height:5px; width:100%; }
+.theme-item .lb { font-size:.7rem; text-align:center; color:var(--dock-sub); line-height:1.2; }
+.theme-item.on .lb { color:var(--dock-text); font-weight:700; }
+/* ══ toast ══ */
+.toast {
+  position:fixed; bottom:26px; left:50%; transform:translateX(-50%); z-index:80;
+  background:var(--dock-card); color:var(--dock-text); border:1px solid var(--dock-accent);
+  border-radius:8px; padding:9px 16px; font-size:.82rem; box-shadow:var(--dock-shadow);
+  opacity:0; pointer-events:none; transition:opacity .25s; max-width:72vw;
+}
+.toast.on { opacity:1; }
+/* ══ 汉堡菜单（仅手机端显示） ══ */
+.menu-btn { display:none; position:fixed; top:12px; left:12px; z-index:62; padding:8px 10px; border-radius:8px; background:var(--dock-card); border:1px solid var(--dock-border); color:var(--dock-text); cursor:pointer; }
+.menu-btn svg { width:18px; height:18px; display:block; }
+.menu-mask { display:none; position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.42); }
+/* ══ 手机端：侧栏抽屉 + 适配 ══ */
+@media (max-width:640px) {
+  .brand .ws { display:none; }
+  .menu-btn { display:inline-flex; align-items:center; justify-content:center; }
+  body.menu-open .menu-mask { display:block; }
+  body.menu-open .menu-btn { display:none; }
+  .rail {
+    position:fixed; left:0; top:0; bottom:0; width:78vw; max-width:260px; height:auto; z-index:61;
+    flex-direction:column; align-items:stretch; gap:6px; padding:14px 12px;
+    border-bottom:none; border-right:1px solid var(--dock-border);
+    transform:translateX(-102%); transition:transform .22s ease;
+  }
+  body.menu-open .rail { transform:translateX(0); }
+  .brand { margin-bottom:8px; }
+  .tabs { flex:1 1 auto; flex-direction:column; overflow-y:auto; overflow-x:hidden; gap:3px; }
+  .tab { width:100%; justify-content:flex-start; }
+  .acts { flex-direction:column; align-items:stretch; gap:6px; margin-top:8px; }
+  .acts .act { justify-content:flex-start; }
+  #wbSelect { max-width:none; width:100%; }
+  main { height:calc(100vh - 48px); margin-top:48px; } /* 顶部留出汉堡按钮位，避免遮挡模块标题 */
+  body[data-layout="side"] main { margin-left:0; }
+  .theme-pop { left:12px; right:12px; width:auto; top:12px; }
+}
+</style>
+</head>
+<body data-layout="top">
+<aside class="rail" id="rail">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="5" r="3"/>
+      <path d="M12 22V8"/>
+      <path d="M5 12H2a10 10 0 0 0 20 0h-3"/>
+    </svg>
+    <div>
+      <div class="nm"><b>Dock</b> 工作台</div>
+      <div class="ws" id="wsName">我的工作台</div>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="acts">
+    <select id="wbSelect" title="切换工作台" aria-label="切换工作台"></select>
+    <button class="act" id="newBtn" title="新建工作台（向导）">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+      <span>新建</span>
+    </button>
+    <button class="act" id="marketBtn" title="模块市场：按需装卸桨叶">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8.5" cy="7" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9.5" cy="17" r="1.2" fill="currentColor" stroke="none"/></svg>
+      <span>市场</span>
+    </button>
+    <button class="act" id="themeBtn" title="主题">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2.2-.8 2.2-1.8 0-1.4-1-2-1-3.3 0-1.2 1-1.9 2.3-1.9h1.3a2.6 2.6 0 0 0 2.6-2.6c0-4.1-3.3-7.4-7.4-7.4z"/><circle cx="7.8" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="10.6" cy="7.4" r="1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="7.2" r="1" fill="currentColor" stroke="none"/></svg>
+      <span>主题</span>
+    </button>
+    <button class="act" id="layoutBtn" title="切到侧边栏">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+      <span>布局</span>
+    </button>
+  </div>
+</aside>
+<main><iframe id="frame" title="模块内容"></iframe></main>
+<button class="menu-btn" id="menuBtn" aria-label="菜单">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+</button>
+<div class="menu-mask" id="menuMask"></div>
+<div class="pop-mask" id="popMask"></div>
+<div class="theme-pop" id="themePop">
+  <h3>主题（按使用场景切换）</h3>
+  <div class="theme-grid" id="themeGrid"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="assets/theme.js"></script>
+<script>
+/* ══ Dock 底座：数据三分离 ══
+   data/dock.json（主索引：active_workbench + workbenches 清单 + 默认主题）
+   data/registry.json（全局桨叶目录）
+   data/workbenches/<active_workbench>.json（当前工作台实例：name + theme + layout + installed） */
+var dock = null;
+var registry = null;
+var wb = null;
+var current = null;   // 当前选中模块 key（内存态，不持久化）
+var frame = document.getElementById("frame");
+var customThemes = {};   // 自定义主题（data/custom-themes.json，启动时加载）
+
+var THEMES = [
+  { key:"light", label:"浅色护眼", bg:"#f6f8fb", accent:"#2563eb" },
+  { key:"biz", label:"浅色商务", bg:"#e8ecf5", accent:"#2563eb" },
+  { key:"ocean", label:"海蓝清亮", bg:"#eef6fb", accent:"#0284c7" },
+  { key:"mint", label:"墨绿办公", bg:"#eef7f2", accent:"#2f9e77" },
+  { key:"paper", label:"暖纸阅读", bg:"#f6f1e7", accent:"#b57f2f" },
+  { key:"nordic", label:"北欧原木", bg:"#f7f5f1", accent:"#b08d57" },
+  { key:"coral", label:"珊瑚橙", bg:"#fff1ec", accent:"#ff6f61" },
+  { key:"morandi", label:"莫兰迪灰", bg:"#e8e4de", accent:"#c9a9a6" },
+  { key:"tech", label:"深蓝科技", bg:"#0a1428", accent:"#0ea5e9" },
+  { key:"classicblue", label:"经典蓝", bg:"#0a2f52", accent:"#7fb3d5" },
+  { key:"mono", label:"IDEA 黑亮", bg:"#1e1f22", accent:"#3574f0" },
+  { key:"jade", label:"翡翠绿", bg:"#0c1f1a", accent:"#2dd4a7" },
+  { key:"violet", label:"霓虹紫", bg:"#140b26", accent:"#a78bfa" },
+  { key:"rose", label:"玫瑰金", bg:"#2a1520", accent:"#f472b6" },
+  { key:"midnight", label:"午夜金", bg:"#12100c", accent:"#e3b341" },
+  { key:"warm", label:"暖橙夜读", bg:"#1c0f0f", accent:"#fdba74" },
+  { key:"night", label:"深色专注", bg:"#0b1020", accent:"#e8b64c" },
+  { key:"ink", label:"减蓝光夜读", bg:"#0d0d0f", accent:"#f0b90b" },
+  { key:"contrast", label:"高对比无障碍", bg:"#000000", accent:"#ffd400" }
+];
+
+function toast(msg) {
+  var t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 2600);
+}
+function jget(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); }
+function wbPath() { return "data/workbenches/" + ((dock && dock.active_workbench) || "default") + ".json"; }
+function saveWb() {
+  return fetch(wbPath(), {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(wb)
+  }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); });
+}
+
+/* ── 模块 tab 渲染 ── */
+function renderTabs() {
+  var nav = document.getElementById("tabs");
+  nav.innerHTML = "";
+  (wb.installed || []).forEach(function (key) {
+    var m = registry[key];
+    if (!m) return;
+    var b = document.createElement("button");
+    b.className = "tab" + (key === current ? " on" : "");
+    b.textContent = m.title;
+    b.addEventListener("click", function () { switchTo(key); });
+    nav.appendChild(b);
+  });
+}
+function switchTo(key) {
+  var m = registry[key];
+  if (!m || !(wb.installed || []).includes(key)) { toast("模块未安装：请到市场安装"); return; }
+  current = key;
+  renderTabs();
+  var sep = m.url.indexOf("?") >= 0 ? "&" : "?";
+  frame.src = m.url + sep + "theme=" + encodeURIComponent(wb.theme || "light") + "&wb=" + encodeURIComponent((dock && dock.active_workbench) || "default") + "&t=" + Date.now();
+}
+
+/* ── 主题 ── */
+function applyTheme(t, save) {
+  wb.theme = t;
+  applyDockTheme(t, customThemes);
+  document.querySelectorAll(".theme-item").forEach(function (it) {
+    it.classList.toggle("on", it.dataset.t === t);
+  });
+  if (current) switchTo(current);
+  if (save) saveWb().catch(function () {});
+}
+function renderThemePop() {
+  var grid = document.getElementById("themeGrid");
+  grid.innerHTML = "";
+  var all = THEMES.slice();
+  Object.keys(customThemes).forEach(function (k) {
+    var c = customThemes[k];
+    all.push({ key: k, label: c.name || k, bg: c.bg, accent: c.accent });
+  });
+  all.forEach(function (t) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "theme-item" + (wb.theme === t.key ? " on" : "");
+    b.dataset.t = t.key;
+    b.innerHTML = '<span class="sw" style="background:' + t.bg + '"><i style="background:' + t.accent + '"></i></span><span class="lb">' + t.label + '</span>';
+    b.addEventListener("click", function () {
+      applyTheme(t.key, true);
+      closeThemePop();
+      toast("已切换主题：" + t.label);
+    });
+    grid.appendChild(b);
+  });
+}
+var themePop = document.getElementById("themePop");
+var popMask = document.getElementById("popMask");
+function openThemePop() { renderThemePop(); themePop.classList.add("on"); popMask.style.display = "block"; }
+function closeThemePop() { themePop.classList.remove("on"); popMask.style.display = "none"; }
+document.getElementById("themeBtn").addEventListener("click", function () {
+  if (themePop.classList.contains("on")) closeThemePop(); else openThemePop();
+});
+popMask.addEventListener("click", closeThemePop);
+
+/* ── 布局（顶栏 / 侧栏） ── */
+function applyLayout(l, save) {
+  wb.layout = l || "top";
+  document.body.setAttribute("data-layout", wb.layout);
+  document.getElementById("layoutBtn").title = wb.layout === "top" ? "切到侧边栏" : "切到顶栏";
+  if (save) saveWb().catch(function () {});
+}
+document.getElementById("layoutBtn").addEventListener("click", function () {
+  applyLayout(wb.layout === "side" ? "top" : "side", true);
+  toast(wb.layout === "side" ? "已切到侧边栏布局" : "已切到顶栏布局");
+});
+
+/* ── 模块市场（新窗口 tab，不打断主工作台） ── */
+document.getElementById("marketBtn").addEventListener("click", function () {
+  window.open("modules/market.html?theme=" + encodeURIComponent(wb.theme || "light"), "_blank");
+});
+
+/* ── 新建工作台（向导页） ── */
+document.getElementById("newBtn").addEventListener("click", function () {
+  window.open("modules/wizard.html?theme=" + encodeURIComponent(wb.theme || "light"), "_blank");
+});
+
+/* ── 手机端抽屉侧栏 ── */
+document.getElementById("menuBtn").addEventListener("click", function () {
+  document.body.classList.add("menu-open");
+});
+document.getElementById("menuMask").addEventListener("click", function () {
+  document.body.classList.remove("menu-open");
+});
+
+/* ── 工作台切换下拉（读 dock.json 的 workbenches 索引） ── */
+function renderWbSelect() {
+  var sel = document.getElementById("wbSelect");
+  var list = (dock && dock.workbenches) || [];
+  sel.innerHTML = "";
+  list.forEach(function (w) {
+    var o = document.createElement("option");
+    o.value = w.key;
+    o.textContent = w.name || w.key;
+    if (w.key === ((dock && dock.active_workbench) || "default")) o.selected = true;
+    sel.appendChild(o);
+  });
+  // 只有一个工作台时隐藏下拉，避免空选
+  sel.style.display = list.length > 1 ? "" : "none";
+}
+document.getElementById("wbSelect").addEventListener("change", function () {
+  var key = this.value;
+  if (!dock || key === (dock.active_workbench || "default")) return;
+  dock.active_workbench = key;
+  fetch("data/dock.json", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dock)
+  }).then(function () { location.reload(); })
+    .catch(function (e) { toast("切换工作台失败：" + e.message); });
+});
+
+/* ── 市场装卸联动（postMessage） ── */
+window.addEventListener("message", function (ev) {
+  var d = ev.data || {};
+  if (d.from !== "market" && d.from !== "wizard") return;
+  var key = d.payload && d.payload.key;
+  if (d.type === "dock-install" && key) {
+    if (!(wb.installed || []).includes(key)) {
+      wb.installed.push(key);
+      renderTabs();
+      switchTo(key);
+      saveWb().catch(function () {});
+      toast("已安装「" + (registry[key] ? registry[key].title : key) + "」");
+    }
+  } else if (d.type === "dock-uninstall" && key) {
+    wb.installed = (wb.installed || []).filter(function (k) { return k !== key; });
+    if (current === key) { current = (wb.installed || [])[0] || null; }
+    renderTabs();
+    if (current) switchTo(current); else frame.src = "about:blank";
+    saveWb().catch(function () {});
+    toast("已卸载「" + (registry[key] ? registry[key].title : key) + "」");
+  } else if (d.type === "dock-created") {
+    toast("已创建工作台，正在载入…");
+    setTimeout(function () { location.reload(); }, 600);
+  }
+});
+
+/* ── 启动 ── */
+Promise.all([jget("data/dock.json"), jget("data/registry.json")])
+  .then(function (r) {
+    dock = r[0] || {}; registry = r[1] || {};
+    return Promise.all([
+      jget(wbPath()),
+      jget("data/custom-themes.json").catch(function () { return {}; })
+    ]);
+  })
+  .then(function (r) {
+    wb = r[0] || { name: "我的工作台", theme: "light", layout: "top", installed: [] };
+    customThemes = r[1] || {};
+    document.getElementById("wsName").textContent = wb.name || "我的工作台";
+    applyTheme(wb.theme || (dock && dock.theme) || "light", false);
+    applyLayout(wb.layout || "top", false);
+    renderTabs();
+    renderWbSelect();
+    var first = (wb.installed || [])[0];
+    if (first) switchTo(first);
+  })
+  .catch(function (e) {
+    toast("工作台配置加载失败：" + e.message);
+  });
+</script>
+</body>
+</html>

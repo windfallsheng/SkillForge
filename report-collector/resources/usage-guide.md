@@ -81,6 +81,11 @@ AI 会写入 `user-config.md` 的 `DATA_SOURCES` 清单（升级保护区，skil
 | 字段 | 说明 |
 |:---|:---|
 | url | 网页或数据接口地址（有 mac/win 字段时忽略，只看 url）；拉取失败/超时静默跳过不阻塞 |
+| token | 可选，鉴权 API 用（飞书/钉钉/Jira/TAPD/禅道）；填了自动加 `Authorization: Bearer <token>`；token 只写 user-config.md、不落记忆 |
+| method | 可选，`GET`（默认）/ `POST`（飞书多维表格 search 等用 POST） |
+| body | 可选，POST 时的 JSON 请求体（单行字符串） |
+
+> 飞书/钉钉个人接入推荐：优先让用户 Agent（豆包工作/千问办公等）或手动把多维表格/文档导出为本地 CSV/Excel，走 `file` 通道采集（零配置）；需要实时原生 API 时再用 `remote` + `token`。
 
 ### EXCLUDE_EXTRA（可选，追加生成物剔除）
 
@@ -136,9 +141,11 @@ A：日报一天窗口通常秒级；年报全年窗口视仓库大小数秒到�
 A：该数据源静默跳过并在摘要中提示「路径不存在」，报告不受影响；说「数据源 xx 的路径改成 <新路径>」让 AI 更新清单即可。
 
 **Q：会联网泄露我的数据吗？**
-A：只有你配置了 type: remote 的 URL 会被脚本访问（且只在你生成报告时）；git/file 通道纯本地；token 类配置后续扩展时也只在本地 user-config.md 保存。
+A：只有你配置了 type: remote 的 URL 会被脚本访问（且只在你生成报告时）；git/file 通道纯本地；token 类配置也只在本地 user-config.md 保存（不落记忆、不回显）。
 
 ## 八、扩展规划
 
-- **已评估待落地**：Jira/TAPD/禅道 API 子命令（token 放 user-config.md 用户自填，不落记忆）、本地 iCal 日历文件
-- **不纳入**：飞书/钉钉接口（需企业权限，个人场景价值低）、常驻后台监听（AI 技能不是服务进程；git log 天然累积，按需查询即可拿到全部历史——这正是本采集器的设计前提）
+- **已落地**：飞书/钉钉/Jira/TAPD/禅道等鉴权 API 通过 `remote` 通道 + `token` 字段接入（token 放 user-config.md 用户自填、不落记忆）；飞书个人可用 `user_access_token`（用户 OAuth 授权，非企业管理员审批）直接调 OpenAPI。
+- **零配置首选**：飞书/钉钉数据由用户 Agent 或手动导出为本地 CSV/Excel，走 `file` 通道采集，无需 token。
+- **待落地**：本地 iCal 日历导出文件。
+- **不纳入**：常驻后台监听（AI 技能不是服务进程；git log 天然累积，按需查询即可拿到全部历史——这正是本采集器的设计前提）。

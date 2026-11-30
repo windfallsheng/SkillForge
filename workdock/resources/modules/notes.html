@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>便签 · Dock</title>
+<link rel="stylesheet" href="../assets/module.css">
+<style>
+.addrow { display:flex; gap:8px; margin-bottom:14px; }
+.addrow textarea { flex:1; height:52px; }
+.addrow .btn { flex:0 0 auto; align-self:flex-end; }
+.board { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:12px; }
+.note { position:relative; border-radius:10px; padding:12px 12px 26px; min-height:96px; border:1px solid; display:flex; flex-direction:column; }
+.note.gold { background:rgba(232,182,76,.14); border-color:rgba(232,182,76,.45); }
+.note.blue { background:rgba(125,211,252,.10); border-color:rgba(125,211,252,.4); }
+.note.green { background:rgba(74,222,128,.10); border-color:rgba(74,222,128,.38); }
+.note.pink { background:rgba(244,114,182,.10); border-color:rgba(244,114,182,.4); }
+.note .txt { font-size:.85rem; line-height:1.7; white-space:pre-wrap; word-break:break-all; flex:1; }
+.note .bar { position:absolute; left:0; right:0; bottom:0; display:flex; gap:4px; padding:4px 8px; }
+.note .bar button { flex:0 0 auto; font-size:.7rem; padding:2px 7px; border-radius:5px; border:1px solid var(--dock-border); background:var(--dock-card); color:var(--dock-sub); cursor:pointer; }
+.note .bar button:hover { color:var(--dock-accent); border-color:var(--dock-accent); }
+.note .bar .pin { margin-left:auto; }
+.note.pinned { order:-1; }
+.note .ts { position:absolute; right:8px; top:6px; font-size:.62rem; opacity:.55; }
+.colors { display:flex; gap:6px; }
+.colors .c { width:14px; height:14px; border-radius:4px; cursor:pointer; border:1px solid var(--dock-border); }
+.c[data-c="gold"] { background:rgba(232,182,76,.9); }
+.c[data-c="blue"] { background:rgba(125,211,252,.9); }
+.c[data-c="green"] { background:rgba(74,222,128,.9); }
+.c[data-c="pink"] { background:rgba(244,114,182,.9); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd"><h1>便签板</h1><span class="hint">随手贴：置顶、换色、删除；数据 data/notes.json</span></div>
+  <div class="addrow">
+    <textarea id="addIn" placeholder="写点随手记…"></textarea>
+    <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+      <div class="colors" id="colorPick">
+        <span class="c" data-c="gold"></span><span class="c" data-c="blue"></span>
+        <span class="c" data-c="green"></span><span class="c" data-c="pink"></span>
+      </div>
+      <button class="btn primary" id="addBtn">贴上去</button>
+    </div>
+  </div>
+  <div class="board" id="board"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../assets/theme.js"></script>
+<script>
+/* 工作台数据隔离：按 wb 参数定位各自数据目录（无 wb 回落 default） */
+var WB = new URLSearchParams(location.search).get("wb") || "default";
+function dataPath(k) { return "../data/workbenches/" + WB + "/" + k + ".json"; }
+
+var qs = new URLSearchParams(location.search);
+var theme = qs.get("theme") || "light";
+applyDockTheme(theme, null);
+fetch("../data/custom-themes.json", { cache: "no-store" })
+  .then(function (r) { return r.ok ? r.json() : {}; })
+  .then(function (ct) { applyDockTheme(theme, ct || {}); })
+  .catch(function () {});
+var data = { notes: [] };
+var pickColor = "gold";
+function toast(m) {
+  var t = document.getElementById("toast");
+  t.textContent = m; t.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 2200);
+}
+function put() {
+  return fetch(dataPath("notes"), {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+  }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); });
+}
+function render() {
+  var box = document.getElementById("board");
+  box.innerHTML = "";
+  var list = data.notes.slice().sort(function (a, b) {
+    if (!!a.pin !== !!b.pin) return a.pin ? -1 : 1;
+    return (b.id || 0) - (a.id || 0);
+  });
+  list.forEach(function (n) {
+    var el = document.createElement("div");
+    el.className = "note " + (n.color || "gold") + (n.pin ? " pinned" : "");
+    el.innerHTML = '<span class="ts">' + (n.ts || "").slice(0, 16).replace("T", " ") + '</span>' +
+      '<div class="txt"></div><div class="bar">' +
+      '<button data-act="pin">' + (n.pin ? "取消置顶" : "置顶") + "</button>" +
+      '<button data-act="del">删除</button></div>';
+    el.querySelector(".txt").textContent = n.text;
+    el.querySelector('[data-act="pin"]').addEventListener("click", function () {
+      n.pin = !n.pin; put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+    });
+    el.querySelector('[data-act="del"]').addEventListener("click", function () {
+      data.notes = data.notes.filter(function (x) { return x.id !== n.id; });
+      put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+    });
+    box.appendChild(el);
+  });
+}
+function add() {
+  var v = document.getElementById("addIn").value.trim();
+  if (!v) return;
+  var nextId = data.notes.reduce(function (m, n) { return Math.max(m, n.id || 0); }, 0) + 1;
+  data.notes.push({ id: nextId, text: v, color: pickColor, pin: false, ts: new Date().toISOString() });
+  document.getElementById("addIn").value = "";
+  put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+}
+document.getElementById("addBtn").addEventListener("click", add);
+document.getElementById("colorPick").addEventListener("click", function (e) {
+  var c = e.target.closest(".c");
+  if (c) pickColor = c.dataset.c;
+});
+fetch(dataPath("notes"), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(function (v) { data = v || { notes: [] }; render(); })
+  .catch(function () { render(); });
+</script>
+</body>
+</html>

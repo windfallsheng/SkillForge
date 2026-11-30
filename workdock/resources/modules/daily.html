@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日报 · Dock</title>
+<link rel="stylesheet" href="../assets/module.css">
+<style>
+.daylist { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+.day {
+  padding:4px 11px; border-radius:999px; font-size:.78rem; cursor:pointer;
+  border:1px solid var(--dock-border); color:var(--dock-sub); background:transparent;
+}
+.day.on { color:var(--dock-accent); border-color:var(--dock-accent); font-weight:700; }
+.day.today::after { content:"·今"; color:var(--dock-accent); font-size:.66rem; }
+.f-item { margin-bottom:14px; }
+.f-item label { display:block; font-size:.82rem; color:var(--dock-accent2); margin-bottom:6px; font-weight:600; }
+.f-item textarea { height:96px; }
+.actions { display:flex; gap:8px; align-items:center; }
+.actions .hint { flex:1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd"><h1>日报</h1><span class="hint">今日任务 / 明日计划 / 风险阻塞 —— 对助手说「帮我写今天的日报」可代填</span></div>
+  <div class="daylist" id="daylist"></div>
+  <div class="card">
+    <div class="f-item"><label>今日任务</label><textarea id="f-tasks" placeholder="1、…&#10;2、…"></textarea></div>
+    <div class="f-item"><label>明日计划</label><textarea id="f-plan" placeholder="1、…&#10;2、…"></textarea></div>
+    <div class="f-item"><label>风险 / 阻塞点</label><textarea id="f-risk" placeholder="无则留空"></textarea></div>
+    <div class="actions">
+      <button class="btn" id="importBtn" title="读取待办模块的未完成项，追加到今日任务">从待办带入</button>
+      <button class="btn primary" id="saveBtn">保存今日</button>
+      <span class="hint">保存自动落盘 data/daily.json（写前自动备份）</span>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../assets/theme.js"></script>
+<script>
+/* 工作台数据隔离：按 wb 参数定位各自数据目录（无 wb 回落 default） */
+var WB = new URLSearchParams(location.search).get("wb") || "default";
+function dataPath(k) { return "../data/workbenches/" + WB + "/" + k + ".json"; }
+
+var qs = new URLSearchParams(location.search);
+var theme = qs.get("theme") || "light";
+applyDockTheme(theme, null);
+fetch("../data/custom-themes.json", { cache: "no-store" })
+  .then(function (r) { return r.ok ? r.json() : {}; })
+  .then(function (ct) { applyDockTheme(theme, ct || {}); })
+  .catch(function () {});
+var data = { days: [] };
+var cur = null;
+function toast(m) {
+  var t = document.getElementById("toast");
+  t.textContent = m; t.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 2200);
+}
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function put() {
+  return fetch(dataPath("daily"), {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+  }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); });
+}
+function renderList() {
+  var box = document.getElementById("daylist");
+  box.innerHTML = "";
+  var dates = data.days.map(function (d) { return d.date; });
+  if (dates.indexOf(todayStr()) < 0) dates.unshift(todayStr());
+  dates.sort().reverse();
+  dates.forEach(function (date) {
+    var b = document.createElement("button");
+    b.className = "day" + (date === cur ? " on" : "") + (date === todayStr() ? " today" : "");
+    b.textContent = date.slice(5);
+    b.addEventListener("click", function () { cur = date; loadDay(); renderList(); });
+    box.appendChild(b);
+  });
+}
+function loadDay() {
+  var d = data.days.find(function (x) { return x.date === cur; }) || { date: cur, tasks: "", plan: "", risk: "" };
+  document.getElementById("f-tasks").value = d.tasks || "";
+  document.getElementById("f-plan").value = d.plan || "";
+  document.getElementById("f-risk").value = d.risk || "";
+}
+function save() {
+  var d = data.days.find(function (x) { return x.date === cur; });
+  var payload = { date: cur, tasks: document.getElementById("f-tasks").value,
+                  plan: document.getElementById("f-plan").value, risk: document.getElementById("f-risk").value };
+  if (d) Object.assign(d, payload);
+  else data.days.push(payload);
+  put().then(function () { toast("已保存 " + cur + " 日报"); renderList(); })
+    .catch(function (e) { toast("保存失败：" + e.message); });
+}
+function importTodo() {
+  fetch(dataPath("todo"), { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function (v) {
+      var items = ((v && v.items) || []).filter(function (i) { return i.state !== "done"; });
+      if (!items.length) { toast("待办里没有未完成项"); return; }
+      var ta = document.getElementById("f-tasks");
+      var lines = (ta.value || "").split("\n").map(function (s) { return s.trim(); });
+      var added = 0;
+      items.forEach(function (i) {
+        var line = "- " + i.text;
+        if (lines.indexOf(i.text) >= 0 || lines.indexOf(line) >= 0) return;
+        ta.value = (ta.value ? ta.value.replace(/\s+$/, "") + "\n" : "") + line;
+        lines.push(line);
+        added++;
+      });
+      toast(added ? "已带入 " + added + " 条待办" : "这些待办已在今日任务里");
+    })
+    .catch(function (e) { toast("读取待办失败：" + e.message); });
+}
+document.getElementById("saveBtn").addEventListener("click", save);
+document.getElementById("importBtn").addEventListener("click", importTodo);
+fetch(dataPath("daily"), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(function (v) { data = v || { days: [] }; cur = todayStr(); renderList(); loadDay(); })
+  .catch(function () { cur = todayStr(); renderList(); loadDay(); });
+</script>
+</body>
+</html>

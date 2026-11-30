@@ -29,7 +29,7 @@ python3 "<本 skill 目录>/scripts/report-collect.py" \
 |:---|:---|:---|:---|
 | git | 代码仓库窗口内提交 | commits 逐条（hash/date/subject/files/additions/deletions）+ 聚合指标（commits_total/additions/deletions/files_touched）+ daily/weekly/monthly 三分布 + top_files 高频文件 + milestones（窗口内 tag + merge）+ excluded 剔除统计 | 路径不存在 / 非 git 仓库 / 当前系统字段为「-」 |
 | file | 文件 Read 全文要点；目录递归扫文本文件 | entries 逐条（path/chars/mtime/preview 前 200 字符），AI 按 preview 挑相关文件 Read 全文 | 路径无效 / 二进制（utf-8、gbk 解码均失败）/ 单文件超 1MB / 目录内无文本文件 |
-| remote | url 拉取（10s 超时，最多 512KB） | chars 字符数 + preview 前 200 字符 | 拉取失败 / 超时 |
+| remote | url 拉取（10s 超时，最多 512KB；可选 token 鉴权 + POST body，飞书/钉钉/Jira/TAPD/禅道等 API 走这里） | chars 字符数 + preview 前 200 字符 | 拉取失败 / 超时 |
 
 - 未知 type（拼写错误）→ 忽略该项，采集摘要中一句话提示（不猜、不中断）
 - 多来源合并：同件事去重合并——量化数字以 git 提交统计为准、定性描述以口述/文件要点为准；file/remote 提取要点与口述同等对待

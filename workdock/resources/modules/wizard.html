@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>新建工作台 · Dock</title>
+<link rel="stylesheet" href="../assets/module.css">
+<style>
+.steps { display:flex; gap:8px; margin-bottom:18px; }
+.step { flex:1; text-align:center; font-size:.74rem; color:var(--dock-sub); padding:7px 4px; border-radius:8px; border:1px solid var(--dock-border); }
+.step.on { color:var(--dock-accent); border-color:var(--dock-accent); font-weight:700; }
+.panel { display:none; }
+.panel.on { display:block; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px,1fr)); gap:12px; }
+.m { border:1px solid var(--dock-border); border-radius:10px; padding:13px 14px; background:var(--dock-card); cursor:pointer; transition:border-color .15s, background .15s; display:flex; flex-direction:column; gap:6px; }
+.m:hover { border-color:var(--dock-accent); }
+.m.sel { border-color:var(--dock-accent); background:var(--dock-hover); }
+.m .tt { font-size:.94rem; font-weight:700; display:flex; align-items:center; gap:8px; }
+.m .tag { font-size:.62rem; padding:1px 7px; border-radius:999px; border:1px solid var(--dock-border); color:var(--dock-sub); }
+.m .tag.ext { color:var(--dock-warn); border-color:var(--dock-warn); }
+.m .desc { font-size:.76rem; color:var(--dock-sub); line-height:1.6; }
+.m .ck { margin-left:auto; color:var(--dock-ok); font-weight:700; opacity:0; }
+.m.sel .ck { opacity:1; }
+.field { margin-bottom:16px; }
+.field label { display:block; font-size:.8rem; color:var(--dock-accent2); margin-bottom:7px; font-weight:600; }
+.seg { display:flex; gap:8px; }
+.seg button { flex:1; color:var(--dock-text); }
+.seg button.on { border-color:var(--dock-accent); color:var(--dock-accent); font-weight:700; }
+.theme-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.theme-item { display:flex; flex-direction:column; gap:6px; padding:8px 6px; border-radius:8px; cursor:pointer; background:var(--dock-hover); border:1px solid var(--dock-border); font-family:inherit; color:var(--dock-text); }
+.theme-item.on { border-color:var(--dock-accent); box-shadow:inset 0 0 0 1px var(--dock-accent); }
+.theme-item .sw { height:30px; border-radius:6px; border:1px solid var(--dock-border); display:flex; align-items:flex-end; overflow:hidden; }
+.theme-item .sw i { display:block; height:5px; width:100%; }
+.theme-item .lb { font-size:.68rem; text-align:center; color:var(--dock-sub); }
+.theme-item.on .lb { color:var(--dock-text); font-weight:700; }
+.summary { border:1px solid var(--dock-border); border-radius:10px; background:var(--dock-card); padding:14px 16px; }
+.summary .row { display:flex; justify-content:space-between; gap:10px; padding:7px 0; font-size:.86rem; border-bottom:1px dashed var(--dock-border); }
+.summary .row:last-child { border-bottom:none; }
+.summary .row .k { color:var(--dock-sub); flex:0 0 auto; }
+.summary .row .v { text-align:right; word-break:break-all; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
+.chip { font-size:.74rem; padding:2px 9px; border-radius:999px; background:var(--dock-hover); border:1px solid var(--dock-border); }
+.acts { display:flex; gap:8px; margin-top:20px; }
+.acts .btn:last-child { margin-left:auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <h1>新建工作台</h1>
+    <span class="hint">勾选你要的模块 → 命名与外观 → 生成一个专属工作台</span>
+  </div>
+  <div class="steps">
+    <div class="step on" id="st1">1 选模块</div>
+    <div class="step" id="st2">2 命名与外观</div>
+    <div class="step" id="st3">3 生成</div>
+  </div>
+
+  <div class="panel on" id="p1">
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="panel" id="p2">
+    <div class="field">
+      <label>工作台名称</label>
+      <input type="text" id="wbName" placeholder="如：我的投资台 / 创作台 / 阅读台" maxlength="30">
+    </div>
+    <div class="field">
+      <label>主题</label>
+      <div class="theme-grid" id="themeGrid"></div>
+    </div>
+    <div class="field">
+      <label>导航布局</label>
+      <div class="seg" id="layoutSeg">
+        <button class="btn" data-l="top">顶栏</button>
+        <button class="btn" data-l="side">侧边栏</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="p3">
+    <div class="summary" id="summary"></div>
+  </div>
+
+  <div class="acts">
+    <button class="btn" id="prevBtn">上一步</button>
+    <button class="btn primary" id="nextBtn">下一步</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../assets/theme.js"></script>
+<script>
+var qs = new URLSearchParams(location.search);
+var customThemes = {};
+var pageTheme = qs.get("theme") || "light";
+applyDockTheme(pageTheme, null);
+fetch("../data/custom-themes.json", { cache: "no-store" })
+  .then(function (r) { return r.ok ? r.json() : {}; })
+  .then(function (ct) { customThemes = ct || {}; applyDockTheme(pageTheme, customThemes); })
+  .catch(function () {});
+
+var THEMES = [
+    { key: "light", label: "浅色护眼", bg: "#f6f8fb", accent: "#2563eb" },
+    { key: "biz", label: "浅色商务", bg: "#e8ecf5", accent: "#2563eb" },
+    { key: "ocean", label: "海蓝清亮", bg: "#eef6fb", accent: "#0284c7" },
+    { key: "mint", label: "墨绿办公", bg: "#eef7f2", accent: "#2f9e77" },
+    { key: "paper", label: "暖纸阅读", bg: "#f6f1e7", accent: "#b57f2f" },
+    { key: "nordic", label: "北欧原木", bg: "#f7f5f1", accent: "#b08d57" },
+    { key: "coral", label: "珊瑚橙", bg: "#fff1ec", accent: "#ff6f61" },
+    { key: "morandi", label: "莫兰迪灰", bg: "#e8e4de", accent: "#c9a9a6" },
+    { key: "tech", label: "深蓝科技", bg: "#0a1428", accent: "#0ea5e9" },
+    { key: "classicblue", label: "经典蓝", bg: "#0a2f52", accent: "#7fb3d5" },
+    { key: "mono", label: "IDEA 黑亮", bg: "#1e1f22", accent: "#3574f0" },
+    { key: "jade", label: "翡翠绿", bg: "#0c1f1a", accent: "#2dd4a7" },
+    { key: "violet", label: "霓虹紫", bg: "#140b26", accent: "#a78bfa" },
+    { key: "rose", label: "玫瑰金", bg: "#2a1520", accent: "#f472b6" },
+    { key: "midnight", label: "午夜金", bg: "#12100c", accent: "#e3b341" },
+    { key: "warm", label: "暖橙夜读", bg: "#1c0f0f", accent: "#fdba74" },
+    { key: "night", label: "深色专注", bg: "#0b1020", accent: "#e8b64c" },
+    { key: "ink", label: "减蓝光夜读", bg: "#0d0d0f", accent: "#f0b90b" },
+    { key: "contrast", label: "高对比无障碍", bg: "#000000", accent: "#ffd400" }
+];
+
+var registry = null, dock = null;
+var selected = { todo: true, notes: true, daily: true };  // 通用基础集预选
+var theme = "light";
+var layout = "top";
+var step = 1;
+
+function toast(m) {
+  var t = document.getElementById("toast");
+  t.textContent = m; t.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 2400);
+}
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+function renderSteps() {
+  for (var i = 1; i <= 3; i++) {
+    document.getElementById("st" + i).className = "step" + (i === step ? " on" : "");
+    document.getElementById("p" + i).className = "panel" + (i === step ? " on" : "");
+  }
+  document.getElementById("prevBtn").style.visibility = step === 1 ? "hidden" : "visible";
+  document.getElementById("nextBtn").textContent = step === 3 ? "创建工作台" : "下一步";
+  if (step === 3) renderSummary();
+}
+
+function renderModules() {
+  var grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  Object.keys(registry || {}).forEach(function (key) {
+    var m = registry[key];
+    var el = document.createElement("div");
+    el.className = "m" + (selected[key] ? " sel" : "");
+    el.innerHTML = '<div class="tt">' + esc(m.title) +
+      '<span class="tag' + (m.builtin ? "" : " ext") + '">' + (m.builtin ? "内置" : "集成") + "</span>" +
+      '<span class="ck">✓</span></div><div class="desc"></div>';
+    el.querySelector(".desc").textContent = m.desc || "";
+    el.addEventListener("click", function () {
+      if (selected[key]) delete selected[key]; else selected[key] = true;
+      el.className = "m" + (selected[key] ? " sel" : "");
+    });
+    grid.appendChild(el);
+  });
+}
+
+function renderTheme() {
+  var grid = document.getElementById("themeGrid");
+  grid.innerHTML = "";
+  var all = THEMES.slice();
+  Object.keys(customThemes).forEach(function (k) {
+    var c = customThemes[k];
+    all.push({ key: k, label: c.name || k, bg: c.bg, accent: c.accent });
+  });
+  all.forEach(function (t) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "theme-item" + (theme === t.key ? " on" : "");
+    b.innerHTML = '<span class="sw" style="background:' + t.bg + '"><i style="background:' + t.accent + '"></i></span><span class="lb">' + t.label + "</span>";
+    b.addEventListener("click", function () { theme = t.key; renderTheme(); });
+    grid.appendChild(b);
+  });
+}
+
+function renderLayout() {
+  var seg = document.getElementById("layoutSeg");
+  Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
+    b.className = "btn" + (b.getAttribute("data-l") === layout ? " on" : "");
+  });
+}
+
+function renderSummary() {
+  var keys = Object.keys(selected).filter(function (k) { return registry[k]; });
+  var names = keys.map(function (k) { return registry[k].title; });
+  var themeLabel = theme;
+  for (var i = 0; i < THEMES.length; i++) { if (THEMES[i].key === theme) themeLabel = THEMES[i].label; }
+  if (customThemes[theme]) themeLabel = customThemes[theme].name || theme;
+  var box = document.getElementById("summary");
+  box.innerHTML =
+    '<div class="row"><span class="k">名称</span><span class="v"></span></div>' +
+    '<div class="row"><span class="k">主题</span><span class="v"></span></div>' +
+    '<div class="row"><span class="k">布局</span><span class="v"></span></div>' +
+    '<div class="row"><span class="k">模块（' + keys.length + '）</span><span class="v"></span></div>';
+  var rows = box.querySelectorAll(".row");
+  rows[0].querySelector(".v").textContent = document.getElementById("wbName").value.trim() || "我的工作台";
+  rows[1].querySelector(".v").textContent = themeLabel;
+  rows[2].querySelector(".v").textContent = layout === "side" ? "侧边栏" : "顶栏";
+  rows[3].querySelector(".v").innerHTML = '<div class="chips">' + names.map(function (n) { return '<span class="chip">' + esc(n) + "</span>"; }).join("") + "</div>";
+}
+
+function next() {
+  if (step === 1) {
+    var has = Object.keys(selected).some(function (k) { return registry[k]; });
+    if (!has) { toast("至少勾选一个模块"); return; }
+    step = 2; renderSteps();
+  } else if (step === 2) {
+    step = 3; renderSteps();
+  } else {
+    create();
+  }
+}
+function prev() { if (step > 1) { step--; renderSteps(); } }
+
+function create() {
+  var name = document.getElementById("wbName").value.trim() || "我的工作台";
+  var keys = Object.keys(selected).filter(function (k) { return registry[k]; });
+  // 工作台 key 用 UUID v4：唯一不重复、删除不复用、跨导出导入不冲突（参考锦囊 id 规范；兜底时间戳+随机）
+  var key = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("wb-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10));
+  var payload = { name: name, theme: theme, layout: layout, installed: keys };
+  fetch("../data/workbenches/" + key + ".json", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+  }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); })
+    .then(function () { return fetch("../data/dock.json", { cache: "no-store" }).then(function (r) { return r.json(); }); })
+    .then(function (d) {
+      d = d || {}; d.workbenches = d.workbenches || [];
+      d.workbenches.push({ key: key, name: name });
+      d.active_workbench = key;
+      return fetch("../data/dock.json", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d)
+      }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); });
+    })
+    .then(function () {
+      if (window.opener) window.opener.postMessage({ from: "wizard", to: "shell", type: "dock-created", payload: { key: key, name: name } }, "*");
+      toast("已创建「" + name + "」，正在打开…");
+      setTimeout(function () { location.href = "../dock.html"; }, 800);
+    })
+    .catch(function (e) { toast("创建失败：" + e.message); });
+}
+
+document.getElementById("nextBtn").addEventListener("click", next);
+document.getElementById("prevBtn").addEventListener("click", prev);
+document.getElementById("wbName").addEventListener("keydown", function (e) { if (e.key === "Enter") next(); });
+document.getElementById("layoutSeg").addEventListener("click", function (e) {
+  var l = e.target.getAttribute && e.target.getAttribute("data-l");
+  if (l) { layout = l; renderLayout(); }
+});
+
+fetch("../data/dock.json", { cache: "no-store" }).then(function (r) { return r.json(); })
+  .then(function (d) { dock = d || {}; theme = (dock && dock.theme) || "light"; })
+  .then(function () { return fetch("../data/registry.json", { cache: "no-store" }).then(function (r) { return r.json(); }); })
+  .then(function (r) { registry = r || {}; renderModules(); renderTheme(); renderLayout(); renderSteps(); })
+  .catch(function (e) { toast("配置加载失败：" + e.message); });
+</script>
+</body>
+</html>

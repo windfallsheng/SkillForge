@@ -1,6 +1,6 @@
 ---
 name: report-collector
-description: 通用数据采集器：按 DATA_SOURCES 清单（git 仓库 / 本地文件 / 远程 URL 三通道）运行 report-collect.py 聚合数据，输出标准 JSON（提交数 / 增删行数 / 日周月分布 / 里程碑，内置生成物剔除表）与人类可读采集摘要；report-state.json 增量缓存让同窗口重复采集免重扫。日报 / 周报 / 月报 / 季报 / 年报五个统计技能的统一取数入口。当用户请求采集数据、聚合 git 提交、配置数据源、跑 report-collect 时使用。
+description: 通用数据采集器：按 DATA_SOURCES 清单（git 仓库 / 本地文件 / 远程 URL 三通道，远程可带 token 鉴权）运行 report-collect.py 聚合数据，输出标准 JSON（提交数 / 增删行数 / 日周月分布 / 里程碑，内置生成物剔除表）与人类可读采集摘要；report-state.json 增量缓存让同窗口重复采集免重扫。日报 / 周报 / 月报 / 季报 / 年报五个统计技能的统一取数入口。当用户请求采集数据、聚合 git 提交、配置数据源、跑 report-collect 时使用。
 allowed-tools: Bash, Read, Write
 disable-model-invocation: false
 ---
@@ -48,9 +48,11 @@ disable-model-invocation: false
 - 不猜不编：采集失败的数据源只记状态不编数据；统计数字一律来自脚本输出，禁止手改
 - 采集摘要反馈：每次采集后先向用户回一句数据来源摘要（脚本 stderr 已有），全失败时告知并退回纯口述模式
 
-## 扩展规划（已评估、暂不落地）
+## 扩展规划（已评估）
 
-Jira/TAPD/禅道 API 后续做成采集器子命令（token 放 user-config.md 用户自填，脚本读取，不落记忆）；飞书/钉钉接口需企业权限、个人场景价值低暂不纳入；本地 iCal 日历导出文件成本低可加。当前仅 git/file/remote 三通道。
+- **已落地**：飞书/钉钉/Jira/TAPD/禅道等鉴权 API 通过 `remote` 通道 + `token` 字段接入（token 放 user-config.md 用户自填、脚本读取、不落记忆）；飞书个人可用 `user_access_token`（用户 OAuth 授权，非企业管理员审批）直接调 OpenAPI。
+- **零配置首选**：飞书/钉钉数据也可由用户 Agent（豆包工作/千问办公等）或手动导出为本地 CSV/Excel，走 `file` 通道采集，无需 token。
+- **待落地**：本地 iCal 日历导出文件。
 
 ---
 

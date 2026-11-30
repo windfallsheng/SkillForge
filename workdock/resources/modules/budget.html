@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>记账 · Dock</title>
+<link rel="stylesheet" href="../assets/module.css">
+<style>
+.addrow { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.addrow select { flex:0 0 88px; }
+.addrow input { flex:1 1 96px; min-width:84px; }
+.addrow .btn { flex:0 0 auto; }
+.sum { display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px; }
+.sum .cell { flex:1 1 120px; background:var(--dock-card); border:1px solid var(--dock-border); border-radius:8px; padding:10px 12px; }
+.sum .cell .k { font-size:.72rem; color:var(--dock-sub); margin-bottom:4px; }
+.sum .cell .v { font-size:1.02rem; font-weight:700; }
+.sum .cell .v.in { color:var(--dock-ok); }
+.sum .cell .v.out { color:var(--dock-danger); }
+.b-item {
+  display:flex; align-items:center; gap:10px; padding:9px 12px;
+  border:1px solid var(--dock-border); border-radius:8px; margin-bottom:8px;
+  background:var(--dock-card); transition:border-color .15s;
+}
+.b-item:hover { border-color:var(--dock-accent); }
+.b-item .tag { flex:0 0 auto; font-size:.72rem; padding:2px 8px; border-radius:6px; font-weight:700; }
+.b-item .tag.in { color:var(--dock-ok); border:1px solid var(--dock-ok); }
+.b-item .tag.out { color:var(--dock-danger); border:1px solid var(--dock-danger); }
+.b-item .cat { flex:0 0 auto; font-size:.8rem; color:var(--dock-accent2); }
+.b-item .note { flex:1 1 auto; font-size:.88rem; word-break:break-all; }
+.b-item .amt { flex:0 0 auto; font-size:.92rem; font-weight:700; }
+.b-item .amt.in { color:var(--dock-ok); }
+.b-item .amt.out { color:var(--dock-danger); }
+.b-item .date { flex:0 0 auto; font-size:.72rem; color:var(--dock-sub); }
+.b-item .del { flex:0 0 auto; opacity:.35; cursor:pointer; }
+.b-item .del:hover { opacity:1; color:var(--dock-danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <h1>收支记账</h1>
+    <span class="hint">记收入/支出，自动汇总本月结余；数据 data/budget.json</span>
+  </div>
+  <div class="sum" id="sum"></div>
+  <div class="addrow">
+    <select id="inType">
+      <option value="expense">支出</option>
+      <option value="income">收入</option>
+    </select>
+    <input type="text" id="inCat" placeholder="分类（如：餐饮/工资）" maxlength="20">
+    <input type="text" id="inNote" placeholder="备注（可选）" maxlength="60">
+    <input type="text" id="inAmt" placeholder="金额" inputmode="decimal">
+    <button class="btn primary" id="addBtn">记一笔</button>
+  </div>
+  <div id="list"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../assets/theme.js"></script>
+<script>
+/* 工作台数据隔离：按 wb 参数定位各自数据目录（无 wb 回落 default） */
+var WB = new URLSearchParams(location.search).get("wb") || "default";
+function dataPath(k) { return "../data/workbenches/" + WB + "/" + k + ".json"; }
+
+var qs = new URLSearchParams(location.search);
+var theme = qs.get("theme") || "light";
+applyDockTheme(theme, null);
+fetch("../data/custom-themes.json", { cache: "no-store" })
+  .then(function (r) { return r.ok ? r.json() : {}; })
+  .then(function (ct) { applyDockTheme(theme, ct || {}); })
+  .catch(function () {});
+var data = { entries: [] };
+function toast(m) {
+  var t = document.getElementById("toast");
+  t.textContent = m; t.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 2200);
+}
+function put() {
+  return fetch(dataPath("budget"), {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+  }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); });
+}
+function num(v) { v = parseFloat(String(v == null ? "" : v).replace(/,/g, "")); return isNaN(v) ? 0 : v; }
+function money(n) { return "¥" + n.toFixed(2); }
+function monthOf(s) { return String(s || "").slice(0, 7); }
+function thisMonth() {
+  var d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+}
+function renderSum() {
+  var m = thisMonth();
+  var inc = 0, out = 0;
+  data.entries.forEach(function (e) {
+    if (monthOf(e.date) !== m) return;
+    if (e.type === "income") inc += num(e.amount); else out += num(e.amount);
+  });
+  var bal = inc - out;
+  var box = document.getElementById("sum");
+  box.innerHTML =
+    '<div class="cell"><div class="k">本月收入</div><div class="v in">' + money(inc) + '</div></div>' +
+    '<div class="cell"><div class="k">本月支出</div><div class="v out">' + money(out) + '</div></div>' +
+    '<div class="cell"><div class="k">本月结余</div><div class="v ' + (bal >= 0 ? "in" : "out") + '">' + money(bal) + '</div></div>';
+}
+function render() {
+  var box = document.getElementById("list");
+  box.innerHTML = "";
+  if (!data.entries.length) { box.innerHTML = '<div class="empty">还没有账目——上面选收支、填分类和金额点「记一笔」</div>'; return; }
+  data.entries.slice().sort(function (a, b) { return (b.id || 0) - (a.id || 0); }).forEach(function (e) {
+    var isIn = e.type === "income";
+    var row = document.createElement("div");
+    row.className = "b-item";
+    row.innerHTML = '<span class="tag"></span><span class="cat"></span><span class="note"></span>' +
+      '<span class="amt"></span><span class="date"></span><span class="del" title="删除">✕</span>';
+    var tag = row.querySelector(".tag");
+    tag.textContent = isIn ? "收" : "支";
+    tag.className = "tag " + (isIn ? "in" : "out");
+    row.querySelector(".cat").textContent = e.cat || "";
+    row.querySelector(".note").textContent = e.note || "";
+    var amt = row.querySelector(".amt");
+    amt.textContent = (isIn ? "+" : "-") + money(num(e.amount));
+    amt.className = "amt " + (isIn ? "in" : "out");
+    row.querySelector(".date").textContent = (e.date || "").slice(5);
+    row.querySelector(".del").addEventListener("click", function () {
+      data.entries = data.entries.filter(function (x) { return x.id !== e.id; });
+      put().then(render).catch(function (er) { toast("保存失败：" + er.message); });
+    });
+    box.appendChild(row);
+  });
+  renderSum();
+}
+function add() {
+  var type = document.getElementById("inType").value;
+  var cat = document.getElementById("inCat").value.trim();
+  var note = document.getElementById("inNote").value.trim();
+  var amount = num(document.getElementById("inAmt").value);
+  if (!cat || amount <= 0) { toast("分类和金额必填，金额需大于 0"); return; }
+  var nextId = data.entries.reduce(function (m, e) { return Math.max(m, e.id || 0); }, 0) + 1;
+  data.entries.push({ id: nextId, type: type, cat: cat, note: note, amount: amount, date: new Date().toISOString().slice(0, 10), ts: new Date().toISOString() });
+  ["inCat", "inNote", "inAmt"].forEach(function (k) { document.getElementById(k).value = ""; });
+  put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+}
+document.getElementById("addBtn").addEventListener("click", add);
+document.getElementById("inAmt").addEventListener("keydown", function (e) { if (e.key === "Enter") add(); });
+fetch(dataPath("budget"), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(function (v) { data = v || { entries: [] }; render(); })
+  .catch(function () { render(); });
+</script>
+</body>
+</html>

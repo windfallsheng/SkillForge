@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模块市场 · Dock</title>
+<link rel="stylesheet" href="../assets/module.css">
+<style>
+.sec { margin-bottom:18px; }
+.sec h2 { font-size:.92rem; color:var(--dock-accent2); margin-bottom:10px; display:flex; align-items:center; gap:8px; }
+.sec h2::after { content:""; flex:1; height:1px; background:var(--dock-border); }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:12px; }
+.m {
+  background:var(--dock-card); border:1px solid var(--dock-border); border-radius:10px;
+  padding:14px 16px; box-shadow:var(--dock-shadow); display:flex; flex-direction:column; gap:8px;
+  transition:border-color .15s;
+}
+.m:hover { border-color:var(--dock-accent); }
+.m .tt { font-size:.98rem; font-weight:700; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.m .tag { font-size:.64rem; padding:1px 7px; border-radius:999px; border:1px solid var(--dock-border); color:var(--dock-sub); }
+.m .tag.ext { color:var(--dock-warn); border-color:var(--dock-warn); }
+.m .tag.deep { color:var(--dock-ok); border-color:var(--dock-ok); }
+.m .desc { font-size:.78rem; color:var(--dock-sub); line-height:1.7; flex:1; }
+.m .url { font-size:.68rem; opacity:.6; word-break:break-all; }
+.m .acts { display:flex; gap:6px; }
+.installed-badge { color:var(--dock-ok); font-size:.74rem; font-weight:600; align-self:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <h1>模块市场</h1>
+    <span class="hint">工作台的桨叶：办公核心默认预装；投资 / 提示词等按需集成。装卸即时生效于主工作台。</span>
+  </div>
+  <div class="sec">
+    <h2>办公核心（默认预装）</h2>
+    <div class="grid" id="gridBuiltin"></div>
+  </div>
+  <div class="sec">
+    <h2>可选集成</h2>
+    <div class="grid" id="gridExt"></div>
+  </div>
+  <p class="muted">集成说明：谋定 / 锦囊 是已有独立产品（各自有服务与数据），安装 = 在工作台导航挂入口；它们跑在各自的本地端口上，随装随用，互不污染。</p>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../assets/theme.js"></script>
+<script>
+var qs = new URLSearchParams(location.search);
+var theme = qs.get("theme") || "light";
+applyDockTheme(theme, null);
+fetch("../data/custom-themes.json", { cache: "no-store" })
+  .then(function (r) { return r.ok ? r.json() : {}; })
+  .then(function (ct) { applyDockTheme(theme, ct || {}); })
+  .catch(function () {});
+var registry = null, wb = null, dock = null;
+function toast(m) {
+  var t = document.getElementById("toast");
+  t.textContent = m; t.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 2400);
+}
+function notify(type, key) {
+  if (window.opener) window.opener.postMessage({ from: "market", to: "shell", type: type, payload: { key: key } }, "*");
+}
+function card(key, m) {
+  var installed = (wb.installed || []).includes(key);
+  var el = document.createElement("div");
+  el.className = "m";
+  el.innerHTML = '<div class="tt">' + m.title +
+    '<span class="tag' + (m.builtin ? "" : " ext") + '">' + (m.builtin ? "内置" : "集成") + "</span>" +
+    (m.kind === "skillforge" ? '<span class="tag deep">深度对接</span>' : "") +
+    (installed ? '<span class="installed-badge">已装</span>' : "") + "</div>" +
+    '<div class="desc"></div><div class="url">' + (m.url || "") + '</div><div class="acts"></div>';
+  el.querySelector(".desc").textContent = m.desc || "";
+  var acts = el.querySelector(".acts");
+  if (installed) {
+    var off = document.createElement("button");
+    off.className = "btn mini danger";
+    off.textContent = "卸载";
+    off.addEventListener("click", function () {
+      notify("dock-uninstall", key);
+      toast("已卸载「" + m.title + "」，主工作台导航已更新");
+      setTimeout(function () { location.reload(); }, 500);
+    });
+    acts.appendChild(off);
+  } else {
+    var on = document.createElement("button");
+    on.className = "btn mini primary";
+    on.textContent = "安装";
+    on.addEventListener("click", function () {
+      notify("dock-install", key);
+      toast("已安装「" + m.title + "」，主工作台已挂载");
+      setTimeout(function () { location.reload(); }, 500);
+    });
+    acts.appendChild(on);
+  }
+  return el;
+}
+function render() {
+  var gb = document.getElementById("gridBuiltin");
+  var ge = document.getElementById("gridExt");
+  gb.innerHTML = ""; ge.innerHTML = "";
+  Object.keys(registry || {}).forEach(function (key) {
+    var m = registry[key];
+    if (m.builtin) gb.appendChild(card(key, m));
+    else ge.appendChild(card(key, m));
+  });
+}
+Promise.all([
+  fetch("../data/dock.json", { cache: "no-store" }).then(function (r) { return r.json(); }),
+  fetch("../data/registry.json", { cache: "no-store" }).then(function (r) { return r.json(); })
+]).then(function (r) {
+  dock = r[0] || {}; registry = r[1] || {};
+  return fetch("../data/workbenches/" + (dock.active_workbench || "default") + ".json", { cache: "no-store" }).then(function (x) { return x.json(); });
+}).then(function (w) {
+  wb = w || {}; render();
+}).catch(function (e) { toast("配置加载失败：" + e.message); });
+</script>
+</body>
+</html>

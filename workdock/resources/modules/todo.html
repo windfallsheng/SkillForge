@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>待办 · Dock</title>
+<link rel="stylesheet" href="../assets/module.css">
+<style>
+.addrow { display:flex; gap:8px; margin-bottom:14px; }
+.addrow input { flex:1; }
+.addrow .btn { flex:0 0 auto; }
+.t-item {
+  display:flex; align-items:center; gap:10px; padding:9px 12px;
+  border:1px solid var(--dock-border); border-radius:8px; margin-bottom:8px;
+  background:var(--dock-card); cursor:pointer; transition:border-color .15s;
+}
+.t-item:hover { border-color:var(--dock-accent); }
+.t-item .st { width:18px; height:18px; border-radius:50%; border:2px solid var(--dock-border); flex:0 0 auto; }
+.t-item.doing .st { border-color:var(--dock-warn); background:var(--dock-warn); box-shadow:0 0 7px var(--dock-warn); }
+.t-item.done .st { border-color:var(--dock-ok); background:var(--dock-ok); }
+.t-item .txt { flex:1 1 auto; font-size:.9rem; word-break:break-all; }
+.t-item.done .txt { color:var(--dock-sub); text-decoration:line-through; }
+.t-item .pri { color:var(--dock-warn); flex:0 0 auto; font-size:.8rem; }
+.t-item .del { flex:0 0 auto; opacity:.35; }
+.t-item .del:hover { opacity:1; color:var(--dock-danger); }
+.grpidx { display:flex; align-items:center; gap:8px; margin:12px 0 8px; color:var(--dock-sub); font-size:.78rem; }
+.grpidx::after { content:""; flex:1; height:1px; background:var(--dock-border); }
+.stats { margin-left:auto; display:flex; gap:6px; }
+.stats b { color:var(--dock-text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <h1>今日待办</h1>
+    <span class="hint">点击圆点切换状态：待办 → 进行中 → 已完成；双击删除行</span>
+    <span class="stats" id="stats"></span>
+  </div>
+  <div class="addrow">
+    <input type="text" id="addIn" placeholder="添加一条待办，回车确认…（如：给 Q3 周报收集数据）" maxlength="120">
+    <button class="btn primary" id="addBtn">添加</button>
+  </div>
+  <div id="groups"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../assets/theme.js"></script>
+<script>
+/* 工作台数据隔离：按 wb 参数定位各自数据目录（无 wb 回落 default） */
+var WB = new URLSearchParams(location.search).get("wb") || "default";
+function dataPath(k) { return "../data/workbenches/" + WB + "/" + k + ".json"; }
+
+/* 主题跟随（底座 ?theme= 传入） */
+var qs = new URLSearchParams(location.search);
+var theme = qs.get("theme") || "light";
+applyDockTheme(theme, null);
+fetch("../data/custom-themes.json", { cache: "no-store" })
+  .then(function (r) { return r.ok ? r.json() : {}; })
+  .then(function (ct) { applyDockTheme(theme, ct || {}); })
+  .catch(function () {});
+
+var data = { items: [] };
+function toast(m) {
+  var t = document.getElementById("toast");
+  t.textContent = m; t.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 2200);
+}
+function put() {
+  return fetch(dataPath("todo"), {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+  }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); });
+}
+var ORDER = ["todo", "doing", "done"];
+var NAMES = { todo: "待办", doing: "进行中", done: "已完成" };
+function render() {
+  var box = document.getElementById("groups");
+  box.innerHTML = "";
+  var counts = {};
+  ORDER.forEach(function (s) {
+    var list = data.items.filter(function (i) { return i.state === s; })
+      .sort(function (a, b) { return (b.pri || 0) - (a.pri || 0); });
+    counts[s] = list.length;
+    var sec = document.createElement("div");
+    sec.innerHTML = '<div class="grpidx">' + NAMES[s] + '<span class="muted">' + list.length + '</span></div>';
+    list.forEach(function (it) {
+      var row = document.createElement("div");
+      row.className = "t-item " + s;
+      row.innerHTML = '<span class="st"></span><span class="txt"></span>' +
+        (it.pri === 1 ? '<span class="pri" title="优先">★</span>' : "") +
+        '<span class="del" title="删除">✕</span>';
+      row.querySelector(".txt").textContent = it.text;
+      row.querySelector(".st").addEventListener("click", function (e) {
+        e.stopPropagation();
+        it.state = ORDER[(ORDER.indexOf(it.state) + 1) % 3];
+        put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+      });
+      row.querySelector(".del").addEventListener("click", function (e) {
+        e.stopPropagation();
+        data.items = data.items.filter(function (x) { return x.id !== it.id; });
+        put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+      });
+      sec.appendChild(row);
+    });
+    box.appendChild(sec);
+  });
+  var st = document.getElementById("stats");
+  st.innerHTML = '<span class="muted">待办 <b>' + counts.todo + '</b></span>' +
+    '<span class="muted">进行中 <b>' + counts.doing + '</b></span>' +
+    '<span class="muted">已完成 <b>' + counts.done + '</b></span>';
+}
+function add() {
+  var v = document.getElementById("addIn").value.trim();
+  if (!v) return;
+  var nextId = data.items.reduce(function (m, i) { return Math.max(m, i.id || 0); }, 0) + 1;
+  data.items.push({ id: nextId, text: v, state: "todo", pri: 0, ts: new Date().toISOString() });
+  document.getElementById("addIn").value = "";
+  put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+}
+document.getElementById("addBtn").addEventListener("click", add);
+document.getElementById("addIn").addEventListener("keydown", function (e) { if (e.key === "Enter") add(); });
+
+fetch(dataPath("todo"), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(function (v) { data = v || { items: [] }; render(); })
+  .catch(function () { render(); });
+</script>
+</body>
+</html>

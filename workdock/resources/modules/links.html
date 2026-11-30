@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>书签 · Dock</title>
+<link rel="stylesheet" href="../assets/module.css">
+<style>
+.addrow { display:flex; gap:8px; margin-bottom:14px; }
+.addrow input[type="text"]:nth-child(1) { flex:1.1; }
+.addrow input[type="text"]:nth-child(2) { flex:1.6; }
+.addrow .btn { flex:0 0 auto; }
+.l-item {
+  display:flex; align-items:center; gap:10px; padding:9px 12px;
+  border:1px solid var(--dock-border); border-radius:8px; margin-bottom:8px;
+  background:var(--dock-card); transition:border-color .15s;
+}
+.l-item:hover { border-color:var(--dock-accent); }
+.l-item .tt { flex:0 0 auto; max-width:38%; font-size:.9rem; font-weight:600; word-break:break-all; }
+.l-item .u { flex:1 1 auto; font-size:.76rem; color:var(--dock-sub); word-break:break-all; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.l-item .go { flex:0 0 auto; font-size:.78rem; color:var(--dock-accent2); text-decoration:none; border:1px solid var(--dock-border); padding:3px 9px; border-radius:6px; }
+.l-item .go:hover { border-color:var(--dock-accent2); }
+.l-item .del { flex:0 0 auto; opacity:.35; cursor:pointer; }
+.l-item .del:hover { opacity:1; color:var(--dock-danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <h1>书签收藏</h1>
+    <span class="hint">常用链接随手收，点击直达；数据 data/links.json</span>
+  </div>
+  <div class="addrow">
+    <input type="text" id="inT" placeholder="标题（如：项目看板）" maxlength="60">
+    <input type="text" id="inU" placeholder="网址（如：https://…）" maxlength="500">
+    <button class="btn primary" id="addBtn">收藏</button>
+  </div>
+  <div id="list"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../assets/theme.js"></script>
+<script>
+/* 工作台数据隔离：按 wb 参数定位各自数据目录（无 wb 回落 default） */
+var WB = new URLSearchParams(location.search).get("wb") || "default";
+function dataPath(k) { return "../data/workbenches/" + WB + "/" + k + ".json"; }
+
+var qs = new URLSearchParams(location.search);
+var theme = qs.get("theme") || "light";
+applyDockTheme(theme, null);
+fetch("../data/custom-themes.json", { cache: "no-store" })
+  .then(function (r) { return r.ok ? r.json() : {}; })
+  .then(function (ct) { applyDockTheme(theme, ct || {}); })
+  .catch(function () {});
+var data = { links: [] };
+function toast(m) {
+  var t = document.getElementById("toast");
+  t.textContent = m; t.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 2200);
+}
+function put() {
+  return fetch(dataPath("links"), {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+  }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); });
+}
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function render() {
+  var box = document.getElementById("list");
+  box.innerHTML = "";
+  if (!data.links.length) { box.innerHTML = '<div class="empty">还没有书签——上面填标题和网址点「收藏」</div>'; return; }
+  data.links.slice().sort(function (a, b) { return (b.id || 0) - (a.id || 0); }).forEach(function (l) {
+    var row = document.createElement("div");
+    row.className = "l-item";
+    row.innerHTML = '<span class="tt"></span><span class="u"></span>' +
+      '<a class="go" target="_blank" rel="noopener">打开</a><span class="del" title="删除">✕</span>';
+    row.querySelector(".tt").textContent = l.title;
+    row.querySelector(".u").textContent = l.url;
+    row.querySelector(".go").href = l.url;
+    row.querySelector(".del").addEventListener("click", function () {
+      data.links = data.links.filter(function (x) { return x.id !== l.id; });
+      put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+    });
+    box.appendChild(row);
+  });
+}
+function normUrl(u) {
+  u = (u || "").trim();
+  if (!u) return "";
+  if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+  return u;
+}
+function add() {
+  var t = document.getElementById("inT").value.trim();
+  var u = normUrl(document.getElementById("inU").value);
+  if (!t || !u) { toast("标题和网址都要填"); return; }
+  var nextId = data.links.reduce(function (m, l) { return Math.max(m, l.id || 0); }, 0) + 1;
+  data.links.push({ id: nextId, title: t, url: u, ts: new Date().toISOString() });
+  document.getElementById("inT").value = "";
+  document.getElementById("inU").value = "";
+  put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+}
+document.getElementById("addBtn").addEventListener("click", add);
+document.getElementById("inU").addEventListener("keydown", function (e) { if (e.key === "Enter") add(); });
+fetch(dataPath("links"), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(function (v) { data = v || { links: [] }; render(); })
+  .catch(function () { render(); });
+</script>
+</body>
+</html>

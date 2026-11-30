@@ -20,6 +20,9 @@ DATA_SOURCES: []               # 数据源清单（升级不覆盖；AI 每次�
   # - name: 数据接口
   #   type: remote             # remote = 远程网络源（只需 url 字段忽略 mac/win；脚本联网拉取提取要点；失败静默跳过不阻塞）
   #   url: https://example.com/data.json
+  #   # token: u-xxxx          # 可选：鉴权 API 用（飞书/钉钉/Jira/TAPD/禅道）；填了自动加 Authorization: Bearer <token>；token 只写本文件、不落记忆
+  #   # method: POST           # 可选：GET（默认）/ POST（飞书多维表格 search 等用 POST）
+  #   # body: '{"page_size":50}' # 可选：POST 时的 JSON 请求体（单行字符串）
 EXCLUDE_EXTRA: []              # 追加生成物剔除表（升级不覆盖）：内置表已含 node_modules/dist/build/vendor/.venv/__pycache__/.git/.next/.nuxt/.cache/coverage/.speccore/.build/*.lock/*.min.js/*.min.css/*.map/.DS_Store；仓库另有独特生成物时在此追加路径正则（追加不覆盖内置表），示例：
   # - (^|/)generated/           # 命中路径不计入增删行数，透明记入 JSON 的 excluded 字段
 ```

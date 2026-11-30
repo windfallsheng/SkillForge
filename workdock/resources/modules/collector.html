@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>采集 · Dock</title>
+<link rel="stylesheet" href="../assets/module.css">
+<style>
+.sum-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; margin-bottom:14px; }
+.sum {
+  background:var(--dock-card); border:1px solid var(--dock-border); border-radius:10px;
+  padding:12px 14px; box-shadow:var(--dock-shadow);
+}
+.sum .k { font-size:.74rem; color:var(--dock-sub); }
+.sum .v { font-size:1.35rem; font-weight:800; margin-top:2px; }
+.sum .v b { color:var(--dock-accent); }
+.tb .ok { color:var(--dock-ok); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <h1>数据采集</h1>
+    <span class="hint">git / 文件 / URL 三通道聚合（更新于 <span id="updated">—</span>）</span>
+  </div>
+  <div class="sum-cards" id="sums"></div>
+  <div class="card">
+    <h2>采集源</h2>
+    <table class="tb">
+      <thead><tr><th>来源</th><th>类型</th><th>最近采集</th><th>近 7 天提交</th><th class="num">增</th><th class="num">删</th><th>备注</th></tr></thead>
+      <tbody id="srcs"></tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>怎么跑采集</h2>
+    <p class="muted" style="line-height:1.8">P0 阶段采集由助手代跑：对助手说「采集一下数据」即可（底层 report-collect 三通道聚合，产出写回 data/collector.json，本页刷新即见）。P1 将接入例程代理：每天 18:00 自动采集，为日报模块备料。</p>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../assets/theme.js"></script>
+<script>
+/* 工作台数据隔离：按 wb 参数定位各自数据目录（无 wb 回落 default） */
+var WB = new URLSearchParams(location.search).get("wb") || "default";
+function dataPath(k) { return "../data/workbenches/" + WB + "/" + k + ".json"; }
+
+var qs = new URLSearchParams(location.search);
+var theme = qs.get("theme") || "light";
+applyDockTheme(theme, null);
+fetch("../data/custom-themes.json", { cache: "no-store" })
+  .then(function (r) { return r.ok ? r.json() : {}; })
+  .then(function (ct) { applyDockTheme(theme, ct || {}); })
+  .catch(function () {});
+fetch(dataPath("collector"), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(function (v) {
+    document.getElementById("updated").textContent = v.updated || "—";
+    var srcs = v.sources || [];
+    var commits = srcs.reduce(function (s, x) { return s + (x.commits_7d || 0); }, 0);
+    var adds = srcs.reduce(function (s, x) { return s + (x.add || 0); }, 0);
+    var dels = srcs.reduce(function (s, x) { return s + (x.del || 0); }, 0);
+    document.getElementById("sums").innerHTML =
+      '<div class="sum"><div class="k">采集源</div><div class="v">' + srcs.length + '</div></div>' +
+      '<div class="sum"><div class="k">近 7 天提交</div><div class="v"><b>' + commits + '</b></div></div>' +
+      '<div class="sum"><div class="k">新增行</div><div class="v"><b>+' + adds + '</b></div></div>' +
+      '<div class="sum"><div class="k">删除行</div><div class="v"><b>-' + dels + '</b></div></div>';
+    document.getElementById("srcs").innerHTML = srcs.map(function (x) {
+      return "<tr><td>" + (x.key || "") + "</td><td>" + (x.type || "") + "</td><td>" + (x.last_scan || "") +
+        '</td><td class="ok">' + (x.commits_7d || 0) + '</td><td class="num">+' + (x.add || 0) +
+        '</td><td class="num">-' + (x.del || 0) + "</td><td>" + (x.note || "") + "</td></tr>";
+    }).join("");
+  })
+  .catch(function () {
+    document.getElementById("sums").innerHTML = '<div class="empty">采集器暂无数据——对助手说「采集一下数据」</div>';
+  });
+</script>
+</body>
+</html>

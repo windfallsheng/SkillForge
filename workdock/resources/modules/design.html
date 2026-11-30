@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>交付 · Dock</title>
+<link rel="stylesheet" href="../assets/module.css">
+<style>
+.addrow { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.addrow input { flex:1 1 96px; min-width:84px; }
+.addrow select { flex:0 0 116px; }
+.addrow .btn { flex:0 0 auto; }
+.sum { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+.sum .cell { flex:1 1 96px; background:var(--dock-card); border:1px solid var(--dock-border); border-radius:8px; padding:9px 11px; text-align:center; }
+.sum .cell .k { font-size:.7rem; color:var(--dock-sub); }
+.sum .cell .v { font-size:1.02rem; font-weight:700; }
+.sum .cell .v.done { color:var(--dock-ok); }
+.d-item {
+  display:flex; align-items:center; gap:10px; padding:10px 12px;
+  border:1px solid var(--dock-border); border-radius:8px; margin-bottom:8px;
+  background:var(--dock-card); transition:border-color .15s;
+}
+.d-item:hover { border-color:var(--dock-accent); }
+.d-item .nm { flex:1 1 auto; min-width:0; }
+.d-item .nm .t { font-size:.9rem; font-weight:600; word-break:break-all; }
+.d-item .nm .p { font-size:.72rem; color:var(--dock-sub); }
+.d-item .due { flex:0 0 auto; font-size:.72rem; color:var(--dock-sub); }
+.d-item .state { flex:0 0 auto; font-size:.74rem; padding:3px 10px; border-radius:6px; cursor:pointer; border:1px solid var(--dock-border); color:var(--dock-sub); background:transparent; font-family:inherit; }
+.d-item .state.rev { color:var(--dock-bg); background:var(--dock-warn); border-color:var(--dock-warn); font-weight:700; }
+.d-item .state.done { color:var(--dock-bg); background:var(--dock-ok); border-color:var(--dock-ok); font-weight:700; }
+.d-item .del { flex:0 0 auto; opacity:.35; cursor:pointer; }
+.d-item .del:hover { opacity:1; color:var(--dock-danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <h1>作品交付</h1>
+    <span class="hint">跟踪设计/素材的评审与交付状态，点「状态」推进；数据 data/design.json</span>
+  </div>
+  <div class="sum" id="sum"></div>
+  <div class="addrow">
+    <input type="text" id="inN" placeholder="项目/作品名" maxlength="60">
+    <select id="inT">
+      <option value="视觉">视觉</option>
+      <option value="UI">UI</option>
+      <option value="插画">插画</option>
+      <option value="视频">视频</option>
+      <option value="文案">文案</option>
+    </select>
+    <input type="text" id="inD" placeholder="交付日（如 12-05，可选）" maxlength="10">
+    <button class="btn primary" id="addBtn">新建</button>
+  </div>
+  <div id="list"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../assets/theme.js"></script>
+<script>
+/* 工作台数据隔离：按 wb 参数定位各自数据目录（无 wb 回落 default） */
+var WB = new URLSearchParams(location.search).get("wb") || "default";
+function dataPath(k) { return "../data/workbenches/" + WB + "/" + k + ".json"; }
+
+var qs = new URLSearchParams(location.search);
+var theme = qs.get("theme") || "light";
+applyDockTheme(theme, null);
+fetch("../data/custom-themes.json", { cache: "no-store" })
+  .then(function (r) { return r.ok ? r.json() : {}; })
+  .then(function (ct) { applyDockTheme(theme, ct || {}); })
+  .catch(function () {});
+var data = { items: [] };
+var STATES = ["draft", "review", "revise", "delivered"];
+var NAMES = { draft: "草稿", review: "评审中", revise: "修改中", delivered: "已交付" };
+function toast(m) {
+  var t = document.getElementById("toast");
+  t.textContent = m; t.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 2200);
+}
+function put() {
+  return fetch(dataPath("design"), {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+  }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); });
+}
+function renderSum() {
+  var counts = {}; STATES.forEach(function (s) { counts[s] = 0; });
+  data.items.forEach(function (i) { counts[i.state] = (counts[i.state] || 0) + 1; });
+  var box = document.getElementById("sum");
+  box.innerHTML = "";
+  STATES.forEach(function (s) {
+    var cell = document.createElement("div");
+    cell.className = "cell";
+    cell.innerHTML = '<div class="k">' + NAMES[s] + '</div><div class="v ' + s + '">' + counts[s] + '</div>';
+    box.appendChild(cell);
+  });
+}
+function render() {
+  var box = document.getElementById("list");
+  box.innerHTML = "";
+  if (!data.items.length) { box.innerHTML = '<div class="empty">还没有作品——上面填名称选类型点「新建」开始跟踪</div>'; return; }
+  data.items.slice().sort(function (a, b) { return (b.id || 0) - (a.id || 0); }).forEach(function (it) {
+    var row = document.createElement("div");
+    row.className = "d-item";
+    row.innerHTML = '<div class="nm"><div class="t"></div><div class="p"></div></div>' +
+      '<span class="due"></span><button class="state"></button><span class="del" title="删除">✕</span>';
+    row.querySelector(".nm .t").textContent = it.name;
+    row.querySelector(".nm .p").textContent = it.type || "";
+    row.querySelector(".due").textContent = it.due ? "交付 " + it.due : "";
+    var stg = row.querySelector(".state");
+    stg.textContent = NAMES[it.state] || it.state;
+    stg.className = "state " + (it.state === "revise" ? "rev" : it.state);
+    stg.addEventListener("click", function () {
+      var i = STATES.indexOf(it.state);
+      it.state = STATES[(i + 1) % STATES.length];
+      put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+    });
+    row.querySelector(".del").addEventListener("click", function () {
+      data.items = data.items.filter(function (x) { return x.id !== it.id; });
+      put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+    });
+    box.appendChild(row);
+  });
+  renderSum();
+}
+function add() {
+  var name = document.getElementById("inN").value.trim();
+  var type = document.getElementById("inT").value;
+  var due = document.getElementById("inD").value.trim();
+  if (!name) { toast("项目/作品名必填"); return; }
+  var nextId = data.items.reduce(function (m, i) { return Math.max(m, i.id || 0); }, 0) + 1;
+  data.items.push({ id: nextId, name: name, type: type, due: due, state: "draft", ts: new Date().toISOString() });
+  ["inN", "inD"].forEach(function (k) { document.getElementById(k).value = ""; });
+  put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+}
+document.getElementById("addBtn").addEventListener("click", add);
+document.getElementById("inD").addEventListener("keydown", function (e) { if (e.key === "Enter") add(); });
+fetch(dataPath("design"), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(function (v) { data = v || { items: [] }; render(); })
+  .catch(function () { render(); });
+</script>
+</body>
+</html>
