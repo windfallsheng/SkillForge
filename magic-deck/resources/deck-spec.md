@@ -1,6 +1,6 @@
 # magic-deck HTML 幻灯片完整规范
 
-> ⛔ **Reference 铁律（最高优先）**：本目录 `reference.html` 是定稿骨架源码（默认 classic 模板 + 十七套版式模板 + 十七主题 + 全部组件 + 播放引擎 + 单页主题 + 模板预览/撤销重做/右侧边栏双 Tab（页面管理 + 动画工具））。生成 HTML 时必须先 Read `resources/reference.html` 与本文件两份，以 reference.html 为骨架逐处替换内容；两者冲突时**以 reference.html 为准**。修改本 skill 的 HTML 效果时，必须同步更新 `resources/reference.html` 与本文档的对应描述，禁止只改一处。
+> ⛔ **Reference 铁律（最高优先）**：本目录 `reference.html` 是定稿骨架源码（默认 classic 模板 + 十八套版式模板（含「👤 我的」自定义模板）+ 十七主题 + 全部组件 + 播放引擎 + 单页主题 + 模板预览/撤销重做/右侧边栏双 Tab（页面管理 + 动画工具））。生成 HTML 时必须先 Read `resources/reference.html` 与本文件两份，以 reference.html 为骨架逐处替换内容；两者冲突时**以 reference.html 为准**。修改本 skill 的 HTML 效果时，必须同步更新 `resources/reference.html` 与本文档的对应描述，禁止只改一处。
 
 生成单文件 HTML 幻灯片（HTML 形态、PPT 体验），所有实现细节以本文为准。
 
@@ -11,7 +11,7 @@
 - **截图与复制只含主体**：截图克隆当前 slide、复制取 slide innerText，绝不包含工具栏/页码/箭头/提示等操作元素
 - **全屏纯净**：`:root:fullscreen` 下所有操作元素与背景氛围层（.bg-glow/.bg-grid）全部隐藏、页面底色纯黑 `#000`，只留舞台主体（与 PPT 软件放映一致：幻灯按比例充满画面，比例不匹配处补黑边，绝无主题氛围边框/光斑/网格）
 - **模板运行时切换**：模板（版式）与主题（配色）正交；模板经「🎨 模板」面板随时切换（全部页面/仅本页/勾选页），支持「预览本页」先看效果再应用，标题自动映射到模板固定位置，切回经典商务恢复原排版、内容一条不丢
-- **编辑能力**：撤销/重做（Ctrl+Z / Ctrl+Shift+Z，工具栏 ↶↷ 按钮）、右侧边栏（G 键或「▤ 页导航」，双 Tab：▤ 页面管理——缩略图浏览/点击跳转、悬停操作条复页/上移/下移/删页、头部「＋ 新页」16 版式任选插页；⚙ 工具——动画库与复制截图）——全部编辑操作可回退、只作用于内存，不修改 HTML 源文件
+- **编辑能力**：撤销/重做（Ctrl+Z / Ctrl+Shift+Z，工具栏 ↶↷ 按钮）、右侧边栏（G 键或「▤ 页导航」，双 Tab：▤ 页面管理——缩略图浏览/点击跳转、悬停操作条复页/上移/下移/删页、头部「＋ 新页」18 版式任选插页；⚙ 工具——动画库与复制截图）——全部编辑操作可回退、只作用于内存，不修改 HTML 源文件
 - 操作元素（toolbar/pageno/hint/nav/help-mask）全部 fixed 定位在舞台之外，永远不进 slide 内部
 - **动画运行时切换**：动画库收纳在右侧边栏「⚙ 工具」Tab——翻页动画八套（deck 根标签 `data-transition`：slide-lr / fade / slide-ud / zoom / flip / cube / wipe / dissolve）、元素入场动画十二式（`data-anim` + 8 级 `data-anim-delay` 错落）、离场动画十二式（`data-anim-leave`，翻页前元素先离场 0.45s 再切页）、强调动画八式（`data-anim-emphasis` 循环）、标题文字动画四式（none/char/word/line，默认 none）；应用范围可选全部页面/仅本页，即点即换、localStorage 记忆；`prefers-reduced-motion` 下全部动画退化为直切，禁用动效
 
@@ -188,9 +188,9 @@
 - 单页主题的 slide 上保留 data-theme 属性持久生效；截图（§7）克隆 slide 时该属性自然入图，无需特殊处理
 - 生成时按 user-config 的 THEME 给 documentElement 设默认主题，单页差异化主题由用户放映时点选
 
-## 2.2 模板库（十七套版式骨架，运行时即点即换，与主题正交：模板管版式结构、主题管配色）
+## 2.2 模板库（十八套版式骨架，运行时即点即换，与主题正交：模板管版式结构、主题管配色）
 
-十七套模板随放映随时切换——工具栏「🎨 模板」打开模板应用面板，选模板卡（每卡带 mini 结构示意图）+ 应用范围（全部页面/仅本页/选择页面）；点「👁 预览本页」先把当前页临时套上看效果（可连续换卡即时换预览、再点「还原本页」或取消自动还原，预览不落 data-template），点应用才生效。**标题自动映射**：模板的固定标题位自动吃进页面里对应的标题（语义节点）。
+十八套模板随放映随时切换——工具栏「🎨 模板」打开模板应用面板，选模板卡（每卡带 mini 结构示意图）+ 应用范围（全部页面/仅本页/选择页面）；点「👁 预览本页」先把当前页临时套上看效果（可连续换卡即时换预览、再点「还原本页」或取消自动还原，预览不落 data-template），点应用才生效。**标题自动映射**：模板的固定标题位自动吃进页面里对应的标题（语义节点）。面板顶部三 Tab：「🎨 版式」内置十八套 /「💼 领域」成套模板 /「👤 我的」用户自定义模板。
 
 ### 语义节点约定（标题自动映射的根基）
 
@@ -275,6 +275,24 @@
 - 有机圆角：卡片/标签/目录条目不对称圆角（24/8 交替）、hover 轻旋 -0.6deg；色点改旋转叶片形
 - CSS：`[data-template="nature"]` 圆润形状语言
 
+### T18 editorial 编辑排版（包装器 wrapEditorial 生成杂志编辑感版式）
+- `.ed` 网格两列：左窄栏 110px（`.ed-no` 超大 section 页码 118px 半透明 accent 作图形元素 + `.ed-meta` 左竖线分隔、letter-spacing 3px 大写小标 = `.tag` 文本），右主栏 `.ed-main`
+- `.ed-title` 双色标题 56px——标题按首个空格拆「强调色首词 `.hl` + 正文」；`.ed-body` 上沿分隔线 + `.ed-item`（卡片标题加粗 + 正文灰字，底部分隔线）
+- 封面/结束页/目录页 isSpecialPage 保护不包装
+- CSS：`[data-template="editorial"] .ed/.ed-no/.ed-meta/.ed-main/.ed-title/.ed-title .hl/.ed-body/.ed-item`
+
+### 图片溢出卡片 + 独立投影（layered depth）
+- 卡片内图片用 `.card .img`：圆角 10px + 独立投影 `0 14px 30px -10px rgba(0,0,0,.38)`
+- 卡片加 `.over` 类（`overflow:visible`）时图片 `margin-top:-46px` 溢出卡顶缘 + 更强独立投影 `0 24px 44px -12px rgba(0,0,0,.5)`，形成「图叠在卡上」的层次深度
+
+### 用户自定义模板（「👤 我的」Tab，升级不覆盖）
+- **双轨分离**：官方模板硬编码在 reference.html 的 `TPLS` 数组（升级随 reference.html 覆盖更新）；用户模板存 `data/custom-templates.json`（用户数据文件，**升级绝不覆盖**），与官方模板同构（id/name/ds/base/theme/transition/anim/group）
+- **运行时加载**：`loadCustomTpls()` 先读 localStorage 快照（键 `md-custom-tpls`），无快照则 fetch `data/custom-templates.json`（再试 `../data/custom-templates.json`）落种子；file:// 直开 fetch 失败回退 localStorage
+- **存为我的模板**：`saveCurrentAsMine()` 采集当前态（base=当前选中版式或当前页版式、theme=全局主题、transition=翻页风格、anim=动画开关）→ prompt 命名（可用「分组/名字」）→ push 进 CUSTOM_TPLS → 写 localStorage → 面板下方展示全量 JSON（`tplExportTa`）供 AI 落盘到 `data/custom-templates.json`
+- **应用**：`applyCustomTpl(ct)` = pushUndo + `applyScope(ct.base,'all')` + `setGlobalTheme(ct.theme)` + 设 `deckEl` 的 data-transition / data-anim + 写 localStorage 记忆，可撤销
+- **增删**：面板「👤 我的」Tab 卡片带 ✕ 删除按钮（confirm 后 splice + 重渲染 + 更新 JSON）
+- **AI 落盘纪律**：用户说「存为我的模板/保存我的模板」时，AI 读页面导出的 JSON（或采集的当前态）写 `data/custom-templates.json`（UTF-8、version=1、templates[]），写前重读最新文件合并，绝不覆盖页面刚写入的改动；升级 skill 时该文件一概不动
+
 ### 预览本页（先看效果再应用，不污染内容）
 - 面板底部「👁 预览本页」：`previewSnap = { tpl: tplOf(slide), html: slide.innerHTML }` 记下当前页原状态 → `applyTpl(slide, selTpl)` 临时套模板（不落 data-template 语义态、_origin 不受影响）→ 按钮变「还原本页」
 - 预览中再点其它模板卡 = 即时换预览；再点「还原本页」或取消/Esc/点遮罩 → 恢复 previewSnap.html 并还原 tpl 属性；点「应用模板」→ 先还原预览态再 pushUndo + applyScope 落盘
@@ -289,11 +307,11 @@
 ### 页面管理边栏（缩略图浏览/跳转/新页/复页/排序/删页，像专业 PPT 软件）
 - 右侧 `.sidepanel` 264px 滑入面板（G 键或「▤ 页导航」开合，open 类 translateX 进场；z-index 11 高于工具栏 10，打开时头部「＋ 新页」不被右上工具栏遮挡，仍低于弹层面板 20）；顶部 `.sp-tabs` 双 Tab（▤ 页面 / ⚙ 工具，末位 tab 记忆）+ 头部「页面导航 + ＋新页 + ✕ 收起」+ `.sp-list` 竖向滚动缩略图列表；⚙ 工具 Tab（`#paneTools` 纵向滚动）收纳动画库与复制截图
 - 缩略图 = 各 slide `outerHTML` 克隆入 `.thumb-wrap`（16:9），克隆重置 class 为 `slide thumb-slide`（CSS !important 强制可见 + 1280×720 定宽），JS 按 `wrap 宽/1280` 设 transform:scale 等比缩小；序号角标（左上）+ 页标题 `.thumb-t`（左下，取 data-title，缺省「第 N 页」）+ 当前页 `.cur` 高亮（go() 里 thumbCur() 同步）+ hover 显 `.thumb-ops` 操作条（右下：⧉ 复页 / ↑ 上移 / ↓ 下移 / 🗑 删页，首尾页上/下移 disabled，N=1 删页 disabled）
-- 点击缩略图 go(i) 跳页；操作条分发：del → pushUndo + deletePage、dup → pushUndo + dupPage（cloneNode 当前页插其后，去 active，跳新页）、up/down → pushUndo + movePage（insertBefore 前后换位，跳新位）；边栏头部「＋ 新页」打开 addMask（16 版式任选）；全屏时 sidepanel 随操作元素一起隐藏
+- 点击缩略图 go(i) 跳页；操作条分发：del → pushUndo + deletePage、dup → pushUndo + dupPage（cloneNode 当前页插其后，去 active，跳新页）、up/down → pushUndo + movePage（insertBefore 前后换位，跳新位）；边栏头部「＋ 新页」打开 addMask（18 版式任选）；全屏时 sidepanel 随操作元素一起隐藏
 - 编辑改动后调用 buildThumbs() 重建（模板/主题/增删页/复页/排序/撤销还原都要刷）
 
 ### 新增 / 复页 / 排序 / 删除页面
-- 「＋ 新页」（边栏头部）打开 addMask：16 版式 mini 卡四列网格，点选 → pushUndo → `blankSlideHtml(tpl)` 生成语义骨架（s-head 新页面标题 + grid2 两张占位卡，非 classic 挂 data-template）→ `deck.insertBefore(s, slides[cur].nextSibling)` 插在当前页后 → refreshSlides → 非 classic 跑 applyTpl 包装 → buildThumbs → go(cur+1)
+- 「＋ 新页」（边栏头部）打开 addMask：18 版式 mini 卡四列网格，点选 → pushUndo → `blankSlideHtml(tpl)` 生成语义骨架（s-head 新页面标题 + grid2 两张占位卡，非 classic 挂 data-template）→ `deck.insertBefore(s, slides[cur].nextSibling)` 插在当前页后 → refreshSlides → 非 classic 跑 applyTpl 包装 → buildThumbs → go(cur+1)
 - 「⧉ 复页」cloneNode(true) 复制当前页（class 去 active）插其后 → refreshSlides → buildThumbs → go(i+1)；「↑/↓」insertBefore 换位（越界不动）→ 同刷 → go(j)
 - 「🗑 删页」删该页（N≤1 时禁删）：pushUndo → removeChild → refreshSlides → buildThumbs → cur 越界回退 N-1
 - 新增/复页/排序/删除只作用于内存（与模板/主题一致），不修改 HTML 源文件；重开页面回到原始 deck
@@ -302,9 +320,9 @@
 
 ## 2.3 领域/业务成套模板（面板「💼 领域」Tab，二十二套一键生成整套页面）
 
-模板面板头部双 Tab：「🎨 版式」（17 版式应用全部/仅本页/勾选页，原逻辑）与「💼 领域」（22 套成套模板）。领域 Tab 隐藏范围选择与「预览本页」，tplDo 变「生成成套页面（N 页）」并带两段确认（profArmed：第一击变「⚠ 确认：整份替换为「xx」（可撤销）」，第二击才执行）。
+模板面板头部三 Tab：「🎨 版式」（18 版式应用全部/仅本页/勾选页，原逻辑）、「💼 领域」（22 套成套模板）与「👤 我的」（用户自定义模板）。领域 Tab 隐藏范围选择与「预览本页」，tplDo 变「生成成套页面（N 页）」并带两段确认（profArmed：第一击变「⚠ 确认：整份替换为「xx」（可撤销）」，第二击才执行）；「我的」Tab 隐藏范围选择与「预览本页」，显「＋ 存为我的模板」，tplDo 变「应用模板（整份套用「名字」）」。
 
-- **PROF 数据**：`PROF_CATS` 六分类（教育学术 / 职场商务 / 企业运营 / 专业领域 / 党政政务 / 生活场景）；`PROF` 22 套，每套 `{ id, cat, name, ds, main, pages[] }`，main 指向 16 版式之一，卡片迷你预览取 `tplById(main).mini`
+- **PROF 数据**：`PROF_CATS` 六分类（教育学术 / 职场商务 / 企业运营 / 专业领域 / 党政政务 / 生活场景）；`PROF` 22 套，每套 `{ id, cat, name, ds, main, pages[] }`，main 指向 18 版式之一，卡片迷你预览取 `tplById(main).mini`
 - **P 生成器**（8 函数，产物=语义骨架页字符串，页内结构与演示页一致：s-head/grid/card/points/bignum）：`cover(标题,副题)`（class="slide cover" 特殊页）/ `toc(标题,条目[])`（toc-item data-goto=2+i 自动指向内容页）/ `points(title,tag,tpl,pts[])` / `cards(title,tag,tpl,{h,en,p}[])`（按 2/3/4+ 张选 grid2/3/4）/ `nums(title,tag,tpl,{b,s}[])`（grid4 bignum）/ `chartHtml(kind,spec)`（bars 最高值归一化 --h；line 300×158 均布取点；pie C=351.86 段 stroke-dasharray+rotate 按占比累加；ring CC=389.56 不写 transform——CSS 已预置 rotate(-90deg)）/ `chart(title,tag,tpl,kind,spec,noteH,notes[])`（grid2 图表卡+要点卡）/ `end()`（class="slide endpage"）
 - **applyProf 引擎**：pushUndo → deck.innerHTML = pages.join('') → refreshSlides → 非 classic 非特殊页逐页 applyTpl 跑包装器 → buildThumbs → 关面板 → cur=0 go(0) → 按钮反馈「✓ 已套用「xx」」
 - **图表页保护**：applyTpl 在 setAttribute 之后先判 `s.querySelector('[data-anim-chart]')`——含图表卡的页直接 return，跳过 timeline/keynote/magazine/steps/poster 等重排包装器（它们会替换容器或清空整页吞掉图表）；图表页保持 grid2 语义结构 + 模板配色，图表动画照常触发。运行时手动切换版式同样受保护
@@ -531,7 +549,7 @@
 - `.help-mask`：全屏遮罩（open 类显示）；`.help-panel` 内 kbd 键帽表格列全部热键 + `.help-note` 说明截图/复制只含主体、全屏自动隐藏操作元素、?shot 全量截图用法
 - `#copyMask`：选页复制面板；`#shotMask`：选页截图面板——两面板结构同款，均复用 help-mask 遮罩类（全屏自动隐藏）；`.copy-panel` 430px 宽纵向 flex（头部标题+全选 / 中部 `.cp-list` 页清单滚动区 / 底部取消+执行 / 末尾 .help-note 小字提示）；`.cp-item` 行 = checkbox + 页码（accent 加粗）+ 首行预览（muted 单行省略），hover 用 --tag-bg；`.cp-foot .tbtn.primary` 主按钮 accent 底；勾选项截图面板用 `.sp-check`、复制面板用 `.cp-check`，各面板容器内自查询互不干扰
 - `#tplMask`：模板应用面板——`.tpl-panel` 640px 宽纵向 flex（头部标题+「先预览本页」提示 / 中部 `.tpl-cards` 3 列模板卡（mini 结构示意图 + 名 + 描述，当前模板 .on 高亮，点击选中，预览中点击即时换预览）/ `.tpl-scope` 范围 radio 胶囊（全部页面/仅本页/选择页面，选「选择页面」展开 `.cp-list` 页清单勾选，label.sel 高亮当前）/ 底部取消 + 「👁 预览本页」+ 应用模板（N 页）主按钮 / 末尾 .help-note 说明标题自动映射与切回 classic 恢复）；与选页复制/截图面板互斥打开；Esc/点遮罩/取消关闭（关闭时自动还原预览态）
-- `#addMask`：新增页面板——`.add-panel` 560px 宽（头部标题+「插在当前页之后」提示 / `.add-cards` 4 列 16 版式 mini 卡 / 底部取消）；点版式卡即 pushUndo + 插页 + 跳新页
+- `#addMask`：新增页面板——`.add-panel` 560px 宽（头部标题+「插在当前页之后」提示 / `.add-cards` 4 列 18 版式 mini 卡 / 底部取消）；点版式卡即 pushUndo + 插页 + 跳新页
 
 ## 6. 播放引擎 JS（核心，逐条照做）
 
@@ -560,7 +578,7 @@ function prev(){ if (cur > 0) leaveThenGo(cur - 1); else if (chkLoop.checked) le
   - Ctrl+Z：撤销；Ctrl+Shift+Z / Ctrl+Y：重做（弹层面板打开时忽略）
 - **全屏**：`toggleFull()` = fullscreenElement 存在则 exitFullscreen，否则 document.documentElement.requestFullscreen
 - **主题作用域**：主题面板范围 radio 选「全部页面」时点色点 → `documentElement.setAttribute('data-theme', name)` + 遍历 slides 移除所有 slide 级 data-theme；选「仅本页」时 → `slides[cur].setAttribute('data-theme', name)`（仅当前页变色）；`?theme=biz` 参数走全局（任意 THEMES id 均可，如 ?theme=ocean；无参数时回退 localStorage `md-deck:<deck-id>-theme` 记忆）；面板色点 .on 态按 activeThemeName()（当前范围下的生效主题）显示
-- **模板应用**：TPLS 十七套元信息（id/name/ic/ds/mini 结构示意图）；applyTpl(slide, tpl) = ensureOrigin 存档首次 innerHTML → 恢复语义态 → 挂 data-template（classic 则移除属性）→ 按需 wrapTimeline/wrapKeynote/wrapMagazine/wrapSteps/wrapPoster/wrapVintage/wrapFinance（封面/结束页/目录页 isSpecialPage 保护不包装；blueprint/education/executive/metro/bento/dark/nature/stats 纯 CSS 无包装器）；applyScope(tpl, scope, selected) 按范围应用返回页数；初始化时每页 data-template 声明自动跑 applyTpl 生效；`?tpl=xxx` 参数全局应用（只认 TPLS 内 id）
+- **模板应用**：TPLS 十八套元信息（id/name/ic/ds/mini 结构示意图）；applyTpl(slide, tpl) = ensureOrigin 存档首次 innerHTML → 恢复语义态 → 挂 data-template（classic 则移除属性）→ 按需 wrapTimeline/wrapKeynote/wrapMagazine/wrapSteps/wrapPoster/wrapVintage/wrapFinance/wrapEditorial（封面/结束页/目录页 isSpecialPage 保护不包装；blueprint/education/executive/metro/bento/dark/nature/stats 纯 CSS 无包装器）；applyScope(tpl, scope, selected) 按范围应用返回页数；初始化时每页 data-template 声明自动跑 applyTpl 生效；`?tpl=xxx` 参数全局应用（只认 TPLS 内 id）；「👤 我的」Tab 走 applyCustomTpl（base 版式 + theme + transition + anim 整套套用，见 2.2 用户自定义模板）
 - **标题自动映射**：包装器从语义节点取内容重建模板结构——timeline 节点标题=卡片标题、keynote 大观点=页标题、magazine 分栏标题=页标题；内容一条不丢
 - **页内连接**：deck 上事件委托，`closest('[data-goto]')` 跳页；目录条目/任意元素都可用
 - **外部链接**：任意 `<a href="https://…">` 正常打开，不拦截
