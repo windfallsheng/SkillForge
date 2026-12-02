@@ -18,12 +18,13 @@
 
 ## 3. 现有架构（已很丰富）
 
-- **17 套内置版式模板**（TPLS：classic/minimal/magazine/keynote/timeline/steps/poster/vintage/finance/blueprint/education/executive/metro/bento/dark/nature/stats）。
+- **21 套内置版式模板**（TPLS：classic/minimal/magazine/keynote/timeline/steps/poster/vintage/finance/blueprint/education/executive/metro/bento/dark/nature/stats/editorial/neon/aurora/paper）。
 - **17 套内置主题**（tech/biz/mono/light/warm/aurora/dracula/nord/midnight/matrix/cyber/apple/stripe/notion/gruvbox/gold/ocean）。
 - **22 套领域成套模板**（六分类，一键生成整套页面）。
 - **图表动画五式**（柱状/折线/饼图/仪表/数字滚动）。
 - **动画库**（翻页 8 + 入场 12 + 离场 12 + 强调 8 + 标题 4）。
 - **编辑能力**（撤销重做 / 页面管理边栏）、**播放引擎**、**热键**、**截图/复制**、玻璃拟态、3D 翻页。
+- **演示氛围交互**：光标 spotlight（主题色光标光晕）、卡片翻转揭示 `.card.flip`、图片溢出卡片 `.card.over`。
 
 ## 4. 升级目标（本次）
 
@@ -59,9 +60,22 @@ reference.html 内 TPLS  ←→  data/custom-templates.json
 
 图超出卡片边缘制造层次，卡片与图片各自独立阴影，形成「叠层深度」。
 
-### 4.4 后续分批（本次暂缓，记录在案）
+### 4.4 氛围模板（第二批）
 
-暗色光效/霓虹、极光液态渐变、纸张印刷质感、热点标注、演讲者模式、互动问答/投票、环形/雷达/桑基图、仪表盘卡片、磁吸按钮 + 光标 spotlight、视差、卡片翻转揭示、打字机/涂改液标题、分屏对比、全屏沉浸。
+三套「氛围」模板，走页面级变量覆盖（同 dark 模式，纯 CSS 无包装器），即点即换、切回经典恢复：
+
+- **neon 霓虹光效**：暗紫黑底 + 霓虹描边发光（卡片 1px accent 边 + 外发光，hover 换 accent2 色，标题/标签加光晕）。
+- **aurora 极光液态**：135deg 四色液态渐变背景 + 16s 流动动画，卡片半透明 backdrop-blur。
+- **paper 纸张印刷**：暖白纸底 + 点阵纹理 + 衬线印刷字 + 浅投影卡片。
+
+### 4.5 演示氛围交互（第二批）
+
+- **卡片翻转揭示 `.card.flip`**：hover 3D 翻转，正面标题 + 背面详情（accent 渐变 + 白字）。
+- **光标 spotlight**：舞台随鼠标位置透出主题色光晕，⚙ 工具面板开关、localStorage 记忆、默认关，适合投影/录屏。
+
+### 4.6 后续分批（暂缓，记录在案）
+
+热点标注、演讲者模式、互动问答/投票、环形/雷达/桑基图、仪表盘卡片、磁吸按钮、视差、打字机/涂改液标题、分屏对比、全屏沉浸。
 
 ## 5. 关键文件与真相源
 
