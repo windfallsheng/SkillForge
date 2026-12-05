@@ -1,6 +1,6 @@
 ---
 name: magic-deck
-description: 把内容做成 HTML 形态、PPT 体验的魔法幻灯（单文件离线打开、零外部依赖）。内置播放引擎（自动播放/循环/间隔可设）、键盘热键（翻页/直达/截图/复制/全屏）、二十一套内置布局模板（含编辑排版 editorial）与二十二套成套领域模板（六分类：教育学术/职场商务/企业运营/专业领域/党政政务/生活场景，一键生成整套页面）、图表动画五式（柱状生长/折线描画/饼图扇入/仪表扫弧/数字滚动）、编辑能力（撤销重做/页面管理边栏）、十七套主题面板即点即换、动画库（翻页风格八套/元素入场十二式/离场十二式/强调八式/标题动画四式）、页内连接与外部链接、逐页 PNG 截图与批量文字复制、全屏放映纯净模式。当用户请求把内容做成幻灯片/PPT/演示文稿、生成 HTML 幻灯、做分享页/汇报页，提到 magic-deck 或 /magic-deck，或询问其用法（怎么用/使用说明/能干什么）时使用。用户要可编辑 .pptx 文件（导出 pptx、转成 PPT 文件）时不用本 skill（交给 deck-stage）；「做 PPT/演示文稿」未言明产出形态时先 AskUserQuestion 二选一（HTML 网页幻灯 → 本 skill；.pptx 可编辑文件 → deck-stage），不擅自默认。
+description: 把内容做成 HTML 形态、PPT 体验的魔法幻灯（单文件离线打开、零外部依赖）。内置播放引擎（自动播放/循环/间隔可设）、键盘热键（翻页/直达/截图/复制/全屏）、二十五套内置布局模板（含编辑排版 editorial）与二十二套成套领域模板（六分类：教育学术/职场商务/企业运营/专业领域/党政政务/生活场景，一键生成整套页面）、图表动画五式（柱状生长/折线描画/饼图扇入/仪表扫弧/数字滚动）、编辑能力（撤销重做/页面管理边栏）、十七套主题面板即点即换、动画库（翻页风格八套/元素入场十二式/离场十二式/强调八式/标题动画四式）、页内连接与外部链接、逐页 PNG 截图与批量文字复制、全屏放映纯净模式。当用户请求把内容做成幻灯片/PPT/演示文稿、生成 HTML 幻灯、做分享页/汇报页，提到 magic-deck 或 /magic-deck，或询问其用法（怎么用/使用说明/能干什么）时使用。用户要可编辑 .pptx 文件（导出 pptx、转成 PPT 文件）时不用本 skill（交给 deck-stage）；「做 PPT/演示文稿」未言明产出形态时先 AskUserQuestion 二选一（HTML 网页幻灯 → 本 skill；.pptx 可编辑文件 → deck-stage），不擅自默认。
 allowed-tools: Bash, Read, Write
 disable-model-invocation: false
 ---
@@ -9,7 +9,7 @@ disable-model-invocation: false
 
 > 设计文档见 [docs/designs/magic-deck.md](../docs/designs/magic-deck.md)。
 
-把用户内容排版为单文件 HTML 幻灯片（16:9 舞台 + 播放引擎 + 二十一套风格 + 全屏放映），落盘并自动打开。
+把用户内容排版为单文件 HTML 幻灯片（16:9 舞台 + 播放引擎 + 二十五套风格 + 全屏放映），落盘并自动打开。
 
 ## 意图边界（与 deck-stage 分流）
 
@@ -47,8 +47,8 @@ disable-model-invocation: false
 ## 规则速览
 
 - 单文件 HTML 离线双击可打开：禁用 CDN/@import/外链 CSS/JS/图片/网络字体，字体用系统栈
-- 模板二十一套（版式骨架，含编辑排版 editorial：超大页码 + 左窄栏 meta + 双色标题；氛围模板 neon 霓虹发光 / aurora 极光液态渐变 / paper 纸张印刷，均页面级变量覆盖即点即换）与主题十七套（配色）正交组合，均运行时即点即换：模板经「🎨 模板」面板应用（全部页/仅本页/勾选页），先「👁 预览本页」看效果（不落 data-template，取消自动还原）；生成时按 TEMPLATE/口头点名在 slide 挂 data-template 声明默认版式；标题自动映射——timeline 取卡片标题做节点、keynote 取页标题做大观点、magazine 左文右图分栏、editorial 左窄栏 meta + 超大页码、steps 卡片转箭头步骤条、vintage 卡片收双栏报纸、poster 要点转斜切色带、finance 百分比转仪表环，切回经典商务恢复原排版内容不丢；`.slide` 自带 `background:var(--bg)` 使单页换肤整页变色
-- 编辑操作全套可回退：Ctrl+Z 撤销 / Ctrl+Shift+Z 重做（工具栏 ↶↷）；「▤ 页导航 / G 键」右侧页面管理边栏：点击缩略图跳页、悬停操作条复页/上移/下移/删页；「＋ 新页」在边栏头部，21 版式任选插在当前页后；全部编辑只作用于内存，刷新后回到原始 deck
+- 模板二十五套（版式骨架，含编辑排版 editorial：超大页码 + 左窄栏 meta + 双色标题；氛围模板 neon 霓虹发光 / aurora 极光液态渐变 / paper 纸张印刷，均页面级变量覆盖即点即换；图文混排 profile 人物介绍 / travel 风景大图 / gallery 图库拼贴 / feature 图文卡片，图片用 `.ph-person/.ph-scenery/.ph-product/.ph-abstract` 占位、可换真实 `<img>`）与主题十七套（配色）正交组合，均运行时即点即换：模板经「🎨 模板」面板应用（全部页/仅本页/勾选页），先「👁 预览本页」看效果（不落 data-template，取消自动还原）；生成时按 TEMPLATE/口头点名在 slide 挂 data-template 声明默认版式；标题自动映射——timeline 取卡片标题做节点、keynote 取页标题做大观点、magazine 左文右图分栏、editorial 左窄栏 meta + 超大页码、profile 左人物图右姓名/简介/标签、travel 满版风景图底渐隐标题、gallery 多图拼贴说明、feature 上图下文卡片流、steps 卡片转箭头步骤条、vintage 卡片收双栏报纸、poster 要点转斜切色带、finance 百分比转仪表环，切回经典商务恢复原排版内容不丢；`.slide` 自带 `background:var(--bg)` 使单页换肤整页变色
+- 编辑操作全套可回退：Ctrl+Z 撤销 / Ctrl+Shift+Z 重做（工具栏 ↶↷）；「▤ 页导航 / G 键」右侧页面管理边栏：点击缩略图跳页、悬停操作条复页/上移/下移/删页；「＋ 新页」在边栏头部，25 版式任选插在当前页后；全部编辑只作用于内存，刷新后回到原始 deck
 - 工具栏控件统一 flex 垂直居中：`.toolbar/.group` flex + align-items:center + gap；`.tbtn` inline-flex + gap:6px + line-height:1；checkbox 14×14 与文字 6px 间距，文字不贴控件、上下不偏斜
 - 页面 1280×720 舞台 + 按窗口等比缩放（--sc），窗口任意大小不变形
 - 领域/业务成套模板 22 套（thesis/proposal/teaching/report/competition/plan/hiring/product/tech/marketing/sales/training/ceremony/finance/medical/law/gov/party/food/travel/festival/charity，六分类）：面板「💼 领域」Tab 点选后一键生成整套页面（P 生成器产封面+目录+内容页+图表页+结束页，每套 6-8 页，主版式各不相同）；两段确认（profArmed）防误触，pushUndo 可撤销；生成后与版式/主题正交——每页照常挂 data-template 运行时换版式、主题照常换肤；演示页 15 的 22 张 .prof-demo 卡点击直达面板并选中
@@ -79,7 +79,7 @@ disable-model-invocation: false
 
 ## 产物升级（回炉）
 
-生成 HTML 时头部写版本戳 `<meta name="sf-template" content="magic-deck@6">`（模板升级时递增 @N 并同步 reference.html 与本文档）。用户说「升级旧产物/回炉旧页面/旧演示稿换新样式」时：扫落盘目录下本技能生成的 html，读版本戳筛出旧版（无版本戳或缺少 `<meta name="deck-id">` 稳定 ID 的产物视为 v0 最旧版，一并进清单）→ 列清单（文件/旧版本/手改状态——deck 是单文件产物无 md 底稿，标记「无底稿，正文保留」）→ AskUserQuestion 选全部或部分 → 逐份升级：浅升级（CSS/JS 变化）对旧页替换 `<style>` 块与交互脚本、正文与 slide 内容原样保留；深升级（DOM 结构变化）提取旧页 slide 内容按当前 reference.html 重建，先备份旧版 `.bak-时间戳` → 报告三段式：✅ 已升级清单 / ⚠️ 手改保留说明 / 🟡 失败项原因。模板改动分级：业务改动（板块/段落/标题体系）、数据格式改动（字段/存储结构）、页面改动（样式/布局/交互）任一发生即模板升级，版本戳 +1 并同步 reference.html 与本文档；纯措辞润色不 bump。每次生成 HTML 时顺扫落盘目录读版本戳：发现旧版产物（vN-1 或无版本戳的历史产物）主动告知「技能模板已升级至 vN，检测到 X 份旧版演示稿，说『把我旧演示稿都升级成新样式』即可一键升级」，不让用户背触发语。
+生成 HTML 时头部写版本戳 `<meta name="sf-template" content="magic-deck@7">`（模板升级时递增 @N 并同步 reference.html 与本文档）。用户说「升级旧产物/回炉旧页面/旧演示稿换新样式」时：扫落盘目录下本技能生成的 html，读版本戳筛出旧版（无版本戳或缺少 `<meta name="deck-id">` 稳定 ID 的产物视为 v0 最旧版，一并进清单）→ 列清单（文件/旧版本/手改状态——deck 是单文件产物无 md 底稿，标记「无底稿，正文保留」）→ AskUserQuestion 选全部或部分 → 逐份升级：浅升级（CSS/JS 变化）对旧页替换 `<style>` 块与交互脚本、正文与 slide 内容原样保留；深升级（DOM 结构变化）提取旧页 slide 内容按当前 reference.html 重建，先备份旧版 `.bak-时间戳` → 报告三段式：✅ 已升级清单 / ⚠️ 手改保留说明 / 🟡 失败项原因。模板改动分级：业务改动（板块/段落/标题体系）、数据格式改动（字段/存储结构）、页面改动（样式/布局/交互）任一发生即模板升级，版本戳 +1 并同步 reference.html 与本文档；纯措辞润色不 bump。每次生成 HTML 时顺扫落盘目录读版本戳：发现旧版产物（vN-1 或无版本戳的历史产物）主动告知「技能模板已升级至 vN，检测到 X 份旧版演示稿，说『把我旧演示稿都升级成新样式』即可一键升级」，不让用户背触发语。
 
 ## 📏 文档同步自检纪律（维护者必读）
 

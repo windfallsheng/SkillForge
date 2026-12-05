@@ -18,7 +18,7 @@
 
 ## 3. 现有架构（已很丰富）
 
-- **21 套内置版式模板**（TPLS：classic/minimal/magazine/keynote/timeline/steps/poster/vintage/finance/blueprint/education/executive/metro/bento/dark/nature/stats/editorial/neon/aurora/paper）。
+- **21 套内置版式模板**（TPLS：classic/minimal/magazine/keynote/timeline/steps/poster/vintage/finance/blueprint/education/executive/metro/bento/dark/nature/stats/editorial/neon/aurora/paper/profile/travel/gallery/feature）。
 - **17 套内置主题**（tech/biz/mono/light/warm/aurora/dracula/nord/midnight/matrix/cyber/apple/stripe/notion/gruvbox/gold/ocean）。
 - **22 套领域成套模板**（六分类，一键生成整套页面）。
 - **图表动画五式**（柱状/折线/饼图/仪表/数字滚动）。
@@ -73,7 +73,16 @@ reference.html 内 TPLS  ←→  data/custom-templates.json
 - **卡片翻转揭示 `.card.flip`**：hover 3D 翻转，正面标题 + 背面详情（accent 渐变 + 白字）。
 - **光标 spotlight**：舞台随鼠标位置透出主题色光晕，⚙ 工具面板开关、localStorage 记忆、默认关，适合投影/录屏。
 
-### 4.6 后续分批（暂缓，记录在案）
+### 4.6 图文混排版式（第三批）
+
+图片 + 文字交叉排版的成套版式，覆盖人物/风景/产品/抽象四类题材。图片用纯 CSS 占位类（`.ph-person/.ph-scenery/.ph-product/.ph-abstract`），单文件离线零依赖，真实使用时换成 `<img src>` 即可：
+
+- **profile 人物介绍**：左人物大图 + 右姓名/职位/简介/标签。
+- **travel 风景大图**：满版风景图 + 底部渐隐标题。
+- **gallery 图库拼贴**：多图不规则拼贴 + 图片说明。
+- **feature 图文卡片**：上图下文一图一卡。
+
+### 4.7 后续分批（暂缓，记录在案）
 
 热点标注、演讲者模式、互动问答/投票、环形/雷达/桑基图、仪表盘卡片、磁吸按钮、视差、打字机/涂改液标题、分屏对比、全屏沉浸。
 
