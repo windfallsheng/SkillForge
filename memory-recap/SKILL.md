@@ -51,12 +51,39 @@ recap/
 下一会话要做的事，勾选式列表。
 ```
 
+### slug 命名规则（归档文件名用）
+
+中文主题 → 转拼音或英文，小写、词间短横线、去虚词（的/和/与/是），≤ 4 词；无法转译时用 `session-YYYYMMDD`。例：`产品介绍` → `product-intro`、`图文混排版式升级` → `image-text-layout`。
+
+### 完整示例（HANDOFF.md 填好的样子）
+
+```markdown
+# 交接快照（2026-12-05）
+
+## 这次在做什么
+给 magic-deck 新增图文混排版式（profile/travel/gallery/feature）与图片占位类。
+
+## 核心意图 / 目标
+1. 把业内好的图文混排 UI 设计沉淀成可复用的版式模板。
+2. 保持单文件离线交付、升级不覆盖用户模板。
+
+## 关键决策
+- 图片用纯 CSS 占位类 .ph-*，真实图换 <img>（已记入 decision-log：image-placeholder-css）。
+
+## 重要提示词 / 约束
+- 「图文混排要覆盖人物/风景/产品/抽象四类题材」（建议存入锦囊 prompt-pouch）。
+
+## 下一步 / 待办
+- [ ] 继续扩展分屏对比、全屏沉浸、金句引用等版式
+- [ ] 图表补齐雷达图 / 桑基图 / 甘特图
+```
+
 ## 工作流
 
 ### 写（会话收尾）
 1. 用户说「交接 / 回顾 / 整理一下」或 SessionEnd 钩子触发。
-2. 若存在旧 `HANDOFF.md`，先归档到 `history/YYYY-MM-DD-<slug>.md`（slug 取本次任务主题短横线连写，如 `product-intro`）。
-3. 按五节结构提炼当前会话，写新 `HANDOFF.md`（`mkdir -p` 建目录，UTF-8 落盘）。
+2. 若存在旧 `HANDOFF.md`，先归档到 `history/YYYY-MM-DD-<slug>.md`（slug 见上「slug 命名规则」）。
+3. 按五节结构提炼当前会话，写新 `HANDOFF.md`（`mkdir -p` 建目录，UTF-8 落盘；首次交接目录不存在会自动建，无需手动初始化）。
 4. 判断分发：可复用提示词 → 建议进 prompt-pouch（锦囊）；关键决策 → 建议进 decision-log（决策日志）；用户未装锦囊 → 引导安装并说明用法。
 
 ### 读（会话开始）

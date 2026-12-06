@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="magic-deck@7">
+<meta name="sf-template" content="magic-deck@8">
 <meta name="deck-id" content="REF-DECK-0000">
 <title>Reference 骨架 — magic-deck 定稿样例</title>
 <style>
@@ -528,6 +528,59 @@ button,select,input{ font-family:inherit; }
 [data-template="feature"] .ft-card h4{ margin:0 0 6px; }
 [data-template="feature"] .ft-card p{ color:var(--muted); font-size:14px; line-height:1.6; }
 
+/* T26 split 分屏对比：左右对半 + 中间 VS 徽章 */
+[data-template="split"] .sp{ display:flex; flex-direction:column; height:100%; border:1px solid var(--border); border-radius:18px; overflow:hidden; background:var(--panel); }
+[data-template="split"] .sp-head{ padding:22px 44px; border-bottom:1px solid var(--border); font-size:26px; font-weight:800; color:var(--text); }
+[data-template="split"] .sp-body{ flex:1; position:relative; display:grid; grid-template-columns:1fr 1fr; }
+[data-template="split"] .sp-col{ padding:32px 44px; }
+[data-template="split"] .sp-col.l{ border-right:1px solid var(--border); }
+[data-template="split"] .sp-item{ padding:13px 0; border-bottom:1px dashed var(--border); }
+[data-template="split"] .sp-item:last-child{ border-bottom:none; }
+[data-template="split"] .sp-item b{ display:block; font-size:16px; margin-bottom:4px; }
+[data-template="split"] .sp-item span{ color:var(--muted); font-size:14px; line-height:1.6; }
+[data-template="split"] .sp-vs{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:56px; height:56px; border-radius:50%; background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:18px; box-shadow:0 8px 20px -6px rgba(0,0,0,.4); z-index:2; }
+
+/* T27 immersive 全屏沉浸：满版背景 + 居中大字标题 */
+[data-template="immersive"] .im{ position:relative; width:100%; height:100%; border-radius:20px; overflow:hidden; display:flex; align-items:center; justify-content:center; text-align:center; padding:60px; }
+[data-template="immersive"] .im-bg{ position:absolute; inset:0; border-radius:0; }
+[data-template="immersive"] .im-mask{ position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.42), rgba(0,0,0,.74)); }
+[data-template="immersive"] .im-inner{ position:relative; z-index:2; }
+[data-template="immersive"] .im-title{ font-size:76px; font-weight:900; color:#fff; line-height:1.1; }
+[data-template="immersive"] .im-sub{ margin-top:18px; font-size:18px; letter-spacing:4px; color:rgba(255,255,255,.85); }
+[data-template="immersive"] .im-desc{ margin-top:22px; font-size:18px; line-height:1.8; color:rgba(255,255,255,.85); max-width:640px; margin-left:auto; margin-right:auto; }
+
+/* T28 quote 金句引用页：超大引号 + 居中引言 + 署名 */
+[data-template="quote"] .qu{ height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px 80px; }
+[data-template="quote"] .qu-mark{ font-size:120px; line-height:.6; color:var(--accent); font-family:Georgia,'Times New Roman',serif; }
+[data-template="quote"] .qu-text{ margin-top:24px; font-size:44px; font-weight:800; line-height:1.5; max-width:820px; }
+[data-template="quote"] .qu-author{ margin-top:30px; font-size:17px; letter-spacing:2px; color:var(--muted); }
+[data-template="quote"] .qu-author::before{ content:'—— '; color:var(--accent); }
+
+/* T29 chapter 章节分隔页：超大页码 + 章节标题 + 一句话 */
+[data-template="chapter"] .ch{ height:100%; display:flex; align-items:center; justify-content:center; gap:48px; }
+[data-template="chapter"] .ch-no{ font-size:180px; font-weight:900; line-height:1; background:var(--title-grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+[data-template="chapter"] .ch-sep{ width:2px; height:130px; background:var(--accent); }
+[data-template="chapter"] .ch-title{ font-size:46px; font-weight:900; }
+[data-template="chapter"] .ch-sub{ margin-top:12px; font-size:16px; letter-spacing:3px; color:var(--muted); }
+[data-template="chapter"] .ch-desc{ margin-top:18px; font-size:17px; color:var(--muted); line-height:1.7; max-width:480px; }
+
+/* T30 asym 不对称双栏：左窄栏竖排 meta + 右宽栏正文 */
+[data-template="asym"] .ay{ display:grid; grid-template-columns:150px 1fr; gap:44px; height:100%; align-items:center; }
+[data-template="asym"] .ay-side{ display:flex; flex-direction:column; gap:18px; padding-right:28px; border-right:2px solid var(--accent); }
+[data-template="asym"] .ay-no{ font-size:56px; font-weight:900; color:var(--accent); }
+[data-template="asym"] .ay-meta{ writing-mode:vertical-rl; letter-spacing:6px; color:var(--muted); font-size:13px; }
+[data-template="asym"] .ay-title{ font-size:46px; font-weight:900; line-height:1.15; }
+[data-template="asym"] .ay-body{ margin-top:26px; display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+[data-template="asym"] .ay-item b{ display:block; font-size:17px; margin-bottom:6px; }
+[data-template="asym"] .ay-item span{ color:var(--muted); font-size:14px; line-height:1.6; }
+
+/* T31 dashboard 仪表盘卡片：KPI 大数字 + 指标 + 说明 */
+[data-template="dashboard"] .db{ display:grid; grid-template-columns:repeat(4,1fr); gap:18px; height:100%; align-content:center; }
+[data-template="dashboard"] .db-card{ background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:24px; display:flex; flex-direction:column; }
+[data-template="dashboard"] .db-val{ font-size:44px; font-weight:900; line-height:1; background:var(--title-grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+[data-template="dashboard"] .db-label{ margin-top:10px; font-size:15px; font-weight:700; }
+[data-template="dashboard"] .db-desc{ margin-top:8px; font-size:13px; color:var(--muted); line-height:1.5; }
+
 /* ══════════ 6. 操作元素（固定样式） ══════════ */
 .toolbar{ position:fixed; right:18px; top:14px; z-index:10;
   display:flex; align-items:center; gap:10px;
@@ -919,7 +972,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
 </div>
 <div class="toolbar">
   <div class="group">
-    <button class="tbtn" id="btnTemplate" title="二十五套版式模板：可应用到全部页面 / 仅本页 / 勾选页面，支持预览本页，标题自动映射">🎨 模板</button>
+    <button class="tbtn" id="btnTemplate" title="三十一套版式模板：可应用到全部页面 / 仅本页 / 勾选页面，支持预览本页，标题自动映射">🎨 模板</button>
     <button class="tbtn" id="btnTheme" title="十七套主题配色面板：色点即点即换，范围可选全部页面或仅本页">🎨 主题</button>
   </div>
   <div class="group" title="编辑：撤销 / 重做（支持模板应用、增删页、换主题等所有编辑操作）">
@@ -962,7 +1015,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
   <div class="sp-pane on" id="panePages">
     <div class="sp-head"><span>页面导航</span>
       <span class="sp-head-ops">
-        <button class="sp-add" id="spAdd" title="新增页面：25 版式任选，插在当前页之后">＋ 新页</button>
+        <button class="sp-add" id="spAdd" title="新增页面：31 版式任选，插在当前页之后">＋ 新页</button>
       </span>
     </div>
     <div class="sp-list" id="spList"></div>
@@ -1127,7 +1180,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
     <div class="s-head"><h2>里程碑</h2><span class="tag">TIMELINE</span></div>
     <div class="grid3">
       <div class="card"><h4>立项与架构<span class="en">2026 Q1</span></h4><p>完成技术选型与十六主题变量体系。</p></div>
-      <div class="card"><h4>模板库建设<span class="en">2026 Q2</span></h4><p>二十五套版式骨架与主题正交组合。</p></div>
+      <div class="card"><h4>模板库建设<span class="en">2026 Q2</span></h4><p>三十一套版式骨架与主题正交组合。</p></div>
       <div class="card"><h4>单页换肤<span class="en">2026 Q3</span></h4><p>整份或单页自由切换主题。</p></div>
     </div>
   </section>
@@ -1148,7 +1201,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
     <div class="s-head"><h2>发布流程四步走</h2><span class="tag">STEPS</span></div>
     <div class="grid4">
       <div class="card"><h4>撰写内容<span class="en">Draft</span></h4><p>结构与文案一气呵成。</p></div>
-      <div class="card"><h4>套用版式<span class="en">Layout</span></h4><p>二十五套版式任意切换。</p></div>
+      <div class="card"><h4>套用版式<span class="en">Layout</span></h4><p>三十一套版式任意切换。</p></div>
       <div class="card"><h4>细节打磨<span class="en">Polish</span></h4><p>主题配色逐页微调。</p></div>
       <div class="card"><h4>发布放映<span class="en">Publish</span></h4><p>全屏放映或分享 HTML。</p></div>
     </div>
@@ -1335,7 +1388,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
       <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>撤销 / 重做</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>关弹层 / 退全屏</td></tr>
     </table>
-    <div class="help-note">「🎨 主题」面板 16 套配色即点即换，范围可选全部页面或仅本页。「🎨 模板」=二十五套版式模板（含「👤 我的」自定义模板）应用到全部页/仅本页/勾选页，支持「预览本页」先看效果，标题自动映射，切回经典商务即恢复原排版。右侧边栏双 Tab：「▤ 页面」缩略图跳页、悬停操作条复页/上移/下移/删页，头部「＋新页」选版式插页；「⚙ 工具」收纳动画库（翻页八套 + 入场十二式 + 离场十二式 + 强调八式 + 标题文字逐字/逐词/逐行，可设全部页面/仅本页范围）与复制截图（本页/选页批量，只含主体内容，截图逐张下载 PNG），点选即应用并自动记忆。「↶/↷」撤销重做（Ctrl+Z）。</div>
+    <div class="help-note">「🎨 主题」面板 16 套配色即点即换，范围可选全部页面或仅本页。「🎨 模板」=三十一套版式模板（含「👤 我的」自定义模板）应用到全部页/仅本页/勾选页，支持「预览本页」先看效果，标题自动映射，切回经典商务即恢复原排版。右侧边栏双 Tab：「▤ 页面」缩略图跳页、悬停操作条复页/上移/下移/删页，头部「＋新页」选版式插页；「⚙ 工具」收纳动画库（翻页八套 + 入场十二式 + 离场十二式 + 强调八式 + 标题文字逐字/逐词/逐行，可设全部页面/仅本页范围）与复制截图（本页/选页批量，只含主体内容，截图逐张下载 PNG），点选即应用并自动记忆。「↶/↷」撤销重做（Ctrl+Z）。</div>
   </div>
 </div>
 <div class="help-mask" id="tplMask">
@@ -1622,7 +1675,19 @@ var TPLS = [
   { id:'gallery', name:'图库拼贴', ic:'🖼', ds:'多图不规则拼贴 + 图片说明，作品集/案例展示',
     mini:'<i style="left:4%;top:8%;width:44%;height:84%;background:linear-gradient(135deg,#7c9fff,#3ddad7);border-radius:6px"></i><i style="left:52%;top:8%;width:44%;height:38%;background:linear-gradient(135deg,#ff9a5b,#ff2d78);border-radius:6px"></i><i style="left:52%;top:52%;width:44%;height:40%;background:linear-gradient(135deg,#5b8cff,#c084fc);border-radius:6px"></i>' },
   { id:'feature', name:'图文卡片', ic:'▤', ds:'上图下文卡片流，产品/特性/团队一图一卡',
-    mini:'<i style="left:5%;top:12%;width:26%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:6px"></i><i style="left:37%;top:12%;width:26%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:6px"></i><i style="left:69%;top:12%;width:26%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:6px"></i>' }
+    mini:'<i style="left:5%;top:12%;width:26%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:6px"></i><i style="left:37%;top:12%;width:26%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:6px"></i><i style="left:69%;top:12%;width:26%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:6px"></i>' },
+  { id:'split', name:'分屏对比', ic:'⇆', ds:'左右对半 + 中间 VS 徽章，AB 对比/前后对比',
+    mini:'<i style="left:4%;top:8%;width:44%;height:84%;background:var(--panel);border:1px solid var(--border);border-radius:6px"></i><i style="left:52%;top:8%;width:44%;height:84%;background:var(--panel);border:1px solid var(--border);border-radius:6px"></i><i style="left:44%;top:40%;width:12%;height:20%;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:99px"></i>' },
+  { id:'immersive', name:'全屏沉浸', ic:'🖥', ds:'满版大图 + 居中大字标题，章节封面/情绪页',
+    mini:'<i style="left:0;top:0;width:100%;height:100%;background:linear-gradient(135deg,#2a1650,#0b3d5c)"></i><i style="left:20%;top:34%;width:60%;height:16%;background:rgba(255,255,255,.9)"></i><i style="left:32%;top:56%;width:36%;height:5%;background:rgba(255,255,255,.4)"></i>' },
+  { id:'quote', name:'金句引用', ic:'❝', ds:'超大引号 + 居中引言 + 署名，观点/金句页',
+    mini:'<i style="left:50%;top:10%;width:10%;height:10%;background:var(--accent);transform:translateX(-50%);border-radius:4px"></i><i style="left:22%;top:34%;width:56%;height:8%;background:var(--text);opacity:.85"></i><i style="left:30%;top:50%;width:40%;height:8%;background:var(--text);opacity:.7"></i><i style="left:38%;top:66%;width:24%;height:5%;background:var(--accent);opacity:.6"></i>' },
+  { id:'chapter', name:'章节分隔', ic:'🔢', ds:'超大页码 + 章节标题 + 一句话，章节切换',
+    mini:'<i style="left:10%;top:22%;width:34%;height:56%;background:var(--title-grad);opacity:.9;border-radius:4px"></i><i style="left:50%;top:30%;width:2%;height:40%;background:var(--accent)"></i><i style="left:58%;top:34%;width:32%;height:12%;background:var(--text);opacity:.85"></i><i style="left:58%;top:56%;width:26%;height:5%;background:var(--border)"></i>' },
+  { id:'asym', name:'不对称双栏', ic:'↕', ds:'左窄栏竖排 meta + 右宽栏正文，杂志编辑感',
+    mini:'<i style="left:8%;top:14%;width:16%;height:72%;background:var(--panel);border:1px solid var(--border);border-radius:4px"></i><i style="left:30%;top:16%;width:40%;height:14%;background:var(--text);opacity:.85"></i><i style="left:30%;top:42%;width:30%;height:6%;background:var(--border)"></i><i style="left:30%;top:56%;width:36%;height:6%;background:var(--border)"></i><i style="left:30%;top:70%;width:28%;height:6%;background:var(--border)"></i>' },
+  { id:'dashboard', name:'仪表盘', ic:'📊', ds:'KPI 大数字卡片拼装，数据看板/经营汇报',
+    mini:'<i style="left:4%;top:12%;width:20%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:4px"></i><i style="left:28%;top:12%;width:20%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:4px"></i><i style="left:52%;top:12%;width:20%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:4px"></i><i style="left:76%;top:12%;width:20%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:4px"></i>' }
 ];
 
 /* ── 成套模板生成器：领域 / 业务 21 式（面板「💼 领域」Tab 一键生成整套页面） ── */
@@ -2210,6 +2275,123 @@ function wrapFeature(s){
   while (s.firstChild) s.removeChild(s.firstChild);
   s.appendChild(ft);
 }
+function wrapSplit(s){
+  var head = s.querySelector('.s-head h2');
+  var cards = s.querySelectorAll('.card');
+  var sp = document.createElement('div'); sp.className = 'sp';
+  if (head){ var hd = document.createElement('div'); hd.className = 'sp-head'; hd.textContent = head.textContent.trim(); sp.appendChild(hd); }
+  var body = document.createElement('div'); body.className = 'sp-body';
+  var l = document.createElement('div'); l.className = 'sp-col l';
+  var r = document.createElement('div'); r.className = 'sp-col r';
+  var mid = Math.ceil(cards.length / 2);
+  Array.prototype.forEach.call(cards, function(card, i){
+    var h4 = card.querySelector('h4'); var p = card.querySelector('p');
+    var it = document.createElement('div'); it.className = 'sp-item';
+    var b = document.createElement('b');
+    b.textContent = h4 ? (h4.childNodes[0] ? h4.childNodes[0].textContent.trim() : h4.textContent.trim()) : ('要点 ' + (i + 1));
+    it.appendChild(b);
+    if (p){ var spn = document.createElement('span'); spn.textContent = p.textContent.trim(); it.appendChild(spn); }
+    (i < mid ? l : r).appendChild(it);
+  });
+  if (!l.children.length){ var li = document.createElement('div'); li.className = 'sp-item'; var lb = document.createElement('b'); lb.textContent = '方案 A'; li.appendChild(lb); l.appendChild(li); }
+  if (!r.children.length){ var ri = document.createElement('div'); ri.className = 'sp-item'; var rb = document.createElement('b'); rb.textContent = '方案 B'; ri.appendChild(rb); r.appendChild(ri); }
+  body.appendChild(l); body.appendChild(r);
+  var vs = document.createElement('div'); vs.className = 'sp-vs'; vs.textContent = 'VS'; body.appendChild(vs);
+  sp.appendChild(body);
+  while (s.firstChild) s.removeChild(s.firstChild);
+  s.appendChild(sp);
+}
+function wrapImmersive(s){
+  var head = s.querySelector('.s-head h2'); if (!head) return;
+  var tag = s.querySelector('.s-head .tag');
+  var im = document.createElement('div'); im.className = 'im';
+  var bg = document.createElement('div'); bg.className = 'img ph ph-scenery im-bg'; im.appendChild(bg);
+  var mask = document.createElement('div'); mask.className = 'im-mask'; im.appendChild(mask);
+  var inner = document.createElement('div'); inner.className = 'im-inner';
+  var title = document.createElement('div'); title.className = 'im-title'; title.textContent = head.textContent.trim(); inner.appendChild(title);
+  var sub = document.createElement('div'); sub.className = 'im-sub'; sub.textContent = tag ? tag.textContent.trim() : 'SECTION'; inner.appendChild(sub);
+  var desc = document.createElement('div'); desc.className = 'im-desc';
+  var p = s.querySelector('.card p'); if (p) desc.textContent = p.textContent.trim();
+  inner.appendChild(desc);
+  im.appendChild(inner);
+  while (s.firstChild) s.removeChild(s.firstChild);
+  s.appendChild(im);
+}
+function wrapQuote(s){
+  var head = s.querySelector('.s-head h2'); if (!head) return;
+  var tag = s.querySelector('.s-head .tag');
+  var qu = document.createElement('div'); qu.className = 'qu';
+  var mark = document.createElement('div'); mark.className = 'qu-mark'; mark.textContent = '\u201C'; qu.appendChild(mark);
+  var text = document.createElement('div'); text.className = 'qu-text'; text.textContent = head.textContent.trim(); qu.appendChild(text);
+  var author = document.createElement('div'); author.className = 'qu-author'; author.textContent = tag ? tag.textContent.trim() : ''; qu.appendChild(author);
+  while (s.firstChild) s.removeChild(s.firstChild);
+  s.appendChild(qu);
+}
+function wrapChapter(s){
+  var head = s.querySelector('.s-head h2'); if (!head) return;
+  var tag = s.querySelector('.s-head .tag');
+  var idx = Array.prototype.indexOf.call(slides, s);
+  var no = ('0' + (idx + 1)).slice(-2);
+  var ch = document.createElement('div'); ch.className = 'ch';
+  var noEl = document.createElement('div'); noEl.className = 'ch-no'; noEl.textContent = no; ch.appendChild(noEl);
+  var sep = document.createElement('div'); sep.className = 'ch-sep'; ch.appendChild(sep);
+  var main = document.createElement('div'); main.className = 'ch-main';
+  var title = document.createElement('div'); title.className = 'ch-title'; title.textContent = head.textContent.trim(); main.appendChild(title);
+  var sub = document.createElement('div'); sub.className = 'ch-sub'; sub.textContent = tag ? tag.textContent.trim() : 'CHAPTER'; main.appendChild(sub);
+  var desc = document.createElement('div'); desc.className = 'ch-desc';
+  var p = s.querySelector('.card p'); if (p) desc.textContent = p.textContent.trim();
+  main.appendChild(desc);
+  ch.appendChild(main);
+  while (s.firstChild) s.removeChild(s.firstChild);
+  s.appendChild(ch);
+}
+function wrapAsym(s){
+  var head = s.querySelector('.s-head h2'); if (!head) return;
+  var tag = s.querySelector('.s-head .tag');
+  var idx = Array.prototype.indexOf.call(slides, s);
+  var no = ('0' + (idx + 1)).slice(-2);
+  var ay = document.createElement('div'); ay.className = 'ay';
+  var side = document.createElement('div'); side.className = 'ay-side';
+  var noEl = document.createElement('div'); noEl.className = 'ay-no'; noEl.textContent = no; side.appendChild(noEl);
+  var meta = document.createElement('div'); meta.className = 'ay-meta'; meta.textContent = tag ? tag.textContent.trim() : 'SECTION'; side.appendChild(meta);
+  ay.appendChild(side);
+  var main = document.createElement('div'); main.className = 'ay-main';
+  var title = document.createElement('div'); title.className = 'ay-title'; title.textContent = head.textContent.trim(); main.appendChild(title);
+  var body = document.createElement('div'); body.className = 'ay-body';
+  Array.prototype.forEach.call(s.querySelectorAll('.card'), function(card){
+    var h4 = card.querySelector('h4'); var p = card.querySelector('p');
+    if (!h4 && !p) return;
+    var it = document.createElement('div'); it.className = 'ay-item';
+    var b = document.createElement('b');
+    b.textContent = h4 ? (h4.childNodes[0] ? h4.childNodes[0].textContent.trim() : h4.textContent.trim()) : '';
+    it.appendChild(b);
+    if (p){ var spn = document.createElement('span'); spn.textContent = p.textContent.trim(); it.appendChild(spn); }
+    body.appendChild(it);
+  });
+  main.appendChild(body);
+  ay.appendChild(main);
+  while (s.firstChild) s.removeChild(s.firstChild);
+  s.appendChild(ay);
+}
+function wrapDashboard(s){
+  var db = document.createElement('div'); db.className = 'db';
+  Array.prototype.forEach.call(s.querySelectorAll('.card'), function(card, i){
+    var h4 = card.querySelector('h4'); var p = card.querySelector('p');
+    var en = h4 ? h4.querySelector('.en') : null;
+    var c = document.createElement('div'); c.className = 'db-card';
+    var val = document.createElement('div'); val.className = 'db-val';
+    val.textContent = en ? en.textContent.trim() : ('0' + (i + 1));
+    c.appendChild(val);
+    var label = document.createElement('div'); label.className = 'db-label';
+    label.textContent = h4 ? (h4.childNodes[0] ? h4.childNodes[0].textContent.trim() : h4.textContent.trim()) : ('指标 ' + (i + 1));
+    c.appendChild(label);
+    if (p){ var d = document.createElement('div'); d.className = 'db-desc'; d.textContent = p.textContent.trim(); c.appendChild(d); }
+    db.appendChild(c);
+  });
+  if (!db.children.length){ for (var k = 0; k < 4; k++){ var dc = document.createElement('div'); dc.className = 'db-card'; var dv = document.createElement('div'); dv.className = 'db-val'; dv.textContent = '0' + (k + 1); var dl = document.createElement('div'); dl.className = 'db-label'; dl.textContent = '指标 ' + (k + 1); dc.appendChild(dv); dc.appendChild(dl); db.appendChild(dc); } }
+  while (s.firstChild) s.removeChild(s.firstChild);
+  s.appendChild(db);
+}
 function applyTpl(s, tpl){
   ensureOrigin(s);
   s.innerHTML = s._origin;
@@ -2230,6 +2412,12 @@ function applyTpl(s, tpl){
   else if (tpl === 'travel' && !isSpecialPage(s)) wrapTravel(s);
   else if (tpl === 'gallery' && !isSpecialPage(s)) wrapGallery(s);
   else if (tpl === 'feature' && !isSpecialPage(s)) wrapFeature(s);
+  else if (tpl === 'split' && !isSpecialPage(s)) wrapSplit(s);
+  else if (tpl === 'immersive' && !isSpecialPage(s)) wrapImmersive(s);
+  else if (tpl === 'quote' && !isSpecialPage(s)) wrapQuote(s);
+  else if (tpl === 'chapter' && !isSpecialPage(s)) wrapChapter(s);
+  else if (tpl === 'asym' && !isSpecialPage(s)) wrapAsym(s);
+  else if (tpl === 'dashboard' && !isSpecialPage(s)) wrapDashboard(s);
 }
 function applyScope(tpl, scope, selected){
   var n = 0;
@@ -2679,7 +2867,7 @@ function blankSlideHtml(tpl){
     + '<div class="s-head"><h2>新页面标题</h2><span class="tag">' + tp.name + '</span></div>'
     + '<div class="grid2">'
     + '<div class="card"><h4>要点一<span class="en">Point 1</span></h4><p>在这里写下要点内容，然后按 F 放映。</p></div>'
-    + '<div class="card"><h4>要点二<span class="en">Point 2</span></h4><p>支持全部 25 套版式与 17 套主题。</p></div>'
+    + '<div class="card"><h4>要点二<span class="en">Point 2</span></h4><p>支持全部 31 套版式与 17 套主题。</p></div>'
     + '</div></section>';
 }
 function addPage(tpl){
@@ -2721,7 +2909,7 @@ function movePage(i, dir){
   go(j);
 }
 
-/* ── 新增页面板（25 版式任选，插在当前页之后） ── */
+/* ── 新增页面板（31 版式任选，插在当前页之后） ── */
 var addMask = document.getElementById('addMask');
 var addCards = document.getElementById('addCards');
 function openAddPanel(){
