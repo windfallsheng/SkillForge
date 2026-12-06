@@ -450,19 +450,19 @@ button,select,input{ font-family:inherit; }
   --text:#f0f4ff; --muted:#a8b6d8; --accent:#7c9fff; --accent2:#c084fc;
   --border:rgba(168,182,216,.22); --glow:rgba(124,159,255,.32);
   --title-grad:linear-gradient(90deg,#7c9fff,#c084fc);
-  --tag-bg:rgba(124,159,255,.16); }
-[data-template="aurora"] .slide{ background:linear-gradient(135deg,#0b1026,#1a1a4a,#0b3d5c,#2a1650); background-size:400% 400%; animation:auroraFlow 16s ease infinite; }
+  --tag-bg:rgba(124,159,255,.16);
+  background:linear-gradient(135deg,#0b1026,#1a1a4a,#0b3d5c,#2a1650); background-size:400% 400%; animation:auroraFlow 16s ease infinite; }
 @keyframes auroraFlow{ 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
 [data-template="aurora"] .card{ background:var(--panel); backdrop-filter:blur(6px); border:1px solid var(--border); }
-@media (prefers-reduced-motion:reduce){ [data-template="aurora"] .slide{ animation:none; } }
+@media (prefers-reduced-motion:reduce){ [data-template="aurora"]{ animation:none; } }
 
 /* T21 paper 纸张印刷：纸感暖白 + 衬线印刷字（页面级变量覆盖） */
 [data-template="paper"]{ --bg:#f6f1e7; --bg2:#efe8d8; --panel:#fffdf6; --panel-solid:#fffdf6;
   --text:#2b2a26; --muted:#6f6a5e; --accent:#c0392b; --accent2:#8e6f4a;
   --border:rgba(43,42,38,.2); --glow:rgba(192,57,43,.22);
   --title-grad:linear-gradient(90deg,#2b2a26,#c0392b);
-  --tag-bg:rgba(192,57,43,.08); }
-[data-template="paper"] .slide{ background-color:#f6f1e7; background-image:radial-gradient(rgba(43,42,38,.045) 1px, transparent 1px); background-size:18px 18px; }
+  --tag-bg:rgba(192,57,43,.08);
+  background-color:#f6f1e7; background-image:radial-gradient(rgba(43,42,38,.045) 1px, transparent 1px); background-size:18px 18px; }
 [data-template="paper"] .s-head h2, [data-template="paper"] .s-title, [data-template="paper"] .card h4{ font-family:Georgia,'Times New Roman','Songti SC','SimSun',serif; }
 [data-template="paper"] .card{ box-shadow:0 1px 3px rgba(0,0,0,.06), 0 10px 22px -14px rgba(0,0,0,.18); border:1px solid var(--border); }
 [data-template="paper"] .card:hover{ box-shadow:0 2px 8px rgba(0,0,0,.1), 0 16px 30px -16px rgba(0,0,0,.22); }
@@ -580,6 +580,43 @@ button,select,input{ font-family:inherit; }
 [data-template="dashboard"] .db-val{ font-size:44px; font-weight:900; line-height:1; background:var(--title-grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
 [data-template="dashboard"] .db-label{ margin-top:10px; font-size:15px; font-weight:700; }
 [data-template="dashboard"] .db-desc{ margin-top:8px; font-size:13px; color:var(--muted); line-height:1.5; }
+
+/* T32 mesh 渐变网格：弥散色块底（页面级变量覆盖 + 多放射渐变背景） */
+[data-template="mesh"]{ --bg:#0f1020; --bg2:#0a0a16; --panel:rgba(255,255,255,.06); --panel-solid:rgba(22,22,42,.92);
+  --text:#f2f3ff; --muted:#9aa0c0; --accent:#8b5cf6; --accent2:#22d3ee;
+  --border:rgba(154,160,192,.2); --glow:rgba(139,92,246,.32);
+  --title-grad:linear-gradient(90deg,#c4b5fd,#8b5cf6 45%,#22d3ee);
+  --tag-bg:rgba(139,92,246,.16);
+  background-color:#0f1020;
+  background-image:radial-gradient(42% 42% at 16% 20%, rgba(139,92,246,.5), transparent 70%),
+    radial-gradient(40% 40% at 84% 16%, rgba(34,211,238,.38), transparent 70%),
+    radial-gradient(46% 46% at 74% 82%, rgba(236,72,153,.36), transparent 72%),
+    radial-gradient(38% 38% at 20% 84%, rgba(99,102,241,.42), transparent 70%); }
+[data-template="mesh"] .card{ background:var(--panel); backdrop-filter:blur(8px); border:1px solid var(--border); }
+
+/* T33 grain 噪点颗粒：胶片颗粒噪点（页面级变量覆盖 + SVG 噪点覆盖层） */
+[data-template="grain"]{ --bg:#16130f; --bg2:#0f0d0a; --panel:rgba(38,32,24,.72); --panel-solid:#262018;
+  --text:#efe7da; --muted:#9c8f7a; --accent:#d9a441; --accent2:#c96f4a;
+  --border:rgba(217,164,65,.26); --glow:rgba(217,164,65,.28);
+  --title-grad:linear-gradient(90deg,#f0d9a8,#d9a441);
+  --tag-bg:rgba(217,164,65,.12);
+  background-color:#16130f; }
+[data-template="grain"]::after{ content:''; position:absolute; inset:0; pointer-events:none; opacity:.14;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); }
+[data-template="grain"] .card{ background:var(--panel); border:1px solid var(--border); }
+
+/* T34 cyberpunk 赛博朋克：扫描线 + 霓虹故障（页面级变量覆盖 + 扫描线覆盖层） */
+[data-template="cyberpunk"]{ --bg:#0a0216; --bg2:#060110; --panel:rgba(30,12,52,.8); --panel-solid:#1e0c34;
+  --text:#f2eaff; --muted:#8f7bb8; --accent:#ffd400; --accent2:#ff2d78;
+  --border:rgba(255,212,0,.3); --glow:rgba(255,212,0,.35);
+  --title-grad:linear-gradient(90deg,#ffd400,#ff2d78 45%,#00e5ff);
+  --tag-bg:rgba(255,212,0,.14);
+  background:linear-gradient(180deg,#0a0216,#1a0a33); }
+[data-template="cyberpunk"]::after{ content:''; position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(0deg, transparent 0 3px, rgba(0,0,0,.22) 3px 4px); }
+[data-template="cyberpunk"] .card{ background:var(--panel); border:1px solid var(--accent); box-shadow:0 0 0 1px rgba(255,212,0,.22), 0 0 20px var(--glow); }
+[data-template="cyberpunk"] .s-head h2{ text-shadow:0 0 14px var(--glow); }
+[data-template="cyberpunk"] .tag{ box-shadow:0 0 10px var(--glow); border-color:var(--accent); }
 
 /* ══════════ 6. 操作元素（固定样式） ══════════ */
 .toolbar{ position:fixed; right:18px; top:14px; z-index:10;
@@ -1687,7 +1724,13 @@ var TPLS = [
   { id:'asym', name:'不对称双栏', ic:'↕', ds:'左窄栏竖排 meta + 右宽栏正文，杂志编辑感',
     mini:'<i style="left:8%;top:14%;width:16%;height:72%;background:var(--panel);border:1px solid var(--border);border-radius:4px"></i><i style="left:30%;top:16%;width:40%;height:14%;background:var(--text);opacity:.85"></i><i style="left:30%;top:42%;width:30%;height:6%;background:var(--border)"></i><i style="left:30%;top:56%;width:36%;height:6%;background:var(--border)"></i><i style="left:30%;top:70%;width:28%;height:6%;background:var(--border)"></i>' },
   { id:'dashboard', name:'仪表盘', ic:'📊', ds:'KPI 大数字卡片拼装，数据看板/经营汇报',
-    mini:'<i style="left:4%;top:12%;width:20%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:4px"></i><i style="left:28%;top:12%;width:20%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:4px"></i><i style="left:52%;top:12%;width:20%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:4px"></i><i style="left:76%;top:12%;width:20%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:4px"></i>' }
+    mini:'<i style="left:4%;top:12%;width:20%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:4px"></i><i style="left:28%;top:12%;width:20%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:4px"></i><i style="left:52%;top:12%;width:20%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:4px"></i><i style="left:76%;top:12%;width:20%;height:76%;background:var(--panel);border:1px solid var(--border);border-radius:4px"></i>' },
+  { id:'mesh', name:'渐变网格', ic:'◐', ds:'弥散色块底 + 毛玻璃卡片，现代产品发布会',
+    mini:'<i style="left:0;top:0;width:100%;height:100%;background:#0f1020"></i><i style="left:8%;top:8%;width:42%;height:50%;background:radial-gradient(circle,#8b5cf6,transparent 66%);opacity:.8"></i><i style="left:56%;top:6%;width:38%;height:48%;background:radial-gradient(circle,#22d3ee,transparent 66%);opacity:.7"></i><i style="left:46%;top:54%;width:42%;height:46%;background:radial-gradient(circle,#ec4899,transparent 66%);opacity:.6"></i><i style="left:22%;top:38%;width:30%;height:10%;background:rgba(255,255,255,.85)"></i>' },
+  { id:'grain', name:'噪点颗粒', ic:'◫', ds:'胶片颗粒质感 + 暖金衬线，复古人文气质',
+    mini:'<i style="left:0;top:0;width:100%;height:100%;background:#16130f"></i><i style="left:12%;top:16%;width:46%;height:14%;background:#efe7da;opacity:.9"></i><i style="left:12%;top:44%;width:56%;height:5%;background:#d9a441;opacity:.7"></i><i style="left:12%;top:58%;width:48%;height:5%;background:#9c8f7a;opacity:.5"></i><i style="left:12%;top:72%;width:52%;height:5%;background:#9c8f7a;opacity:.4"></i>' },
+  { id:'cyberpunk', name:'赛博朋克', ic:'⌁', ds:'扫描线 + 霓虹黄粉故障，未来都市氛围',
+    mini:'<i style="left:0;top:0;width:100%;height:100%;background:#0a0216"></i><i style="left:0;top:0;width:100%;height:100%;background:repeating-linear-gradient(0deg,transparent 0 4px,rgba(0,0,0,.3) 4px 5px)"></i><i style="left:12%;top:16%;width:44%;height:14%;background:linear-gradient(90deg,#ffd400,#ff2d78);box-shadow:0 0 10px #ff2d78"></i><i style="left:12%;top:44%;width:54%;height:5%;background:#00e5ff;box-shadow:0 0 8px #00e5ff;opacity:.8"></i><i style="left:12%;top:58%;width:42%;height:5%;background:#ff2d78;box-shadow:0 0 8px #ff2d78;opacity:.6"></i>' }
 ];
 
 /* ── 成套模板生成器：领域 / 业务 21 式（面板「💼 领域」Tab 一键生成整套页面） ── */
