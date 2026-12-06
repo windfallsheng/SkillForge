@@ -618,6 +618,56 @@ button,select,input{ font-family:inherit; }
 [data-template="cyberpunk"] .s-head h2{ text-shadow:0 0 14px var(--glow); }
 [data-template="cyberpunk"] .tag{ box-shadow:0 0 10px var(--glow); border-color:var(--accent); }
 
+/* T35 neumorphism 新拟态：柔和双阴影软 UI（页面级变量覆盖 + 同色凹凸阴影） */
+[data-template="neumorphism"]{ --bg:#e6e9ef; --bg2:#dfe3ea; --panel:#e6e9ef; --panel-solid:#e6e9ef;
+  --text:#3a3f4b; --muted:#8a92a3; --accent:#6c7bff; --accent2:#9b6cff;
+  --border:rgba(255,255,255,.6); --glow:rgba(108,123,255,.18);
+  --title-grad:linear-gradient(90deg,#3a3f4b,#6c7bff);
+  --tag-bg:rgba(108,123,255,.1); }
+[data-template="neumorphism"] .card{ background:var(--panel); border:none; border-radius:18px;
+  box-shadow:9px 9px 20px rgba(163,169,184,.55), -9px -9px 20px rgba(255,255,255,.85); }
+[data-template="neumorphism"] .card:hover{ transform:translateY(-2px); box-shadow:11px 11px 24px rgba(163,169,184,.6), -11px -11px 24px rgba(255,255,255,.9); }
+[data-template="neumorphism"] .s-head::before{ box-shadow:none; }
+[data-template="neumorphism"] .tag{ border:none; background:var(--panel); box-shadow:5px 5px 12px rgba(163,169,184,.5), -5px -5px 12px rgba(255,255,255,.8); }
+[data-template="neumorphism"] .bignum{ background:var(--panel); border:none; box-shadow:9px 9px 20px rgba(163,169,184,.55), -9px -9px 20px rgba(255,255,255,.85); }
+
+/* T36 brutalism 粗野主义：高对比硬阴影无圆角（页面级变量覆盖 + 硬边框硬投影） */
+[data-template="brutalism"]{ --bg:#f5f1e8; --bg2:#efeae0; --panel:#ffffff; --panel-solid:#ffffff;
+  --text:#111111; --muted:#555555; --accent:#ff4500; --accent2:#0066ff;
+  --border:#111111; --glow:rgba(17,17,17,.08);
+  --title-grad:linear-gradient(90deg,#111111,#ff4500);
+  --tag-bg:#ff4500; }
+[data-template="brutalism"] .card{ background:#fff; border:3px solid #111; border-radius:0; box-shadow:8px 8px 0 #111; }
+[data-template="brutalism"] .card:hover{ transform:translate(-3px,-3px); box-shadow:12px 12px 0 #111; }
+[data-template="brutalism"] .s-head::before{ border-radius:0; box-shadow:none; }
+[data-template="brutalism"] .tag{ border-radius:0; border:3px solid #111; background:#ff4500; color:#111; }
+[data-template="brutalism"] .bignum{ border:3px solid #111; border-radius:0; box-shadow:6px 6px 0 #111; }
+
+/* T37 y2k 千禧年：糖果渐变 + 毛玻璃（页面级变量覆盖 + 彩虹渐变背景） */
+[data-template="y2k"]{ --bg:#ffd1e8; --bg2:#ffc2dd; --panel:rgba(255,255,255,.55); --panel-solid:#ffffff;
+  --text:#4a1d6e; --muted:#9a5fa8; --accent:#ff5fb0; --accent2:#7c5cff;
+  --border:rgba(255,255,255,.7); --glow:rgba(255,95,176,.3);
+  --title-grad:linear-gradient(90deg,#ff5fb0,#7c5cff 50%,#39d5ff);
+  --tag-bg:rgba(255,95,176,.14);
+  background:linear-gradient(135deg,#ffd6ec,#e6d9ff 45%,#d6f2ff); }
+[data-template="y2k"] .card{ background:rgba(255,255,255,.55); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,.75); border-radius:22px; box-shadow:0 8px 30px -12px rgba(255,95,176,.4); }
+[data-template="y2k"] .s-title, [data-template="y2k"] .s-head h2, [data-template="y2k"] .bignum b{ background:linear-gradient(90deg,#ff5fb0,#7c5cff,#39d5ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+
+/* T38 memphis 孟菲斯：撞色几何点阵（页面级变量覆盖 + 彩色点阵背景） */
+[data-template="memphis"]{ --bg:#fff7f0; --bg2:#fff0e6; --panel:#ffffff; --panel-solid:#ffffff;
+  --text:#2b2b2b; --muted:#7a7a7a; --accent:#ff6b6b; --accent2:#00c2a8;
+  --border:rgba(43,43,43,.22); --glow:rgba(255,107,107,.22);
+  --title-grad:linear-gradient(90deg,#ff6b6b,#ffd93d 50%,#00c2a8);
+  --tag-bg:rgba(255,107,107,.12);
+  background-color:#fff7f0;
+  background-image:radial-gradient(#ffd93d 10%, transparent 11%), radial-gradient(#00c2a8 10%, transparent 11%), radial-gradient(#ff6b6b 10%, transparent 11%);
+  background-size:90px 90px, 130px 130px, 160px 160px;
+  background-position:10px 12px, 50px 60px, 90px 24px; }
+[data-template="memphis"] .card{ border:3px solid #2b2b2b; border-radius:16px 4px 16px 4px; box-shadow:6px 6px 0 #ff6b6b; }
+[data-template="memphis"] .card:nth-child(even){ border-radius:4px 16px 4px 16px; box-shadow:6px 6px 0 #00c2a8; }
+[data-template="memphis"] .s-head::before{ border-radius:50%; }
+[data-template="memphis"] .tag{ border-radius:16px 4px 16px 4px; border:2px solid #2b2b2b; }
+
 /* ══════════ 6. 操作元素（固定样式） ══════════ */
 .toolbar{ position:fixed; right:18px; top:14px; z-index:10;
   display:flex; align-items:center; gap:10px;
@@ -1730,7 +1780,15 @@ var TPLS = [
   { id:'grain', name:'噪点颗粒', ic:'◫', ds:'胶片颗粒质感 + 暖金衬线，复古人文气质',
     mini:'<i style="left:0;top:0;width:100%;height:100%;background:#16130f"></i><i style="left:12%;top:16%;width:46%;height:14%;background:#efe7da;opacity:.9"></i><i style="left:12%;top:44%;width:56%;height:5%;background:#d9a441;opacity:.7"></i><i style="left:12%;top:58%;width:48%;height:5%;background:#9c8f7a;opacity:.5"></i><i style="left:12%;top:72%;width:52%;height:5%;background:#9c8f7a;opacity:.4"></i>' },
   { id:'cyberpunk', name:'赛博朋克', ic:'⌁', ds:'扫描线 + 霓虹黄粉故障，未来都市氛围',
-    mini:'<i style="left:0;top:0;width:100%;height:100%;background:#0a0216"></i><i style="left:0;top:0;width:100%;height:100%;background:repeating-linear-gradient(0deg,transparent 0 4px,rgba(0,0,0,.3) 4px 5px)"></i><i style="left:12%;top:16%;width:44%;height:14%;background:linear-gradient(90deg,#ffd400,#ff2d78);box-shadow:0 0 10px #ff2d78"></i><i style="left:12%;top:44%;width:54%;height:5%;background:#00e5ff;box-shadow:0 0 8px #00e5ff;opacity:.8"></i><i style="left:12%;top:58%;width:42%;height:5%;background:#ff2d78;box-shadow:0 0 8px #ff2d78;opacity:.6"></i>' }
+    mini:'<i style="left:0;top:0;width:100%;height:100%;background:#0a0216"></i><i style="left:0;top:0;width:100%;height:100%;background:repeating-linear-gradient(0deg,transparent 0 4px,rgba(0,0,0,.3) 4px 5px)"></i><i style="left:12%;top:16%;width:44%;height:14%;background:linear-gradient(90deg,#ffd400,#ff2d78);box-shadow:0 0 10px #ff2d78"></i><i style="left:12%;top:44%;width:54%;height:5%;background:#00e5ff;box-shadow:0 0 8px #00e5ff;opacity:.8"></i><i style="left:12%;top:58%;width:42%;height:5%;background:#ff2d78;box-shadow:0 0 8px #ff2d78;opacity:.6"></i>' },
+  { id:'neumorphism', name:'新拟态', ic:'◐', ds:'柔和双阴影软 UI，素雅留白质感',
+    mini:'<i style="left:0;top:0;width:100%;height:100%;background:#e6e9ef"></i><i style="left:28%;top:14%;width:44%;height:14%;border-radius:12px;background:#e6e9ef;box-shadow:6px 6px 14px rgba(163,169,184,.6),-6px -6px 14px rgba(255,255,255,.9)"></i><i style="left:28%;top:42%;width:44%;height:14%;border-radius:12px;background:#e6e9ef;box-shadow:6px 6px 14px rgba(163,169,184,.6),-6px -6px 14px rgba(255,255,255,.9)"></i><i style="left:28%;top:70%;width:44%;height:14%;border-radius:12px;background:#e6e9ef;box-shadow:6px 6px 14px rgba(163,169,184,.6),-6px -6px 14px rgba(255,255,255,.9)"></i>' },
+  { id:'brutalism', name:'粗野主义', ic:'▣', ds:'高对比硬阴影无圆角，反精致设计',
+    mini:'<i style="left:0;top:0;width:100%;height:100%;background:#f5f1e8"></i><i style="left:10%;top:12%;width:46%;height:12%;background:#fff;border:2px solid #111;box-shadow:4px 4px 0 #111"></i><i style="left:10%;top:36%;width:30%;height:30%;background:#ff4500;border:2px solid #111;box-shadow:4px 4px 0 #111"></i><i style="left:50%;top:36%;width:40%;height:16%;background:#fff;border:2px solid #111;box-shadow:4px 4px 0 #111"></i><i style="left:50%;top:62%;width:40%;height:16%;background:#0066ff;border:2px solid #111;box-shadow:4px 4px 0 #111"></i>' },
+  { id:'y2k', name:'千禧年', ic:'✦', ds:'糖果渐变 + 毛玻璃 + 渐变字，复古未来感',
+    mini:'<i style="left:0;top:0;width:100%;height:100%;background:linear-gradient(135deg,#ffd6ec,#e6d9ff 45%,#d6f2ff)"></i><i style="left:18%;top:14%;width:64%;height:14%;background:linear-gradient(90deg,#ff5fb0,#7c5cff,#39d5ff);border-radius:99px"></i><i style="left:10%;top:40%;width:36%;height:46%;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.85);border-radius:12px"></i><i style="left:54%;top:40%;width:36%;height:46%;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.85);border-radius:12px"></i>' },
+  { id:'memphis', name:'孟菲斯', ic:'◈', ds:'撞色几何点阵 + 描边色块，80s 波普风格',
+    mini:'<i style="left:0;top:0;width:100%;height:100%;background:#fff7f0"></i><i style="left:8%;top:10%;width:13%;height:17%;background:#ff6b6b;border-radius:50%"></i><i style="left:80%;top:8%;width:12%;height:16%;background:#00c2a8;border-radius:2px"></i><i style="left:12%;top:40%;width:32%;height:12%;background:#fff;border:2px solid #2b2b2b;border-radius:8px 2px 8px 2px"></i><i style="left:12%;top:62%;width:26%;height:12%;background:#fff;border:2px solid #2b2b2b;border-radius:2px 8px 2px 8px"></i><i style="left:52%;top:44%;width:38%;height:12%;background:#ffd93d;border:2px solid #2b2b2b;border-radius:2px 8px 2px 8px"></i>' }
 ];
 
 /* ── 成套模板生成器：领域 / 业务 21 式（面板「💼 领域」Tab 一键生成整套页面） ── */
