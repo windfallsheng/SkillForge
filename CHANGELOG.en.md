@@ -4,6 +4,17 @@
 
 Version history of the SkillForge npm package `skill-forge-hub` (command name `skill-forge`).
 
+## 1.3.18（2026-12-07）
+
+**New skills launchpad (StarPort) + memory-recap; workdock workspace upgrade; magic-deck ambience templates & layout expansion**
+
+- New skill launchpad (StarPort): zero-dependency local-service unified entry — one dashboard opens every skill page (prompt-pouch direct mount / workdock & mentor one-click delegation / artifacts auto-collected), ~/forge-pages drop-in HTML shelf, custom directories, double-click desktop launcher (works without AI), auto-backup on PUT writes, DOCK_TOKEN auth
+- New skill memory-recap: session open/close distillations into HANDOFF.md handoff snapshots (main ideas / intents / reusable prompts / next steps); reusable prompts dispatched to prompt-pouch, key decisions to decision-log
+- workdock workspace upgrade: guided creation of multiple isolated local workspaces (career template presets, theme/layout options), module-market tab install/uninstall, per-workspace data isolation (UUID keys), pre-write auto-backup + package/whole-directory export-import + LAN sharing (DOCK_TOKEN auth)
+- magic-deck ambience templates & layouts: neon/aurora/paper/mesh/grain/cyberpunk/neumorphism/brutalism/y2k/memphis templates, parallax/magnetic/particles ambience effects, typewriter/whiteout/svg-stroke title animations, split/immersive/quote/chapter/asym/dashboard layouts, profile/travel/gallery/feature image-text layouts, card-flip + image-bleed sample pages
+- docs/designs/: 24 per-skill design docs (positioning, design philosophy, architecture, workflows, key files & sources of truth, upgrade protection, roadmap)
+- Misc: .decisions/ repo decision log; routine SKILL.md & resources sync across skills (mentor/meta-forge/prompt-pouch/one-pager/article-to-html/report skills, etc.)
+
 ## 1.3.17（2026-11-17）
 
 **Mentor: skill-level changelog added + page backfill & today's upgrades (@4 → @18)**

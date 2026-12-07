@@ -1,0 +1,13 @@
+{
+  "name": "投资工作台",
+  "category": "invest",
+  "theme": "warm",
+  "layout": "top",
+  "installed": [
+    "todo",
+    "daily",
+    "collector",
+    "mentor",
+    "invest"
+  ]
+}

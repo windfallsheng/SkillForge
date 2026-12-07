@@ -1,6 +1,6 @@
 ---
 name: workdock
-description: 船坞（workdock）个人 AI 工作台技能：生成并维护本地单文件工作台壳页面（dock.html），一个薄壳 + 顶部/侧边可切换标签栏 + 单 iframe 主区 + 模块市场，把用户装过的技能、自托管的工具、常看的网页挂成可切换的标签页。壳 skill-agnostic 只认「挂哪个 URL / 归哪一类 / 装没装」，不绑定自有技能；数据契约 data/dock.json（主配置）+ data/registry.json（全局桨叶目录，url 四类来源：本地相对路径 / 本机端口 / 自托管服务 / 公网只读外链）+ data/templates/*.json（内置职业模板 default/dev/product/writing/invest/ops/marketing/sales/hr/finance/design）+ data/user-templates/*.json（用户自定义，升级永不覆盖）+ data/workbenches/*.json（每个工作台实例一份 installed 选装清单）。多工作台实例 + 职业模板冷启动 + 按需装卸，一人可开多个工作台互不干扰；模块间数据打通走数据契约 + postMessage，不把业务数据耦合进壳。当用户说「工作台 / 船坞 / 个人工作台 / 建工作台 / 打开工作台 / 加个模块 / 卸个模块 / 新建工作台 / 切换工作台」，或询问船坞用法（船坞怎么用）时使用。
+description: 船坞（workdock）个人 AI 工作台技能：生成并维护本地单文件工作台壳页面（dock.html），一个薄壳 + 顶部/侧边可切换标签栏 + 单 iframe 主区 + 模块市场，把用户装过的技能、自托管的工具、常看的网页挂成可切换的标签页。壳 skill-agnostic 只认「挂哪个 URL / 归哪一类 / 装没装」，不绑定自有技能；数据契约 data/dock.json（主配置）+ data/registry.json（全局模块目录，url 四类来源：本地相对路径 / 本机端口 / 自托管服务 / 公网只读外链）+ data/templates/*.json（内置职业模板 default/dev/product/writing/invest/ops/marketing/sales/hr/finance/design）+ data/user-templates/*.json（用户自定义，升级永不覆盖）+ data/workbenches/*.json（每个工作台实例一份 installed 选装清单）。多工作台实例 + 职业模板冷启动 + 按需装卸，一人可开多个工作台互不干扰；模块间数据打通走数据契约 + postMessage，不把业务数据耦合进壳。当用户说「工作台 / 船坞 / 个人工作台 / 建工作台 / 打开工作台 / 加个模块 / 卸个模块 / 新建工作台 / 切换工作台」，或询问船坞用法（船坞怎么用）时使用。
 allowed-tools: Read, Write, Bash, Grep, Glob
 ---
 
@@ -25,26 +25,30 @@ allowed-tools: Read, Write, Bash, Grep, Glob
 
 1. 确认目标目录：默认 user-config 的 `DIR`；目录不存在时回退用户主目录；用户口头指定目录永远优先。
 2. 生成壳页面与内置模块：拷 `resources/reference.html` → `<DIR>/dock.html`、`resources/modules/` → `<DIR>/modules/`、`resources/assets/` → `<DIR>/assets/`；用 Bash 在 dock.html `<head>` 内注入全局唯一内嵌 ID `<meta name="dock-id" content="<UUID>">`（UUID 用 `python3 -c "import uuid;print(uuid.uuid4())"` 生成标准 v4，禁止手写；落盘前顺扫 `<DIR>/` 下 dock 命名的 html 读 id meta 查重，撞号重掷）。
-3. 建数据：`<DIR>/data/dock.json`（主配置，含 `active_workbench` + `workbenches` 索引）、`<DIR>/data/registry.json`（全局桨叶目录，内置 todo/notes/daily/collector/links/habits/invest/budget/crm/design + 可选集成 mentor/pouch）、`<DIR>/data/templates/`（内置职业模板）、`<DIR>/data/user-templates/`（空目录）、`<DIR>/data/workbenches/default.json`（默认工作台实例）。字段与默认值见 resources/registry-spec.md、resources/template-spec.md。
-4. 起服务并打开：`python3 scripts/serve.py <DIR> <PORT>`（默认 8777，占用则顺延）→ 按平台打开浏览器访问 `http://localhost:<PORT>/dock.html`。
-5. 收尾告知：告诉用户「点右上角『新建』走向导一步步搭工作台，或说『加个模块』从市场装卸桨叶」；并说明 file:// 直开会被浏览器拦 JSON 读取，务必走 HTTP 服务。
+3. 建数据：`<DIR>/data/dock.json`（主配置，含 `active_workbench` + `workbenches` 索引）、`<DIR>/data/registry.json`（全局模块目录，内置 todo/notes/daily/collector/links/habits/invest/budget/crm/design + 可选集成 mentor/pouch）、拷 `resources/templates/` → `<DIR>/data/templates/`（内置职业模板 11 份）、`<DIR>/data/user-templates/`（空目录）、`<DIR>/data/workbenches/default.json`（默认工作台实例）。字段与默认值见 resources/registry-spec.md、resources/template-spec.md。
+4. 起服务并打开：`python3 scripts/serve.py <DIR> <PORT>`（默认 8777，占用则顺延；默认 127.0.0.1 仅本机，用户要手机/局域网多设备直连时传 `0.0.0.0` 并设 `DOCK_TOKEN=<令牌>` 环境变量开鉴权）→ 按平台打开浏览器访问 `http://localhost:<PORT>/dock.html`。
+5. 收尾告知：告诉用户「点右上角『新建』走向导一步步搭工作台（向导内置职业模板一键预选，或说『新建工作台 / 帮我搭个工作台』由我引导搭建）；每个工作台的数据独立存放（data/workbenches/<key>/），多台互不混淆」；并说明 file:// 直开会被浏览器拦 JSON 读取，务必走 HTTP 服务。
 
 ### 任务② 维护（加模块 / 卸模块 / 新建工作台 / 备份 / 答疑）
 
 - **装卸优先走页面**：模块市场（新标签页打开）列 registry，装/卸经 postMessage 联动写回 `data/workbenches/<active>.json`，用户刷新即见。助手不代劳页面能做的。
-- **新建工作台**：两条路——① 用户点右上角「新建」打开向导 `modules/wizard.html`，一步步勾选模块、命名、选主题/布局，自动写 `data/workbenches/<key>.json` 并在 `data/dock.json` 的 `workbenches` 数组追加 `{key,name}`（写回后经 postMessage 通知主壳刷新，助手不代劳）；② 用户说「新建工作台 / 帮我搭个工作台 / 开个 XX 台」时，助手在 AI 对话框按下面 runbook 引导（不再默默代笔）：
+- **新建工作台**：两条路——① 用户点右上角「新建」打开向导 `modules/wizard.html`（三步：选模块（内置职业模板一键预选）/ 命名与外观 / 生成），自动写 `data/workbenches/<key>.json` 并在 `data/dock.json` 的 `workbenches` 数组追加 `{key,name}`（写回后经 postMessage 通知主壳刷新，助手不代劳）；② 用户说「新建工作台 / 帮我搭个工作台 / 开个 XX 台」时，助手在 AI 对话框按下面 runbook 引导（不再默默代笔）：
   1. **问清画像（尽可能全面）**：AskUserQuestion 一次问三点——① 职业/身份（研发 / 产品 / 运营 / 市场 / 销售 / 人事 / 财务 / 设计 / 投资 / 写作 / 其他）；② 主要工作内容（让用户一句话描述，或给常见项 multiSelect：写代码、写文档、管项目、管客户、管钱、做数据、做设计、内容创作）；③ 最想解决的功能（multiSelect 列 registry 模块：待办 / 便签 / 日报 / 采集 / 书签 / 习惯 / 持仓 / 记账 / 客户 / 交付 / 市场）。用户已明说用途（如「开个投资台」）则跳过本步直接定位。
   2. **评估并推荐**：据画像匹配内置模板（见 `resources/template-spec.md` 的职业→模板映射，11 个：default/dev/product/writing/invest/ops/marketing/sales/hr/finance/design），或自由组合；回显评估结论（「你像是 X 角色、日常 Y，建议装这些模块…」）让用户确认或增删；模板分支默认套该模板默认主题，自由组合默认 `light` + `top`。
-  3. **回显确认**：回显「名称 / 主题 / 布局 / 模块清单」给用户最终确认。
-  4. **落盘**：key 用 UUID v4（`python3 -c "import uuid;print(uuid.uuid4())"` 生成标准 v4，禁止手写；key 只作唯一标识、删除不复用，`name` 才是显示名，故无需做重名检测——重名也会各自落独立数据）；写 `data/workbenches/<key>.json`（`{name, theme, layout, installed}`）+ 在 `dock.json` 的 `workbenches` 追加 `{key,name}`；写前备份 `*.json.bak-<时间戳>`（滚动留 3 份）；完成告知「顶栏下拉切换即可见，主题/布局可再改」。
+  3. **回显确认**：回显「名称 / 主题 / 布局 / 模块清单」给用户最终确认；重名提示——`name` 与已有工作台同名时提醒「同名工作台将创建为数据独立的新台，建议换名以便区分」，用户坚持同名也允许（key 独立、数据不串）。
+  4. **落盘**：key 用 UUID v4（`python3 -c "import uuid;print(uuid.uuid4())"` 生成标准 v4，禁止手写；key 只作唯一标识、删除不复用，`name` 才是显示名）。**落盘前值域校验**（任一不过则停写并告知）：theme 须在内置 19 套主题或 `data/custom-themes.json` 的 key 中；layout 仅 `top`/`side`；installed 的 key 须都在 `data/registry.json`，不存在的 key 剔除并明示剔除项。写 `data/workbenches/<key>.json`（`{name, theme, layout, installed}`）+ 在 `dock.json` 的 `workbenches` 追加 `{key,name}`、`active_workbench` 切到新台；写前备份 `*.json.bak-<时间戳>`（滚动留 3 份）。**写后读回验证**：重读两份 JSON，核对 key 已入索引、字段与落盘值一致。**失败回滚**：dock.json 写失败时回写原值，告知用户重试（半成品 workbenches 文件不入索引、不影响现有工作台）。完成告知「顶栏下拉切换即可见，主题/布局可再改；该台数据独立存放于 data/workbenches/<key>/，与其他工作台互不混淆」。
 - **口述代笔**：用户口述「把 X 加进研发工作台」时，助手读 registry-spec.md / template-spec.md 契约写 JSON（UTF-8、2 空格缩进）；**写回前备份** `*.json.bak-<时间戳>`（滚动上限：同目录 `.bak-*` 按时间戳排序只留最近 3 份、超出删旧）。
-- **备份 / 导出导入**：导出整份数据 `curl http://127.0.0.1:PORT/export -o dock-data.zip`（或浏览器开 `/export` 直接下载）；导入还原 `curl -X POST --data-binary @dock-data.zip http://127.0.0.1:PORT/import`（还原前自动整目录备份到 `backup/data.<时间戳>`，滚动留 3 份）。日常逐文件写回仍走 `*.json.bak-<时间戳>` 备份（口述代笔路径）。
+- **备份 / 导出导入（三层）**：① 日常写回自动备份——serve.py PUT 写前备份 `backup/<name>.<时间戳>`，口述代笔写回前 `*.json.bak-<时间戳>`（滚动上限：同目录 `.bak-*` 按时间戳排序只留最近 3 份、超出删旧）；② 导出数据包 `curl http://127.0.0.1:PORT/export -o dock-data.zip`（仅 `data/`，适合同机还原）；③ 导出整目录 `curl http://127.0.0.1:PORT/export-all -o workdock.zip`（壳页面 + modules/ + assets/ + data/ + scripts/serve.py 整套，排除 backup/ 与 `.bak-*`，**跨设备迁移用**——发手机/换电脑解压后 `python3 scripts/serve.py <目录> 8777` 即原样跑起来编辑）。导入还原 `curl -X POST --data-binary @xxx.zip http://127.0.0.1:PORT/import`（zip 内须含 `data/` 结构；还原前自动整目录备份到 `backup/data.<时间戳>`，滚动留 3 份；**覆盖式还原非合并**——两端都改过时以导入包为准，电脑侧改动不丢、在备份中可取回）。**跨设备往返流程**：电脑 export-all → 手机解压起服务编辑 → 手机 export 数据包发回 → 电脑 import 还原；每个工作台 key 是 UUID v4 跨导出导入不冲突，手机端新建的工作台导回电脑不会撞 key。
 - **自定义主题（加主题）**：用户说「想要个 XX 感觉的主题 / 加个主题：XX」时按三分支——① 用户明确指定色值（如「墨绿+金」）→ 先给专业判断（对比度 / 明暗是否适合长时办公），修正后落地；② 用户只描述感觉（如「海边度假」）→ 从内置 19 套 + 业内成熟色板推荐 2-3 个最接近的让用户选；③ 业内无匹配 → 把描述整理成「色相 / 明暗 / 情绪 / 行业」四关键词，生成 2-3 套专业方案（每套 9 色值 + 名称）让用户选。选定后写 `data/custom-themes.json`（key 用可读英文 slug、name 显示名、9 色值字段见 registry-spec），写前备份，完成告知「刷新后主题框即出现新主题」。
 - **字段答疑**：读 `resources/registry-spec.md` / `resources/template-spec.md` 解释字段含义与取值边界。
 
 ### 任务③ 打开
 
-`python3 scripts/serve.py <DIR> <PORT>` 起服务（端口占用顺延）→ 按平台打开浏览器（macOS `open`，Windows `start`）访问 `http://localhost:<PORT>/dock.html`。
+**启动分流（星港优先）**：① 读 `~/forge-pages/.lp-running.json` → 存在且 `curl -s -m 1 http://127.0.0.1:<port>/api/services` 返回 200 → 星港在运行：从返回 JSON 的 delegates 数组取 `key == "dock"`——status running → 直接 open 其 url；status stopped → `curl -X POST http://127.0.0.1:<port>/api/start/dock` → 从返回 url open（星港自动探测端口拉起本技能 serve.py，写回/导出能力不变）；② 状态文件失效但已装星港（SkillForge 或用户技能目录存在 `launchpad/SKILL.md`）→ 起星港 `python3 <星港>/scripts/launchpad.py --open` → 再按①流程拉起 dock 并 open；③ 未装星港 → 降级路径：`python3 scripts/serve.py <DIR> <PORT>` 起服务（端口占用顺延；默认 127.0.0.1 仅本机）→ 按平台打开浏览器（macOS `open`，Windows `start`）访问 `http://localhost:<PORT>/dock.html` → 收尾轻提示一次「说『装星港』以后双击桌面图标就能自己开」（同一会话内最多提示一次，用户说「不用/别提醒」后静默）。
+
+> ⚠️ **局域网共享需求（用户说「手机也能打开」）跳过星港分流**：星港委派子进程绑定 127.0.0.1，手机无法访问；局域网共享一律走下方「局域网共享模式」段（0.0.0.0 + DOCK_TOKEN）。
+
+**局域网共享模式（多设备直连同一工作台）**：用户说「手机也能打开 / 局域网共享 / 多个设备一起用」时：① 起服务传 `0.0.0.0`：`python3 scripts/serve.py <DIR> <PORT> 0.0.0.0`；② 建议设令牌 `DOCK_TOKEN=<令牌> python3 scripts/serve.py <DIR> <PORT> 0.0.0.0`（启动打印局域网地址）；③ 手机浏览器访问 `http://<电脑局域网IP>:<PORT>/login?token=<令牌>` 一次后自动跳工作台，后续页面读写自动带 cookie；④ 提醒用户：此模式是多端实时读写同一份数据，单人跨设备顺次使用没问题，**多人同时编辑会最后写入胜出**（不是协作存储）；可信内网可省略 DOCK_TOKEN 但任何人可读写。
 
 ## ⚙️ 配置与自定义
 
@@ -75,7 +79,9 @@ allowed-tools: Read, Write, Bash, Grep, Glob
 - 两级挂载：壳不限于自有技能（第三方/自托管/公网也能挂），但识别到 SkillForge 技能（kind: "skillforge"）走深度对接（版本戳感知 / 端口自动发现 / 数据契约 / 主题 hint），第三方（kind: "generic"）只做通用 iframe 挂载
 - 单 iframe 切换：标签页切换改 iframe src，不常驻多 iframe
 - registry 全局目录 vs installed 每工作台选装：装/卸只改 workbenches/*.json，不动 registry
+- **多工作台数据隔离**：每个工作台一份独立数据目录 `data/workbenches/<key>/`，模块业务数据按工作台分存、互不串；切换工作台只切索引不改数据，新建/删除一台不影响其他台；用户换目录另建船坞时各 `<DIR>` 之间也天然隔离
 - 数据打通走契约 + postMessage，不把业务数据耦合进壳
 - 一切确定性文件操作经 serve.py 脚本完成，不写新脚本绕过
 - 页面能做的（装卸 / 向导新建工作台）助手不代劳；口述代笔写 JSON 前先备份 .bak-时间戳（滚动上限只留最近 3 份）
 - 数据走 HTTP 访问：file:// 直开 JSON 读取被浏览器拦截，起服务用 serve.py
+- **局域网共享**：serve.py 第 3 位置参数传 `0.0.0.0` 开局域网监听，`DOCK_TOKEN` 环境变量开鉴权（cookie 免重复输）；默认 127.0.0.1 仅本机；共享模式多端实时读写同一份数据，多设备同时编辑最后写入胜出

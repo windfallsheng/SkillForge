@@ -1,0 +1,12 @@
+{
+  "name": "写作工作台",
+  "category": "writing",
+  "theme": "paper",
+  "layout": "top",
+  "installed": [
+    "todo",
+    "notes",
+    "habits",
+    "pouch"
+  ]
+}

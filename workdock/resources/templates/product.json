@@ -1,0 +1,13 @@
+{
+  "name": "产品工作台",
+  "category": "product",
+  "theme": "biz",
+  "layout": "top",
+  "installed": [
+    "todo",
+    "notes",
+    "daily",
+    "links",
+    "pouch"
+  ]
+}

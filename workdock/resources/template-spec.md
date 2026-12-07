@@ -21,9 +21,9 @@
 
 ## 内置模板（分类标签 → 预装清单）
 
-内置桨叶（builtin）：`todo` 待办 / `notes` 便签 / `daily` 日报 / `collector` 采集 / `links` 书签 / `habits` 习惯 / `invest` 持仓 / `budget` 记账 / `crm` 客户 / `design` 交付；可选集成（skillforge）：`mentor` 谋定 / `pouch` 锦囊。
+内置模块（builtin）：`todo` 待办 / `notes` 便签 / `daily` 日报 / `collector` 采集 / `links` 书签 / `habits` 习惯 / `invest` 持仓 / `budget` 记账 / `crm` 客户 / `design` 交付；可选集成（skillforge）：`mentor` 谋定 / `pouch` 锦囊。
 
-| 模板 | category | 默认主题 | 预装桨叶 |
+| 模板 | category | 默认主题 | 预装模块 |
 |:---|:---|:---|:---|
 | default.json | 默认 | light 浅色护眼 | todo + notes + daily |
 | dev.json | 研发 | tech 深蓝科技 | todo + daily + collector + links + habits |
@@ -37,4 +37,4 @@
 | finance.json | 财务 | classicblue 经典蓝 | todo + daily + collector + notes + budget |
 | design.json | 设计 | rose 玫瑰金 | todo + notes + links + habits + design |
 
-> 预装清单里的 key 须存在于 registry（内置桨叶 + 可选集成 mentor/pouch）；registry 持续扩展时，模板可随之增删，不必改代码。
+> 预装清单里的 key 须存在于 registry（内置模块 + 可选集成 mentor/pouch）；registry 持续扩展时，模板可随之增删，不必改代码。

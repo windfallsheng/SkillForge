@@ -4,6 +4,17 @@
 
 SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forge`）版本变更记录。
 
+## 1.3.18（2026-12-07）
+
+**新技能 launchpad 星港发射台 + memory-recap 记忆回顾；船坞 workdock 工作台化升级；magic-deck 氛围模板与版式扩展**
+
+- 新技能 launchpad（星港）：零依赖本地服务统一入口——dashboard 一页开完全部技能页面（锦囊直挂 / 船坞·谋定一键委派拉起 / 产物目录自动收录），收藏架 ~/forge-pages 丢任意 HTML 即开，自定义目录，双击桌面启动器即开机不依赖 AI，PUT 写回自动备份，DOCK_TOKEN 鉴权
+- 新技能 memory-recap（记忆回顾）：会话收尾/开头把「主要思想 / 意图 / 重要提示词 / 下一步」提炼成交接快照 HANDOFF.md 落盘，可复用提示词分发到锦囊、关键决策分发到决策日志
+- 船坞（workdock）工作台化升级：引导创建多个互不干扰的本地工作台（职业模板预选、主题/布局可选），模块市场装卸标签页，数据按工作台隔离（UUID 主键），写前自动备份 + 数据包/整目录导出导入 + 局域网共享（DOCK_TOKEN 鉴权）
+- magic-deck 氛围模板与版式扩展：氛围模板 neon/aurora/paper/mesh/grain/cyberpunk/neumorphism/brutalism/y2k/memphis，演示氛围 parallax 视差/magnetic 磁吸/particles 粒子，标题文字动画 typewriter/whiteout/svg-stroke，版式扩展 split/immersive/quote/chapter/asym/dashboard，图文混排 profile/travel/gallery/feature，卡片翻转 + 图片溢出示例页
+- docs/designs/ 24 份技能设计文档：每个技能的定位、设计理念、架构、工作流、关键文件与真相源、升级保护与后续路线
+- 其余：.decisions/ 仓库决策日志；各技能 SKILL.md 与 resources 例行同步（mentor/meta-forge/prompt-pouch/one-pager/article-to-html/五报表技能等）
+
 ## 1.3.17（2026-11-17）
 
 **谋定（mentor）补版本历史 + 页面补录与今日升级（@4 → @18）**

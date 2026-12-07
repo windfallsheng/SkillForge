@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="tech">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="sf-template" content="launchpad@43">
+<title>星港发射台 · StarPort 本地服务统一入口</title>
+<style>
+:root, [data-theme="tech"]{ /* 深蓝科技（默认） */
+  --bg:#0a1929; --panel:#132f4c; --panel-solid:#1a3a5c;
+  --border:rgba(56,189,248,.22); --text:#e3f0ff; --dim:#8fa8c8;
+  --accent:#38bdf8; --accent2:#0ea5e9; --gold:#f7d9a0;
+  --ok:#3ddc97; --warn:#f0b429; --bad:#ff6b6b;
+  --inset:rgba(10,25,41,.6);
+}
+[data-theme="gold"]{ /* 暖棕金 */
+  --bg:#17110c; --panel:#251b12; --panel-solid:#2c2015;
+  --border:rgba(232,176,75,.22); --text:#f0e6d4; --dim:#9a8a72;
+  --accent:#e8b04b; --accent2:#d98a3d; --gold:#f7d9a0;
+  --ok:#4ade80; --warn:#e8b04b; --bad:#f87171;
+  --inset:rgba(23,17,12,.6);
+}
+[data-theme="mono"]{ /* IDEA 黑亮 */
+  --bg:#1e1f22; --panel:#2b2d30; --panel-solid:#313438;
+  --border:#3c3f41; --text:#dfe1e5; --dim:#9aa0a6;
+  --accent:#3574f0; --accent2:#5e9aff; --gold:#e8b04b;
+  --ok:#3ddc97; --warn:#f0b429; --bad:#ff6b6b;
+  --inset:rgba(30,31,34,.65);
+}
+[data-theme="light"]{ /* IDEA 白亮 */
+  --bg:#ffffff; --panel:#f2f2f2; --panel-solid:#ffffff;
+  --border:#d1d1d1; --text:#1e1f22; --dim:#6e7781;
+  --accent:#2675bf; --accent2:#4a9be0; --gold:#c47f17;
+  --ok:#1a8a5c; --warn:#b07d10; --bad:#d24d4d;
+  --inset:#f7f9fb;
+}
+[data-theme="mint"]{ /* 薄荷绿 */
+  --bg:#0d1a12; --panel:#182f22; --panel-solid:#1e3a2a;
+  --border:rgba(74,222,128,.22); --text:#e6f5ec; --dim:#8ab59a;
+  --accent:#4ade80; --accent2:#16a34a; --gold:#b9ffd8;
+  --ok:#4ade80; --warn:#f0b429; --bad:#ff6b6b;
+  --inset:rgba(13,26,18,.6);
+}
+/* 主题切换渐变：切换瞬间给 html 挂 .theming 类（650ms 后自动摘除），期间全页颜色属性平滑过渡 */
+html.theming, html.theming *, html.theming *::before, html.theming *::after{ transition: background .45s cubic-bezier(.4,0,.2,1), background-color .45s cubic-bezier(.4,0,.2,1), color .45s cubic-bezier(.4,0,.2,1), border-color .45s cubic-bezier(.4,0,.2,1), box-shadow .45s cubic-bezier(.4,0,.2,1), fill .45s cubic-bezier(.4,0,.2,1), stroke .45s cubic-bezier(.4,0,.2,1) !important; }
+@media (prefers-reduced-motion: reduce){ html.theming, html.theming *{ transition: none !important; } }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: system-ui, 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
+  min-height: 100vh; overflow-x: hidden;
+}
+/* ── 四层科技氛围 + 顶部光晕/160° 渐变（同锦囊：光晕渐变、网格、星点、扫描线、光带随主题换色） ── */
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px),
+    radial-gradient(1200px 500px at 70% -10%, color-mix(in srgb, var(--gold) 10%, transparent), transparent 60%),
+    linear-gradient(160deg, var(--bg) 0%, color-mix(in srgb, var(--panel) 55%, var(--bg)) 100%);
+  background-size: 36px 36px, 36px 36px, auto, auto;
+}
+/* mono/light 纯色：关光晕与 160° 渐变，仅留网格（编辑区同色质感） */
+[data-theme="mono"] body::before,
+[data-theme="light"] body::before {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px);
+  background-size: 36px 36px, 36px 36px;
+}
+body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 22%, color-mix(in srgb, var(--text) 30%, transparent), transparent 55%),
+    radial-gradient(1px 1px at 78% 12%, color-mix(in srgb, var(--text) 22%, transparent), transparent 50%),
+    radial-gradient(1.4px 1.4px at 42% 68%, color-mix(in srgb, var(--accent2) 30%, transparent), transparent 55%),
+    radial-gradient(1px 1px at 88% 78%, color-mix(in srgb, var(--text) 20%, transparent), transparent 50%),
+    radial-gradient(1.2px 1.2px at 25% 88%, color-mix(in srgb, var(--gold) 30%, transparent), transparent 55%);
+}
+[data-theme="mono"] body::after,
+[data-theme="light"] body::after{ display:none; } /* mono/light 纯色：关星点，保持编辑区同色质感 */
+/* ── 太空港氛围层（@28，@30 去流星）：星云漂移，随主题变色，mono/light 关闭 ── */
+.nebula { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+.nb { position: absolute; border-radius: 50%; will-change: transform; }
+.nb-1 { width: 560px; height: 360px; left: 10%; top: 16%;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%);
+  animation: nb-drift 72s ease-in-out infinite alternate; }
+.nb-2 { width: 720px; height: 440px; right: 2%; top: 44%;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent2) 11%, transparent), transparent 70%);
+  animation: nb-drift 92s ease-in-out infinite alternate-reverse; }
+.nb-3 { width: 440px; height: 300px; left: 40%; bottom: -8%;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--gold) 8%, transparent), transparent 70%);
+  animation: nb-drift 78s ease-in-out infinite alternate; animation-delay: -24s; }
+@keyframes nb-drift {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(64px, -44px) scale(1.14); }
+  100% { transform: translate(-48px, 56px) scale(.94); }
+}
+[data-theme="mono"] .nebula, [data-theme="light"] .nebula { display: none; }
+/* 横向扫描条纹（同锦囊 scanlines：4px 周期 2px 微亮线，盖在全部内容之上不挡交互） */
+.scanline {
+  position: fixed; inset: 0; pointer-events: none; z-index: 5;
+  background: repeating-linear-gradient(0deg, transparent 0 2px,
+    color-mix(in srgb, var(--accent) 4%, transparent) 2px 4px);
+}
+.glowbar {
+  position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 2;
+  background: linear-gradient(90deg, transparent, var(--accent), var(--accent2), var(--accent), transparent);
+  opacity: .55; animation: flow 7s linear infinite;
+  background-size: 220% 100%;
+}
+/* 扫描光带（同锦囊 scanband：淡光横条自上而下扫过，正文之上不挡交互） */
+.scanband {
+  position: fixed; left: 0; right: 0; height: 150px; z-index: 4; pointer-events: none;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 3%, transparent) 50%, transparent);
+  animation: scanMove 11s linear infinite;
+}
+@keyframes scanMove { from { top: -22%; } to { top: 112%; } }
+@keyframes flow { 0% { background-position: 0% 0; } 100% { background-position: 220% 0; } }
+.wrap { position: relative; z-index: 3; max-width: 1280px; margin: 0 auto; padding: 40px 20px 64px; }
+
+/* ── 头部（通栏 sticky 顶栏，同锦囊：渐变 + 毛玻璃 + 底边框；全宽两端对齐——标题贴最左、搜索顶最右） ── */
+header {
+  position: sticky; top: 0; z-index: 30;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--panel-solid) 92%, transparent), color-mix(in srgb, var(--bg) 80%, transparent));
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 28px 12px;
+}
+.hd-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+header .titles { display: flex; flex-direction: column; }
+header .sub { font-size: 11.5px; color: var(--dim); letter-spacing: 1px; margin-top: 2px; }
+header h1 { font-size: 22px; letter-spacing: 2px; font-weight: 900;
+  background: linear-gradient(120deg, var(--text), color-mix(in srgb, var(--accent) 75%, var(--text)) 45%, color-mix(in srgb, var(--accent2) 70%, var(--text)) 75%, var(--gold));
+  -webkit-background-clip: text; background-clip: text; color: transparent; line-height: 1.25; }
+header .searchbox { margin-left: auto; width: 300px; max-width: 100%; }
+
+/* ── 弹框（同锦囊 modal-mask：遮罩毛玻璃 + 居中卡片） ── */
+.modal-mask {
+  position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.62); backdrop-filter: blur(5px);
+}
+.modal-mask.open { display: flex; }
+.modal-panel {
+  width: 560px; max-width: 94vw; max-height: 86vh; overflow-y: auto;
+  background: linear-gradient(180deg, var(--panel) 0%, var(--panel-solid) 100%);
+  border: 1px solid var(--border); border-radius: 16px; padding: 20px 22px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.5);
+}
+.mp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.mp-title { font-size: 16px; font-weight: 900; letter-spacing: 2px;
+  background: linear-gradient(90deg, var(--text), var(--accent));
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mp-x { background: none; border: none; color: var(--dim); font-size: 15px; cursor: pointer; padding: 4px 8px; border-radius: 8px; }
+.mp-x:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.mp-group { display: flex; gap: 8px; margin-bottom: 14px; }
+.mp-group .seg {
+  flex: 1; padding: 8px 0; text-align: center; font-size: 13px; cursor: pointer;
+  background: var(--inset); border: 1px solid var(--border); border-radius: 10px; color: var(--dim);
+}
+.mp-group .seg.on { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 25%, transparent); }
+.mp-field { margin-bottom: 12px; }
+.mp-field label { display: block; font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 5px; letter-spacing: .5px; }
+.mp-field input, .mp-field select {
+  width: 100%; padding: 9px 12px; border-radius: 9px; box-sizing: border-box;
+  background: var(--inset); border: 1px solid var(--border); outline: none;
+  color: var(--text); font-family: inherit; font-size: 13px; transition: border-color .18s ease, box-shadow .18s ease;
+}
+.mp-field input:focus, .mp-field select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.mp-hint { font-size: 12px; color: var(--dim); line-height: 1.6; margin: -4px 0 14px; }
+.mp-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* 品牌 logo 方块（同锦囊 .logo：独立占位圆角渐变方块 + 发光）内嵌火箭 SVG——@31 镜头跟随式发射（方块即追踪镜头，背景向下运动表现升空）；@33 升级：天空渐变太空、火箭冲出框顶；@36 发射架艺术化：极简塔身 + 机械臂摆杆抱箭；@38 单侧塔；@39 夹子：塔在左侧、钳形双爪夹箭、点火前钳口张开 + 扬臂让行 */
+.logo { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 12px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 26%, var(--panel)), color-mix(in srgb, var(--accent2) 20%, var(--panel)));
+  border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent);
+  overflow: hidden; /* 火箭飞出时裁切在方块内，不遮标题 */
+  animation: logo-ignite 9s linear infinite; /* 点火闪光随发射周期爆发 */ }
+.logo .logo-rocket { width: 42px; height: 42px;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 40%, transparent)); }
+/* 火箭组（箭体 + 尾焰整体）：@31 镜头跟随 9s——台上待命 → 点火震动 → 高空微飘 → 落回台上 */
+.logo-rocket .craft { animation: craft-launch 9s linear infinite; }
+.logo-rocket .ship { animation: ship-hover 9s linear infinite; } /* 仅在台上待命阶段轻微悬浮呼吸 */
+.logo-rocket .flame-outer { animation: flame-pulse 1.5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 0%; }
+.logo-rocket .flame-inner { animation: flame-pulse 1.5s ease-in-out .12s infinite; transform-box: fill-box; transform-origin: 50% 0%; }
+/* 星点闪烁（scale 不覆盖 attribute opacity；太空星 @33 走自己的出场动画，排除在外） */
+.logo-rocket circle:not(.space-star) { animation: twinkle 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.logo-rocket circle:not(.space-star):nth-of-type(2n) { animation-delay: 1.5s; }
+/* 镜头跟随式发射（@31→@33→@35）：方框即追踪镜头——升空段背景加速下坠，太空段镜头停住、火箭加速冲出框顶，9s 一轮 */
+@keyframes craft-launch {
+  0%, 20%    { transform: translateY(0); opacity: 1; }        /* 台上待命 */
+  22%        { transform: translateY(-1.5px); opacity: 1; }   /* 点火震动 */
+  24%        { transform: translateY(0); opacity: 1; }
+  26%        { transform: translateY(-2px); opacity: 1; }
+  30%        { transform: translateY(-3px); opacity: 1; }     /* 升空（镜头滞后，火箭领先） */
+  40%, 54%   { transform: translateY(-2.2px); opacity: 1; }   /* 高空微飘 */
+  64%, 74%   { transform: translateY(-2px); opacity: 1; }     /* 太空巡航 */
+  79%        { transform: translateY(-8px); opacity: 1; }     /* 冲出：起步慢（镜头停住） */
+  82%        { transform: translateY(-24px); opacity: 1; }    /* 加速 */
+  85%        { transform: translateY(-46px); opacity: 1; }    /* 更快 */
+  87%        { transform: translateY(-72px); opacity: 0; }    /* 极速冲出框顶 */
+  87.1%, 90% { transform: translateY(-72px); opacity: 0; }    /* 出框停留 */
+  93%        { transform: translateY(-16px); opacity: 1; }    /* 回场：从上方落回 */
+  96%        { transform: translateY(-3px); opacity: 1; }
+  100%       { transform: translateY(0); opacity: 1; }        /* 落回台上 */
+}
+/* 点火闪光：升空瞬间 logo 方块 glow 爆发 */
+@keyframes logo-ignite {
+  0%, 22% { box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent); }
+  27%     { box-shadow: 0 0 32px color-mix(in srgb, var(--accent) 75%, transparent); }
+  31%, 100% { box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent); }
+}
+/* 天空→太空背景层（@33，@35 变速）：先升空后变黑——升空前半段天空保持，物体加速下坠时快速渐变深空，回场复原 */
+.sky-bg { animation: sky-fade 9s linear infinite; }
+.space-bg { opacity: 0; animation: space-fade 9s linear infinite; }
+@keyframes sky-fade {
+  0%, 28%    { opacity: 1; }
+  34%        { opacity: .72; }
+  42%        { opacity: .3; }
+  48%        { opacity: 0; }
+  48.1%, 90% { opacity: 0; }
+  100%       { opacity: 1; }
+}
+@keyframes space-fade {
+  0%, 28%    { opacity: 0; }
+  34%        { opacity: .28; }
+  42%        { opacity: .7; }
+  48%        { opacity: 1; }
+  48.1%, 90% { opacity: 1; }
+  100%       { opacity: 0; }
+}
+/* 低空云（@33，@35 变速）：升空时加速下掠出框（位移增量递增 = 越来越快），近层视差 */
+.cloud { animation: cloud-fall 9s linear infinite; }
+.cloud-2 { animation-name: cloud-fall2; }
+@keyframes cloud-fall {
+  0%, 26%    { transform: translateY(0); opacity: 1; }
+  33%        { transform: translateY(9px); opacity: 1; }   /* 起步缓 */
+  41%        { transform: translateY(27px); opacity: .7; } /* 加速 */
+  50%        { transform: translateY(56px); opacity: 0; }  /* 极速出框 */
+  50.1%, 90% { transform: translateY(56px); opacity: 0; }
+  100%       { transform: translateY(0); opacity: 1; }
+}
+@keyframes cloud-fall2 {
+  0%, 26%    { transform: translateY(0); opacity: 1; }
+  33%        { transform: translateY(7px); opacity: 1; }
+  41%        { transform: translateY(21px); opacity: .7; }
+  50%        { transform: translateY(44px); opacity: 0; }
+  50.1%, 90% { transform: translateY(44px); opacity: 0; }
+  100%       { transform: translateY(0); opacity: 1; }
+}
+/* 天空星点（@33，@35 变速）：升空时加速视差下移淡出（太空阶段由太空星接管） */
+.stars-grp { animation: stars-fall 9s linear infinite; }
+@keyframes stars-fall {
+  0%, 26%    { transform: translateY(0); opacity: 1; }
+  35%        { transform: translateY(4px); opacity: .85; }
+  43%        { transform: translateY(11px); opacity: .4; }
+  48%        { transform: translateY(18px); opacity: 0; }
+  48.1%, 90% { transform: translateY(18px); opacity: 0; }
+  100%       { transform: translateY(0); opacity: 1; }
+}
+/* 太空星（@33，@35 变速）：升入太空渐显缓移，火箭冲出时加速下移（相对运动），回场隐去 */
+.space-star { opacity: 0; animation: space-star-rise 9s linear infinite; }
+.space-star.ss-2 { animation-delay: .5s; }
+.space-star.ss-4 { animation-delay: .9s; }
+@keyframes space-star-rise {
+  0%, 45%  { transform: translateY(6px); opacity: 0; }
+  56%      { transform: translateY(0); opacity: 1; }
+  74%      { transform: translateY(-4px); opacity: 1; }
+  83%      { transform: translateY(-14px); opacity: .8; }
+  87%      { transform: translateY(-28px); opacity: .35; }  /* 火箭冲出，星点加速下掠 */
+  90%      { transform: translateY(-34px); opacity: 0; }
+  100%     { transform: translateY(6px); opacity: 0; }
+}
+/* 镜头场景层（@31，@32 发射架，@35 变速）：发射架展开发射 + 台面加速远去（位移增量递增）+ 点火云烟 + 高空星线下掠，全部 9s 与火箭同相位 */
+.pad { animation: pad-fall 9s linear infinite; }
+@keyframes pad-fall {
+  0%, 24%     { transform: translateY(0); opacity: 1; }
+  30%         { transform: translateY(7px); opacity: 1; }   /* 刚离地，缓 */
+  36%         { transform: translateY(22px); opacity: 1; }  /* 加速 */
+  42%         { transform: translateY(46px); opacity: 1; }  /* 更快 */
+  46%         { transform: translateY(78px); opacity: 0; }  /* 极速出框 */
+  46.1%, 90%  { transform: translateY(78px); opacity: 0; }  /* 火箭出框期间镜头停在太空，地面保持出框 */
+  94%         { transform: translateY(40px); opacity: .85; }  /* 镜头回落，地面回场 */
+  96%, 100%   { transform: translateY(0); opacity: 1; }
+}
+/* 发射架双钳（@36 机械臂化，@38 单侧塔，@41 双钳→@42 弧臂钳）：单侧塔（左侧）——塔身保持不动，上钳/下钳的四条弧形钳臂直接从立柱上两个铰接点分别伸出（无主臂），上下两条弧各自弯曲包夹箭体左缘；点火前两对钳口同时张开，随地面出框 → 回场收拢衔接下轮 */
+.claw-top .jaw-t, .claw-bottom .jaw-t { transform-box: fill-box; transform-origin: 0% 100%; animation: jaw-t-open 9s linear infinite; }
+.claw-top .jaw-b, .claw-bottom .jaw-b { transform-box: fill-box; transform-origin: 0% 0%; animation: jaw-b-open 9s linear infinite; }
+@keyframes jaw-t-open {
+  0%, 22%  { transform: rotate(0deg); }    /* 钳口闭合夹箭 */
+  26%      { transform: rotate(-40deg); }  /* 上弧向上张开 */
+  26%, 90% { transform: rotate(-40deg); }
+  95%, 100% { transform: rotate(0deg); }   /* 回场收拢 */
+}
+@keyframes jaw-b-open {
+  0%, 22%  { transform: rotate(0deg); }
+  26%      { transform: rotate(40deg); }   /* 下弧向下张开 */
+  26%, 90% { transform: rotate(40deg); }
+  95%, 100% { transform: rotate(0deg); }
+}
+.smoke { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.smoke-1 { animation: smoke-burst 9s linear infinite; }
+.smoke-2 { animation: smoke-burst 9s linear infinite; animation-delay: .18s; }
+@keyframes smoke-burst {
+  0%, 21%  { transform: translateY(0) scale(0); opacity: 0; }
+  25%      { transform: translateY(3px) scale(1); opacity: .55; }
+  35%      { transform: translateY(15px) scale(2); opacity: 0; }
+  100%     { transform: translateY(15px) scale(2); opacity: 0; }
+}
+.streak { opacity: 0; }
+.streak-1 { animation: streak-fall 9s linear infinite; }
+.streak-2 { animation: streak-fall 9s linear infinite; animation-delay: 1.1s; }
+.streak-3 { animation: streak-fall 9s linear infinite; animation-delay: 2.2s; }
+.streak-4 { animation: streak-fall 9s linear infinite; animation-delay: 3.3s; }
+@keyframes streak-fall {
+  0%, 29%  { transform: translateY(-24px); opacity: 0; }
+  31%      { opacity: .7; }
+  37%      { transform: translateY(88px); opacity: 0; }
+  100%     { transform: translateY(88px); opacity: 0; }
+}
+@keyframes ship-hover {
+  0%, 14% { transform: translateY(0); }
+  5%       { transform: translateY(-2.2px); }
+  20%, 100% { transform: translateY(0); }
+}
+@keyframes flame-pulse { 0%, 100% { transform: scaleY(1); opacity: .95; } 50% { transform: scaleY(.68); opacity: .62; } }
+@keyframes twinkle { 0%, 100% { transform: scale(1); } 50% { transform: scale(.55); } }
+@media (prefers-reduced-motion: reduce){
+  .logo-rocket .craft, .logo-rocket .ship, .logo-rocket .flame-outer, .logo-rocket .flame-inner, .logo-rocket circle,
+  .nb, .sec-head .sec-ico::after, .pad, .claw-top, .claw-bottom, .claw-top .jaw-t, .claw-top .jaw-b, .claw-bottom .jaw-t, .claw-bottom .jaw-b, .smoke, .streak, .logo,
+  .sky-bg, .space-bg, .cloud, .stars-grp, .space-star { animation: none !important; }
+  .card::before, .card::after { display: none; }
+}
+.banner {
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 10%, transparent), color-mix(in srgb, var(--accent2) 8%, transparent));
+  border: 1px solid var(--border); border-radius: 14px;
+  padding: 12px 18px; font-size: 12.5px; line-height: 1.7; color: var(--dim);
+  margin-top: 26px; backdrop-filter: blur(6px);
+}
+.banner b { color: var(--gold); }
+
+/* ── 搜索框 ── */
+/* ── 搜索（顶栏右对齐胶囊，同锦囊） ── */
+.searchbox { max-width: 460px; position: relative; }
+.searchbox .mag { position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+  color: var(--dim); font-size: 14px; pointer-events: none; }
+.searchbox input { width: 100%; background: var(--inset); border: 1px solid var(--border);
+  border-radius: 999px; padding: 10px 40px; color: var(--text); font-size: 13.5px;
+  font-family: inherit; outline: none; transition: border-color .15s; }
+.searchbox input:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.searchbox .clear { position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; color: var(--dim); cursor: pointer; font-size: 14px;
+  padding: 2px 4px; display: none; }
+
+/* ── 操作栏（内容区顶部，同锦囊 bar：主操作在左，工具组右对齐；⏻ 停止与普通操作分隔） ── */
+.toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 26px; flex-wrap: wrap; }
+.toolbar .tb-spacer { margin-left: auto; }
+.toolbar .sep { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
+.searchbox .clear:hover { color: var(--text); }
+.searchbox .clear.show { display: block; }
+mark { background: color-mix(in srgb, var(--gold) 32%, transparent); color: var(--text);
+  border-radius: 3px; padding: 0 2px; }
+.no-hit { font-size: 12.5px; color: var(--dim); padding: 14px 8px; text-align: center;
+  border: 1px dashed var(--border); border-radius: 10px; grid-column: 1 / -1; }
+.etag { font-size: 10px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 4px; padding: 0 4px; margin-left: 6px; vertical-align: 1px; }
+.entryrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 2px 0 6px; }
+.entryrow select { background: var(--panel-solid); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 5px 8px; font-size: 12.5px; max-width: 320px; }
+.entryrow select:focus { outline: none; border-color: var(--accent); }
+
+/* ── 区块 ── */
+.sec { margin-bottom: 32px; }
+.sec-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.sec-head .sec-ico { width: 26px; height: 26px; border-radius: 8px; flex: none;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
+  display: flex; align-items: center; justify-content: center; }
+.sec-ico svg { width: 15px; height: 15px; }
+.sec-head h2 { font-size: 17px; letter-spacing: 1px; }
+.sec-head .count { font-size: 11px; color: var(--dim); border: 1px solid var(--border);
+  border-radius: 10px; padding: 2px 9px; }
+.sec-head .act { margin-left: auto; }
+
+/* ── 卡片 ── */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.card {
+  background:
+    repeating-linear-gradient(180deg, color-mix(in srgb, var(--accent) 4%, transparent) 0 1px, transparent 1px 8px),
+    linear-gradient(180deg, var(--panel) 0%, var(--panel-solid) 100%);
+  border: 1px solid var(--border); border-radius: 14px;
+  padding: 16px 18px; backdrop-filter: blur(8px);
+  display: flex; flex-direction: column; gap: 10px;
+  position: relative; overflow: hidden; /* 坞位光斑定位 + 裁切 */
+  transition: border-color .2s, transform .2s;
+}
+.card:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); transform: translateY(-2px);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 10%, transparent); }
+/* 坞位光斑（@28）：鼠标在卡片内时高亮跟随，像星舰坞位扫描 */
+.card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%);
+  opacity: 0; transition: opacity .25s; }
+.card:hover::before { opacity: 1; }
+/* 坞位指示灯：hover 顶部 accent 细线亮起 */
+.card::after { content: ""; position: absolute; top: 0; left: 16%; right: 16%; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0; transition: opacity .25s; }
+.card:hover::after { opacity: .9; }
+/* 区块图标轨道环（@28）：虚线环缓转，行星轨道感 */
+.sec-head .sec-ico { position: relative; }
+.sec-head .sec-ico::after { content: ""; position: absolute; inset: -6px; border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--accent) 40%, transparent);
+  animation: orbit 16s linear infinite; }
+@keyframes orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.card .row1 { display: flex; align-items: center; gap: 10px; }
+.card .icon { width: 38px; height: 38px; border-radius: 10px; font-size: 20px;
+  display: flex; align-items: center; justify-content: center; flex: none;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, transparent), color-mix(in srgb, var(--accent2) 14%, transparent));
+  border: 1px solid var(--border); }
+.card .icon svg { width: 20px; height: 20px; color: var(--accent); }
+.card .name { font-size: 15.5px; font-weight: 700; }
+.card .desc { font-size: 12.5px; color: var(--dim); line-height: 1.6; min-height: 38px; }
+.card .row2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card .path { font-size: 11px; color: var(--dim); opacity: .85; word-break: break-all; }
+.card.missing { opacity: .55; filter: saturate(.4); }
+.card.missing .row2 { display: none; }
+.card.missing .missing-tip { font-size: 11.5px; color: var(--warn); }
+
+/* ── 按钮 ── */
+.btn {
+  border: 1px solid var(--border); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text);
+  border-radius: 9px; padding: 7px 15px; font-size: 13px; cursor: pointer;
+  text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  transition: all .15s; font-family: inherit;
+}
+.btn:hover { background: color-mix(in srgb, var(--accent) 30%, transparent); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+/* 主按钮（同锦囊 btn.primary 细节）：135° 渐变胶囊 + 投影，hover 上浮增亮带光晕 */
+.btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border: none; color: #fff; font-weight: 800; border-radius: 999px; padding: 8px 18px;
+  box-shadow: 0 3px 14px color-mix(in srgb, var(--accent) 30%, transparent); }
+.btn.primary:hover { filter: brightness(1.1); transform: translateY(-1px);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 45%, transparent); }
+.btn.warn { background: color-mix(in srgb, var(--warn) 12%, transparent); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+.btn.warn:hover { background: color-mix(in srgb, var(--warn) 24%, transparent); }
+.btn.ghost { background: transparent; }
+.btn.ghost.rm { color: var(--bad); }
+.btn:disabled { opacity: .5; cursor: wait; }
+
+/* ── 状态点 ── */
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.dot.stopped { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+.dot.bad { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+.st-tag { font-size: 11px; color: var(--dim); display: inline-flex; align-items: center; gap: 6px; }
+
+/* ── 页面列表 ── */
+.plist { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; }
+.plist::-webkit-scrollbar { width: 6px; }
+.plist::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 3px; }
+/* 卡片内列表「查看全部」入口（@34：卡片只预览有限条数，超出进弹框看全部） */
+.plist-more { margin-top: 8px; width: 100%; padding: 7px 0; text-align: center;
+  font-size: 12.5px; color: var(--accent); background: var(--inset);
+  border: 1px dashed var(--border); border-radius: 9px; cursor: pointer;
+  transition: border-color .15s, background .15s; }
+.plist-more:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.pitem { display: flex; align-items: center; gap: 8px; font-size: 13px;
+  padding: 7px 10px; border-radius: 9px; background: var(--inset);
+  border: 1px solid transparent; transition: border-color .15s; }
+.pitem:hover { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.pitem .fname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pitem a { color: var(--accent); text-decoration: none; font-size: 12.5px; flex: none; }
+.pitem a:hover { text-decoration: underline; }
+
+/* 页面文件行（行化列表：细分隔线 + hover 高亮，不用补丁背景） */
+.fitem { display: flex; align-items: center; gap: 8px; font-size: 13px;
+  padding: 6px 4px; border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  transition: background .15s; }
+.fitem:last-child { border-bottom: none; }
+.fitem:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); border-radius: 8px; }
+.fitem .fname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fitem a { color: var(--accent); text-decoration: none; font-size: 12.5px; flex: none; }
+.fitem a:hover { text-decoration: underline; }
+
+/* 目录组块（目录头 + 文件列表包成整体：深色抽屉底 + 边框圆角 + 组间距，与文件行/相邻组自然分开） */
+.gwrap { background: var(--inset); border: 1px solid var(--border);
+  border-radius: 10px; padding: 4px 10px 8px; margin: 8px 0; }
+/* 目录组头（组块内：文件夹图标 + 目录名 + 计数） */
+.ghead { display: flex; align-items: center; gap: 6px; padding: 5px 2px 4px;
+  color: var(--dim); font-size: 12px; }
+.ghead svg { width: 12px; height: 12px; opacity: .85; flex: none; }
+.ghead .gname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ghead .gcnt { font-size: 10px; border: 1px solid var(--border); border-radius: 8px;
+  padding: 0 6px; color: var(--dim); flex: none; }
+.glist { border-left: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  margin-left: 5px; padding-left: 10px; }
+
+/* 自定义目录组块（目录行 + 入口行 + 文件列表整体；ext-head 即组头） */
+.extwrap > .plist { margin-left: 12px;
+  border-left: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  padding-left: 8px; }
+/* 自定义目录组头（组块内：图标 + 缩写路径 + 页数 + 操作组） */
+.ext-head { display: flex; align-items: center; gap: 8px; font-size: 13px;
+  padding: 5px 4px 4px; border-radius: 8px; transition: background .15s; }
+.ext-head:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.ext-head .ext-ico { width: 15px; height: 15px; color: var(--accent); flex: none; }
+.ext-head .fname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ext-head .gcnt { font-size: 10px; color: var(--dim); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0 6px; flex: none; }
+.ext-head .gact { display: flex; align-items: center; gap: 10px; flex: none; }
+.ext-head a { color: var(--accent); text-decoration: none; font-size: 12.5px; flex: none; }
+.ext-head a:hover { text-decoration: underline; }
+.ext-head a.rm { color: var(--bad); }
+
+/* ── 浏览器打开顺序 ── */
+.pitem .b-no { display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; border-radius: 5px; font-size: 11px; flex: none;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border: 1px solid var(--border); margin-right: 7px; }
+.pitem.missing-b { opacity: .55; }
+.pitem.missing-b .fname { color: var(--dim); }
+.b-tag { font-size: 10.5px; color: var(--warn); margin-left: 6px; flex: none; }
+button.mini { background: none; border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text); cursor: pointer; font-size: 10.5px; padding: 3px 7px;
+  flex: none; font-family: inherit; }
+button.mini:hover { border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent); }
+button.mini.rm { color: var(--bad); }
+.mini-slot { display: inline-block; width: 24px; flex: none; }
+.btn.mini { font-size: 11.5px; padding: 5px 10px; }
+.btn.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.empty { font-size: 12.5px; color: var(--dim); padding: 8px 2px; }
+/* 空状态引导（无卡片/无页面时） */
+.empty-big { text-align: center; padding: 26px 16px 30px; color: var(--dim); font-size: 13px; line-height: 1.8; }
+.empty-big .eb-ico { font-size: 32px; margin-bottom: 6px; opacity: .85; }
+.empty-big .btn { margin-top: 10px; }
+/* 拖放上传高亮（收藏架接收 html 拖入） */
+.sec.drop-hint { outline: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -6px; border-radius: 14px; }
+.sec.drop-hint .card { border-color: var(--accent); box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 25%, transparent); }
+
+/* ── 添加目录表单 ── */
+.addrow { display: flex; gap: 10px; margin-top: 12px; }
+.addrow input {
+  flex: 1; background: var(--inset); border: 1px solid var(--border);
+  border-radius: 9px; padding: 8px 12px; color: var(--text); font-size: 13px;
+  font-family: inherit; outline: none;
+}
+.addrow input:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.addrow select {
+  background: var(--inset); border: 1px solid var(--border);
+  border-radius: 9px; padding: 8px 10px; color: var(--text); font-size: 13px;
+  font-family: inherit; outline: none; max-width: 220px;
+}
+.addrow select:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.addrow input.narrow { flex: 0 1 200px; }
+/* 卡片尾部操作：hover 淡入（默认隐藏），margin-top:auto 吸底固定——不随内容高度上下漂；
+   展开改名/改目录输入行时（focus-within）保持可见；触屏无 hover 常显 */
+.ops { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 8px;
+  opacity: 0; transition: opacity .18s ease; }
+.card:hover .ops, .card:focus-within .ops { opacity: 1; }
+@media (hover: none) { .ops { opacity: 1; } }
+
+/* ── 登录弹层 ── */
+#loginBox { position: fixed; inset: 0; background: color-mix(in srgb, var(--bg) 85%, transparent); z-index: 50;
+  display: none; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+#loginBox.show { display: flex; }
+.login-panel { background: var(--panel-solid); border: 1px solid var(--border);
+  border-radius: 16px; padding: 28px 30px; width: min(420px, 90vw); }
+.login-panel h3 { font-size: 17px; margin-bottom: 6px; }
+.login-panel p { font-size: 12.5px; color: var(--dim); margin-bottom: 16px; line-height: 1.7; }
+.login-panel input { width: 100%; background: var(--inset); border: 1px solid var(--border);
+  border-radius: 9px; padding: 10px 14px; color: var(--text); font-size: 14px; margin-bottom: 14px;
+  font-family: inherit; outline: none; }
+.login-panel .err { color: var(--bad); font-size: 12px; margin-bottom: 10px; display: none; }
+
+/* ── 主题换肤坞（右下角，随主题换色） ── */
+.theme-dock{ position:fixed; right:18px; bottom:18px; z-index:40; display:flex; gap:8px;
+  padding:8px 10px; border-radius:999px; background:var(--panel-solid); border:1px solid var(--border);
+  box-shadow:0 4px 18px color-mix(in srgb, var(--bg) 55%, transparent); }
+.theme-dock .th-dot{ width:22px; height:22px; border-radius:50%; cursor:pointer;
+  border:2px solid transparent; padding:0; transition:transform .15s ease, border-color .15s ease; }
+.theme-dock .th-dot:hover{ transform:scale(1.18); }
+.theme-dock .th-dot.on{ border-color:var(--text); }
+.theme-dock .th-dot[data-theme="tech"]{ background:#38bdf8; }
+.theme-dock .th-dot[data-theme="gold"]{ background:#e8b04b; }
+.theme-dock .th-dot[data-theme="mono"]{ background:#1e1f22; }
+.theme-dock .th-dot[data-theme="light"]{ background:#ffffff; }
+.theme-dock .th-dot[data-theme="mint"]{ background:#4ade80; }
+@media print{ .theme-dock{ display:none; } }
+
+/* ── 轻提示 toast（替换 alert） ── */
+#toast{ position:fixed; left:50%; bottom:76px; transform:translateX(-50%) translateY(12px);
+  z-index:60; background:var(--panel-solid); border:1px solid var(--border); color:var(--text);
+  border-radius:10px; padding:10px 18px; font-size:13px; max-width:min(480px,86vw);
+  opacity:0; pointer-events:none; transition:opacity .25s, transform .25s;
+  box-shadow:0 8px 24px color-mix(in srgb, var(--bg) 55%, transparent); }
+#toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+#toast.ok{ border-color:color-mix(in srgb, var(--ok) 45%, transparent); }
+#toast.err{ border-color:color-mix(in srgb, var(--bad) 45%, transparent); }
+
+/* ── 小交互 ── */
+.spin{ display:inline-block; animation:rot 1s linear infinite; }
+@keyframes rot{ to{ transform:rotate(360deg); } }
+.pitem a.rm{ color:var(--bad); font-size:12.5px; }
+
+/* ── 页脚 ── */
+footer { text-align: center; color: var(--dim); font-size: 12px; line-height: 1.9; margin-top: 40px; }
+footer .addr { color: var(--accent); }
+
+@media (max-width: 640px) {
+  .wrap { padding: 24px 14px 48px; }
+  header { padding: 10px 12px 8px; }
+  header h1 { font-size: 19px; }
+  header .sub { display: none; }
+  .logo { width: 38px; height: 38px; border-radius: 10px; }
+  .logo .logo-rocket { width: 26px; height: 26px; }
+  .hd-row { gap: 10px; }
+  header .searchbox { width: 100%; margin-left: 0; }
+  .toolbar .btn { padding: 6px 9px; font-size: 12px; }
+  .grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="glowbar"></div>
+<div class="scanline"></div>
+<div class="scanband"></div>
+<div class="nebula" aria-hidden="true">
+  <span class="nb nb-1"></span>
+  <span class="nb nb-2"></span>
+  <span class="nb nb-3"></span>
+</div>
+
+<header>
+    <div class="hd-row">
+      <div class="logo">
+        <svg class="logo-rocket" viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <linearGradient id="rg-flame" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="var(--accent)"/>
+              <stop offset=".55" stop-color="var(--accent2)"/>
+              <stop offset="1" stop-color="transparent"/>
+            </linearGradient>
+            <linearGradient id="rg-body" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="var(--text)"/>
+              <stop offset="1" stop-color="var(--accent2)"/>
+            </linearGradient>
+            <linearGradient id="rg-sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="var(--accent)" stop-opacity=".4"/>
+              <stop offset="1" stop-color="var(--accent2)" stop-opacity=".22"/>
+            </linearGradient>
+            <linearGradient id="rg-space" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#141c44" stop-opacity=".97"/>
+              <stop offset="1" stop-color="#0a0f26" stop-opacity=".98"/>
+            </linearGradient>
+          </defs>
+          <!-- 天空/太空背景层（@33，@37 圆角）：rx 与 logo 圆角框同心，背景铺满圆角框不露直角 -->
+          <rect class="sky-bg" x="0" y="0" width="64" height="64" rx="17" fill="url(#rg-sky)"/>
+          <rect class="space-bg" x="0" y="0" width="64" height="64" rx="17" fill="url(#rg-space)"/>
+          <!-- 天空星点（@31→@33：升空时视差下移淡出，太空阶段由太空星接管） -->
+          <g class="stars-grp">
+            <circle cx="12.5" cy="14.5" r="1.7" fill="var(--gold)" opacity=".95"/>
+            <circle cx="53" cy="22" r="1.1" fill="var(--text)" opacity=".5"/>
+            <circle cx="9.5" cy="35" r="1" fill="var(--accent2)" opacity=".7"/>
+            <circle cx="55.5" cy="40.5" r="1.5" fill="var(--gold)" opacity=".75"/>
+            <circle cx="47.5" cy="9.5" r="1" fill="var(--text)" opacity=".45"/>
+          </g>
+          <!-- 低空云（@33：升空时下掠出框，近层视差） -->
+          <g class="cloud cloud-1">
+            <ellipse cx="17" cy="11.5" rx="6" ry="2.3" fill="var(--text)" opacity=".2"/>
+            <ellipse cx="22" cy="9.8" rx="3.8" ry="1.7" fill="var(--text)" opacity=".17"/>
+          </g>
+          <g class="cloud cloud-2">
+            <ellipse cx="48" cy="17.5" rx="4.8" ry="1.9" fill="var(--text)" opacity=".16"/>
+            <ellipse cx="52" cy="16" rx="3.2" ry="1.4" fill="var(--text)" opacity=".14"/>
+          </g>
+          <!-- 太空星（@33：升入太空渐显，火箭冲出时快速下移） -->
+          <circle class="space-star ss-1" cx="14" cy="17" r="1.2" fill="var(--gold)"/>
+          <circle class="space-star ss-2" cx="50" cy="12" r="1.5" fill="var(--text)"/>
+          <circle class="space-star ss-3" cx="36" cy="8" r="1" fill="var(--accent2)"/>
+          <circle class="space-star ss-4" cx="24" cy="23" r="1.1" fill="var(--gold)"/>
+          <!-- 高空星线（@31 镜头跟随：升空后向下掠过 = 火箭相对上升） -->
+          <line class="streak streak-1" x1="16" y1="0" x2="16" y2="12" stroke="var(--accent)" stroke-width="1.1" stroke-linecap="round" opacity=".7"/>
+          <line class="streak streak-2" x1="44" y1="0" x2="44" y2="10" stroke="var(--accent2)" stroke-width="1" stroke-linecap="round" opacity=".65"/>
+          <line class="streak streak-3" x1="28" y1="0" x2="28" y2="9" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" opacity=".6"/>
+          <line class="streak streak-4" x1="52" y1="0" x2="52" y2="11" stroke="var(--accent2)" stroke-width="1.1" stroke-linecap="round" opacity=".65"/>
+          <!-- 发射架 + 地面（@36 艺术化，@38 单侧塔，@42 弧臂钳：塔在左侧，上钳/下钳的四条弧形钳臂从立柱上两个铰接点分别伸出、弯曲包夹箭体左缘，点火前两对钳口同时张开；升空后随地面移出画面，发射轨迹随台面同进退） -->
+          <g class="pad">
+            <rect x="13" y="57" width="38" height="2.6" rx="1.3" fill="var(--accent2)" opacity=".6"/>
+            <rect x="8" y="61" width="11" height="1" rx=".5" fill="var(--accent2)" opacity=".3"/>
+            <rect x="45" y="61" width="11" height="1" rx=".5" fill="var(--accent2)" opacity=".3"/>
+            <line x1="32" y1="46.5" x2="32" y2="58" stroke="var(--accent2)" stroke-width="1.4"
+              stroke-linecap="round" stroke-dasharray="1.6 4.2" opacity=".55"/>
+            <g class="tower-L">
+              <!-- 单侧塔身（不动，只随地面出框）：单立柱 + 塔顶横杠 + 塔基楔形 + 勤务平台 -->
+              <rect x="9.6" y="17" width="2" height="40" rx="1" fill="var(--accent2)" opacity=".55"/>
+              <rect x="7.6" y="15.5" width="6" height="1.8" rx=".9" fill="var(--accent2)" opacity=".45"/>
+              <path d="M8.6 57 L12.6 57 L10.6 49.5 Z" fill="var(--accent2)" opacity=".3"/>
+              <rect x="11.6" y="40" width="12.8" height="1.6" rx=".8" fill="var(--accent2)" opacity=".38"/>
+            </g>
+            <!-- 双钳（@42 弧臂钳）：上钳/下钳的四条弧形钳臂从立柱两个铰接点分别伸出，上下两条弧弯曲包夹箭体左缘，发射时钳口张开 -->
+            <g class="claw-top">
+              <path class="jaw-t" d="M10.6 19 Q19 12.8 27 16.2" stroke="var(--accent2)" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>
+              <path class="jaw-b" d="M10.6 19 Q19 25.2 27 22.6" stroke="var(--accent2)" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>
+            </g>
+            <g class="claw-bottom">
+              <path class="jaw-t" d="M10.6 36.5 Q19 30.2 27 33.8" stroke="var(--accent2)" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>
+              <path class="jaw-b" d="M10.6 36.5 Q19 42.8 27 40.2" stroke="var(--accent2)" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>
+            </g>
+          </g>
+          <!-- 点火云烟（@31：22~35% 喷出扩散渐隐） -->
+          <ellipse class="smoke smoke-1" cx="26" cy="45" rx="4.6" ry="2.4" fill="var(--accent2)" opacity=".4"/>
+          <ellipse class="smoke smoke-2" cx="38" cy="45" rx="5.2" ry="2.7" fill="var(--accent)" opacity=".35"/>
+          <g class="craft">
+            <g class="ship">
+            <!-- 侧翼 -->
+            <path d="M25.5 33.5 L18.5 43.5 L26 41.5 Z" fill="var(--accent2)"/>
+            <path d="M38.5 33.5 L45.5 43.5 L38 41.5 Z" fill="var(--accent2)"/>
+            <!-- 箭体 -->
+            <path d="M32 7.5 C35.6 13.5 37.6 20.5 37.6 28.5 L37.6 42 L26.4 42 L26.4 28.5 C26.4 20.5 28.4 13.5 32 7.5 Z" fill="url(#rg-body)"/>
+            <!-- 整流罩高光 -->
+            <path d="M32 7.5 C35.6 13.5 37.6 20.5 37.6 28.5 C37.3 23 35.7 17.5 33.4 12.8 Z" fill="var(--text)" opacity=".3"/>
+            <!-- 舷窗 -->
+            <circle cx="32" cy="27.2" r="3.1" fill="var(--bg)" stroke="var(--gold)" stroke-width="1.5"/>
+            <circle cx="31" cy="26.3" r=".9" fill="var(--gold)" opacity=".85"/>
+          </g>
+          <!-- 尾焰 -->
+          <path class="flame-outer" d="M23.5 42 C26 50 29.3 55 32 59.5 C34.7 55 38 50 40.5 42 Q32 45.6 23.5 42 Z" fill="url(#rg-flame)"/>
+          <path class="flame-inner" d="M27.2 42 C28.8 46.8 30.4 50.4 32 53.6 C33.6 50.4 35.2 46.8 36.8 42 Q32 44.4 27.2 42 Z" fill="var(--gold)"/>
+          </g>
+        </svg>
+      </div>
+      <div class="titles">
+      <h1>星港发射台 · STARPORT</h1>
+        <div class="sub">本地服务统一入口 · 双击图标即开机</div>
+      </div>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importConfig(this)" />
+      <div class="searchbox">
+        <span class="mag">🔍</span>
+        <input id="searchInput" placeholder="搜索技能、产物、页面…" autocomplete="off" name="sp-search" />
+        <button class="clear" id="searchClear" onclick="clearSearch()" title="清空">✕</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- @34 查看全部页面弹框（产物架卡片截断时进入，列表滚动） -->
+  <div class="modal-mask" id="allArtMask" onclick="if(event.target===this)closeAllArt()">
+    <div class="modal-panel">
+      <div class="mp-head"><span class="mp-title" id="allArtTitle">全部页面</span>
+        <button class="mp-x" onclick="closeAllArt()">✕</button></div>
+      <div class="plist" id="allArtBody" style="max-height:56vh"></div>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="addMask" onclick="if(event.target===this)toggleAdd()">
+    <div class="modal-panel">
+      <div class="mp-head">
+        <span class="mp-title">🚀 添加项目</span>
+        <button class="mp-x" onclick="toggleAdd()" title="关闭">✕</button>
+      </div>
+      <div class="mp-group" id="addGroupSeg">
+        <button class="seg on" data-g="skills" onclick="setAddGroup('skills')">🚀 技能台</button>
+        <button class="seg" data-g="artifacts" onclick="setAddGroup('artifacts')">🗂 产物架</button>
+      </div>
+      <select id="addGroup" style="display:none">
+        <option value="skills">技能台</option>
+        <option value="artifacts">产物架</option>
+      </select>
+      <div class="mp-field">
+        <label>模板</label>
+        <select id="tpl-main"></select>
+      </div>
+      <div class="mp-field">
+        <label>目录路径（必填）</label>
+        <input id="itemDir-main" placeholder="目录路径，如 ~/prompt-pouch-2" autocomplete="off" onkeydown="if(event.key==='Enter')addItemMain()" />
+      </div>
+      <div class="mp-field">
+        <label>名称（可选，仅展示用，≤30 字）</label>
+        <input id="itemName-main" placeholder="留空用默认名" maxlength="30" autocomplete="off" />
+      </div>
+      <div class="mp-field">
+        <label>描述（可选，展示在卡片上，≤80 字）</label>
+        <input id="itemDesc-main" placeholder="留空用模板默认描述" maxlength="80" autocomplete="off" />
+      </div>
+      <div class="mp-hint">每个目录只能添加一个项目；已被其他卡片/收藏架/自定义目录占用的目录会被拒绝。</div>
+      <div class="mp-actions">
+        <button class="btn ghost" onclick="toggleAdd()">取消</button>
+        <button class="btn primary" onclick="addItemMain()">✓ 添加项目</button>
+      </div>
+    </div>
+  </div>
+
+<div class="wrap">
+
+  <div class="toolbar">
+    <button class="btn primary" onclick="toggleAdd()" title="弹出添加项目表单">🚀 添加项目</button>
+    <span class="tb-spacer"></span>
+    <button class="btn ghost" id="btn-refresh" onclick="load()" title="重新扫描">⟳ 刷新</button>
+    <button class="btn ghost" onclick="backupConfig()" title="把当前全部配置导出为 JSON 备份文件">⤓ 导出</button>
+    <button class="btn ghost" onclick="el('importFile').click()" title="从 JSON 备份文件导入（覆盖现有配置，导入前自动备份）">⤒ 导入</button>
+    <span class="sep"></span>
+    <button class="btn ghost" id="btn-hide-missing" onclick="toggleHideMissing()" title="隐藏/显示未安装的卡片（浏览器记忆）">👁 隐藏未装</button>
+    <button class="btn ghost rm" onclick="stopStarport()" title="停止星港发射台（全部服务）">⏻ 停止</button>
+  </div>
+
+  <!-- 技能台 -->
+  <section class="sec" id="sec-skills">
+    <div class="sec-head">
+      <span class="sec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span><h2>技能台</h2>
+      <span class="count" id="cnt-skills">…</span>
+      <span class="act">
+        <button class="btn ghost" id="btn-restore-skills" onclick="restoreItems()" style="display:none">恢复移除项</button>
+      </span>
+    </div>
+    <div class="grid" id="grid-skills"></div>
+  </section>
+
+  <!-- 产物架 -->
+  <section class="sec" id="sec-artifacts">
+    <div class="sec-head">
+      <span class="sec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></span><h2>产物架</h2>
+      <span class="count" id="cnt-artifacts">…</span>
+      <span class="st-tag">咱们技能生成的页面自动收录</span>
+      <span class="act">
+        <button class="btn ghost" id="btn-restore-artifacts" onclick="restoreItems()" style="display:none">恢复移除项</button>
+      </span>
+    </div>
+    <div class="grid" id="grid-artifacts"></div>
+  </section>
+
+  <section class="sec" id="sec-pages">
+    <div class="sec-head">
+      <span class="sec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></span><h2>收藏架 · 自托管目录</h2>
+      <span class="act"><button class="btn" onclick="openPagesDir()">📂 打开托管目录</button></span>
+    </div>
+    <div class="card">
+      <div class="desc">
+        把<b>任意 HTML</b>（跟咱们无关的也欢迎）丢进 <b id="pagesPath">~/forge-pages</b>，刷新即出现在下方，点开即用。
+        需要写数据的页面（如 data/*.json）在这里打开后可正常保存，自动备份。
+      </div>
+      <div class="addrow" id="pagesDirRow" style="display:none">
+        <input id="pagesDirInput" placeholder="新托管目录路径，如 ~/我的页面" autocomplete="off" onkeydown="if(event.key==='Enter')changePagesDir()" />
+        <button class="btn primary" onclick="changePagesDir()">✓ 保存</button>
+        <button class="btn ghost" onclick="togglePagesDir()">取消</button>
+      </div>
+      <div class="plist" id="list-pages"></div>
+      <div class="row2" style="margin-top:4px">
+        <button class="btn" onclick="togglePagesDir()">✎ 更换目录</button>
+        <button class="btn" id="btn-pages-entry" style="display:none" onclick="togglePagesEntry()">🎯 设置入口</button>
+        <span class="st-tag">不同系统默认位置不同（macOS ~/forge-pages / Windows %USERPROFILE%\forge-pages），随时可换</span>
+      </div>
+      <div class="entryrow" id="pagesEntryRow" style="display:none">
+        <span class="st-tag">「打开托管目录」时打开哪个 html：</span>
+        <select id="pagesEntrySel"></select>
+        <button class="btn primary" onclick="setPagesEntry()">✓ 保存</button>
+        <button class="btn ghost" onclick="togglePagesEntry()">取消</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="row1"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="M9 13h6"/></svg></span><span class="name">自定义目录</span></div>
+      <div class="desc">把电脑上任意装 HTML 的文件夹加进来，一并发射。配置存 launchpad.local.json，每次修改自动备份（backup/ 滚动留 3 份），重启不丢。</div>
+      <div class="plist" id="list-ext"></div>
+      <div class="addrow">
+        <input id="extPath" placeholder="目录路径，如 ~/Downloads/我的页面" autocomplete="off" />
+        <button class="btn primary" onclick="addDir()">＋ 添加</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="row1"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></span><span class="name">浏览器打开顺序</span></div>
+      <div class="desc">点卡片「打开」时按下面顺序找<b>第一个已装</b>的浏览器发射；某个浏览器没了自动跳下一个。顺序为空 = 按默认顺序发射（<b>Chrome 优先</b>，锦囊目录授权等数据权限仅 Chrome/Edge 支持）。</div>
+      <div class="plist" id="list-browsers"></div>
+      <div class="row2" id="browser-cands" style="margin-top:6px; display:none"></div>
+      <div class="row2" style="margin-top:8px">
+        <button class="btn primary" onclick="saveBrowserOrder()">✓ 保存顺序</button>
+        <span class="st-tag" id="browser-tip">未设置：默认 Chrome 优先</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 使用说明与安全提示（低调放在页脚上方，不占顶部主位） -->
+  <div class="banner">
+    💡 <b>不必依赖 AI</b>：桌面「<b>启动星港发射台</b>」图标双击即开机、自动打开本页；无终端窗口，工具栏「⏻ 停止」一键全部停止。
+    以后打开锦囊、船坞、谋定、文章页、报告……都从这里点，一个入口全搞定。<br>
+    🔒 服务只在本机（127.0.0.1）；局域网共享时才需令牌。
+  </div>
+
+  <footer>
+    <div>本机访问 <span class="addr" id="foot-local">…</span></div>
+    <div id="foot-lan"></div>
+    <div>星港 v<span id="foot-ver">…</span> · 关终端即停 · 数据全部留在本地</div>
+  </footer>
+</div>
+
+<!-- 登录弹层 -->
+<div id="loginBox">
+  <div class="login-panel">
+    <h3>🔒 需要令牌</h3>
+    <p>服务开启了鉴权（DOCK_TOKEN）。输入启动时设置的令牌，验证通过后自动记住（cookie）。</p>
+    <input id="tokenInput" type="password" placeholder="输入令牌" autocomplete="off" onkeydown="if(event.key==='Enter')doLogin()" />
+    <div class="err" id="loginErr">令牌错误，请重试</div>
+    <button class="btn primary" style="width:100%;justify-content:center" onclick="doLogin()">进入星港</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div class="theme-dock" id="themeDock">
+  <button class="th-dot" type="button" data-theme="tech" title="tech 深蓝科技"></button>
+  <button class="th-dot" type="button" data-theme="gold" title="gold 暖棕金"></button>
+  <button class="th-dot" type="button" data-theme="mono" title="mono IDEA 黑亮"></button>
+  <button class="th-dot" type="button" data-theme="light" title="light IDEA 白亮"></button>
+  <button class="th-dot" type="button" data-theme="mint" title="mint 薄荷绿"></button>
+</div>
+
+<script>
+var SVC = null;
+var busy = {};
+var query = '';   // 当前搜索词（输入即重绘，卡片/页面实时过滤 + 高亮）
+
+function el(id) { return document.getElementById(id); }
+
+// ── 主题换肤坞：五套主题 + localStorage 记忆（lp:theme）+ 切换渐变 ──
+var THEMES = ['tech', 'gold', 'mono', 'light', 'mint'];
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  try { localStorage.setItem('lp:theme', t); } catch (e) {}
+  document.querySelectorAll('.theme-dock .th-dot').forEach(function (d) {
+    d.classList.toggle('on', d.getAttribute('data-theme') === t);
+  });
+  var html = document.documentElement;
+  html.classList.add('theming');
+  setTimeout(function () { html.classList.remove('theming'); }, 650);
+}
+document.getElementById('themeDock').addEventListener('click', function (ev) {
+  var dot = ev.target.closest('.th-dot');
+  if (!dot) return;
+  applyTheme(dot.getAttribute('data-theme'));
+});
+(function () {  // 初始化：读记忆直接换主题（无过渡动画），并标记当前 on 圆点
+  var saved = null;
+  try { saved = localStorage.getItem('lp:theme'); } catch (e) {}
+  if (saved && THEMES.indexOf(saved) >= 0) {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+  var cur = document.documentElement.getAttribute('data-theme');
+  document.querySelectorAll('.theme-dock .th-dot').forEach(function (d) {
+    d.classList.toggle('on', d.getAttribute('data-theme') === cur);
+  });
+})();
+
+// ── 轻提示 toast（替换 alert，2.6s 自动消失） ──
+var toastTimer = null;
+function toast(msg, isErr) {
+  var t = el('toast');
+  t.textContent = msg;
+  t.className = isErr ? 'show err' : 'show ok';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.className = ''; }, 2600);
+}
+
+async function api(path, opts) {
+  var res = await fetch(path, opts);
+  if (res.status === 401 && !path.endsWith('/login')) { showLogin(); throw new Error('need auth'); }
+  return res.json();
+}
+
+function showLogin() { el('loginBox').classList.add('show'); el('tokenInput').focus(); }
+
+async function doLogin() {
+  el('loginErr').style.display = 'none';
+  try {
+    var r = await fetch('/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: el('tokenInput').value })
+    });
+    if (r.ok) { el('loginBox').classList.remove('show'); load(); }
+    else { el('loginErr').style.display = 'block'; }
+  } catch (e) {}
+}
+
+// ── 渲染 ──
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+  return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+function escJs(s) { return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function hl(s) {  // 转义 + 搜索词高亮
+  var t = esc(s);
+  var q = query.trim().toLowerCase();
+  if (!q) return t;
+  return t.replace(new RegExp(escRe(q), 'gi'), function (m) { return '<mark>' + m + '</mark>'; });
+}
+function matches(o) {  // 卡片级过滤：名称/描述/路径，产物卡片递归到页面文件名
+  var q = query.trim().toLowerCase();
+  if (!q) return true;
+  if ((o.name || '').toLowerCase().indexOf(q) >= 0 ||
+      (o.desc || '').toLowerCase().indexOf(q) >= 0 ||
+      (o.dir || '').toLowerCase().indexOf(q) >= 0) return true;
+  return (o.pages || []).some(function (p) { return (p.name || '').toLowerCase().indexOf(q) >= 0; });
+}
+function extMatches(e) {  // 自定义目录：路径或页面名命中即保留
+  var q = query.trim().toLowerCase();
+  if (!q) return true;
+  if ((e.path || '').toLowerCase().indexOf(q) >= 0) return true;
+  return (e.pages || []).some(function (p) { return (p.name || '').toLowerCase().indexOf(q) >= 0; });
+}
+
+function missingTip(o, isArtifact) {
+  if (o.kind === 'custom') {
+    return '⚠ 目录不存在——✎ 改目录指向正确位置，或 ✕ 移除';
+  }
+  if (isArtifact) {
+    return '⚠ 未找到该产物目录（生成过对应技能产物后自动出现）';
+  }
+  return '⚠ 未找到部署目录——对 AI 说「装' + hl(o.name.split('·')[0].trim()) + '」先初始化';
+}
+
+// ── 卡片手动排序（同浏览器排序交互：卡片尾部 ▲▼ 上移/下移，POST /api/order 持久化到 launchpad.local.json） ──
+var RENDER_ORDER = { skills: [], artifacts: [] };
+
+function applyManual(manual, arr) {  // manual 优先排（不存在的 key 跳过），其余追加在后保持传入序
+  if (!manual || !manual.length) return arr;
+  var byKey = {};
+  arr.forEach(function (x) { byKey[x.key] = x; });
+  var out = [];
+  manual.forEach(function (k) { if (byKey[k]) out.push(byKey[k]); });
+  return out.concat(arr.filter(function (x) { return manual.indexOf(x.key) < 0; }));
+}
+
+function sortBtns(group, key) {  // 首张无 ▲、末张无 ▼（mini-slot 占位保持对齐）
+  var list = RENDER_ORDER[group] || [];
+  var i = list.indexOf(key);
+  var up = i > 0 ? '<button class="mini" onclick="moveCard(\'' + group + '\',\'' + key + '\',-1)" title="上移">▲</button>' : '<span class="mini-slot"></span>';
+  var down = i >= 0 && i < list.length - 1 ? '<button class="mini" onclick="moveCard(\'' + group + '\',\'' + key + '\',1)" title="下移">▼</button>' : '<span class="mini-slot"></span>';
+  return up + down;
+}
+
+async function moveCard(group, key, delta) {
+  var list = RENDER_ORDER[group];
+  if (!list) return;
+  var i = list.indexOf(key);
+  var j = i + delta;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  var t = list[i]; list[i] = list[j]; list[j] = t;
+  var r = await api('/api/order', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ group: group, order: list })
+  });
+  if (!r.ok) { toast(r.error, true); }
+  load();
+}
+
+function itemOps(key, group) {  // 卡片尾部：▲▼ 排序 / ✎ 改名 / ✎ 目录 / ✕ 移除 + 展开的输入行
+  return '<div class="ops">' +
+    sortBtns(group, key) +
+    '<button class="mini" onclick="toggleNameRow(\'' + key + '\')">✎ 名称</button>' +
+    '<button class="mini" onclick="toggleDirRow(\'' + key + '\')">📁 目录</button>' +
+    '<button class="mini rm" onclick="removeItem(\'' + key + '\')">✕ 移除</button>' +
+    '</div>' +
+    '<div class="addrow" id="nameRow-' + key + '" style="display:none">' +
+    '<input id="nameInput-' + key + '" placeholder="新名称（留空 = 恢复默认名）" autocomplete="off" onkeydown="if(event.key===\'Enter\')changeItemName(\'' + key + '\')" />' +
+    '<button class="btn primary" onclick="changeItemName(\'' + key + '\')">✓ 保存</button>' +
+    '<button class="btn ghost" onclick="toggleNameRow(\'' + key + '\')">取消</button>' +
+    '</div>' +
+    '<div class="addrow" id="dirRow-' + key + '" style="display:none">' +
+    '<input id="dirInput-' + key + '" placeholder="新目录路径" autocomplete="off" onkeydown="if(event.key===\'Enter\')changeItemDir(\'' + key + '\')" />' +
+    '<button class="btn primary" onclick="changeItemDir(\'' + key + '\')">✓ 保存</button>' +
+    '<button class="btn ghost" onclick="toggleDirRow(\'' + key + '\')">取消</button>' +
+    '</div>';
+}
+
+function skillCard(s) {
+  if (s.status === 'missing') {
+    return '<div class="card missing"><div class="row1"><span class="icon">' + s.icon + '</span>' +
+      '<div><div class="name">' + hl(s.name) + '</div></div></div>' +
+      '<div class="desc">' + hl(s.desc) + '</div>' +
+      '<div class="missing-tip">' + missingTip(s) + '</div>' + itemOps(s.key, 'skills') + '</div>';
+  }
+  return '<div class="card"><div class="row1"><span class="icon">' + s.icon + '</span>' +
+    '<div><div class="name">' + hl(s.name) + '</div>' +
+    '<span class="st-tag"><span class="dot ok"></span>就绪</span></div></div>' +
+    '<div class="desc">' + hl(s.desc) + '</div>' +
+    '<div class="row2"><a class="btn primary" href="' + esc(s.entry) + '" target="_blank" onclick="openUrl(\'' + escJs(s.entry) + '\', event)">打开 ↗</a>' +
+    '<span class="path">' + hl(s.dir) + '</span></div>' + itemOps(s.key, 'skills') + '</div>';
+}
+
+function delegateCard(d) {
+  var tag = '';
+  if (d.status === 'running') tag = '<span class="st-tag"><span class="dot ok"></span>运行中</span>';
+  else if (d.status === 'stopped') tag = '<span class="st-tag"><span class="dot stopped"></span>未启动</span>';
+  else if (d.status === 'failed') tag = '<span class="st-tag"><span class="dot bad"></span>启动失败</span>';
+  if (d.status === 'missing') {
+    return '<div class="card missing"><div class="row1"><span class="icon">' + d.icon + '</span>' +
+      '<div><div class="name">' + hl(d.name) + '</div></div></div>' +
+      '<div class="desc">' + hl(d.desc) + '</div>' +
+      '<div class="missing-tip">' + missingTip(d) + '</div>' + itemOps(d.key, 'skills') + '</div>';
+  }
+  var btns = '';
+  if (d.status === 'stopped' || d.status === 'failed') {
+    btns = '<button class="btn primary" id="b-start-' + d.key + '" onclick="startDelegate(\'' + d.key + '\')">▶ 启动服务</button>';
+  }
+  if (d.status === 'running') {
+    btns = '<a class="btn primary" href="' + esc(d.url) + '" target="_blank" onclick="openUrl(\'' + escJs(d.url) + '\', event)">打开 ↗</a>' +
+      '<button class="btn warn" onclick="stopDelegate(\'' + d.key + '\')">■ 停止</button>';
+  }
+  var hint = d.login_hint && d.status === 'running'
+    ? '<div class="missing-tip">首次打开需登录：' + esc(d.login_hint) + '</div>' : '';
+  return '<div class="card"><div class="row1"><span class="icon">' + d.icon + '</span>' +
+    '<div><div class="name">' + hl(d.name) + '</div>' + tag + '</div></div>' +
+    '<div class="desc">' + hl(d.desc) + '</div>' +
+    '<div class="row2">' + btns + '</div>' + hint +
+    (d.dir ? '<div class="path">' + hl(d.dir) + '</div>' : '') + itemOps(d.key, 'skills') + '</div>';
+}
+
+function pageList(pages, entry) {
+  var q = query.trim().toLowerCase();
+  var list = q ? pages.filter(function (p) { return (p.name || '').toLowerCase().indexOf(q) >= 0; }) : pages;
+  if (!list.length) return '';  // 空串由调用方决定空态文案（无页面引导 / 搜索无结果）
+  // 按目录分组：根目录文件直接列出，子目录文件收进「组头 + 缩进列表」（文件树式层级）
+  var root = [], groups = [], gi = {};
+  list.forEach(function (p) {
+    var seg = p.name.split('/');
+    var dir = seg.length > 1 ? seg.slice(0, -1).join('/') + '/' : '';
+    var file = seg[seg.length - 1];
+    if (!dir) { root.push({ file: file, p: p }); return; }
+    if (gi[dir] == null) { gi[dir] = groups.length; groups.push({ dir: dir, items: [] }); }
+    groups[gi[dir]].items.push({ file: file, p: p });
+  });
+  var frow = function (o) {
+    var badge = (entry && o.p.name === entry) ? '<span class="etag">入口</span>' : '';
+    return '<div class="fitem" data-url="' + esc(o.p.url) + '"><span class="fname" title="' + esc(o.p.name) + '">' + hl(o.file) + badge +
+      '</span><a href="' + esc(o.p.url) + '" target="_blank" onclick="openUrl(\'' + escJs(o.p.url) + '\', event)">打开 ↗</a></div>';
+  };
+  // 容器由调用方提供（收藏架 #list-pages.plist / 自定义目录 .extwrap > .plist），避免 .plist 双重嵌套
+  return root.map(frow).join('') + groups.map(function (g) {
+    return '<div class="gwrap"><div class="ghead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>' +
+      '<span class="gname" title="' + esc(g.dir) + '">' + hl(g.dir) + '</span><span class="gcnt">' + g.items.length + '</span></div>' +
+      '<div class="glist">' + g.items.map(frow).join('') + '</div></div>';
+  }).join('');
+}
+
+var ART_PEEK = 4; /* 产物架卡片预览条数上限 */
+function artifactCard(a) {
+  var inner = '';
+  if (a.status === 'missing') {
+    inner = '<div class="missing-tip">' + missingTip(a, true) + '</div>';
+  } else {
+    // @34：卡片只预览前 ART_PEEK 条（与 pageList 同款搜索过滤），超出滚入 .plist + 「查看全部」弹框
+    var q = query.trim().toLowerCase();
+    var pages = q ? a.pages.filter(function (p) { return (p.name || '').toLowerCase().indexOf(q) >= 0; }) : a.pages;
+    var total = pages.length;
+    inner = '<div class="plist">' +
+      (pageList(pages.slice(0, ART_PEEK)) || '<div class="empty">（暂无页面）</div>') + '</div>';
+    if (total > ART_PEEK) {
+      inner += '<button class="plist-more" onclick="showAllArt(\'' + escJs(a.key) + '\')">查看全部 ' + total + ' 个</button>';
+    }
+  }
+  return '<div class="card' + (a.status === 'missing' ? ' missing' : '') + '">' +
+    '<div class="row1"><span class="icon">' + a.icon + '</span><span class="name">' + hl(a.name) + '</span></div>' +
+    '<div class="desc">' + hl(a.desc) + '</div>' + inner +
+    (a.dir ? '<div class="path">' + hl(a.dir) + '</div>' : '') + itemOps(a.key, 'artifacts') + '</div>';
+}
+
+/* @34：弹框看全部页面（卡片截断时点「查看全部」进入） */
+function showAllArt(key) {
+  var a = null;
+  (SVC.artifacts || []).forEach(function (x) { if (x.key === key) a = x; });
+  if (!a) return;
+  var q = query.trim().toLowerCase();
+  var pages = q ? a.pages.filter(function (p) { return (p.name || '').toLowerCase().indexOf(q) >= 0; }) : a.pages;
+  el('allArtTitle').textContent = a.name + ' · 全部页面（' + pages.length + ' 个）';
+  el('allArtBody').innerHTML = pageList(pages) || '<div class="empty">（暂无页面）</div>';
+  el('allArtMask').classList.add('open');
+}
+function closeAllArt() { el('allArtMask').classList.remove('open'); }
+
+function extCard(e, i) {
+  var entry = e.entry ? e.url_base + '/' + e.entry : (e.pages.length ? e.url_base + '/' + e.pages[0].name : '');
+  var open = entry
+    ? '<a href="' + esc(entry) + '" target="_blank" onclick="openUrl(\'' + escJs(entry) + '\', event)">打开 ↗</a>' : '';
+  var entryBtn = e.pages.length > 1
+    ? '<a href="#" onclick="toggleExtEntry(\'' + escJs(e.path) + '\');return false">🎯 入口</a>' : '';
+  return '<div class="gwrap extwrap"><div class="ext-head"' + (entry ? ' data-url="' + esc(entry) + '"' : '') + ' data-path="' + esc(e.path) + '">' +
+    '<svg class="ext-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="M9 13h6"/></svg>' +
+    '<span class="fname" title="' + esc(e.path) + '">' + hl(e.display || e.path) + '</span>' +
+    '<span class="gcnt">' + e.pages.length + ' 页</span>' +
+    '<span class="gact">' + open + entryBtn +
+    '<a href="#" class="rm" onclick="removeDir(\'' + escJs(e.path) + '\');return false">✕ 移除</a></span></div>' +
+    '<div class="entryrow" id="ext-entry-' + i + '" style="display:none">' +
+    '<span class="st-tag">打开这个目录时用哪个 html 当入口：</span>' +
+    '<select id="ext-entry-sel-' + i + '">' + e.pages.map(function (p) {
+      return '<option value="' + esc(p.name) + '"' + (p.name === e.entry ? ' selected' : '') + '>' + esc(p.name) + '</option>';
+    }).join('') + '</select>' +
+    '<button class="btn primary" onclick="setExtEntry(\'' + escJs(e.path) + '\', ' + i + ')">✓ 保存</button>' +
+    '<button class="btn ghost" onclick="toggleExtEntry(\'' + escJs(e.path) + '\')">取消</button></div>' +
+    '<div class="plist">' + pageList(e.pages, e.entry) + '</div></div>';
+}
+
+function render(svc) {
+  SVC = svc;
+  var q = query.trim().toLowerCase();
+  // 排序：就绪/运行中在前，未装在后（同状态保持服务端顺序）；搜索时计数显示命中/总数
+  var skills = svc.skills.slice().sort(function (a, b) {
+    return (a.status === 'ok' ? 0 : 1) - (b.status === 'ok' ? 0 : 1);
+  });
+  var delegates = svc.delegates.slice().sort(function (a, b) {
+    var rank = { running: 0, stopped: 1, failed: 1, missing: 2 };
+    return (rank[a.status] != null ? rank[a.status] : 2) - (rank[b.status] != null ? rank[b.status] : 2);
+  });
+  var artifacts = svc.artifacts.slice().sort(function (a, b) {
+    if (a.status !== b.status) return a.status === 'ok' ? -1 : 1;
+    return (b.pages ? b.pages.length : 0) - (a.pages ? a.pages.length : 0);
+  });
+  // 手动排序（order 字段）优先：技能台 = skills+delegates 合并按 order.skills 排，产物架按 order.artifacts 排；
+  // 未在 order 里的卡片追加在后保持默认序；RENDER_ORDER 供卡片 ▲▼ 按钮读当前顺序
+  var order = svc.order || {};
+  var merged = applyManual(order.skills, skills.concat(delegates));
+  var arts = applyManual(order.artifacts, artifacts);
+  RENDER_ORDER = {
+    skills: merged.map(function (x) { return x.key; }),
+    artifacts: arts.map(function (x) { return x.key; })
+  };
+  var sk = merged.filter(matches).filter(missFilter);
+  var ar = arts.filter(matches).filter(missFilter);
+  el('grid-skills').innerHTML = sk.map(function (x) {
+    return x.default_port != null ? delegateCard(x) : skillCard(x);
+  }).join('') || noHitOrEmpty('skills', merged.length);
+  var skReady = merged.filter(function (x) {
+    return x.default_port != null ? x.status === 'running' : x.status !== 'missing';
+  }).length;
+  el('cnt-skills').textContent = skReady + '/' + merged.length;
+  el('cnt-skills').title = skReady + ' 就绪 · ' + (merged.length - skReady) + ' 待装';
+  el('grid-artifacts').innerHTML = ar.map(artifactCard).join('') || noHitOrEmpty('artifacts', arts.length);
+  var arReady = arts.filter(function (a) { return a.status === 'ok'; }).length;
+  el('cnt-artifacts').textContent = arReady + '/' + arts.length;
+  el('cnt-artifacts').title = arReady + ' 可用 · ' + (arts.length - arReady) + ' 待生成';
+  el('pagesPath').textContent = svc.pages_dir.display;
+  el('list-pages').innerHTML = pageList(svc.pages_dir.pages, svc.pages_dir.entry) || (q ? noHit() : pagesEmptyState());
+  var peBtn = el('btn-pages-entry');
+  if (peBtn) peBtn.style.display = svc.pages_dir.pages.length > 1 ? '' : 'none';
+  var exts = svc.extra_dirs.filter(extMatches);
+  el('list-ext').innerHTML = exts.map(extCard).join('') || (q ? '' : '');
+  el('foot-ver').textContent = svc.version;
+  el('foot-local').textContent = 'http://' + location.host + '/launch.html';
+  if (!svc.auth.token_set) el('foot-lan').textContent = '';
+  // 恢复移除项按钮：hidden 按模板类型分到技能台/产物架
+  var tplType = {};
+  (svc.templates || []).forEach(function (t) { tplType[t.key] = t.type; });
+  var hSk = (svc.hidden || []).filter(function (k) {
+    return tplType[k] === 'static' || tplType[k] === 'delegate';
+  });
+  var hAr = (svc.hidden || []).filter(function (k) { return tplType[k] === 'artifact'; });
+  var rSk = el('btn-restore-skills'), rAr = el('btn-restore-artifacts');
+  if (rSk) { rSk.style.display = hSk.length ? '' : 'none'; rSk.textContent = '恢复移除项 ' + hSk.length; }
+  if (rAr) { rAr.style.display = hAr.length ? '' : 'none'; rAr.textContent = '恢复移除项 ' + hAr.length; }
+  // 添加弹框开着时同步刷新模板下拉
+  if (el('addMask').classList.contains('open')) fillTplMain();
+}
+
+async function load() {
+  var btn = el('btn-refresh');
+  if (btn) btn.classList.add('spin');
+  try {
+    var svc = await api('/api/services');
+    render(svc);
+    loadBrowsers();
+  } catch (e) { /* 401 已弹登录框 */ }
+  if (btn) btn.classList.remove('spin');
+}
+
+// ── 委派启停 ──
+async function startDelegate(key) {
+  var btn = el('b-start-' + key);
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ 启动中…'; }
+  try {
+    var r = await api('/api/start/' + key, { method: 'POST' });
+    if (!r.ok) { toast('启动失败：' + r.error, true); load(); return; }
+    for (var i = 0; i < 12; i++) {
+      await new Promise(function (res) { setTimeout(res, 500); });
+      var svc = await api('/api/services');
+      var d = svc.delegates.find(function (x) { return x.key === key; });
+      if (d && (d.status === 'running' || d.status === 'failed')) { render(svc); return; }
+    }
+    load();
+  } catch (e) { load(); }
+}
+
+async function stopDelegate(key) {
+  await api('/api/stop/' + key, { method: 'POST' });
+  load();
+}
+
+// ── 页面打开：走 /api/open-url 按浏览器顺序发射；Cmd/Ctrl/Shift+点击保持浏览器默认行为 ──
+async function openUrl(url, ev) {
+  if (ev && (ev.metaKey || ev.ctrlKey || ev.shiftKey)) return;
+  if (ev) ev.preventDefault();
+  try {
+    var r = await api('/api/open-url', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: url })
+    });
+    if (!r.ok) toast('打开失败：' + (r.error || '未找到可用浏览器'), true);
+  } catch (e) {}
+}
+
+// ── 浏览器打开顺序（GET/POST /api/browsers） ──
+var BROWSERS = { available: [], order: [] };
+var BROWSER_ICONS = { chrome: '🌐', safari: '🧭', edge: '🌊', firefox: '🦊', arc: '🌙', brave: '🦁', opera: '🎭', vivaldi: '🎻', chromium: '🧪' };
+
+async function loadBrowsers() {
+  try {
+    BROWSERS = await api('/api/browsers');
+    renderBrowsers();
+  } catch (e) {}
+}
+
+function browserName(id) {
+  var hit = BROWSERS.available.find(function (b) { return b.id === id; });
+  return hit ? hit.name : id;
+}
+
+function renderBrowsers() {
+  var list = BROWSERS.order.slice();
+  el('list-browsers').innerHTML = list.length
+    ? list.map(function (id, i) {
+        var installed = BROWSERS.available.some(function (b) { return b.id === id; });
+        var up = i > 0 ? '<button class="mini" onclick="moveBrowser(' + i + ',-1)" title="上移">▲</button>' : '<span class="mini-slot"></span>';
+        var down = i < list.length - 1 ? '<button class="mini" onclick="moveBrowser(' + i + ',1)" title="下移">▼</button>' : '<span class="mini-slot"></span>';
+        return '<div class="pitem' + (installed ? '' : ' missing-b') + '"><span class="fname">' +
+          '<span class="b-no">' + (i + 1) + '</span>' + (BROWSER_ICONS[id] || '🌐') + ' ' + esc(browserName(id)) +
+          (installed ? '' : ' <span class="b-tag">未安装·自动跳过</span>') +
+          '</span>' + up + down +
+          '<button class="mini rm" onclick="removeBrowser(' + i + ')" title="移出顺序">✕</button></div>';
+      }).join('')
+    : '<div class="empty">（未设置顺序 → 默认 Chrome 优先；点下方「＋」把浏览器加入排序，再用 ▲▼ 调整先后）</div>';
+  var cands = BROWSERS.available.filter(function (b) { return BROWSERS.order.indexOf(b.id) < 0; });
+  el('browser-cands').innerHTML = cands.length
+    ? '<span class="st-tag">已装未排：</span>' + cands.map(function (b) {
+        return '<button class="btn mini" onclick="addBrowser(\'' + b.id + '\')">＋ ' + (BROWSER_ICONS[b.id] || '🌐') + ' ' + esc(b.name) + '</button>';
+      }).join('') : '';
+  el('browser-cands').style.display = cands.length ? 'flex' : 'none';
+  el('browser-tip').textContent = list.length
+    ? '当前 ' + list.length + ' 个候选，依次尝试'
+    : '未设置：默认 Chrome 优先';
+}
+
+function moveBrowser(i, delta) {
+  var list = BROWSERS.order.slice();
+  var j = i + delta;
+  var t = list[i]; list[i] = list[j]; list[j] = t;
+  BROWSERS.order = list;
+  renderBrowsers();
+}
+
+function removeBrowser(i) {
+  BROWSERS.order.splice(i, 1);
+  renderBrowsers();
+}
+
+function addBrowser(id) {
+  BROWSERS.order.push(id);
+  renderBrowsers();
+}
+
+async function saveBrowserOrder() {
+  var r = await api('/api/browsers', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order: BROWSERS.order })
+  });
+  if (!r.ok) { toast(r.error, true); return; }
+  toast('浏览器顺序已保存：' + (BROWSERS.order.length ? BROWSERS.order.map(browserName).join(' → ') : '系统默认浏览器'));
+}
+
+// ── 卡片增删改（顶栏「＋ 添加」弹框：先选组 → 模板随组联动；✎ 改目录 / ✕ 移除 / 恢复移除项） ──
+function toggleAdd() {
+  var mask = el('addMask');
+  var show = !mask.classList.contains('open');
+  mask.classList.toggle('open', show);
+  if (show) {
+    fillTplMain();
+    el('itemDir-main').focus();
+  }
+}
+
+function setAddGroup(g) {
+  el('addGroup').value = g;
+  var segs = el('addGroupSeg').querySelectorAll('.seg');
+  for (var i = 0; i < segs.length; i++) segs[i].classList.toggle('on', segs[i].getAttribute('data-g') === g);
+  fillTplMain();
+}
+
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && el('addMask').classList.contains('open')) toggleAdd();
+  if (e.key === 'Escape' && el('allArtMask').classList.contains('open')) closeAllArt();
+});
+
+function fillTplMain() {
+  var g = el('addGroup').value;
+  var types = g === 'skills' ? ['static', 'delegate'] : ['artifact'];
+  el('tpl-main').innerHTML = ((SVC && SVC.templates) || [])
+    .filter(function (t) { return types.indexOf(t.type) >= 0; })
+    .map(function (t) { return '<option value="' + esc(t.key) + '">' + t.icon + ' ' + esc(t.name) + '</option>'; })
+    .join('');
+  el('itemDir-main').placeholder = g === 'skills' ? '目录路径，如 ~/prompt-pouch-2' : '目录路径，如 ~/我的产物';
+}
+
+async function addItemMain() {
+  var base = el('tpl-main').value;
+  var dir = el('itemDir-main').value.trim();
+  if (!dir) { toast('请先输入目录路径', true); return; }
+  var r = await api('/api/items', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ base: base, dir: dir, name: el('itemName-main').value.trim(), desc: el('itemDesc-main').value.trim() })
+  });
+  if (!r.ok) { toast(r.error, true); return; }
+  el('itemDir-main').value = '';
+  el('itemName-main').value = '';
+  el('itemDesc-main').value = '';
+  toggleAdd();
+  toast('已添加：' + (r.item.name || r.item.base));
+  load();
+}
+
+function toggleNameRow(key) {
+  var row = el('nameRow-' + key);
+  row.style.display = row.style.display === 'none' ? 'flex' : 'none';
+  if (row.style.display === 'flex') el('nameInput-' + key).focus();
+}
+
+async function changeItemName(key) {
+  var name = el('nameInput-' + key).value.trim();
+  var r = await api('/api/items/name', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key: key, name: name })
+  });
+  if (!r.ok) { toast(r.error, true); return; }
+  toast(name ? '已改名：' + name : '已恢复默认名');
+  load();
+}
+
+function toggleDirRow(key) {
+  var row = el('dirRow-' + key);
+  row.style.display = row.style.display === 'none' ? 'flex' : 'none';
+  if (row.style.display === 'flex') el('dirInput-' + key).focus();
+}
+
+async function changeItemDir(key) {
+  var path = el('dirInput-' + key).value.trim();
+  if (!path) { toast('请先输入目录路径', true); return; }
+  var r = await api('/api/items/dir', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key: key, path: path })
+  });
+  if (!r.ok) { toast(r.error, true); return; }
+  toast('目录已更新');
+  load();
+}
+
+async function removeItem(key) {
+  var name = '';
+  if (SVC) {
+    var hit = SVC.skills.concat(SVC.delegates).concat(SVC.artifacts)
+      .find(function (x) { return x.key === key; });
+    if (hit) name = hit.name;
+  }
+  if (!confirm('移除「' + (name || key) + '」？（默认项可随时恢复，自定义项将被删除）')) return;
+  var r = await api('/api/items/remove', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: key })
+  });
+  if (!r.ok) { toast(r.error, true); return; }
+  toast(r.hidden ? '已移除（默认项，可点「恢复移除项」找回）' : '已移除');
+  load();
+}
+
+async function restoreItems() {
+  var r = await api('/api/items/restore', { method: 'POST' });
+  if (!r.ok) { toast(r.error, true); return; }
+  toast('已恢复全部移除的默认项');
+  load();
+}
+
+async function backupConfig() {
+  try {
+    var r = await fetch('/api/backup');
+    if (!r.ok) {
+      var e = await r.json().catch(function () { return {}; });
+      toast(e.error || '导出失败', true);
+      return;
+    }
+    var blob = await r.blob();
+    var cd = r.headers.get('Content-Disposition') || '';
+    var m = cd.match(/filename="?([^";]+)"?/);
+    var name = m ? m[1] : 'starport-backup.json';
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+    toast('配置已导出：' + name);
+  } catch (err) {
+    toast('导出失败：' + err, true);
+  }
+}
+
+async function importConfig(input) {
+  var f = input.files && input.files[0];
+  input.value = '';
+  if (!f) return;
+  var txt;
+  try { txt = await f.text(); } catch (e) { toast('读取文件失败', true); return; }
+  var data;
+  try { data = JSON.parse(txt); } catch (e) { toast('不是有效的 JSON 备份文件', true); return; }
+  var r = await api('/api/backup/restore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  });
+  if (!r.ok) { toast(r.error, true); return; }
+  toast('配置已恢复，正在刷新…');
+  setTimeout(load, 600);
+}
+
+async function stopStarport() {
+  if (!confirm('停止星港发射台？\n（全部服务与委派进程都会停止；双击桌面「启动星港发射台」图标可重新启动）')) return;
+  try {
+    await api('/api/shutdown', { method: 'POST' });
+  } catch (e) {}
+  toast('星港发射台已停止');
+  setTimeout(function () { location.href = '/launch.html'; }, 1200);
+}
+
+// ── 目录操作 ──
+async function openPagesDir() { await api('/api/open-pages'); }
+
+async function addDir() {
+  var path = el('extPath').value.trim();
+  if (!path) { toast('请先输入目录路径', true); return; }
+  var r = await api('/api/dirs', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: path })
+  });
+  if (!r.ok) { toast(r.error, true); return; }
+  el('extPath').value = '';
+  toast('已添加目录：' + path);
+  load();
+}
+
+// ── 收藏架托管目录更换（POST /api/pages-dir，服务端迁移运行时状态文件） ──
+function togglePagesDir() {
+  var row = el('pagesDirRow');
+  row.style.display = row.style.display === 'none' ? 'flex' : 'none';
+  if (row.style.display === 'flex') el('pagesDirInput').focus();
+}
+
+async function changePagesDir() {
+  var path = el('pagesDirInput').value.trim();
+  if (!path) { toast('请先输入目录路径', true); return; }
+  var r = await api('/api/pages-dir', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: path })
+  });
+  if (!r.ok) { toast(r.error, true); return; }
+  el('pagesDirInput').value = '';
+  togglePagesDir();
+  toast('托管目录已更换为 ' + r.display);
+  load();
+}
+
+async function removeDir(path) {
+  if (!confirm('从发射台移除该目录？（不会删除目录本身）')) return;
+  await api('/api/dirs/remove', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: path })
+  });
+  load();
+}
+
+// ── 入口页配置（工程目录模式：目录内多级 html，用户指定「打开」用哪个入口） ──
+async function setExtEntry(path, i) {
+  var entry = el('ext-entry-sel-' + i).value;
+  var r = await api('/api/ext-entry', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: path, entry: entry })
+  });
+  if (!r.ok) { toast(r.error, true); return; }
+  toast('入口已设置：' + entry);
+  load();
+}
+
+function toggleExtEntry(path) {
+  // 收起所有已展开的入口行；再按路径展开对应的（同一目录再点 = 收起）
+  var rows = document.querySelectorAll('.entryrow[id^="ext-entry-"]');
+  var wasOpen = '';
+  rows.forEach(function (r) {
+    if (r.style.display === 'flex') { wasOpen = r.id; r.style.display = 'none'; }
+  });
+  var pitems = document.querySelectorAll('#list-ext .ext-head');
+  for (var i = 0; i < pitems.length; i++) {
+    if ((pitems[i].getAttribute('data-path') || '') === path) {
+      var row = document.getElementById('ext-entry-' + i);
+      if (row && row.id !== wasOpen) row.style.display = 'flex';
+      break;
+    }
+  }
+}
+
+async function setPagesEntry() {
+  var entry = el('pagesEntrySel').value;
+  var r = await api('/api/pages-entry', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entry: entry })
+  });
+  if (!r.ok) { toast(r.error, true); return; }
+  toast('托管目录入口已设置：' + entry);
+  togglePagesEntry();
+  load();
+}
+
+function togglePagesEntry() {
+  var row = el('pagesEntryRow');
+  var show = row.style.display === 'none';
+  row.style.display = show ? 'flex' : 'none';
+  if (show && SVC) {
+    var sel = el('pagesEntrySel');
+    sel.innerHTML = SVC.pages_dir.pages.map(function (p) {
+      return '<option value="' + esc(p.name) + '"' + (p.name === SVC.pages_dir.entry ? ' selected' : '') + '>' + esc(p.name) + '</option>';
+    }).join('');
+  }
+}
+
+// ── 搜索（输入即重绘，卡片/页面实时过滤 + 高亮） ──
+var hideMissing = false;
+try { hideMissing = localStorage.getItem('lp-hide-missing') === '1'; } catch (e) {}
+function missFilter(x) { return !hideMissing || x.status !== 'missing'; }  // 「隐藏未装」过滤：只滤未安装卡
+function noHit() { return '<div class="no-hit">无匹配结果 <a href="#" onclick="clearSearch();return false">清空搜索 ✕</a></div>'; }
+function noHitOrEmpty(kind, total) {
+  if (query.trim()) return noHit();
+  if (kind === 'skills') return '<div class="empty-big"><div class="eb-ico">🚀</div>暂无已安装项目<br><button class="btn primary" onclick="toggleAdd()">＋ 添加项目</button></div>';
+  return '<div class="empty-big"><div class="eb-ico">📦</div>暂无产物——生成日报 / 文章页 / 海报后自动收录</div>';
+}
+function pagesEmptyState() {
+  return '<div class="empty-big"><div class="eb-ico">📄</div>把任意 HTML 丢进托管目录（<b>' + esc(SVC ? SVC.pages_dir.display : '') + '</b>），<br>或直接把 html 文件拖到这里，刷新即上架<br><button class="btn primary" onclick="openPagesDir()">📂 打开托管目录</button></div>';
+}
+function toggleHideMissing() {
+  hideMissing = !hideMissing;
+  try { localStorage.setItem('lp-hide-missing', hideMissing ? '1' : '0'); } catch (e) {}
+  var b = el('btn-hide-missing');
+  if (b) { b.textContent = hideMissing ? '👁 显示未装' : '👁 隐藏未装'; b.classList.toggle('on', hideMissing); }
+  if (SVC) render(SVC);
+}
+
+// ── 键盘：⌘K/Ctrl+K 聚焦搜索；Esc 清空搜索 ──
+document.addEventListener('keydown', function (e) {
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+    e.preventDefault();
+    el('searchInput').focus();
+    el('searchInput').select();
+  } else if (e.key === 'Escape') {
+    if (el('searchInput').value) clearSearch();
+    else el('searchInput').blur();
+  }
+});
+
+// ── 整行点击打开（点行内链接/按钮时不拦截）──
+document.addEventListener('click', function (e) {
+  if (e.target.closest('a') || e.target.closest('button')) return;
+  var row = e.target.closest('.pitem[data-url], .fitem[data-url], .ext-head[data-url]');
+  if (row) openUrl(row.getAttribute('data-url'), e);
+});
+
+// ── 收藏架拖放上传：把 html 文件拖到收藏架区 → 自动复制进托管目录 ──
+function setupDrop() {
+  var sec = el('sec-pages');
+  if (!sec) return;
+  sec.addEventListener('dragover', function (e) {
+    e.preventDefault();
+    sec.classList.add('drop-hint');
+  });
+  sec.addEventListener('dragleave', function (e) {
+    if (!sec.contains(e.relatedTarget)) sec.classList.remove('drop-hint');
+  });
+  sec.addEventListener('drop', function (e) {
+    e.preventDefault();
+    sec.classList.remove('drop-hint');
+    var files = Array.prototype.slice.call(e.dataTransfer.files || []);
+    uploadPages(files);
+  });
+}
+async function uploadPages(files) {
+  var htmls = files.filter(function (f) { return /\.html?$/i.test(f.name); });
+  if (!htmls.length) { toast('只支持 html 文件', true); return; }
+  var okN = 0, overN = 0, errN = 0;
+  for (var i = 0; i < htmls.length; i++) {
+    var f = htmls[i];
+    var content = await new Promise(function (res) {
+      var r = new FileReader();
+      r.onload = function () { res(String(r.result)); };
+      r.onerror = function () { res(null); };
+      r.readAsText(f);
+    });
+    if (content == null) { errN++; continue; }
+    var r = await api('/api/pages-put', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: f.name, content: content })
+    });
+    if (r.ok) { okN++; if (r.existed) overN++; } else errN++;
+  }
+  var msg = '已上架 ' + okN + ' 个页面';
+  if (overN) msg += '（' + overN + ' 个同名已覆盖）';
+  if (errN) msg += '，' + errN + ' 个失败';
+  toast(msg, errN > 0 && !okN);
+  load();
+}
+setupDrop();
+
+// ── 搜索（输入即重绘，卡片/页面实时过滤 + 高亮） ──
+el('searchInput').addEventListener('input', function () {
+  query = this.value.trim();
+  el('searchClear').classList.toggle('show', !!query);
+  if (SVC) render(SVC);
+});
+function clearSearch() {
+  el('searchInput').value = '';
+  query = '';
+  el('searchClear').classList.remove('show');
+  if (SVC) render(SVC);
+  el('searchInput').focus();
+}
+
+// 初始同步「隐藏未装」按钮状态（localStorage 记忆）
+(function () {
+  var b = el('btn-hide-missing');
+  if (b) { b.textContent = hideMissing ? '👁 显示未装' : '👁 隐藏未装'; b.classList.toggle('on', hideMissing); }
+})();
+
+// 卡片光斑跟随（@28 坞位扫描）：mousemove 委托更新 --mx/--my，离开卡片清除
+document.addEventListener('mousemove', function (e) {
+  var card = e.target.closest('.card');
+  document.querySelectorAll('.card').forEach(function (c) {
+    if (c !== card && c.style.getPropertyValue('--mx')) {
+      c.style.removeProperty('--mx'); c.style.removeProperty('--my');
+    }
+  });
+  if (!card) return;
+  var r = card.getBoundingClientRect();
+  card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+  card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+}, { passive: true });
+
+load();
+</script>
+</body>
+</html>

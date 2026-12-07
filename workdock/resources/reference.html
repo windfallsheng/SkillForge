@@ -172,7 +172,7 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; }
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
       <span>新建</span>
     </button>
-    <button class="act" id="marketBtn" title="模块市场：按需装卸桨叶">
+    <button class="act" id="marketBtn" title="模块市场：按需装卸模块">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8.5" cy="7" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9.5" cy="17" r="1.2" fill="currentColor" stroke="none"/></svg>
       <span>市场</span>
     </button>
@@ -202,7 +202,7 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; }
 <script>
 /* ══ Dock 底座：数据三分离 ══
    data/dock.json（主索引：active_workbench + workbenches 清单 + 默认主题）
-   data/registry.json（全局桨叶目录）
+   data/registry.json（全局模块目录）
    data/workbenches/<active_workbench>.json（当前工作台实例：name + theme + layout + installed） */
 var dock = null;
 var registry = null;
@@ -392,13 +392,33 @@ window.addEventListener("message", function (ev) {
 });
 
 /* ── 启动 ── */
+function resolveActive() {
+  // active_workbench 悬空防护：指向的 key 不在索引中时回落到第一个工作台
+  var list = (dock && dock.workbenches) || [];
+  var active = (dock && dock.active_workbench) || "default";
+  if (!list.length) return active;
+  var hit = list.some(function (w) { return w.key === active; });
+  if (hit) return active;
+  dock.active_workbench = list[0].key || "default";
+  return dock.active_workbench;
+}
 Promise.all([jget("data/dock.json"), jget("data/registry.json")])
   .then(function (r) {
     dock = r[0] || {}; registry = r[1] || {};
-    return Promise.all([
-      jget(wbPath()),
-      jget("data/custom-themes.json").catch(function () { return {}; })
-    ]);
+    var before = (r[0] || {}).active_workbench;
+    resolveActive();
+    var p = Promise.resolve();
+    if (dock.active_workbench !== before) {
+      p = fetch("data/dock.json", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dock)
+      }).catch(function () {});
+    }
+    return p.then(function () {
+      return Promise.all([
+        jget(wbPath()).catch(function () { return { name: "我的工作台", theme: "light", layout: "top", installed: [] }; }),
+        jget("data/custom-themes.json").catch(function () { return {}; })
+      ]);
+    });
   })
   .then(function (r) {
     wb = r[0] || { name: "我的工作台", theme: "light", layout: "top", installed: [] };

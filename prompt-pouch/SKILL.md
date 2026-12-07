@@ -59,10 +59,11 @@ disable-model-invocation: false
 4. **打开页面**：用户说「打开锦囊 / 打开提示词页面」→
    - 目标目录无页面时先执行步骤 1（初始化）
    - **打开时升级询问**：0.1 自检发现页面旧版 → 起服务前先 AskUserQuestion（选项：A 升级后打开（推荐）——走「产物升级（回炉）」流程：备份旧页 .bak-时间戳 + 换新版并沿用原页 pouch-id（收藏/分组记忆不丢）+ prompts.json 数据不动，升完照常打开；B 直接打开旧版——本次会话不再询问）。询问时附更新点清单：检索 CHANGELOG.md 中 prompt-pouch 相关条目，结合版本差区间列出 2-5 条用户可感知的变化（新功能/体验改进，一句话一条）；CHANGELOG 查不到时据 reference.html 与旧页差异自行归纳
-   - 版本一致 → 直接起服务打开，零打扰
-   - 后台起本地服务（`cd <DIR> && python3 -m http.server <PORT>`，Windows 用 `py -m http.server`；端口被占则换 PORT+1 再试）
-   - 按平台打开浏览器：darwin → `open http://localhost:<PORT>/prompt-pouch.html`；win32 → `start` 同 URL；linux → `xdg-open` 同 URL
-   - 打开后对话中报访问地址（http://localhost:<PORT>/prompt-pouch.html）与页面文件完整路径
+   - 版本一致 → 进入启动分流，零打扰
+   - **启动分流（星港优先）**：① 读 `~/forge-pages/.lp-running.json` → 存在且 `curl -s -m 1 http://127.0.0.1:<port>/api/services` 返回 200 → 星港在运行：从返回 JSON 的 skills 数组取 `key == "pouch"` 的 entry 字段（如 `/s/pouch/prompt-pouch.html`），最终 URL = `http://127.0.0.1:<port><entry>`；② 状态文件失效但已装星港（SkillForge 或用户技能目录存在 `launchpad/SKILL.md`）→ 起星港 `python3 <星港>/scripts/launchpad.py --open` → 同①取 entry 为最终 URL；③ 未装星港 → 走下方降级路径，收尾轻提示一次「说『装星港』以后双击桌面图标就能自己开」（同一会话内最多提示一次，用户说「不用/别提醒」后静默）
+   - **降级路径（未装星港时）**：后台起本地服务（`cd <DIR> && python3 -m http.server <PORT>`，Windows 用 `py -m http.server`；端口被占则换 PORT+1 再试）
+   - 按平台打开浏览器：darwin → `open <最终URL>`；win32 → `start` 同 URL；linux → `xdg-open` 同 URL
+   - 打开后对话中报访问地址与页面文件完整路径（星港分流时访问地址为星港 entry，数据仍在 <DIR>/data/，PUT 写回经星港透传、写前自动备份）
 5. **结构规则与维护操作** → 读 `resources/data-format.md`（schema、id 规范、createdAt、updatedAt、排序落盘、插值语法、排序模式）
 6. **批量整理入囊**（用户给一堆文字/文件/说「把最近对话框内容整理进锦囊」）——两段确认，一段不跳：
    - 读 `<DIR>/<DATA_DIR>/prompts.json` 现状

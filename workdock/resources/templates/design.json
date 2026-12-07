@@ -1,0 +1,13 @@
+{
+  "name": "设计工作台",
+  "category": "design",
+  "theme": "rose",
+  "layout": "top",
+  "installed": [
+    "todo",
+    "notes",
+    "links",
+    "habits",
+    "design"
+  ]
+}

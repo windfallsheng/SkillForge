@@ -12,6 +12,12 @@
 .panel { display:none; }
 .panel.on { display:block; }
 .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px,1fr)); gap:12px; }
+.tpl-label { font-size:.78rem; color:var(--dock-sub); margin-bottom:8px; }
+.tpls { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+.tpl { border:1px solid var(--dock-border); background:var(--dock-card); color:var(--dock-text); border-radius:999px; padding:5px 12px; font-size:.78rem; cursor:pointer; font-family:inherit; display:flex; align-items:center; gap:6px; }
+.tpl .ds { font-size:.68rem; color:var(--dock-sub); }
+.tpl:hover { border-color:var(--dock-accent); }
+.tpl.on { border-color:var(--dock-accent); color:var(--dock-accent); font-weight:700; }
 .m { border:1px solid var(--dock-border); border-radius:10px; padding:13px 14px; background:var(--dock-card); cursor:pointer; transition:border-color .15s, background .15s; display:flex; flex-direction:column; gap:6px; }
 .m:hover { border-color:var(--dock-accent); }
 .m.sel { border-color:var(--dock-accent); background:var(--dock-hover); }
@@ -48,7 +54,7 @@
 <div class="wrap">
   <div class="hd">
     <h1>新建工作台</h1>
-    <span class="hint">勾选你要的模块 → 命名与外观 → 生成一个专属工作台</span>
+    <span class="hint">每个工作台数据独立、互不混淆：选模块（可一键套职业模板）→ 命名与外观 → 生成</span>
   </div>
   <div class="steps">
     <div class="step on" id="st1">1 选模块</div>
@@ -57,6 +63,8 @@
   </div>
 
   <div class="panel on" id="p1">
+    <div class="tpl-label">职业模板（可选）：一键预选模块与外观，选后可再手动增减</div>
+    <div class="tpls" id="tpls"></div>
     <div class="grid" id="grid"></div>
   </div>
 
@@ -127,6 +135,56 @@ var theme = "light";
 var layout = "top";
 var step = 1;
 
+/* ── 职业模板预选（内置 11 份，数据源 data/templates/*.json） ── */
+var TPLS = [
+  { key: "default", label: "通用办公", ds: "待办 + 便签 + 日报，日常起步" },
+  { key: "dev", label: "研发", ds: "待办/日报/采集/书签/习惯" },
+  { key: "product", label: "产品", ds: "待办/便签/日报/书签/锦囊" },
+  { key: "writing", label: "写作", ds: "待办/便签/习惯/锦囊" },
+  { key: "invest", label: "投资", ds: "待办/日报/采集/谋定/持仓" },
+  { key: "ops", label: "运营", ds: "待办/日报/采集/书签" },
+  { key: "marketing", label: "市场", ds: "待办/便签/书签/锦囊" },
+  { key: "sales", label: "销售", ds: "待办/日报/习惯/书签/客户" },
+  { key: "hr", label: "人事", ds: "待办/便签/日报/习惯" },
+  { key: "finance", label: "财务", ds: "待办/日报/采集/便签/记账" },
+  { key: "design", label: "设计", ds: "待办/便签/书签/习惯/交付" }
+];
+var activeTpl = null;
+
+function renderTpls() {
+  var box = document.getElementById("tpls");
+  box.innerHTML = "";
+  TPLS.forEach(function (t) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "tpl" + (activeTpl === t.key ? " on" : "");
+    b.innerHTML = "<span>" + t.label + '</span><span class="ds">' + t.ds + "</span>";
+    b.addEventListener("click", function () {
+      if (activeTpl === t.key) {
+        // 再点取消：恢复通用基础集
+        activeTpl = null;
+        selected = { todo: true, notes: true, daily: true };
+        theme = "light"; layout = "top";
+        renderTpls(); renderModules(); renderTheme(); renderLayout();
+        return;
+      }
+      fetch("../data/templates/" + t.key + ".json", { cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (d) {
+          activeTpl = t.key;
+          selected = {};
+          (d.installed || []).forEach(function (k) { selected[k] = true; });
+          theme = d.theme || "light";
+          layout = d.layout || "top";
+          renderTpls(); renderModules(); renderTheme(); renderLayout();
+          toast("已套用「" + t.label + "」模板，可再手动增减模块");
+        })
+        .catch(function (e) { toast("模板加载失败：" + e.message); });
+    });
+    box.appendChild(b);
+  });
+}
+
 function toast(m) {
   var t = document.getElementById("toast");
   t.textContent = m; t.classList.add("on");
@@ -158,6 +216,8 @@ function renderModules() {
     el.addEventListener("click", function () {
       if (selected[key]) delete selected[key]; else selected[key] = true;
       el.className = "m" + (selected[key] ? " sel" : "");
+      // 手动增减后退出模板高亮（已是自由组合）
+      if (activeTpl) { activeTpl = null; renderTpls(); }
     });
     grid.appendChild(el);
   });
@@ -213,6 +273,10 @@ function next() {
     if (!has) { toast("至少勾选一个模块"); return; }
     step = 2; renderSteps();
   } else if (step === 2) {
+    var nm = document.getElementById("wbName").value.trim();
+    if (!nm) { toast("请给工作台起个名字（例如：投资台 / 创作台）"); return; }
+    var dups = ((dock && dock.workbenches) || []).filter(function (w) { return w.name === nm; });
+    if (dups.length) toast("提示：已有同名工作台，新台数据独立存放、互不混淆");
     step = 3; renderSteps();
   } else {
     create();
@@ -223,12 +287,19 @@ function prev() { if (step > 1) { step--; renderSteps(); } }
 function create() {
   var name = document.getElementById("wbName").value.trim() || "我的工作台";
   var keys = Object.keys(selected).filter(function (k) { return registry[k]; });
+  if (!keys.length) { toast("至少勾选一个模块"); step = 1; renderSteps(); return; }
   // 工作台 key 用 UUID v4：唯一不重复、删除不复用、跨导出导入不冲突（参考锦囊 id 规范；兜底时间戳+随机）
   var key = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("wb-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10));
   var payload = { name: name, theme: theme, layout: layout, installed: keys };
-  fetch("../data/workbenches/" + key + ".json", {
-    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
-  }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); })
+  var origDock = null;
+  // 先读 dock.json 原串，失败时用于回滚
+  fetch("../data/dock.json", { cache: "no-store" }).then(function (r) { return r.text(); })
+    .then(function (txt) {
+      origDock = txt;
+      return fetch("../data/workbenches/" + key + ".json", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+      }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); });
+    })
     .then(function () { return fetch("../data/dock.json", { cache: "no-store" }).then(function (r) { return r.json(); }); })
     .then(function (d) {
       d = d || {}; d.workbenches = d.workbenches || [];
@@ -240,10 +311,16 @@ function create() {
     })
     .then(function () {
       if (window.opener) window.opener.postMessage({ from: "wizard", to: "shell", type: "dock-created", payload: { key: key, name: name } }, "*");
-      toast("已创建「" + name + "」，正在打开…");
-      setTimeout(function () { location.href = "../dock.html"; }, 800);
+      toast("已创建「" + name + "」！数据独立存放，可顶栏切换、市场增减模块");
+      setTimeout(function () { location.href = "../dock.html"; }, 900);
     })
-    .catch(function (e) { toast("创建失败：" + e.message); });
+    .catch(function (e) {
+      // 失败回滚：把 dock.json 写回原值（能回则回），半成品工作台文件不入索引、不影响现有台
+      if (origDock != null) {
+        fetch("../data/dock.json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: origDock }).catch(function () {});
+      }
+      toast("创建失败：" + e.message + "，请重试（不影响现有工作台）");
+    });
 }
 
 document.getElementById("nextBtn").addEventListener("click", next);
@@ -257,7 +334,7 @@ document.getElementById("layoutSeg").addEventListener("click", function (e) {
 fetch("../data/dock.json", { cache: "no-store" }).then(function (r) { return r.json(); })
   .then(function (d) { dock = d || {}; theme = (dock && dock.theme) || "light"; })
   .then(function () { return fetch("../data/registry.json", { cache: "no-store" }).then(function (r) { return r.json(); }); })
-  .then(function (r) { registry = r || {}; renderModules(); renderTheme(); renderLayout(); renderSteps(); })
+  .then(function (r) { registry = r || {}; renderModules(); renderTheme(); renderLayout(); renderSteps(); renderTpls(); })
   .catch(function (e) { toast("配置加载失败：" + e.message); });
 </script>
 </body>

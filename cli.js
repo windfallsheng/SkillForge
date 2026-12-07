@@ -26,9 +26,10 @@ const CATEGORIES = [
   { name: "工程提效", en: "Engineering", skills: ["spec-doc2spec", "spec-spec2doc", "release-notes"] },
   { name: "演示汇演", en: "Slides", skills: ["magic-deck", "deck-stage"] },
   { name: "数据整备", en: "Data", skills: ["data-prepper", "commit-heatmap", "report-collector"] },
-  { name: "沟通协作", en: "Communication", skills: ["meeting-minutes", "prompt-pouch", "decision-log"] },
+  { name: "沟通协作", en: "Communication", skills: ["meeting-minutes", "prompt-pouch", "decision-log", "memory-recap"] },
   { name: "投资辅助", en: "Investing", skills: ["mentor"] },
   { name: "技能自造", en: "Meta", skills: ["meta-forge", "skill-doctor"] },
+  { name: "本地工作台", en: "Workspace", skills: ["workdock", "launchpad"] },
 ];
 
 // 常见 AI 助手的用户级技能目录（宿主中立，init 时自动探测）

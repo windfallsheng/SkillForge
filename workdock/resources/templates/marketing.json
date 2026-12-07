@@ -1,0 +1,12 @@
+{
+  "name": "市场工作台",
+  "category": "marketing",
+  "theme": "violet",
+  "layout": "top",
+  "installed": [
+    "todo",
+    "notes",
+    "links",
+    "pouch"
+  ]
+}

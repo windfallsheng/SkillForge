@@ -1,0 +1,13 @@
+{
+  "name": "销售工作台",
+  "category": "sales",
+  "theme": "coral",
+  "layout": "top",
+  "installed": [
+    "todo",
+    "daily",
+    "habits",
+    "links",
+    "crm"
+  ]
+}

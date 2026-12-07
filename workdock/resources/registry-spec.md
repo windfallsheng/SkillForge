@@ -1,12 +1,12 @@
-# registry 规格：全局桨叶目录 + url 四类来源
+# registry 规格：全局模块目录 + url 四类来源
 
 ## 定位
 
-registry 是「全局桨叶目录」——列出「有哪些模块可挂」，所有工作台共享同一份。装/卸只改每个工作台自己的 installed 清单，不动 registry。
+registry 是「全局模块目录」——列出「有哪些模块可挂」，所有工作台共享同一份。装/卸只改每个工作台自己的 installed 清单，不动 registry。
 
 ## 条目契约
 
-每条桨叶是一个 `{key, title, url, category, builtin, desc}`：
+每个模块条目是一个 `{key, title, url, category, builtin, desc}`：
 
 | 字段 | 类型 | 说明 |
 |:---|:---|:---|
@@ -55,7 +55,7 @@ registry 是「全局桨叶目录」——列出「有哪些模块可挂」，�
 - `workbenches`：已创建工作台实例的索引 `[{key, name}]`，供壳顶栏「切换工作台」下拉枚举。**新建工作台时须同步在此数组追加一条**，否则下拉看不到新实例；切换只改 `active_workbench` 后重载，不动其余字段。
 - **key 唯一性规范**：`key` 是工作台实例的唯一标识（也是 `data/workbenches/<key>.json` 与 `data/workbenches/<key>/` 的目录名），`name` 只是显示名。内置默认实例 `key` 恒为 `"default"`（保留字）；用户新建实例 `key` 一律用 UUID v4（向导 `crypto.randomUUID()`、助手代笔 `python3 uuid`），唯一不重复、删除不复用、跨导出导入不冲突，故重名（两个都叫「写作台」）也各自落独立数据。
 
-## data/registry.json（全局桨叶目录示例）
+## data/registry.json（全局模块目录示例）
 
 ```json
 {

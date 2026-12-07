@@ -1,0 +1,1382 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Launchpad 星港发射台 · StarPort 本地服务统一入口（零 pip 依赖，仅 Python 标准库，要求 Python 3.8+）
+一个 dashboard 首页统一收纳全部技能页面与用户自托管 HTML：
+  · 静态类（锦囊 / 产物目录）→ 直接挂载；PUT 写回 data/*.json（写前自动备份）
+  · 带后端类（船坞 / 谋定）→ dashboard 一键子进程拉起各自 serve.py
+  · 收藏架 ~/forge-pages → 把任意 HTML 丢进去，dashboard 自动列出
+用法：python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
+  PORT 默认 8765，占用顺延；HOST 默认 127.0.0.1 仅本机，局域网共享传 0.0.0.0
+  鉴权：环境变量 DOCK_TOKEN=<令牌>（dashboard 内输入登录，与船坞/谋定共用同一令牌）
+  --open         起服务后自动打开浏览器
+  --init-local   探测技能部署目录并生成 launchpad.local.json（安装器调用）"""
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+MIME = {
+    ".html": "text/html; charset=utf-8", ".js": "application/javascript",
+    ".css": "text/css", ".json": "application/json; charset=utf-8",
+    ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg",
+    ".gif": "image/gif", ".ico": "image/x-icon", ".woff": "font/woff",
+    ".woff2": "font/woff2", ".ttf": "font/ttf", ".md": "text/plain; charset=utf-8",
+    ".txt": "text/plain; charset=utf-8", ".mp4": "video/mp4", ".webm": "video/webm",
+}
+
+HERE = Path(__file__).resolve().parent          # 服务代码所在目录（技能包 scripts/ 或落盘部署目录）
+# 技能包目录（页面/资源模板源）：LP_SKILL_DIR 环境变量（启动器传入）→ 技能包内直接运行时 = HERE 上级
+_ev = os.environ.get("LP_SKILL_DIR", "").strip()
+SKILL_DIR = Path(os.path.expanduser(_ev)).resolve() if _ev else HERE.parent
+# 部署目录（本地配置/备份的家）：LP_DEPLOY_DIR 环境变量 → 落盘判定（HERE 非技能包 scripts/）→ 技能包目录
+# 锦囊式落盘：安装器把本文件复制到 SERVER_DIR（user-config.md，默认 ~/starport/），配置与备份随部署目录；
+# 技能包只是默认模板——你改过的服务代码升级不覆盖（模板升级且未改动时自动同步），服务代码归用户所有
+_ev2 = os.environ.get("LP_DEPLOY_DIR", "").strip()
+DEPLOY_DIR = Path(os.path.expanduser(_ev2)).resolve() if _ev2 else (HERE if HERE.name != "scripts" else HERE.parent)
+LOCAL_JSON = DEPLOY_DIR / "launchpad.local.json"  # 安装器生成 / 用户自维护（归用户所有）
+
+def _dashboard() -> Path:
+    # 发射台页面文件三级回退：环境变量 LAUNCHPAD_HTML（默认 ~/starport/launch.html 锦囊式落盘）
+    # → 技能包 resources/launch.html。页面与 API 解耦：页面放哪个目录读都行，/api/* 始终由本服务
+    # 提供（技能台/产物架/收藏架/自定义目录/委派启停等能力全在 API 层，与页面文件位置无关——
+    # 多前端托管不受影响）。
+    raw = os.environ.get("LAUNCHPAD_HTML", "").strip()
+    if raw:
+        p = Path(_expand(raw))
+        if p.is_file():
+            return p
+        # 自愈落盘（锦囊式）：目标文件还不存在（首次使用/被删）→ 从技能包复制一份过去（目录自动创建）。
+        # 复制成功后本服务改用落盘文件，之后页面归用户所有（升级技能包不再覆盖，用户/AI 随便改）。
+        src = SKILL_DIR / "resources" / "launch.html"
+        try:
+            if src.is_file():
+                p.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, p)
+                print(f"[星港发射台] 页面已落盘（锦囊式）→ {p}", flush=True)
+                return p
+        except Exception:
+            pass
+    return SKILL_DIR / "resources" / "launch.html"
+
+# ── 技能清单（目录解析顺序：launchpad.local.json 固化 → 内置候选路径探测 → 缺失） ──
+# 静态类：(key, 名称, 候选路径, 入口文件, 描述, 图标)
+STATIC = [
+    ("pouch", "锦囊 · 提示词管理台", ["~/prompt-pouch", "~/MyWork/prompt-pouch", "~/paddle"],
+     "prompt-pouch.html", "分组管理提示词、搜索、插值复用、一键复制", "🎒"),
+]
+# 委派类：(key, 名称, 候选路径, serve 脚本相对路径, 默认端口, 打开路径, 描述, 图标)
+DELEGATES = [
+    ("dock", "船坞 · 个人工作台", ["~/dock", "~/paddle"],
+     "scripts/serve.py", 8777, "dock.html", "多工作台标签页 + 模块市场 + 数据备份", "⚓"),
+    ("mentor", "谋定 · 投资罗盘", ["~/mentor"],
+     "scripts/serve.py", 8933, "mentor.html", "网格信号、持仓回填、回测报告", "🧭"),
+]
+# 产物目录：(key, 名称, 候选路径, 描述, 图标) —— 扫描目录下全部 html 列出
+ARTIFACTS = [
+    ("articles", "文章装裱产物", ["~/articles"], "Word/文档转的精美文章页", "📄"),
+    ("reports", "报告产物", ["~/reports"], "日报/周报/年报等落盘的 HTML 报告", "📊"),
+    ("slides", "幻灯与海报", ["~/slides"], "魔法幻灯与一页纸海报", "🎬"),
+]
+
+# ── 模板统一视图（内置项元数据；用户可在 dashboard 基于模板添加同款实例，如第二个锦囊目录） ──
+_TEMPLATES = {}
+for _k, _n, _c, _e, _d, _i in STATIC:
+    _TEMPLATES[_k] = {"type": "static", "name": _n, "cands": _c, "entry": _e,
+                      "port": None, "desc": _d, "icon": _i}
+for _k, _n, _c, _s, _p, _e, _d, _i in DELEGATES:
+    _TEMPLATES[_k] = {"type": "delegate", "name": _n, "cands": _c, "entry": _e,
+                      "port": _p, "script": _s, "desc": _d, "icon": _i}
+for _k, _n, _c, _d, _i in ARTIFACTS:
+    _TEMPLATES[_k] = {"type": "artifact", "name": _n, "cands": _c, "entry": None,
+                      "port": None, "desc": _d, "icon": _i}
+
+def _hidden_set() -> set:
+    """被用户移除的内置项 key（软删除，可恢复）"""
+    return set(_load_local().get("hidden") or [])
+
+
+def _custom_items() -> list:
+    """local.json custom 自定义实例（如第二个锦囊目录），附模板展开的 type/entry/port"""
+    out = []
+    for c in _load_local().get("custom") or []:
+        tpl = _TEMPLATES.get(c.get("base") or "")
+        if not tpl or not c.get("dir"):
+            continue
+        out.append({
+            "key": c.get("key") or c["base"], "base": c["base"],
+            "name": (c.get("name") or "").strip() or tpl["name"],
+            "dir": c["dir"], "type": tpl["type"],
+            "entry": tpl.get("entry"), "port": tpl.get("port"),
+            "script": tpl.get("script"), "desc": (c.get("desc") or "").strip() or tpl["desc"],
+            "icon": c.get("icon") or tpl["icon"],
+        })
+    return out
+
+TOKEN = os.environ.get("DOCK_TOKEN", "")  # 空 = 不鉴权；设了 = 与船坞/谋定共用同一令牌
+LOCK = threading.Lock()                   # 委派进程字典的并发保护
+PROCS = {}                                # key -> {proc, port, url}
+
+VERSION = "0.1"
+
+CURRENT_PORT = 0        # 当前实例绑定端口（main 启动成功后赋值，供运行中改配置迁移状态文件用）
+CURRENT_HOST = "127.0.0.1"
+
+
+# ── 工具 ──
+def _expand(p) -> Path:
+    """路径展开（双平台）：~ → 用户主目录（macOS/Linux HOME、Windows USERPROFILE），
+    %VAR%/$VAR → 环境变量（Windows 习惯写法 %USERPROFILE%\forge-pages 同样可用）；
+    未定义的变量原样保留，绝对路径原样返回"""
+    p = os.path.expandvars(str(p))
+    if p.startswith("~"):
+        p = os.path.expanduser(p)
+    return Path(p)
+
+
+def _lan_ip() -> str:
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))
+        return s.getsockname()[0]
+    except Exception:
+        return "127.0.0.1"
+    finally:
+        s.close()
+
+
+def _free_port(base: int) -> int:
+    for p in range(base, base + 20):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            s.bind(("127.0.0.1", p))
+            s.close()
+            return p
+        except OSError:
+            s.close()
+    return 0
+
+
+def _load_local() -> dict:
+    if LOCAL_JSON.is_file():
+        try:
+            return json.loads(LOCAL_JSON.read_text("utf-8"))
+        except Exception:
+            return {}
+    return {}
+
+
+def _save_local(data: dict) -> None:
+    # 写前自动备份（同锦囊数据处理机制）：backup/ 目录滚动留最近 3 份，
+    # 每次覆盖写回（改卡片/目录/浏览器顺序/导入恢复等）前先存档旧配置
+    if LOCAL_JSON.is_file():
+        backup = DEPLOY_DIR / "backup"
+        backup.mkdir(parents=True, exist_ok=True)
+        ts = time.strftime("%Y%m%d-%H%M%S")
+        shutil.copy2(LOCAL_JSON, backup / f"{LOCAL_JSON.name}.{ts}")
+        olds = sorted(backup.glob(f"{LOCAL_JSON.name}.*"), key=lambda x: x.stat().st_mtime)
+        for old in olds[:-3]:
+            old.unlink(missing_ok=True)
+    LOCAL_JSON.write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
+
+
+def _pick_dir(cands, need: str, local: dict, key: str) -> Path:
+    """目录解析：local.json 固化优先 → 候选路径探测（need 文件存在才算命中）"""
+    if local.get("skills", {}).get(key):
+        p = _expand(local["skills"][key])
+        if (p / need).is_file():
+            return p
+    for c in cands:
+        p = _expand(c)
+        if (p / need).is_file():
+            return p
+    return None
+
+
+def _scan_html(root: Path, depth: int = 0) -> list:
+    """递归扫描目录下全部 html（目录 + 多级子目录，限 4 级），返回相对路径列表；
+    跳过噪声目录（node_modules/.git/隐藏目录等）——支持用户把整个前端工程目录托管进来"""
+    if not root or not root.is_dir() or depth > 4:
+        return []
+    out = []
+    for p in sorted(root.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower())):
+        if p.is_dir():
+            if p.name.startswith(".") or p.name in _SKIP_DIRS:
+                continue
+            for r in _scan_html(p, depth + 1):
+                out.append(f"{p.name}/{r}")
+        elif p.suffix.lower() in (".html", ".htm"):
+            out.append(p.name)
+    return out
+
+
+_SKIP_DIRS = {"node_modules", "backup", "__pycache__", "venv", ".venv"}
+
+
+def _entry_for(root: Path, cfg_key: str) -> str:
+    """目录入口页解析：用户配置（ext_entry/pages_entry，值为目录内相对路径）优先 →
+    默认根 index.html/index.htm；配置/文件失效时返回空串（前端回退列表第一个）"""
+    if not root or not root.is_dir():
+        return ""
+    local = _load_local()
+    if cfg_key == "pages_entry":
+        v = local.get("pages_entry")
+    else:
+        v = (local.get("ext_entry") or {}).get(str(root))
+    if v and isinstance(v, str):
+        vv = v.replace("\\", "/")
+        if not vv.startswith((".", "/")) and ".." not in vv.split("/"):
+            if (root / v).is_file():
+                return v
+    for cand in ("index.html", "index.htm"):
+        if (root / cand).is_file():
+            return cand
+    return ""
+
+
+def _pages_dir() -> Path:
+    local = _load_local()
+    raw = local.get("pages_dir") or os.environ.get("LAUNCHPAD_PAGES", "~/forge-pages")
+    return _expand(raw)
+
+
+def _short(p: Path) -> str:
+    """绝对路径显示缩写：用户主目录前缀替换为 ~（跨系统，页面列表展示用）"""
+    s = str(p)
+    home = str(Path.home())
+    if s == home:
+        return "~"
+    if s.startswith(home + os.sep):
+        return "~" + s[len(home):]
+    return s
+
+
+# ── 浏览器偏好（用户可在 dashboard 配置打开顺序，未配置时回退系统默认浏览器） ──
+# 探测表：各平台常见浏览器 (id, 显示名, 探测方式)；打开时按 local.json browsers 顺序逐个尝试
+_DARWIN_APPS = [
+    ("chrome", "Google Chrome", "/Applications/Google Chrome.app"),
+    ("safari", "Safari", "/Applications/Safari.app"),
+    ("edge", "Microsoft Edge", "/Applications/Microsoft Edge.app"),
+    ("firefox", "Firefox", "/Applications/Firefox.app"),
+    ("arc", "Arc", "/Applications/Arc.app"),
+    ("brave", "Brave Browser", "/Applications/Brave Browser.app"),
+    ("opera", "Opera", "/Applications/Opera.app"),
+    ("vivaldi", "Vivaldi", "/Applications/Vivaldi.app"),
+]
+_WIN_EXES = [
+    ("chrome", "Google Chrome", [
+        "%PROGRAMFILES%\\Google\\Chrome\\Application\\chrome.exe",
+        "%PROGRAMFILES(X86)%\\Google\\Chrome\\Application\\chrome.exe",
+        "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe"]),
+    ("edge", "Microsoft Edge", [
+        "%PROGRAMFILES(X86)%\\Microsoft\\Edge\\Application\\msedge.exe",
+        "%PROGRAMFILES%\\Microsoft\\Edge\\Application\\msedge.exe"]),
+    ("firefox", "Firefox", ["%PROGRAMFILES%\\Mozilla Firefox\\firefox.exe"]),
+    ("opera", "Opera", ["%LOCALAPPDATA%\\Programs\\Opera\\opera.exe"]),
+]
+_LINUX_CMDS = [
+    ("chrome", "Google Chrome", "google-chrome"),
+    ("chromium", "Chromium", "chromium"),
+    ("firefox", "Firefox", "firefox"),
+    ("brave", "Brave Browser", "brave-browser"),
+    ("edge", "Microsoft Edge", "microsoft-edge"),
+]
+
+
+def _detect_browsers() -> list:
+    """探测本机已装浏览器，返回 [{id, name}]（按探测表顺序）"""
+    found = []
+    if sys.platform == "darwin":
+        for bid, name, path in _DARWIN_APPS:
+            if Path(path).exists():
+                found.append({"id": bid, "name": name})
+    elif os.name == "nt":
+        for bid, name, paths in _WIN_EXES:
+            if any(Path(os.path.expandvars(p)).exists() for p in paths):
+                found.append({"id": bid, "name": name})
+    else:
+        for bid, name, cmd in _LINUX_CMDS:
+            if shutil.which(cmd):
+                found.append({"id": bid, "name": name})
+    return found
+
+
+def _open_with(bid: str, url: str) -> bool:
+    """用指定浏览器打开 URL，成功返回 True（未安装/打开失败返回 False）"""
+    try:
+        if sys.platform == "darwin":
+            name = next((n for i, n, _ in _DARWIN_APPS if i == bid), None)
+            if not name:
+                return False
+            r = subprocess.run(["open", "-a", name, url],
+                               capture_output=True, timeout=15)
+            return r.returncode == 0
+        if os.name == "nt":
+            exe = None
+            for i, _, paths in _WIN_EXES:
+                if i != bid:
+                    continue
+                for p in paths:
+                    if Path(os.path.expandvars(p)).exists():
+                        exe = os.path.expandvars(p)
+                        break
+            if not exe:
+                return False
+            subprocess.Popen([exe, url], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+            return True
+        cmd = next((c for i, _, c in _LINUX_CMDS if i == bid), None)
+        if not cmd or not shutil.which(cmd):
+            return False
+        subprocess.Popen([cmd, url], stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+        return True
+    except Exception:
+        return False
+
+
+def _open_url(url: str) -> bool:
+    """按用户配置的浏览器优先级打开 URL；未配置时用探测表顺序（Chrome 打头，支持目录授权等能力），全失败回退系统默认浏览器"""
+    order = _load_local().get("browsers") or []
+    if not order:
+        order = [b["id"] for b in _detect_browsers()]
+    for bid in order:
+        if _open_with(bid, url):
+            return True
+    try:
+        webbrowser.open(url)
+        return True
+    except Exception:
+        return False
+
+
+def _safe_open_target(url: str) -> str:
+    """仅允许本机回环地址（相对路径拼本机端口 / 127.0.0.1 / localhost），返回可打开的完整 URL"""
+    if url.startswith("/"):
+        return f"http://127.0.0.1:{CURRENT_PORT}{url}"
+    if url.startswith("http://127.0.0.1:") or url.startswith("http://localhost:"):
+        return url
+    return ""
+
+
+def _state_file() -> Path:
+    """运行时状态文件：<pages_dir>/.lp-running.json——其他技能『星港发射台优先』检测协议的第一探测点。
+    多实例共存：instances 数组（每份星港发射台一条记录，互不覆盖；端口顺延各占各的）。"""
+    return _pages_dir() / ".lp-running.json"
+
+
+def _read_state() -> list:
+    """读状态文件 → instances 数组；兼容旧版单对象格式"""
+    try:
+        sf = _state_file()
+        if not sf.is_file():
+            return []
+        d = json.loads(sf.read_text("utf-8"))
+        if isinstance(d, dict) and isinstance(d.get("instances"), list):
+            return d["instances"]
+        if isinstance(d, dict) and "port" in d:
+            return [d]
+    except Exception:
+        pass
+    return []
+
+
+def _pid_alive(pid) -> bool:
+    """本机进程存活判断（状态文件只记录本机实例，pid 已死即残留条目可清理）"""
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except Exception:
+        return True  # 权限等异常保守视为存活，不误删
+
+
+def _write_state(port: int, host: str) -> None:
+    """追加/更新本实例的运行状态（pid 去重自己），不覆盖其他实例的条目；
+    条目带 skill_dir 标识归属（多份星港发射台共存时，launcher 只认自己的实例），顺带清理死进程残留"""
+    try:
+        _state_file().parent.mkdir(parents=True, exist_ok=True)
+        ins = []
+        for i in _read_state():
+            if not isinstance(i, dict) or i.get("pid") == os.getpid():
+                continue
+            if _pid_alive(i.get("pid")):
+                ins.append(i)
+        ins.append({"port": port, "host": host, "pid": os.getpid(),
+                    "skill_dir": str(SKILL_DIR),
+                    "started_at": time.strftime("%Y-%m-%d %H:%M:%S")})
+        _state_file().write_text(
+            json.dumps({"instances": ins}, ensure_ascii=False), "utf-8",
+        )
+    except Exception:
+        pass
+
+
+def _clear_state() -> None:
+    """仅移除自己写入的状态条目（pid 匹配才删）；其他实例条目保留，数组空则删文件"""
+    try:
+        sf = _state_file()
+        if not sf.is_file():
+            return
+        ins = [i for i in _read_state() if isinstance(i, dict) and i.get("pid") != os.getpid()]
+        if ins:
+            sf.write_text(json.dumps({"instances": ins}, ensure_ascii=False), "utf-8")
+        else:
+            sf.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
+import atexit
+import signal
+atexit.register(_clear_state)
+
+
+def _sig_handler(signum, frame):
+    """SIGTERM/SIGHUP（关终端窗口）→ 停靠委派 + 清理状态文件后退出"""
+    _shutdown_delegates()
+    _clear_state()
+    sys.exit(0)
+
+
+signal.signal(signal.SIGTERM, _sig_handler)
+if hasattr(signal, "SIGHUP"):
+    signal.signal(signal.SIGHUP, _sig_handler)
+
+
+def _config_err(cfg) -> str:
+    """校验导入的备份配置结构，返回错误文案（合法返回空串）"""
+    if not isinstance(cfg, dict):
+        return "需为 JSON 对象"
+    for k in ("skills", "names"):
+        if k in cfg and not isinstance(cfg[k], dict):
+            return f"{k} 需为对象"
+    for k in ("extra_dirs", "browsers", "custom", "hidden"):
+        if k in cfg and not isinstance(cfg[k], list):
+            return f"{k} 需为数组"
+    if "order" in cfg and not (isinstance(cfg["order"], dict)
+            and all(isinstance(v, list) for v in cfg["order"].values())):
+        return "order 需为对象（值均为数组）"
+    if "pages_dir" in cfg and not isinstance(cfg["pages_dir"], str):
+        return "pages_dir 需为字符串"
+    if "pages_entry" in cfg and not isinstance(cfg["pages_entry"], str):
+        return "pages_entry 需为字符串"
+    if "ext_entry" in cfg and not (isinstance(cfg["ext_entry"], dict)
+            and all(isinstance(v, str) for v in cfg["ext_entry"].values())):
+        return "ext_entry 需为对象（值均为字符串）"
+    return ""
+
+
+def _extra_dirs() -> list:
+    local = _load_local()
+    return [d for d in local.get("extra_dirs", []) if _expand(d).is_dir()]
+
+
+# ── 服务清单（每次 /api/services 实时构建，目录变化即时反映） ──
+def _services() -> dict:
+    local = _load_local()
+    hidden = _hidden_set()
+    names = dict(local.get("names") or {})  # 内置项显示名覆盖（用户可改名）
+    skills, delegates, artifacts = [], [], []
+    for key, name, cands, entry, desc, icon in STATIC:
+        if key in hidden:
+            continue
+        d = _pick_dir(cands, entry, local, key)
+        skills.append({
+            "key": key, "name": names.get(key) or name, "icon": icon, "desc": desc,
+            "status": "ok" if d else "missing",
+            "dir": str(d.resolve()) if d else None,
+            "entry": f"/s/{key}/{entry}" if d else None,
+            "kind": "builtin",
+        })
+    for key, name, cands, script, port, entry, desc, icon in DELEGATES:
+        if key in hidden:
+            continue
+        d = _pick_dir(cands, script, local, key)
+        st = "missing"
+        url = None
+        with LOCK:
+            info = PROCS.get(key)
+            if info and info["proc"].poll() is None:
+                st, url = "running", info["url"]
+            elif info:
+                st, url = "failed", None
+                PROCS.pop(key, None)
+        if st == "missing" and d:
+            st = "stopped"
+        delegates.append({
+            "key": key, "name": names.get(key) or name, "icon": icon, "desc": desc,
+            "status": st,
+            "dir": str(d.resolve()) if d else None,
+            "default_port": port, "entry": entry,
+            "url": url,
+            "login_hint": f"/login?token={TOKEN}" if TOKEN else None,
+            "kind": "builtin",
+        })
+    for key, name, cands, desc, icon in ARTIFACTS:
+        if key in hidden:
+            continue
+        d = None
+        if local.get("skills", {}).get(key):
+            p = _expand(local["skills"][key])
+            if p.is_dir():
+                d = p
+        if d is None:
+            for c in cands:
+                p = _expand(c)
+                if p.is_dir():
+                    d = p
+                    break
+        pages = [{"name": f, "url": f"/a/{key}/{f}"} for f in _scan_html(d)]
+        artifacts.append({
+            "key": key, "name": names.get(key) or name, "icon": icon, "desc": desc,
+            "status": "ok" if d else "missing",
+            "dir": str(d.resolve()) if d else None,
+            "pages": pages,
+            "kind": "builtin",
+        })
+    # 自定义实例（用户基于模板添加，如第二个锦囊目录）：目录必填，独立挂载/独立启动
+    for c in _custom_items():
+        d = _expand(c["dir"])
+        ok = d.is_dir()
+        if c["type"] == "static":
+            skills.append({
+                "key": c["key"], "name": c["name"], "icon": c["icon"], "desc": c["desc"],
+                "status": "ok" if ok else "missing",
+                "dir": str(d.resolve()) if ok else str(d.resolve()),
+                "entry": f"/s/{c['key']}/{c['entry']}" if ok else None,
+                "kind": "custom",
+            })
+        elif c["type"] == "delegate":
+            st = "stopped" if ok else "missing"
+            url = None
+            with LOCK:
+                info = PROCS.get(c["key"])
+                if info and info["proc"].poll() is None:
+                    st, url = "running", info["url"]
+                elif info:
+                    st, url = "failed", None
+                    PROCS.pop(c["key"], None)
+            delegates.append({
+                "key": c["key"], "name": c["name"], "icon": c["icon"], "desc": c["desc"],
+                "status": st, "dir": str(d.resolve()),
+                "default_port": c["port"], "entry": c["entry"],
+                "url": url,
+                "login_hint": f"/login?token={TOKEN}" if TOKEN else None,
+                "kind": "custom",
+            })
+        else:
+            pages = [{"name": f, "url": f"/a/{c['key']}/{f}"} for f in _scan_html(d)] if ok else []
+            artifacts.append({
+                "key": c["key"], "name": c["name"], "icon": c["icon"], "desc": c["desc"],
+                "status": "ok" if ok else "missing", "dir": str(d.resolve()),
+                "pages": pages, "kind": "custom",
+            })
+    pd = _pages_dir()
+    pages = [{"name": f, "url": f"/pages/{f}"} for f in _scan_html(pd)]
+    pd_entry = _entry_for(pd, "pages_entry")
+    exts = []
+    for i, d in enumerate(_extra_dirs(), 1):
+        p = _expand(d)
+        exts.append({
+            "path": str(p.resolve()),
+            "display": _short(p.resolve()),
+            "url_base": f"/ext-{i}",
+            "entry": _entry_for(p.resolve(), "ext_entry"),
+            "pages": [{"name": f, "url": f"/ext-{i}/{f}"} for f in _scan_html(p)],
+        })
+    return {
+        "version": VERSION,
+        "skills": skills,
+        "delegates": delegates,
+        "artifacts": artifacts,
+        "order": dict(local.get("order") or {}),  # 卡片手动排序：{skills:[key…], artifacts:[key…]}（不含已移除卡片 key）
+        "pages_dir": {"path": str(pd), "display": "~/forge-pages" if str(pd) == str(Path.home() / "forge-pages") else str(pd), "pages": pages, "entry": pd_entry},
+        "extra_dirs": exts,
+        "hidden": sorted(local.get("hidden") or []),
+        "templates": [{"key": k, "name": v["name"], "type": v["type"],
+                       "desc": v["desc"], "icon": v["icon"]} for k, v in _TEMPLATES.items()],
+        "auth": {"token_set": bool(TOKEN)},
+    }
+
+
+def _occupied_dirs(exclude_key: str = None) -> dict:
+    """已占用目录（resolve 绝对路径）→ 占用者名称；exclude_key 用于改目录时排除自身。
+    目录唯一：同一目录不能既是两个卡片/收藏架/自定义目录的部署位置。"""
+    used = {}
+    svc = _services()
+    for group in ("skills", "delegates", "artifacts"):
+        for it in svc.get(group) or []:
+            if it.get("dir") and it.get("key") != exclude_key:
+                used[it["dir"]] = it["name"]
+    for e in svc.get("extra_dirs") or []:
+        used[e["path"]] = "自定义目录"
+    used[svc["pages_dir"]["path"]] = "收藏架托管目录"
+    return used
+
+
+# ── 委派进程管理 ──
+def _start_delegate(key: str) -> dict:
+    svc = _services()["delegates"]
+    d = next((x for x in svc if x["key"] == key), None)
+    if not d or not d["dir"]:
+        hint = "可在卡片上 ✎ 改目录指向正确位置" if d else "未找到该卡片"
+        return {"ok": False, "error": f"未找到该技能的部署目录（{hint}）"}
+    with LOCK:
+        if key in PROCS and PROCS[key]["proc"].poll() is None:
+            return {"ok": True, "url": PROCS[key]["url"], "already": True}
+        port = _free_port(d["default_port"])
+        if not port:
+            return {"ok": False, "error": f"端口 {d['default_port']} 起均被占用"}
+        script = Path(d["dir"]) / "scripts" / "serve.py"
+        proc = subprocess.Popen(
+            [sys.executable, str(script), str(d["dir"]), str(port), "127.0.0.1"],
+            cwd=str(d["dir"]),
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        url = f"http://127.0.0.1:{port}/{d['entry']}"
+        PROCS[key] = {"proc": proc, "port": port, "url": url}
+    # 就绪探测：最多 5 秒
+    ok = False
+    for _ in range(50):
+        if proc.poll() is not None:
+            break
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(0.2)
+        try:
+            s.connect(("127.0.0.1", port))
+            ok = True
+            s.close()
+            break
+        except OSError:
+            s.close()
+        time.sleep(0.1)
+    if not ok:
+        with LOCK:
+            PROCS.pop(key, None)
+        return {"ok": False, "error": f"{d['name']} 启动失败（缺依赖或端口冲突），可对 AI 说「打开{d['name']}」诊断"}
+    return {"ok": True, "url": url}
+
+
+def _stop_delegate(key: str) -> dict:
+    with LOCK:
+        info = PROCS.pop(key, None)
+        if info:
+            info["proc"].terminate()
+    return {"ok": True}
+
+
+def _shutdown_delegates():
+    with LOCK:
+        for key, info in list(PROCS.items()):
+            try:
+                info["proc"].terminate()
+            except Exception:
+                pass
+        PROCS.clear()
+
+
+# ── HTTP 处理 ──
+class Handler(BaseHTTPRequestHandler):
+    server_version = "Launchpad/0.1"
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def _send_bytes(self, code, body: bytes, ctype: str):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_json(self, code, obj):
+        self._send_bytes(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"),
+                         "application/json; charset=utf-8")
+
+    def _err(self, code, msg):
+        self._send_json(code, {"ok": False, "error": msg})
+
+    def _auth_ok(self) -> bool:
+        if not TOKEN:
+            return True
+        if f"dock_auth={TOKEN}" in (self.headers.get("Cookie") or ""):
+            return True
+        if self.headers.get("X-Dock-Token") == TOKEN:
+            return True
+        q = parse_qs(urlparse(self.path).query)
+        if q.get("token", [""])[0] == TOKEN:
+            return True
+        return False
+
+    # ── 文件服务：把 /s/<key>/<rel> 等前缀解析到真实目录，防穿越 ──
+    def _serve_file(self, root: Path, rel: str):
+        p = (root / rel).resolve()
+        if root.resolve() not in p.parents and p != root.resolve():
+            self._err(403, "越界路径")
+            return
+        if not p.is_file():
+            self._err(404, "文件不存在")
+            return
+        self._send_bytes(200, p.read_bytes(), MIME.get(p.suffix, "application/octet-stream"))
+
+    def _resolve_mount(self, rel: str):
+        """返回 (root, sub) 或 None。挂载表：/s/<key> /a/<key> /pages /ext-N"""
+        parts = rel.split("/")
+        local = _load_local()
+        if rel.startswith("s/") and len(parts) >= 2:
+            if parts[1] not in _hidden_set():
+                for key, name, cands, entry, desc, icon in STATIC:
+                    if parts[1] == key:
+                        d = _pick_dir(cands, entry, local, key)
+                        return (d, "/".join(parts[2:])) if d else (None, None)
+            for c in _custom_items():
+                if c["type"] == "static" and parts[1] == c["key"]:
+                    d = _expand(c["dir"])
+                    return (d, "/".join(parts[2:])) if d.is_dir() else (None, None)
+            return (None, None)
+        if rel.startswith("a/") and len(parts) >= 2:
+            if parts[1] not in _hidden_set():
+                for key, name, cands, desc, icon in ARTIFACTS:
+                    if parts[1] == key:
+                        d = None
+                        if local.get("skills", {}).get(key):
+                            p = _expand(local["skills"][key])
+                            if p.is_dir():
+                                d = p
+                        if d is None:
+                            for c in cands:
+                                p = _expand(c)
+                                if p.is_dir():
+                                    d = p
+                                    break
+                        return (d, "/".join(parts[2:])) if d else (None, None)
+            for c in _custom_items():
+                if c["type"] == "artifact" and parts[1] == c["key"]:
+                    d = _expand(c["dir"])
+                    return (d, "/".join(parts[2:])) if d.is_dir() else (None, None)
+            return (None, None)
+        if rel.startswith("pages/"):
+            return _pages_dir(), rel[len("pages/"):]
+        if rel.startswith("ext-"):
+            idx = int(parts[0][4:]) - 1
+            dirs = _extra_dirs()
+            if 0 <= idx < len(dirs):
+                return _expand(dirs[idx]), "/".join(parts[1:])
+            return (None, None)
+        return (None, None)
+
+    # ── GET ──
+    def do_GET(self):
+        rel = unquote(self.path.lstrip("/").split("?")[0])
+        if rel == "login":
+            self._do_login()
+            return
+        if not self._auth_ok():
+            self._err(401, "未授权：请在页面输入令牌，或访问 /login?token=<你的令牌>")
+            return
+        if rel == "" or rel == "launch.html":
+            dash = _dashboard()
+            self._serve_file(dash.parent, dash.name)
+            return
+        if rel == "dashboard.html":
+            # 旧名兼容：301 到新页名
+            self.send_response(301)
+            self.send_header("Location", "/launch.html")
+            self.end_headers()
+            return
+        if rel == "api/services":
+            self._send_json(200, _services())
+            return
+        if rel == "api/backup":
+            # 配置导出：launchpad.local.json 快照下载（多实例/换机器迁移用）
+            snap = {
+                "format": "starport-config", "version": 1,
+                "exported_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "config": _load_local(),
+            }
+            payload = json.dumps(snap, ensure_ascii=False, indent=2).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Disposition",
+                             f"attachment; filename=\"starport-backup-{time.strftime('%Y%m%d-%H%M%S')}.json\"")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+        if rel == "api/open-pages":
+            pd = _pages_dir()
+            pd.mkdir(parents=True, exist_ok=True)
+            if sys.platform == "darwin":
+                subprocess.Popen(["open", str(pd)])
+            elif os.name == "nt":
+                subprocess.Popen(["explorer", str(pd)])
+            else:
+                subprocess.Popen(["xdg-open", str(pd)])
+            self._send_json(200, {"ok": True})
+            return
+        if rel == "api/browsers":
+            avail = _detect_browsers()
+            order = _load_local().get("browsers") or []
+            if not order:
+                # 未配置过顺序：默认填充全部已装浏览器（探测表顺序即 Chrome 优先），
+                # 与发射时的默认尝试顺序一致——页面直接展示完整列表，无需手动「＋ 加入」
+                order = [b["id"] for b in avail]
+            self._send_json(200, {"available": avail, "order": order})
+            return
+        root, sub = self._resolve_mount(rel)
+        if root is None and sub is None and not rel.startswith("api/"):
+            self._err(404, "未找到该挂载路径")
+            return
+        if root is None:
+            self._err(404, "该技能未安装（部署目录未找到），可对 AI 说「装XX」先初始化")
+            return
+        self._serve_file(root, sub)
+
+    # ── 登录：GET 302 跳转 / POST JSON {token} ──
+    def _do_login(self):
+        token = None
+        if self.command == "GET":
+            q = parse_qs(urlparse(self.path).query)
+            token = q.get("token", [""])[0]
+        else:
+            length = int(self.headers.get("Content-Length", 0) or 0)
+            try:
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                token = body.get("token", "")
+            except Exception:
+                token = None
+        if not TOKEN:
+            self._login_ok()
+            return
+        if token != TOKEN:
+            self._err(401, "令牌错误")
+            return
+        self._login_ok()
+
+    def _login_ok(self):
+        if self.command == "GET":
+            self.send_response(302)
+            self.send_header("Set-Cookie", f"dock_auth={TOKEN}; Path=/; SameSite=Lax")
+            self.send_header("Location", "/launch.html")
+            self.end_headers()
+        else:
+            self.send_response(200)
+            self.send_header("Set-Cookie", f"dock_auth={TOKEN}; Path=/; SameSite=Lax")
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", "16")
+            self.end_headers()
+            self.wfile.write(b'{"ok": true}')
+
+    # ── PUT：写回 data/*.json（写前备份 backup/，滚动留 3 份）──
+    def do_PUT(self):
+        rel = unquote(self.path.lstrip("/").split("?")[0])
+        if not self._auth_ok():
+            self._err(401, "未授权：请先登录")
+            return
+        root, sub = self._resolve_mount(rel)
+        if root is None or not sub:
+            self._err(404, "未找到该挂载路径")
+            return
+        parts = sub.split("/")
+        if "data" not in parts or not sub.endswith(".json"):
+            self._err(405, "仅允许 PUT 写回 data/*.json")
+            return
+        p = (root / sub).resolve()
+        if root.resolve() not in p.parents and p != root.resolve():
+            self._err(403, "越界路径")
+            return
+        length = int(self.headers.get("Content-Length", 0) or 0)
+        raw = self.rfile.read(length) if length else b""
+        try:
+            json.loads(raw.decode("utf-8"))
+        except Exception as e:
+            self._err(400, f"JSON 校验失败：{e}")
+            return
+        # 写前备份
+        if p.exists():
+            backup = root / "backup"
+            backup.mkdir(parents=True, exist_ok=True)
+            ts = time.strftime("%Y%m%d-%H%M%S")
+            shutil.copy2(p, backup / f"{p.name}.{ts}")
+            # 滚动：同名只留最近 3 份
+            olds = sorted(backup.glob(f"{p.name}.*"), key=lambda x: x.stat().st_mtime)
+            for old in olds[:-3]:
+                old.unlink(missing_ok=True)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(raw)
+        self._send_json(200, {"ok": True})
+
+    # ── POST：登录 / 委派启停 / 目录增删 ──
+    def do_POST(self):
+        rel = unquote(self.path.lstrip("/").split("?")[0])
+        if rel == "login":
+            self._do_login()
+            return
+        if not self._auth_ok():
+            self._err(401, "未授权：请先登录")
+            return
+        length = int(self.headers.get("Content-Length", 0) or 0)
+        raw = self.rfile.read(length) if length else b""
+        body = {}
+        try:
+            if raw:
+                body = json.loads(raw.decode("utf-8"))
+        except Exception:
+            self._err(400, "请求体需为 JSON")
+            return
+        if rel.startswith("api/start/"):
+            key = rel[len("api/start/"):]
+            res = _start_delegate(key)
+            self._send_json(200 if res.get("ok") else 404, res)
+            return
+        if rel.startswith("api/stop/"):
+            key = rel[len("api/stop/"):]
+            self._send_json(200, _stop_delegate(key))
+            return
+        if rel == "api/dirs":
+            path = (body.get("path") or "").strip()
+            if not path:
+                self._err(400, "请提供目录路径")
+                return
+            p = _expand(path).resolve()
+            if not p.is_dir():
+                self._err(404, "目录不存在")
+                return
+            local = _load_local()
+            # 重复检测：任一已有目录 resolve 后等于新目录才算重复（旧逻辑在空列表时误判恒重复，导致第一个目录永远加不进）
+            if any(_expand(str(d)).resolve() == p for d in (local.get("extra_dirs") or []) if d):
+                self._err(409, "该目录已在列表中")
+                return
+            dirs = list(local.get("extra_dirs") or [])
+            dirs.append(str(p))
+            local["extra_dirs"] = dirs
+            _save_local(local)
+            self._send_json(200, {"ok": True})
+            return
+        if rel == "api/dirs/remove":
+            path = (body.get("path") or "").strip()
+            local = _load_local()
+            dirs = [d for d in local.get("extra_dirs", []) if _expand(d).resolve() != _expand(path).resolve()]
+            local["extra_dirs"] = dirs
+            _save_local(local)
+            self._send_json(200, {"ok": True})
+            return
+        if rel == "api/pages-put":
+            # 拖放上传：页面内把 html 文件拖到收藏架区 → 前端读文件 POST 到这里 → 写入托管目录
+            name = (body.get("name") or "").strip()
+            content = body.get("content") or ""
+            if not name or not content:
+                self._err(400, "请提供文件名与内容")
+                return
+            if "/" in name or "\\" in name or name.startswith("."):
+                self._err(400, "文件名不合法（不允许路径）")
+                return
+            if not name.lower().endswith((".html", ".htm")):
+                self._err(400, "仅支持 html 文件")
+                return
+            if len(content) > 8 * 1024 * 1024:
+                self._err(413, "文件过大（超过 8MB）")
+                return
+            pd = _pages_dir()
+            pd.mkdir(parents=True, exist_ok=True)
+            dest = pd / name
+            existed = dest.exists()
+            dest.write_text(content, "utf-8")
+            self._send_json(200, {"ok": True, "existed": existed})
+            return
+        if rel == "api/pages-dir":
+            # 更换收藏架托管目录：校验存在且为目录 → 写 launchpad.local.json →
+            # 状态文件迁移（旧位置清理、新位置写入当前运行状态，保持检测协议不断）
+            path = (body.get("path") or "").strip()
+            if not path:
+                self._err(400, "请提供目录路径")
+                return
+            p = _expand(path).resolve()
+            if not p.is_dir():
+                self._err(404, "目录不存在")
+                return
+            local = _load_local()
+            _clear_state()  # 先清旧位置状态文件（此时配置未变，路径指向旧目录）
+            local["pages_dir"] = str(p)
+            _save_local(local)
+            if CURRENT_PORT:
+                _write_state(CURRENT_PORT, CURRENT_HOST)  # 新位置写入当前运行状态
+            display = "~/forge-pages" if p == Path.home() / "forge-pages" else str(p)
+            self._send_json(200, {"ok": True, "path": str(p), "display": display})
+            return
+        if rel == "api/ext-entry":
+            # 自定义目录入口页配置：{path, entry}——entry 为该目录内相对路径（可带子目录），
+            # 空 entry = 清除配置恢复自动默认（根 index.html 或列表第一个）
+            path = (body.get("path") or "").strip()
+            entry = (body.get("entry") or "").strip()
+            if not path:
+                self._err(400, "请提供目录路径")
+                return
+            p = _expand(path).resolve()
+            local = _load_local()
+            if not any(_expand(str(d)).resolve() == p for d in (local.get("extra_dirs") or []) if d):
+                self._err(404, "目录未在自定义目录列表中")
+                return
+            et = dict(local.get("ext_entry") or {})
+            if entry:
+                if entry.startswith(("/", "\\", ".")) or ".." in entry.replace("\\", "/").split("/"):
+                    self._err(400, "入口需为目录内相对路径")
+                    return
+                if not (p / entry).is_file():
+                    self._err(404, "入口文件不存在（目录内相对路径）")
+                    return
+                et[str(p)] = entry
+            else:
+                et.pop(str(p), None)
+            if et:
+                local["ext_entry"] = et
+            else:
+                local.pop("ext_entry", None)
+            _save_local(local)
+            self._send_json(200, {"ok": True})
+            return
+        if rel == "api/pages-entry":
+            # 收藏架托管目录入口页配置：{entry}——空 entry = 清除配置恢复自动默认
+            entry = (body.get("entry") or "").strip()
+            local = _load_local()
+            if entry:
+                if entry.startswith(("/", "\\", ".")) or ".." in entry.replace("\\", "/").split("/"):
+                    self._err(400, "入口需为托管目录内相对路径")
+                    return
+                pd = _pages_dir()
+                if not (pd / entry).is_file():
+                    self._err(404, "入口文件不存在（托管目录内相对路径）")
+                    return
+                local["pages_entry"] = entry
+            else:
+                local.pop("pages_entry", None)
+            _save_local(local)
+            self._send_json(200, {"ok": True})
+            return
+        if rel == "api/browsers":
+            order = (body.get("order") or []) if isinstance(body, dict) else []
+            if not isinstance(order, list) or any(not isinstance(x, str) for x in order):
+                self._err(400, "order 需为浏览器 id 数组")
+                return
+            local = _load_local()
+            local["browsers"] = order
+            _save_local(local)
+            self._send_json(200, {"ok": True, "order": order})
+            return
+        if rel == "api/open-url":
+            url = _safe_open_target((body.get("url") or "").strip() if isinstance(body, dict) else "")
+            if not url:
+                self._err(400, "仅支持打开本机页面（/ 开头的相对路径或 127.0.0.1/localhost 地址）")
+                return
+            ok = _open_url(url)
+            self._send_json(200, {"ok": ok})
+            return
+        if rel == "api/items":
+            # 添加自定义实例：基于模板（如第二个锦囊目录），目录必填且全局唯一
+            base = (body.get("base") or "").strip()
+            if base not in _TEMPLATES:
+                self._err(400, "模板不存在")
+                return
+            dir_raw = (body.get("dir") or "").strip()
+            if not dir_raw:
+                self._err(400, "请提供目录路径")
+                return
+            p = _expand(dir_raw).resolve()
+            if not p.is_dir():
+                self._err(404, "目录不存在")
+                return
+            occupied = _occupied_dirs()
+            if str(p) in occupied:
+                self._err(409, f"该目录已被 {occupied[str(p)]} 使用，一个目录只能对应一张卡片")
+                return
+            local = _load_local()
+            custom = local.get("custom") or []
+            used = {c.get("key") for c in custom} | set(_TEMPLATES)
+            n = 2
+            while f"{base}-{n}" in used:
+                n += 1
+            item = {"key": f"{base}-{n}", "base": base, "dir": str(p)}
+            name = (body.get("name") or "").strip()[:30]
+            desc = (body.get("desc") or "").strip()[:80]
+            if name:
+                item["name"] = name
+            if desc:
+                item["desc"] = desc
+            custom.append(item)
+            local["custom"] = custom
+            _save_local(local)
+            self._send_json(200, {"ok": True, "item": item})
+            return
+        if rel == "api/items/dir":
+            key = (body.get("key") or "").strip()
+            path = (body.get("path") or "").strip()
+            if not key or not path:
+                self._err(400, "缺少 key/path")
+                return
+            p = _expand(path).resolve()
+            if not p.is_dir():
+                self._err(404, "目录不存在")
+                return
+            occupied = _occupied_dirs(exclude_key=key)
+            if str(p) in occupied:
+                self._err(409, f"该目录已被 {occupied[str(p)]} 使用，一个目录只能对应一张卡片")
+                return
+            local = _load_local()
+            if key in _TEMPLATES:
+                local.setdefault("skills", {})[key] = str(p)
+                _save_local(local)
+                self._send_json(200, {"ok": True})
+                return
+            for c in local.get("custom") or []:
+                if c.get("key") == key:
+                    c["dir"] = str(p)
+                    _save_local(local)
+                    self._send_json(200, {"ok": True})
+                    return
+            self._err(404, "未找到该卡片")
+            return
+        if rel == "api/items/name":
+            # 改名：key 是唯一 ID，名字只是展示用（内置项存 local.json names 覆盖，自定义项写 custom[].name）
+            key = (body.get("key") or "").strip()
+            name = (body.get("name") or "").strip()[:30]
+            if not key:
+                self._err(400, "缺少 key")
+                return
+            local = _load_local()
+            if key in _TEMPLATES:
+                names = dict(local.get("names") or {})
+                if name:
+                    names[key] = name
+                else:
+                    names.pop(key, None)
+                local["names"] = names
+                _save_local(local)
+                self._send_json(200, {"ok": True, "name": name or _TEMPLATES[key]["name"]})
+                return
+            for c in local.get("custom") or []:
+                if c.get("key") == key:
+                    if name:
+                        c["name"] = name
+                    else:
+                        c.pop("name", None)
+                    _save_local(local)
+                    self._send_json(200, {"ok": True, "name": name or _TEMPLATES.get(c["base"], {}).get("name", key)})
+                    return
+            self._err(404, "未找到该卡片")
+            return
+        if rel == "api/order":
+            # 卡片手动排序：{group: skills|artifacts, order: [key…]} → 写 local.json order 字段；
+            # skills 组 = 技能台全部卡片（静态技能 + 委派服务，含自定义实例）；只保留当前存在的 key
+            group = (body.get("group") or "").strip() if isinstance(body, dict) else ""
+            order = (body.get("order") or []) if isinstance(body, dict) else []
+            if group not in ("skills", "artifacts"):
+                self._err(400, "group 需为 skills/artifacts")
+                return
+            if not isinstance(order, list) or any(not isinstance(x, str) for x in order):
+                self._err(400, "order 需为卡片 key 数组")
+                return
+            svc = _services()
+            if group == "skills":
+                known = {it["key"] for it in svc["skills"] + svc["delegates"]}
+            else:
+                known = {it["key"] for it in svc["artifacts"]}
+            order = [k for k in order if k in known]
+            local = _load_local()
+            o = dict(local.get("order") or {})
+            o[group] = order
+            local["order"] = o
+            _save_local(local)
+            self._send_json(200, {"ok": True, "order": order})
+            return
+        if rel == "api/backup/restore":
+            # 配置恢复：接受导出快照（{config:{…}}）或裸配置对象 → 结构校验 → 覆盖写回；
+            # _save_local 写前自动备份当前配置（导入前自动备份，同锦囊）；
+            # pages_dir 变化时状态文件迁移（先清旧位置、再写新位置，保持检测协议不断）
+            cfg = body.get("config") if isinstance(body, dict) and isinstance(body.get("config"), dict) else body
+            err = _config_err(cfg)
+            if err:
+                self._err(400, f"备份文件无效：{err}")
+                return
+            old = _load_local()
+            new_pd = (cfg.get("pages_dir") or "").strip() or "~/forge-pages"
+            old_pd = old.get("pages_dir") or "~/forge-pages"
+            moved = _expand(new_pd).resolve() != _expand(old_pd).resolve()
+            if moved:
+                _clear_state()  # 先清旧位置状态文件（此时配置未变，路径指向旧目录）
+            _save_local(cfg)
+            if moved and CURRENT_PORT:
+                _write_state(CURRENT_PORT, CURRENT_HOST)  # 新位置写入当前运行状态
+            self._send_json(200, {"ok": True, "pages_dir_moved": moved})
+            return
+        if rel == "api/shutdown":
+            # 一键停止（.app 无终端窗口时的停止方式）：停委派 + 清状态 + 退出
+            def _do_exit():
+                _shutdown_delegates()
+                _clear_state()
+                os._exit(0)
+            threading.Timer(0.6, _do_exit).start()
+            self._send_json(200, {"ok": True, "msg": "星港发射台已停止"})
+            return
+        if rel == "api/items/remove":
+            key = (body.get("key") or "").strip()
+            if not key:
+                self._err(400, "缺少 key")
+                return
+            local = _load_local()
+            if key in _TEMPLATES:
+                hidden = local.get("hidden") or []
+                if key not in hidden:
+                    hidden.append(key)
+                local["hidden"] = hidden
+                _save_local(local)
+                self._send_json(200, {"ok": True, "hidden": True})
+                return
+            local["custom"] = [c for c in (local.get("custom") or []) if c.get("key") != key]
+            _save_local(local)
+            self._send_json(200, {"ok": True, "hidden": False})
+            return
+        if rel == "api/items/restore":
+            local = _load_local()
+            local["hidden"] = []
+            _save_local(local)
+            self._send_json(200, {"ok": True})
+            return
+        self._err(405, "未知端点")
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Methods", "GET,PUT,POST,OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
+
+# ── 安装探测：生成 launchpad.local.json ──
+def cmd_init_local():
+    local = _load_local()
+    skills = dict(local.get("skills", {}))
+    print("══ 星港发射台 · 技能目录探测 ══", flush=True)
+    report = []
+    for key, name, cands, entry, desc, icon in STATIC:
+        d = _pick_dir(cands, entry, local, key)
+        skills[key] = str(d.resolve()) if d else ""
+        report.append(f"  {'✅' if d else '⬜'} 锦囊类 {name}: {d or '未找到（候选 ' + ' / '.join(cands) + '）'}")
+    for key, name, cands, script, port, entry, desc, icon in DELEGATES:
+        d = _pick_dir(cands, script, local, key)
+        skills[key] = str(d.resolve()) if d else ""
+        report.append(f"  {'✅' if d else '⬜'} 委派类 {name}: {d or '未找到（候选 ' + ' / '.join(cands) + '）'}")
+    for key, name, cands, desc, icon in ARTIFACTS:
+        d = None
+        if local.get("skills", {}).get(key):
+            p = _expand(local["skills"][key])
+            if p.is_dir():
+                d = p
+        if d is None:
+            for c in cands:
+                p = _expand(c)
+                if p.is_dir():
+                    d = p
+                    break
+        skills[key] = str(d.resolve()) if d else ""
+        report.append(f"  {'✅' if d else '⬜'} 产物类 {name}: {d or '未找到（候选 ' + ' / '.join(cands) + '）'}")
+    pd = _pages_dir()
+    pd.mkdir(parents=True, exist_ok=True)
+    welcome = pd / "WELCOME.txt"
+    if not welcome.exists():
+        welcome.write_text(
+            "欢迎使用星港发射台收藏架 ✦\n\n"
+            "把任意 HTML 文件（或含 HTML 的文件夹）丢进本目录，\n"
+            "回到星港发射台页面刷新，它们就会出现在「收藏架」区，点开即用。\n\n"
+            "提示：\n"
+            "· 咱们的技能产物（文章页/海报/幻灯/报告）会自动被「产物架」收录，不用丢到这里；\n"
+            "· 这里放的是「跟咱们无关」的 HTML——网上下的、自己写的都行；\n"
+            "· 需要写数据（如 data/*.json）的页面，在星港发射台里打开后可直接保存。\n",
+            "utf-8",
+        )
+    out = {"version": 1, "skills": skills, "pages_dir": local.get("pages_dir", "~/forge-pages"),
+           "extra_dirs": local.get("extra_dirs", [])}
+    # 保留用户配置（浏览器顺序/自定义实例/移除记录），重跑安装器不丢失
+    for _k in ("browsers", "custom", "hidden"):
+        if _k in local:
+            out[_k] = local[_k]
+    _save_local(out)
+    print("\n".join(report), flush=True)
+    print(f"  收藏架目录: {pd}", flush=True)
+    print(f"  配置已写入: {LOCAL_JSON}", flush=True)
+    print("══ 探测完成 ══", flush=True)
+
+
+def _check_python() -> None:
+    """Python 版本门禁：星港要求 3.8+（Path.unlink missing_ok 等特性）。
+    版本过低直接报出升级指引退出，不让用户面对莫名语法错误。"""
+    if sys.version_info < (3, 8):
+        sys.stderr.write(
+            "[星港] Python 版本过低：当前 %s，需要 3.8 及以上。\n"
+            "升级方法：macOS 终端运行 xcode-select --install（或到 python.org 装新版）；\n"
+            "Windows 到 python.org 下载安装（勾选 Add python.exe to PATH）。\n"
+            % sys.version.split()[0]
+        )
+        sys.exit(1)
+
+
+def main():
+    _check_python()
+    args = sys.argv[1:]
+    if "--init-local" in args:
+        cmd_init_local()
+        return
+    base = 8765
+    host = "127.0.0.1"
+    do_open = "--open" in args
+    for a in args:
+        if a.isdigit():
+            base = int(a)
+        elif a.startswith("0.0.") or a in ("localhost", "::"):
+            host = a
+    srv = None
+    port = base
+    while port < base + 20:
+        try:
+            srv = ThreadingHTTPServer((host, port), Handler)
+            break
+        except OSError:
+            port += 1
+    if srv is None:
+        print(f"[星港发射台] 点火失败：端口 {base}–{base + 19} 均被占用。")
+        sys.exit(1)
+    _write_state(port, host)
+    global CURRENT_PORT, CURRENT_HOST
+    CURRENT_PORT, CURRENT_HOST = port, host
+    print(f"[星港发射台] 点火升空 → http://127.0.0.1:{port}/launch.html", flush=True)
+    dash = _dashboard()
+    if dash != SKILL_DIR / "resources" / "launch.html":
+        print(f"[星港发射台] 页面文件（LAUNCHPAD_HTML）→ {dash}", flush=True)
+    if host not in ("127.0.0.1", "localhost"):
+        lan = _lan_ip()
+        if TOKEN:
+            print(f"[星港发射台] 局域网访问 → http://{lan}:{port}/launch.html（已开启鉴权，页面内输入令牌）", flush=True)
+        else:
+            print(f"[星港发射台] 局域网访问 → http://{lan}:{port}/launch.html（⚠ 未设 DOCK_TOKEN，局域网内均可读写）", flush=True)
+    if do_open:
+        threading.Timer(0.4, _open_url, args=(f"http://127.0.0.1:{port}/launch.html",)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\n[星港发射台] 返航，正在停靠委派服务…", flush=True)
+        _shutdown_delegates()
+        _clear_state()
+        print("[星港发射台] 已停靠。", flush=True)
+
+
+if __name__ == "__main__":
+    main()

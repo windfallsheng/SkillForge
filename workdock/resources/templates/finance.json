@@ -1,0 +1,13 @@
+{
+  "name": "财务工作台",
+  "category": "finance",
+  "theme": "classicblue",
+  "layout": "top",
+  "installed": [
+    "todo",
+    "daily",
+    "collector",
+    "notes",
+    "budget"
+  ]
+}

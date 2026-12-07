@@ -1,0 +1,11 @@
+{
+  "name": "默认工作台",
+  "category": "默认",
+  "theme": "light",
+  "layout": "top",
+  "installed": [
+    "todo",
+    "notes",
+    "daily"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "运营工作台",
+  "category": "ops",
+  "theme": "ocean",
+  "layout": "top",
+  "installed": [
+    "todo",
+    "daily",
+    "collector",
+    "links"
+  ]
+}

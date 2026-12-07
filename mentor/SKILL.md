@@ -48,7 +48,7 @@ disable-model-invocation: true
 
 ### 任务④ 打开
 
-`python3 scripts/serve.py <DIR> <PORT>` 起服务（端口占用顺延）→ 按平台打开浏览器（macOS `open`，Windows `start`）访问 `http://localhost:<PORT>/mentor.html`。
+**启动分流（星港优先）**：① 读 `~/forge-pages/.lp-running.json` → 存在且 `curl -s -m 1 http://127.0.0.1:<port>/api/services` 返回 200 → 星港在运行：从返回 JSON 的 delegates 数组取 `key == "mentor"`——status running → 直接 open 其 url；status stopped → `curl -X POST http://127.0.0.1:<port>/api/start/mentor` → 从返回 url open（星港自动探测端口拉起本技能 serve.py，刷新信号/回测后端不变）；② 状态文件失效但已装星港（SkillForge 或用户技能目录存在 `launchpad/SKILL.md`）→ 起星港 `python3 <星港>/scripts/launchpad.py --open` → 再按①流程拉起 mentor 并 open；③ 未装星港 → 降级路径：`python3 scripts/serve.py <DIR> <PORT>` 起服务（端口占用顺延）→ 按平台打开浏览器（macOS `open`，Windows `start`）访问 `http://localhost:<PORT>/mentor.html` → 收尾轻提示一次「说『装星港』以后双击桌面图标就能自己开」（同一会话内最多提示一次，用户说「不用/别提醒」后静默）。
 
 ## 刷新信号（页面按钮异步 / 助手代跑双通道）
 

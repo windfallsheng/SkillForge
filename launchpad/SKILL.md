@@ -1,0 +1,76 @@
+---
+name: launchpad
+description: 星港发射台（launchpad）本地服务统一入口 Skill：一键起一个零依赖本地服务（仅 Python 标准库），把 SkillForge 全部技能页面（锦囊/船坞/谋定/各产物页）与用户自托管 HTML 收纳进一个 launch.html 发射台首页统一启动；静态类直接挂载（PUT 写回 data/*.json 写前自动备份）、带后端技能（船坞/谋定）发射台页面一键子进程委派拉起、收藏架 ~/forge-pages 丢进任意 HTML 自动列出（或把 html 直接拖进收藏架区即上架）、卡片可增删改（key 唯一 ID + 目录全局唯一 + 「✎ 名称」改名）、可选 DOCK_TOKEN 鉴权；多实例共存（推荐一份，多份也不反对：每份端口顺延、状态文件分条目带 skill_dir 归属、桌面图标自动编号副本，双击各开各的互不串台）、顶栏「⬇ 备份/⬆ 导入」配置一键导出恢复（换机器迁移用）；双击桌面「启动星港发射台」图标即开机（不依赖 AI），页面工具栏「⏻ 停止」一键全停。当用户说「星港/星港发射台/打开星港/统一入口/打开所有技能」（旧名「发射台/技能台/打开技能台」仍兼容）或询问星港用法（星港怎么用/星港使用说明）时使用。
+allowed-tools: Bash, Read, Write, Edit
+disable-model-invocation: false
+---
+
+# 星港发射台（StarPort / launchpad）· 本地服务统一入口
+
+一个零依赖本地服务 + launch.html 发射台首页，统一启动 SkillForge 全部技能页面与用户自托管 HTML。**用户双击桌面火箭图标即可自启，不必依赖 AI**；AI 只负责首次安装与维护。
+
+## 执行流程
+
+0. **读用户配置**（PORT/HOST/AUTO_OPEN/PAGES_DIR/SERVER_DIR/HTML_DIR/CONFIG_VERSION）→ 先 Read 同目录 `user-config.md`
+1. **意图分流**：
+
+| 用户意图 | 常见说法 | 走哪支 |
+|:---|:---|:---|
+| 安装 | 装星港 / 装星港发射台 / 装个统一入口（旧名「装发射台/装技能台」兼容） | 任务① |
+| 打开 | 打开星港 / 打开星港发射台 / 打开所有技能（旧名「打开技能台」兼容） | 任务② |
+| 维护 | 加个目录 / 移除目录 / 改端口 / 换个托管目录 / 给卡片改名 | 任务③ |
+| 问用法 | 星港怎么用 / 星港发射台怎么用 / 星港使用说明 | 任务④ |
+
+### 任务① 安装（首次）
+
+1. **环境检测**（先查再装）：星港服务端**仅 Python 3.8+ 实现**（纯标准库零依赖，无 Node 版本——机器只有 Node 也需装 Python，安装器会明示）。`python3 --version`（Windows 依次试 `python --version`、`py -3 --version`）。未检测到 → 引导安装：macOS 运行 `xcode-select --install`（Apple 官方弹窗引导）或到 python.org；Windows 到 python.org 下载（勾选 Add python.exe to PATH）或 `winget install Python.Python.3.12`。版本 < 3.8 → 提示升级（launchpad.py 内置版本门禁会直接报出）。装好后继续。
+2. macOS 运行 `bash scripts/install.command`；Windows 运行 `scripts/install.bat`（双击即可，两个安装器都自带 Python 检测与引导）。
+3. 安装器自动：服务代码落盘（`launchpad.py` 复制到 SERVER_DIR，默认 `~/starport/`，技能包只是默认模板——用户改过的服务代码升级不覆盖、没改过则模板升级自动同步）→ 探测技能部署目录（锦囊/船坞/谋定/产物目录，候选路径探测 + 已固化配置优先）→ 生成部署目录 `launchpad.local.json`（旧版技能包内配置自动迁移）→ 创建收藏架目录（macOS `~/forge-pages/` / Windows `%USERPROFILE%\forge-pages`，含 WELCOME.txt 说明）→ 生成桌面启动器（macOS「启动星港发射台.app」火箭图标，双击即开机无终端窗口 / Windows「Launchpad.bat」），启动器指向部署目录服务代码。
+4. 收尾告知：桌面双击火箭图标即开机（已在运行则直接打开页面）；停止方式：页面工具栏「⏻ 停止」一键全部停止；改端口/加令牌见 .app 内 `Contents/MacOS/launcher` 脚本（纯文本，`export DOCK_TOKEN=…` 固化）。
+5. 探测结果逐条报告（✅ 已找到 / ⬜ 未找到附候选路径），未找到的技能提示「说『装XX』先初始化该技能，装完重新探测」。
+6. 安装完成后顺手实测：起服务 → 访问 launch.html → 确认技能清单与收藏架正常。
+
+### 任务② 打开
+
+1. 快速环境检测：`python3 --version` 失败 → 同任务①环境检测引导安装后再继续。
+2. 读配置 PORT/HOST/AUTO_OPEN/SERVER_DIR/HTML_DIR。
+3. 后台起服务：优先 `python3 <SERVER_DIR>/launchpad.py [PORT] [HOST] --open`（SERVER_DIR 默认 `~/starport/`；配环境变量 `LP_SKILL_DIR=<技能包目录>` 与 `LP_DEPLOY_DIR=<SERVER_DIR>`；部署目录缺代码时自愈从技能包复制，或回退 `python3 scripts/launchpad.py`。端口占用自动顺延；AUTO_OPEN: false 时不加 --open；HTML_DIR 非空时以环境变量 `LAUNCHPAD_HTML=<路径>` 传给服务，服务改从该文件读发射台页面）。
+4. 按平台打开浏览器（macOS `open`，Windows `start`）访问 `http://localhost:<PORT>/launch.html`；AUTO_OPEN: true 时脚本已自动开，直接报地址。
+5. 对话中报：发射台页面地址、技能清单状态（哪些就绪/缺失）、收藏架路径。
+
+### 任务③ 维护
+
+- **加目录**：优先让用户在发射台页面「自定义目录」表单添加（POST /api/dirs 写 launchpad.local.json）；AI 代笔时直接编辑 `launchpad.local.json` 的 `extra_dirs` 数组（绝对路径，UTF-8、2 空格缩进）。
+- **工程目录托管（递归扫描 + 入口页）**：目录内 html 递归扫描（多级子目录，限 4 级；跳过 node_modules/.git/backup/隐藏目录等噪声）——用户把整个前端工程目录（html + css/js/图片资源）加进来即可，相对路径资源正常加载；列表按目录分组展示（文件夹图标组头 + 缩进文件行，目录路径 `~` 缩写，悬停看完整路径）。「打开」默认用入口页：目录根有 index.html 自动用它，否则列表第一个；用户可在页面点「🎯 入口」（自定义目录）或「🎯 设置入口」（收藏架）从 html 下拉中指定任意页面为入口（含子目录内页面），存 `ext_entry`/`pages_entry`；AI 代笔时直接编辑这两个字段（值为目录内相对路径，空 = 恢复自动默认）。
+- **改技能目录**：技能部署目录迁移后，编辑部署目录 `launchpad.local.json` 的 `skills.<key>` 为新路径；改完重跑探测验证：`LP_SKILL_DIR=<技能包目录> LP_DEPLOY_DIR=<SERVER_DIR> python3 <SERVER_DIR>/launchpad.py --init-local`（探测结果中 ✅ 即生效）。
+- **改端口/主机**：改 user-config.md 的 PORT/HOST；启动器文件内手动改过参数的，提醒用户同步更新启动器。
+- **改页面目录（锦囊式，页面与 API 解耦）**：页面默认落盘在 `~/starport/launch.html`（user-config.md 的 HTML_DIR；目录不存在时安装器/服务自动创建并从技能包复制，升级技能包不覆盖，页面归用户所有）。用户说「把星港页面放到 XX 目录」→ 复制 `resources/launch.html` 到目标路径 → 更新 user-config.md 的 `HTML_DIR`（留空恢复自带页面）→ 重启服务生效（桌面启动器每次开机自动读取该配置，无需重装安装器）。之后用户/AI 直接改用户目录里的 launch.html，刷新页面即生效；技能台/产物架/收藏架/自定义目录/委派启停等能力全在 `/api` 层，不受页面文件位置影响。**页面须经星港服务访问**（`http://127.0.0.1:<端口>/launch.html`，端口每次顺延启动日志有打印），勿 file:// 直开用户目录里的页面文件——页面内 `/api/*` 全为相对路径，直开会全部失效。多发射台共存不冲突：端口自动顺延、`.lp-running.json` 实例数组各记各的互不覆盖；技能卡数据按「技能包目录」隔离（两份发射台 = 两个技能包副本时各自独立），收藏架（pages_dir）默认共享 `~/forge-pages`，要隔离需为每份配置不同 pages_dir。
+- **鉴权**：环境变量 `DOCK_TOKEN=<令牌>` 开启（与船坞/谋定共用同一令牌，一次登录三处通）；启动器文件内 `export DOCK_TOKEN=…` 固化。未设令牌时发射台页面页脚显示局域网警告。
+
+### 任务④ 问用法
+
+读 `resources/usage-guide.md`，将其内容原样输出（首行标题改为「星港发射台使用指南」），不执行任何文件操作。
+
+## 规则速览
+
+- **星港发射台优先检测协议（其他技能接入本协议，此处为唯一真相源）**：宿主 AI 在任何技能「打开页面」时先探测星港发射台——① 读 `<pages_dir>/.lp-running.json`（默认 ~/forge-pages）→ 存在且 `http://127.0.0.1:<port>/api/services` 200 → 星港发射台在运行，从返回 JSON 找目标技能 entry 直接 open；② 状态文件失效 → 探测已安装（存在 launchpad/SKILL.md）→ `python3 launchpad.py --open` 起之再 open entry；③ 未安装 → 各技能原有降级路径（自己起服务），收尾轻提示一次「说『装星港发射台』即可统一入口，双击桌面图标自己开」。轻提示纪律：同一会话内同一技能最多提示一次，用户说「不用/别提醒」后本会话静默。
+- **零依赖（仅 Python 实现）**：launchpad.py 仅用 Python 标准库、无 pip 依赖，**无 Node 版本**（2026-12 决策：避免双实现维护成本与行为漂移，只推荐 Python；安装器对「只有 Node 无 Python」的用户明示引导装 Python）；用户机器有 Python 3.8+ 即可——macOS 通常经 Xcode 命令行工具提供（终端运行 `xcode-select --install` 装一次），Windows 到 python.org 装一次；launchpad.py 内置版本门禁，版本过低直接报出升级指引，不报莫名语法错误。
+- **挂载三态**：静态类（锦囊）直接挂载 `/s/<key>/`；委派类（船坞/谋定）发射台页面一键拉起各自 serve.py（子进程，星港发射台退出时自动停靠）；产物目录扫描挂载 `/a/<key>/`。
+- **收藏架**：`~/forge-pages/` 任意 HTML 丢进去页面自动列出，挂载 `/pages/`；PUT 写回 `data/*.json` 写前自动备份 `backup/`（滚动留 3 份）。
+- **鉴权统一**：DOCK_TOKEN 与船坞/谋定同令牌；发射台页面内输令牌登录（cookie），委派服务首次访问用 login_hint 链接各登录一次。
+- **数据不混淆**：各技能数据仍在自己部署目录，星港发射台只做入口与转发，不复制不搬家。
+- **页面与数据分离**：launch.html 是纯静态入口（样式真相源 `resources/launch.html`），配置在部署目录 `launchpad.local.json`（人机双笔，AI 编辑前先重读合并）。
+- **页面与 API 解耦**：页面文件可经 user-config.md `HTML_DIR` 移到用户指定目录（环境变量 `LAUNCHPAD_HTML`），服务照常提供全部 `/api/*`——多前端托管能力与页面位置无关；HTML_DIR 指向的文件不存在时自动回退技能包自带页面。
+- **服务代码落盘（锦囊式）**：`launchpad.py` 与 `launchpad.local.json` 在部署目录（SERVER_DIR，默认 `~/starport/`），技能包只是默认模板——服务代码归用户所有：改过的不覆盖、没改过则模板升级自动同步（.launchpad-template.sha256 哈希戳判定）；配置备份 backup/ 随部署目录；启动器与 AI 起服务均指部署目录（LP_SKILL_DIR 指向技能包取资源模板）。
+- **页面交互增强（@22）**：⌘K/Ctrl+K 聚焦搜索、Esc 清空、卡片整行点击即打开；工具栏「👁 隐藏未装」过滤未安装卡片（浏览器 localStorage 记忆）；收藏架区拖 html 文件直接上架（POST /api/pages-put：仅 .html/.htm、单文件 ≤8MB、同名覆盖）；三区空态引导（无结果清空搜索 / 无服务引导添加 / 空收藏架引导丢文件或拖放）。
+- **工程目录模式（@24）**：目录 html 递归扫描（≤4 级子目录，跳噪声目录），收藏架/自定义目录均支持；入口页三级解析（用户配置 ext_entry/pages_entry → 根 index.html → 列表第一个），页面列表带「入口」徽章。
+- **列表分组展示（@25→@26）**：页面列表文件树化——目录组块（深色抽屉底 + 边框 + 组间距）包住「组头（文件夹图标 + 目录名 + 计数）+ 缩进文件行（细分隔线 + hover 高亮）」，根文件直接列出；自定义目录同款组块（`~` 缩写显示名 + 「N 页」徽章 + 操作组），整行点击与「打开 ↗」同走入口；搜索命中仍按组展示。
+- **产物架列表截断 + 全部弹框（@34）**：产物架卡片内页面列表只预览前 4 条（ART_PEEK），包在 `.plist` 限高 220px 滚动容器内不再无限撑高；超过时卡片底部出「查看全部 N 个」虚边按钮，点开弹框（`#allArtMask`）看全部页面（列表 max-height 56vh 滚动、✕/遮罩点击/Esc 三种关闭方式）；搜索过滤同样生效。
+- **logo 镜头跟随式发射（@27→@29→@31→@32→@33→@35→@36→@37→@38→@39）**：头部 logo 火箭 9s 循环——方块即追踪镜头：地面段火箭稳在框中央（@36 发射架艺术化：塔身极简——单立柱+塔顶横杠+塔基楔形+勤务平台；@38 单侧塔；@39 夹子：塔在左侧、夹子从立柱伸出钳形双爪夹住箭体——收拢夹箭 → 点火前钳口张开（上爪 -28°/下爪 +28°）+ 扬臂让行（绕塔上铰接点 -55°，塔身不动）→ 点火震动 + 发光爆发 + 云烟），升空段靠背景**加速**向下运动表现升空（@35 变速：塔架随地面 7→22→46→78px 位移增量递增、低空云与星点同款加速下掠、星线下划），背景**先升空后变黑**（sky-fade 28% 后才开始渐隐、物体加速段快速渐变太空 + 太空星出场），太空段镜头停住、火箭加速冲出框顶隐形（79~87% 位移增量递增，87~90% 停留），随后镜头回落（地面/天空回场、夹子收拢）火箭落台循环无缝；@37 背景圆角铺满——svg 30→42px、天空/太空 rect rx=17 与 logo 圆角框同心重合不露直角、太空渐变提蓝；卡片操作行「目录」按钮图标 ✎→📁 与「名称」区分；全部纳 prefers-reduced-motion 降级。
+- **太空港沉浸化（@28→@30）**：星云漂移层（3 团渐变星云 70~92s 缓漂）+ 卡片坞位光斑（鼠标跟随 radial-gradient）+ hover 指示灯 + 区块图标轨道环；流星划过层因观感突兀已移除（@30）；mono/light 主题关氛围层；全部纳 prefers-reduced-motion 降级。
+
+## 核心约束
+
+- 星港发射台是**入口不是容器**：绝不把各技能的数据/页面复制进星港目录，一切数据留在技能自己的部署目录。
+- 委派启动失败不硬来：端口占用/缺 Python 依赖时报原因，引导用户对 AI 说「打开XX」诊断；禁止自行改各技能 serve.py。
+- 不写脚本绕过：所有确定性操作走 launchpad.py 与 install 脚本，AI 禁止自造中间脚本。

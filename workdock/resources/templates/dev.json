@@ -1,0 +1,13 @@
+{
+  "name": "研发工作台",
+  "category": "dev",
+  "theme": "tech",
+  "layout": "top",
+  "installed": [
+    "todo",
+    "daily",
+    "collector",
+    "links",
+    "habits"
+  ]
+}

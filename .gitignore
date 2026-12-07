@@ -4,3 +4,7 @@ node_modules/
 __pycache__/
 *.pyc
 .idea/
+
+# launchpad 部署目录运行态（本机配置与备份不进包）
+launchpad/launchpad.local.json
+launchpad/backup/
