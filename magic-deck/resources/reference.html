@@ -955,9 +955,28 @@ body:hover .nav{ opacity:1; }
 /* 渐变字兜底：拆分 span 不继承 background，补回渐变剪裁防止标题变透明只剩辉光 */
 .s-title .tchar, .s-title .tword, .s-title .tline{ background:inherit; -webkit-background-clip:text; background-clip:text; }
 
+/* ── L5b 标题文字动画扩展：打字机 / 涂改液遮罩 / SVG 描边（整体效果，翻页自动重播）── */
+.ta-typewriter{ clip-path:inset(0 100% 0 0); }
+.slide.active .ta-typewriter{ animation:ta-tw 1.8s steps(22,end) both; }
+.ta-whiteout{ position:relative; }
+.ta-whiteout::after{ content:''; position:absolute; inset:0; z-index:1; background:var(--bg); box-shadow:inset -1px 0 0 var(--border); }
+.slide.active .ta-whiteout::after{ animation:ta-wo 1.5s cubic-bezier(.7,0,.3,1) forwards; }
+.ta-stroke{ -webkit-text-stroke:1.5px var(--accent); color:transparent; clip-path:inset(0 100% 0 0); }
+.slide.active .ta-stroke{ animation:ta-stroke 1.6s ease both; }
+@keyframes ta-tw{ to{ clip-path:inset(0 0 0 0); } }
+@keyframes ta-wo{ to{ transform:translateX(101%); } }
+@keyframes ta-stroke{ to{ clip-path:inset(0 0 0 0); } }
+
 /* ── 入场开关（deck[data-anim="off"] 全部停用）── */
 .deck[data-anim="off"] .slide [data-anim]{ opacity:1 !important; animation:none !important; }
 .deck[data-anim="off"] .slide [data-anim-emphasis]{ animation:none !important; }
+.deck[data-anim="off"] .slide .ta-typewriter,
+.deck[data-anim="off"] .slide .ta-stroke{ clip-path:none !important; animation:none !important; }
+.deck[data-anim="off"] .slide .ta-whiteout::after{ display:none; }
+@media (prefers-reduced-motion:reduce){
+  .slide.active .ta-typewriter, .slide.active .ta-stroke{ animation:none; clip-path:none; }
+  .slide.active .ta-whiteout::after{ animation:none; display:none; }
+}
 
 @keyframes md-fade-up{ from{ opacity:0; transform:translateY(24px); } to{ opacity:1; transform:none; } }
 @keyframes md-fade-in{ from{ opacity:0; } to{ opacity:1; } }
@@ -1182,6 +1201,9 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
         <button data-ta="char">逐字</button>
         <button data-ta="word">逐词</button>
         <button data-ta="line">逐行</button>
+        <button data-ta="typewriter">打字机</button>
+        <button data-ta="whiteout">涂改液</button>
+        <button data-ta="svgstroke">描边</button>
       </div>
     </div>
     <div class="ts-sec">
@@ -3490,28 +3512,35 @@ function leaveThenGo(i){
     el.innerHTML = out;
   }
   function applyText(mode){
+    var FX = { typewriter:'ta-typewriter', whiteout:'ta-whiteout', svgstroke:'ta-stroke' };
     animSlides().forEach(function(s){
       s.querySelectorAll('h1,h2,h3,.s-title').forEach(function(el){
         restoreText(el);
+        /* 先清除旧的标题特效类（打字机 / 涂改液 / 描边），再按新模式套用 */
+        el.classList.remove('ta-typewriter', 'ta-whiteout', 'ta-stroke');
+        el.style.removeProperty('animation-delay');
+        if (mode === 'none'){
+          if (el.classList.contains('s-title') && el.hasAttribute('data-md-whole')){
+            el.removeAttribute('data-md-whole');
+            if (el.getAttribute('data-anim') === 'fade-up'){ el.removeAttribute('data-anim'); el.removeAttribute('data-anim-delay'); }
+          }
+          return;
+        }
+        if (FX[mode]){ el.classList.add(FX[mode]); el.removeAttribute('data-md-whole'); return; }
         if (el.classList.contains('s-title')){
           /* 渐变字（background-clip:text）拆 span 会丢父级渐变（span 行内块不参与文字剪裁），
              视觉成「蒙层」，改用整体入场动画代替逐字/逐词/逐行 */
-          if (mode === 'none'){
-            if (el.hasAttribute('data-md-whole')){
-              el.removeAttribute('data-md-whole');
-              if (el.getAttribute('data-anim') === 'fade-up'){ el.removeAttribute('data-anim'); el.removeAttribute('data-anim-delay'); }
-            }
-          } else if (!el.hasAttribute('data-anim')){ el.setAttribute('data-anim', 'fade-up'); el.setAttribute('data-md-whole', '1'); }
+          if (!el.hasAttribute('data-anim')){ el.setAttribute('data-anim', 'fade-up'); el.setAttribute('data-md-whole', '1'); }
           return;
         }
-        if (mode !== 'none') splitText(el, mode);
+        splitText(el, mode);
       });
     });
     mark(textBtns, mode, 'data-ta');
   }
   var savedTA = null; try{ savedTA = localStorage.getItem(MD_NS + '-text-anim') || localStorage.getItem('md-deck:' + location.pathname + '-text-anim'); }catch(e){}
   /* 入场动画总开关关闭时不回填文字动画（与开关语义一致，避免「关不掉」） */
-  if ((savedTA === 'char' || savedTA === 'word' || savedTA === 'line') && deckEl.getAttribute('data-anim') !== 'off'){ applyText(savedTA); }
+  if ((savedTA === 'char' || savedTA === 'word' || savedTA === 'line' || savedTA === 'typewriter' || savedTA === 'whiteout' || savedTA === 'svgstroke') && deckEl.getAttribute('data-anim') !== 'off'){ applyText(savedTA); }
   else { mark(textBtns, 'none', 'data-ta'); }
   textBtns.forEach(function(b){ b.addEventListener('click', function(){
     var m = b.getAttribute('data-ta');
