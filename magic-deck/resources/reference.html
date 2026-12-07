@@ -164,6 +164,20 @@ button,select,input{ font-family:inherit; }
 .stage{ position:fixed; inset:0; z-index:1; display:flex; align-items:center; justify-content:center; }
 .stage.spotlight::after{ content:''; position:fixed; inset:0; z-index:4; pointer-events:none;
   background:radial-gradient(560px at var(--mx,50%) var(--my,50%), var(--glow, rgba(255,255,255,.08)), transparent 62%); }
+/* ── 演示氛围扩展：视差跟随 / 磁吸按钮 / 粒子背景（tools 面板开关，localStorage 记忆，默认关） ── */
+.stage.parallax{ transition:transform .22s ease-out; transform-style:preserve-3d; }
+.stage.magnetic .tbtn{ transition:transform .16s ease-out; will-change:transform; }
+.stage.particles::before{ content:''; position:fixed; inset:0; z-index:3; pointer-events:none; opacity:.5;
+  background-image:
+    radial-gradient(2px 2px at 18% 28%, var(--accent), transparent),
+    radial-gradient(3px 3px at 72% 18%, var(--accent2), transparent),
+    radial-gradient(2px 2px at 40% 70%, var(--accent), transparent),
+    radial-gradient(3px 3px at 86% 58%, var(--accent2), transparent),
+    radial-gradient(2px 2px at 60% 84%, var(--accent), transparent),
+    radial-gradient(3px 3px at 8% 78%, var(--accent2), transparent);
+  background-size:240% 240%; animation:md-particles 22s linear infinite; }
+@keyframes md-particles{ 0%{ background-position:0% 0%; } 100%{ background-position:100% 100%; } }
+@media (prefers-reduced-motion:reduce){ .stage.particles::before{ animation:none; } .stage.parallax{ transition:none; } }
 .deck{ position:relative; width:1280px; height:720px; transform:scale(var(--sc,1)); transform-origin:center center; flex:0 0 auto; }
 .slide{ position:absolute; inset:0; padding:64px 80px; background:var(--bg); display:flex; flex-direction:column;
   opacity:0; visibility:hidden; transform:translateX(36px);
@@ -825,6 +839,7 @@ body:hover .nav{ opacity:1; }
 .ts-title{ display:flex; align-items:center; justify-content:space-between; font-size:12px; font-weight:700; color:var(--text); margin-bottom:8px; }
 .ts-check{ display:inline-flex; align-items:center; gap:5px; font-weight:400; font-size:12px; color:var(--muted); cursor:pointer; }
 .ts-check input{ margin:0; accent-color:var(--accent); }
+.ts-checks{ display:flex; flex-wrap:wrap; gap:14px; margin-bottom:6px; }
 .ts-sub{ font-size:11px; color:var(--muted); margin:10px 0 6px; }
 .scope-seg{ display:flex; align-items:center; gap:6px; }
 .ts-lbl{ font-size:11px; color:var(--muted); }
@@ -1143,6 +1158,15 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
     <div class="ts-sec">
       <div class="ts-title">光标 spotlight <label class="ts-check"><input type="checkbox" id="chkSpot">开启</label></div>
       <div class="ts-sub">演示氛围：舞台随鼠标位置透出主题色光晕（默认关，适合投影 / 录屏）</div>
+    </div>
+    <div class="ts-sec">
+      <div class="ts-title">演示氛围</div>
+      <div class="ts-checks">
+        <label class="ts-check"><input type="checkbox" id="chkParallax">视差跟随</label>
+        <label class="ts-check"><input type="checkbox" id="chkMagnetic">磁吸按钮</label>
+        <label class="ts-check"><input type="checkbox" id="chkParticles">粒子背景</label>
+      </div>
+      <div class="ts-sub">视差：舞台随光标轻微 3D 倾斜；磁吸：工具栏按钮吸附光标；粒子：背景漂浮光点。均默认关，localStorage 记忆</div>
     </div>
     <div class="ts-sec">
       <div class="ts-title">元素动画 <label class="ts-check"><input type="checkbox" id="chkAnim" checked>开启</label></div>
@@ -3365,6 +3389,38 @@ if (chkSpot){
   try{ chkSpot.checked = localStorage.getItem(MD_NS + '-spot') === '1'; }catch(e){}
   applySpot();
 }
+/* ── 演示氛围扩展：视差跟随 / 磁吸按钮 / 粒子背景（默认关，localStorage 记忆） ── */
+function bindC2(chk, key, cls){
+  if (!chk) return;
+  function apply(){
+    var on = chk.checked;
+    stageEl.classList.toggle(cls, on);
+    try{ localStorage.setItem(MD_NS + '-' + key, on ? '1' : '0'); }catch(e){}
+    return on;
+  }
+  chk.addEventListener('change', function(){ if (!apply() && cls === 'parallax') stageEl.style.transform = ''; });
+  try{ chk.checked = localStorage.getItem(MD_NS + '-' + key) === '1'; }catch(e){}
+  apply();
+}
+bindC2(document.getElementById('chkParallax'), 'parallax', 'parallax');
+bindC2(document.getElementById('chkMagnetic'), 'magnetic', 'magnetic');
+bindC2(document.getElementById('chkParticles'), 'particles', 'particles');
+document.addEventListener('mousemove', function(e){
+  if (stageEl.classList.contains('parallax')){
+    var w = stageEl.clientWidth, h = stageEl.clientHeight;
+    var px = (e.clientX / w - .5) * 2, py = (e.clientY / h - .5) * 2;
+    stageEl.style.transform = 'perspective(1500px) rotateY(' + (px * 2.4).toFixed(2) + 'deg) rotateX(' + (-py * 1.8).toFixed(2) + 'deg)';
+  }
+  if (stageEl.classList.contains('magnetic')){
+    Array.prototype.forEach.call(document.querySelectorAll('.tbtn'), function(b){
+      var r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      var dx = e.clientX - cx, dy = e.clientY - cy, dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 96){ var f = (1 - dist / 96) * 9; b.style.transform = 'translate(' + (dx / dist * f).toFixed(2) + 'px,' + (dy / dist * f).toFixed(2) + 'px)'; }
+      else b.style.transform = '';
+    });
+  }
+});
+document.addEventListener('mouseleave', function(){ if (stageEl.classList.contains('parallax')) stageEl.style.transform = ''; });
 var TRANS_LIST = ['slide-lr','fade','slide-ud','zoom','flip','cube','wipe','dissolve'];
 var sideTabSaved = null; try{ sideTabSaved = localStorage.getItem(MD_NS + '-side-tab') || localStorage.getItem('md-deck:' + location.pathname + '-side-tab'); }catch(e){}
 var leaving = false;
