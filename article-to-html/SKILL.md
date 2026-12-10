@@ -13,11 +13,11 @@ Turn any Word/Markdown/plain-text article into a standalone styled HTML page and
 
 ## ⚙️ 配置与自定义主题
 
-**执行本 skill 前必须先 Read 同目录 `user-config.md`**：`THEME` 配置决定 A 款页面的默认主题色（tech 科技蓝 / gold 暖棕金 / forest 墨绿 / plum 梅紫）；`DIR` 配置决定产物落盘根目录（auto 按系统选 DIR_MAC/DIR_WIN，目录不存在时回退用户主目录，用户口头指定目录永远优先）。升级技能时 user-config.md 不会被覆盖，你的修改永久保留。
+**执行本 skill 前必须先 Read 同目录 `user-config.md`**：`THEME` 配置决定 A 款页面的默认主题色（tech 科技蓝 / gold 暖棕金 / forest 墨绿 / plum 梅紫）；`DIR` 配置决定产物落盘根目录（单字段跨系统写法：~ 展开由 AI 按当前系统执行，目录不存在时回退用户主目录，用户口头指定目录永远优先）。升级技能时 user-config.md 不会被覆盖，你的修改永久保留。
 
 ## 配置版本机制（升级保护）
 
-本 skill 当前配置版本为 `2`（对应 user-config.md 中的 `CONFIG_VERSION`）。执行时若发现 user-config.md 的 CONFIG_VERSION 与本节声明不一致：
+本 skill 当前配置版本为 `3`（对应 user-config.md 中的 `CONFIG_VERSION`）。执行时若发现 user-config.md 的 CONFIG_VERSION 与本节声明不一致：
 1. 将旧 user-config.md 备份为 `user-config.bak-<时间戳>.md`
 2. 保留用户全部自定义字段，按本节「当前版本变更记录」逐项改写旧字段
 3. 更新 CONFIG_VERSION 为当前版本
@@ -29,6 +29,7 @@ Turn any Word/Markdown/plain-text article into a standalone styled HTML page and
 
 当前版本变更记录：
 - v1→v2：新增 `DIR: auto` + `DIR_MAC: ~/articles` + `DIR_WIN: %USERPROFILE%\articles`（产物落盘根目录，auto 按系统选、目录不存在回退用户主目录、口头指定优先）；其余字段不变。
+- v2→v3：DIR_MAC/DIR_WIN 双字段合并为单字段 `DIR`（跨系统写法统一）：DIR 不再支持 auto，直接写 ~/xxx（macOS/Linux，$HOME 亦可）或 %USERPROFILE%\xxx（Windows，~ 亦可）或绝对路径，~ 展开由 AI 执行时按当前系统完成；迁移动作：DIR_MAC 的值移入 DIR（用户未改过则为 ~/articles），删除 DIR_MAC/DIR_WIN 与 auto 语义，CONFIG_VERSION 更新为 3；其余字段不变。
 
 ## 产物升级（回炉）
 
@@ -209,7 +210,7 @@ grep -nE "PingFang|YaHei|apple-system|sans-serif|serif|monospace|SF Mono|Menlo|M
 
 ## Output conventions
 
-<目标目录> = 用户口头指定的目录；未指定时取 user-config.md 的 DIR（auto 按系统选 DIR_MAC/DIR_WIN，目录不存在时回退用户主目录）。
+<目标目录> = 用户口头指定的目录；未指定时取 user-config.md 的 DIR（单字段跨系统写法，AI 按当前系统展开 ~，目录不存在时回退用户主目录）。
 
 ```
 <目标目录>/

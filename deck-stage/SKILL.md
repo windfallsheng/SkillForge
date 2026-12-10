@@ -41,9 +41,9 @@ disable-model-invocation: false
 
 ## 生成流程
 
-0. **读用户配置**（DIR/DIR_WIN/THEME/OPEN_PPTX/CONFIRM/MODE/AUDIENCE/NOTES/CONFIG_VERSION）→ 先 Read 同目录 `user-config.md`
+0. **读用户配置**（DIR/THEME/OPEN_PPTX/CONFIRM/MODE/AUDIENCE/NOTES/CONFIG_VERSION）→ 先 Read 同目录 `user-config.md`
 1. **三问交互**（见上节）：素材 → 骨架大纲表确认 → 成片方式（MODE 未配置时默认 B 逐页确认）
-2. **结构化提炼** → 读 `resources/data-schema.md`（schema + 段落映射：年报五段/季报四段/月报四段/周报四段/日报四段 → 页类型与节色）
+2. **结构化提炼** → 先读 `resources/design-borrowing.md` 按用户主题锁定业内风格借鉴（叙事框架 / 八风格库 / 版面与数据可视化借鉴 / 节奏与话术）并直接采用其「主题 → 方案决策表」的 theme+节色+页型组合；再读 `resources/data-schema.md`（schema + 段落映射：年报五段/季报四段/月报四段/周报四段/日报四段 → 页类型与节色）
 3. **封面/结尾截图**（无现成素材时）→ 读 `resources/cover-template.html` 说明：复制模板到临时目录 → 替换 `COVER` 对象（title/subtitle/info/stats 或 mode:closing）→ Chrome headless 截图 1280x720（macOS：`/Applications/Google Chrome.app/Contents/MacOS/Google Chrome --headless --disable-gpu --no-sandbox --hide-scrollbars --screenshot=cover.png --window-size=1280,720 --virtual-time-budget=3000 "file:///<临时html>"`；Windows 按序探测 chrome.exe/msedge.exe，URL 用 node url.pathToFileURL）
 4. **生成 pptx**：写 data.json → `cd <skill目录> && node resources/pptx-builder.js --data <data.json绝对路径> --out <DIR>/<文件名>.pptx` → 输出 `PPTX_OK <路径>`
 5. **交付前自检**（硬门禁，不可跳过）：文件存在、大小 > 20KB；`unzip -l <pptx>` 校验——`ppt/slides/slideN.xml` 数量与 data.json pages 数一致、每页 slide XML 均存在且非空；builder 已报 `PPTX_OK` 才算通过。未通过 → 修 data.json 后重跑 builder，禁止跳过直接交付
@@ -63,11 +63,11 @@ disable-model-invocation: false
 
 ## ⚙️ 默认配置（在 user-config.md，执行前必须先 Read）
 
-DIR（落盘根目录，DIR_MAC/DIR_WIN 双键）、THEME（tech/biz/mono/light/warm）、OPEN_PPTX（生成后是否打开）、CONFIRM（落盘前确认）、MODE（成片方式 page-by-page/once）、AUDIENCE（受众画像，备注话术参考）、NOTES（是否生成演讲备注）——均以 `user-config.md` 为准。升级技能时 user-config.md 不会被覆盖，你的修改永久保留。
+DIR（落盘根目录，单字段跨系统写法：macOS/Linux 写 ~/xxx、Windows 写 %USERPROFILE%\xxx 或 ~，均可；AI 执行时按当前系统展开 ~；也可写绝对路径）、THEME（tech/biz/mono/light/warm）、OPEN_PPTX（生成后是否打开）、CONFIRM（落盘前确认）、MODE（成片方式 page-by-page/once）、AUDIENCE（受众画像，备注话术参考）、NOTES（是否生成演讲备注）——均以 `user-config.md` 为准。升级技能时 user-config.md 不会被覆盖，你的修改永久保留。
 
 ## 🔧 配置版本机制（升级保护）
 
-`user-config.md` 头部有 `CONFIG_VERSION` 字段，声明配置结构版本。本 skill 当前要求版本为 2。每次执行前先读 user-config.md：
+`user-config.md` 头部有 `CONFIG_VERSION` 字段，声明配置结构版本。本 skill 当前要求版本为 3。每次执行前先读 user-config.md：
 
 1. 若 CONFIG_VERSION 缺失或小于当前要求版本：先将旧 `user-config.md` 备份为 `user-config.bak-<时间戳>.md`
 2. 按版本迁移规则迁移字段（新增字段补默认值、改名字段按映射改名、删除字段保留在备份并在对话中提示用户）
@@ -75,6 +75,8 @@ DIR（落盘根目录，DIR_MAC/DIR_WIN 双键）、THEME（tech/biz/mono/light/
 4. 对话告知用户「配置已升级到 vN：新增 X、改名 Y」
 
 禁止在未声明版本变更的情况下静默修改配置语义；配置结构如有变化必须同步更新本节的当前版本号。
+
+配置升级规则（v2→v3）：DIR_MAC/DIR_WIN 双字段合并为单字段 DIR（跨系统写法统一）——直接写 ~/xxx（macOS/Linux，$HOME 亦可）或 %USERPROFILE%\xxx（Windows，~ 亦可）或绝对路径，~ 展开由 AI 执行时按当前系统完成。迁移动作：备份 user-config.md → DIR_MAC 的值移入 DIR（用户未改过则为 ~/reports），删除 DIR_MAC/DIR_WIN → CONFIG_VERSION 更新为 3；其余字段不变。
 
 **无法迁移项处理**（值域失效 / 语义漂移）：三绝不——绝不静默（无法迁移项停下问，不猜值）、绝不丢失（旧值永远在 .bak-时间戳）、一次说清（升级报告三段式：⚠️ 版本与备份路径 → ✅ 已自动迁移 → 🟡 无法迁移项逐条附原因+影响+建议替代）；随后 AskUserQuestion 三选项（A 用建议值 / B 用户给新值 / C 保持旧配置——不更新 CONFIG_VERSION，每次执行再提醒）；报告必附回滚一句话。
 
@@ -87,6 +89,7 @@ DIR（落盘根目录，DIR_MAC/DIR_WIN 双键）、THEME（tech/biz/mono/light/
 - 节色五档：blue 概览 / green 成果 / purple 成长 / rose 反思 / orange 展望，与年报 HTML 同款
 - 数值纪律：业务结果指标优先、git 统计兜底；数字必带对比基准（同比/环比）
 - 主题五套与报告 HTML 令牌同源；theme 写在 data.json 里，未写默认 tech
+- 设计借鉴：生成前读 `resources/design-borrowing.md`，按主题锁定八风格库与决策表组合（theme+节色+页型+封面+话术）；封面截图 `data-theme` 必须与 data.json 的 theme 一致
 - 演讲备注：NOTES=true 时每页写 notes（单页/第一页）或 notesList（按分页逐页）；话术按 AUDIENCE 画像，写开场白/数据解读/过渡句，不写正文照读
 - 图表扩容：chart 自绘柱 / chart-pie 原生饼图（percent/donut 选项）/ chart-line 原生折线（series 多线/smooth 选项）——原生图表在 PowerPoint/WPS 里可直接编辑数据
 - bullets 配图：page.image 给绝对路径即右侧配图（contain 等比内嵌），文本区自动缩窄，仅第一页带图

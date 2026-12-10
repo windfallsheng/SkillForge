@@ -20,7 +20,7 @@
 article-to-html/
 ├── SKILL.md              # 薄入口（全流程 + 快捷分支 + Pitfalls）
 ├── design-system.md      # 设计系统：六款版式风格菜单 + CSS 变量 + 组件模式
-├── user-config.md        # 用户配置（THEME/DIR/DIR_MAC/DIR_WIN，CONFIG_VERSION: 2）
+├── user-config.md        # 用户配置（THEME/DIR，CONFIG_VERSION: 3）
 ├── resources/
 │   ├── reference.html    # A 款骨架与 18 组件全集（设计真相源）
 │   └── usage-guide.md    # 咨询应答原样输出源
@@ -46,7 +46,7 @@ article-to-html/
 
 ## 6. 升级保护
 
-- **CONFIG_VERSION=2**：v1→v2 新增 DIR: auto + DIR_MAC/DIR_WIN（产物落盘根目录，auto 按系统选、不存在回退主目录、口头指定优先）
+- **CONFIG_VERSION=3**：v1→v2 新增 DIR: auto + DIR_MAC/DIR_WIN（产物落盘根目录，auto 按系统选、不存在回退主目录、口头指定优先）；v2→v3 DIR 单字段化（跨系统写法统一）——DIR 不再支持 auto，直接写 ~/xxx（macOS/Linux，$HOME 亦可）或 %USERPROFILE%\xxx（Windows，~ 亦可）或绝对路径，~ 展开由 AI 执行时按当前系统完成
 - **无法迁移项三绝不**：绝不静默 / 绝不丢失（.bak-时间戳）/ 一次说清，AskUserQuestion 三选项
 - **产物回炉**：sf-template@4，浅升级（替换 style+脚本）/深升级（md 底稿重建，无底稿提取旧 html 正文）；升级前比对 html 与 md 底稿判断手改状态
 - **报修流程**：reference.html 立标准 → 比对定位 → 修复 → 自证 → 汇报

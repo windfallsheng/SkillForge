@@ -1,6 +1,6 @@
 # magic-deck HTML 幻灯片完整规范
 
-> ⛔ **Reference 铁律（最高优先）**：本目录 `reference.html` 是定稿骨架源码（默认 classic 模板 + 三十六套版式模板（含「👤 我的」自定义模板）+ 十七主题 + 全部组件 + 播放引擎 + 单页主题 + 模板预览/撤销重做/右侧边栏双 Tab（页面管理 + 动画工具）+ 演讲者模式/热点标注/互动问答））。生成 HTML 时必须先 Read `resources/reference.html` 与本文件两份，以 reference.html 为骨架逐处替换内容；两者冲突时**以 reference.html 为准**。修改本 skill 的 HTML 效果时，必须同步更新 `resources/reference.html` 与本文档的对应描述，禁止只改一处。
+> ⛔ **Reference 铁律（最高优先）**：本目录 `reference.html` 是定稿骨架源码（默认 classic 模板 + 六十一套版式模板（含「👤 我的」自定义模板）+ 十七主题 + 全部组件 + 播放引擎 + 单页主题 + 模板预览/撤销重做/右侧边栏双 Tab（页面管理 + 动画工具）+ 演讲者模式/热点标注/互动问答/长滚动模式/视差翻页/生长动画））。生成 HTML 时必须先 Read `resources/reference.html` 与本文件两份，以 reference.html 为骨架逐处替换内容；两者冲突时**以 reference.html 为准**。修改本 skill 的 HTML 效果时，必须同步更新 `resources/reference.html` 与本文档的对应描述，禁止只改一处。
 
 生成单文件 HTML 幻灯片（HTML 形态、PPT 体验），所有实现细节以本文为准。
 
@@ -11,9 +11,9 @@
 - **截图与复制只含主体**：截图克隆当前 slide、复制取 slide innerText，绝不包含工具栏/页码/箭头/提示等操作元素
 - **全屏纯净**：`:root:fullscreen` 下所有操作元素与背景氛围层（.bg-glow/.bg-grid）全部隐藏、页面底色纯黑 `#000`，只留舞台主体（与 PPT 软件放映一致：幻灯按比例充满画面，比例不匹配处补黑边，绝无主题氛围边框/光斑/网格）
 - **模板运行时切换**：模板（版式）与主题（配色）正交；模板经「🎨 模板」面板随时切换（全部页面/仅本页/勾选页），支持「预览本页」先看效果再应用，标题自动映射到模板固定位置，切回经典商务恢复原排版、内容一条不丢
-- **编辑能力**：撤销/重做（Ctrl+Z / Ctrl+Shift+Z，工具栏 ↶↷ 按钮）、右侧边栏（G 键或「▤ 页导航」，双 Tab：▤ 页面管理——缩略图浏览/点击跳转、悬停操作条复页/上移/下移/删页、头部「＋ 新页」35 版式任选插页；⚙ 工具——动画库与复制截图）——全部编辑操作可回退、只作用于内存，不修改 HTML 源文件
+- **编辑能力**：撤销/重做（Ctrl+Z / Ctrl+Shift+Z，工具栏 ↶↷ 按钮）、右侧边栏（G 键或「▤ 页导航」，双 Tab：▤ 页面管理——缩略图浏览/点击跳转、悬停操作条复页/上移/下移/删页、头部「＋ 新页」61 版式任选插页；⚙ 工具——动画库与复制截图）——全部编辑操作可回退、只作用于内存，不修改 HTML 源文件
 - 操作元素（toolbar/pageno/hint/nav/help-mask）全部 fixed 定位在舞台之外，永远不进 slide 内部
-- **动画运行时切换**：动画库收纳在右侧边栏「⚙ 工具」Tab——翻页动画八套（deck 根标签 `data-transition`：slide-lr / fade / slide-ud / zoom / flip / cube / wipe / dissolve）、元素入场动画十二式（`data-anim` + 8 级 `data-anim-delay` 错落）、离场动画十二式（`data-anim-leave`，翻页前元素先离场 0.45s 再切页）、强调动画八式（`data-anim-emphasis` 循环）、标题文字动画四式（none/char/word/line，默认 none）；应用范围可选全部页面/仅本页，即点即换、localStorage 记忆；`prefers-reduced-motion` 下全部动画退化为直切，禁用动效
+- **动画运行时切换**：动画库收纳在右侧边栏「⚙ 工具」Tab——翻页动画九套（deck 根标签 `data-transition`：slide-lr / fade / slide-ud / zoom / flip / cube / wipe / dissolve / parallax 视差分层）、元素入场动画十六式（`data-anim` + 8 级 `data-anim-delay` 错落，含 draw 线条描画 / path-slide 路径滑动 / flip-num 翻牌 / chars 逐字四式生长动画）、离场动画十二式（`data-anim-leave`，翻页前元素先离场 0.45s 再切页）、强调动画十式（`data-anim-emphasis` 循环，含 tilt 3D 悬浮 / marquee 跑马灯）、标题文字动画四式（none/char/word/line，默认 none）；应用范围可选全部页面/仅本页，即点即换、localStorage 记忆；`prefers-reduced-motion` 下全部动画退化为直切，禁用动效
 
 ## 1. 骨架结构（body 顺序固定）
 
@@ -188,9 +188,9 @@
 - 单页主题的 slide 上保留 data-theme 属性持久生效；截图（§7）克隆 slide 时该属性自然入图，无需特殊处理
 - 生成时按 user-config 的 THEME 给 documentElement 设默认主题，单页差异化主题由用户放映时点选
 
-## 2.2 模板库（三十六套版式骨架，运行时即点即换，与主题正交：模板管版式结构、主题管配色）
+## 2.2 模板库（六十一套版式骨架，运行时即点即换，与主题正交：模板管版式结构、主题管配色）
 
-三十五套模板随放映随时切换——工具栏「🎨 模板」打开模板应用面板，选模板卡（每卡带 mini 结构示意图）+ 应用范围（全部页面/仅本页/选择页面）；点「👁 预览本页」先把当前页临时套上看效果（可连续换卡即时换预览、再点「还原本页」或取消自动还原，预览不落 data-template），点应用才生效。**标题自动映射**：模板的固定标题位自动吃进页面里对应的标题（语义节点）。面板顶部三 Tab：「🎨 版式」内置三十六套 /「💼 领域」成套模板 /「👤 我的」用户自定义模板。
+六十套模板随放映随时切换——工具栏「🎨 模板」打开模板应用面板，选模板卡（每卡带 mini 结构示意图）+ 应用范围（全部页面/仅本页/选择页面）；点「👁 预览本页」先把当前页临时套上看效果（可连续换卡即时换预览、再点「还原本页」或取消自动还原，预览不落 data-template），点应用才生效。**标题自动映射**：模板的固定标题位自动吃进页面里对应的标题（语义节点）。面板顶部三 Tab：「🎨 版式」内置六十一套 /「💼 领域」成套模板 /「👤 我的」用户自定义模板。
 
 ### 语义节点约定（标题自动映射的根基）
 
@@ -301,8 +301,8 @@
 - 单文件离线交付，占位图零外部依赖；真实使用时把占位 `div` 换成 `<img src="base64 或 url">`，布局骨架不变
 
 ### T22 profile 人物介绍 / T23 travel 风景大图 / T24 gallery 图库拼贴 / T25 feature 图文卡片（图文混排版式，包装器生成）
-- **profile**（wrapProfile）：`grid 360px+1fr` 左人物大图 `.pf-img` + 右 `.pf-name`（渐变字大标题）/`.pf-role`（tag 转职位胶囊）/`.pf-bio`（首张卡 p 转简介）/`.pf-tags`（卡 h4 转标签）
-- **travel**（wrapTravel）：满版 `.tv-bg` 风景图占位 + 底部 `.tv-cover` 渐隐遮罩（`.tv-title` 大标题 /`.tv-sub` 副标 /`.tv-desc` 说明）
+- **profile**（wrapProfile）：`grid 360px+1fr` 左人物大图 `.pf-img` + 右 `.pf-name`（渐变字大标题）/`.pf-role`（tag 转职位胶囊）/`.pf-bio`（首张卡 p 转简介）/`.pf-tags`（卡 h4 转标签）；@16 入场动画——左图 slide-left 滑入、头像头身（::before/::after）呼吸浮动、右列姓名/职位/简介逐行 fade-up 上浮、标签 pop 弹入
+- **travel**（wrapTravel）：满版 `.tv-bg` 风景图占位 + 底部 `.tv-cover` 渐隐遮罩（`.tv-title` 大标题 /`.tv-sub` 副标 /`.tv-desc` 说明）；@16 入场动画——满版图淡入、山层（::after）自下升起、太阳（::before）光晕呼吸、标题/副标/说明逐行上浮
 - **gallery**（wrapGallery）：`.gl` 三列 `grid-auto-rows:150px` 不规则拼贴，首张 `.gl-item.big` 跨 2×2；每图 `.gl-cap` 底部渐隐说明（卡 h4 + p 拼成）
 - **feature**（wrapFeature）：`.ft` 三列 `.ft-card`（上图 150px + 下 `.ft-b` 标题/说明），一图一卡
 - 四者均在 `applyTpl` 注册：`profile/travel/gallery/feature`；图片来源约定——`.card` 内若有 `.img` 则复用，否则按题材自动补 `.ph-*` 占位
@@ -317,7 +317,7 @@
 - 六者均在 `applyTpl` 注册：`split/immersive/quote/chapter/asym/dashboard`
 
 ### T32 radial 中心发散 / T33 staircase 阶梯递进 / T34 checkerboard 棋盘格 / T35 masonry 瀑布流（第二批布局扩展，包装器生成）
-- **radial**（wrapRadial）：`.rd` 虚线椭圆轨道 + 中心 `.rd-core` 圆盘（`.rd-title` 取 h2 + `.rd-sub` 取 tag）+ 节点 `.rd-node` 取卡片（h4 主文本 + p 描述），≤6 节点绕中心均分 360°（百分比椭圆定位 rx 38% / ry 33%），不足 2 节点兜底
+- **radial**（wrapRadial）：`.rd` 虚线椭圆轨道 + 中心 `.rd-core` 圆盘（`.rd-title` 取 h2 + `.rd-sub` 取 tag）+ 节点 `.rd-node` 取卡片（h4 主文本 + p 描述），≤6 节点绕中心均分 360°（百分比椭圆定位 rx 38% / ry 33%），不足 2 节点兜底；@16 入场动画——虚线环描画展开后 46s 慢速旋转、中心圆盘弹性弹出、节点按 --ni 序（JS 按节点序写入）错峰弹入、节点 hover 边框高亮 + 序号放大（keyframes 全程保留 translate(-50%,-50%) 定位，避免与居中 transform 冲突）
 - **staircase**（wrapStaircase）：`.sc` 顶部 `.sc-head`/`.sc-sub` + SVG `.sc-lines` 阶梯折线（虚线 accent）+ 卡片 `.sc-step` 绝对定位（左缘均分、顶部逐级抬升，3-5 卡，序号徽章 + h4 + p），不足 3 卡兜底
 - **checkerboard**（wrapCheckerboard）：`.cb` 顶部 `.cb-head`（data-sub 取 tag）+ `.cb-grid` 两列方格矩阵，`.cb-cell.dark` 渐变色块与 `.cb-cell.light` 面板底按 (行+列) 奇偶交错，h4 主文本 + `.en` 小标 + p 说明，≤8 格、不足 4 格兜底
 - **masonry**（wrapMasonry）：`.ms` 顶部 `.ms-head` + `.ms-cols` 三列 column-count 卡片流（break-inside:avoid 防断列，圆点 + h4 + p），高度随文本自然错落
@@ -325,9 +325,46 @@
 
 ### T36 qa 互动问答 / 投票（第三批交互扩展，包装器生成）
 - **qa**（wrapQa）：`.qa-opts` 纵排选项（卡片转 `.qa-opt`：A-F 序号徽章 + h4 主文本 + p 描述）；页面挂 `data-qa-key="N"` 为问答判分模式（点击后正确项绿色 `.correct`、点错项红色 `.wrong`、其余淡化 `.dim`，`.qa-lock` 锁定只判一次）；无 `data-qa-key` 为投票模式（点击项 +1，`.qa-bar` 百分比条与 `.qa-pct` 数字动画重算，可连续投）
-- **热点标注**：`.hs` 脉冲圆点（`--hx/--hy` 百分比定位，`::after` 光环脉冲动画）+ 相邻 `.hs-card` 悬浮卡 hover 弹出，图片/地图/流程讲解
+- **热点标注**：`.hs` 脉冲圆点（`--hx/--hy` 百分比定位，双层涟漪脉冲 + hover 放大光晕）与相邻 `.hs-card` 悬浮卡**成对写相同行内变量**（CSS 变量只沿祖先继承、兄弟读不到，卡片漏写会落容器左上角）；悬浮卡从圆点上方弹入（scale 回弹 + 下指小箭头），图片/地图/流程讲解
 - **演讲者模式**：V 键开合右下浮卡（`.pv-mask`）——计时器 + 当前页 / 下一张预告 + 备注（读 section `data-notes` 属性），`go()` 翻页实时刷新
 - qa 在 `applyTpl` 注册：`qa`
+
+### T37 corewing 一核两翼 / T38 dualwheel 双轮协同 / T39 triunity 三位一体 / T40 highlights 编号圆阵（第四批结构化表达图形，源自「领导爱看的结构表达」系列，包装器生成）
+- **corewing**（wrapCorewing）：`.cw` 三栏 grid（左翼 / 六边形核心 / 右翼），六边形 `.cw-core`（clip-path polygon 双菱形叠层 + h2 主文本 + tag 副题），卡片对半进左右翼 `.cw-item`（b + span），第 5 张起进底部 `.cw-base` 横排（i 条目），不足 2 卡兜底
+- **dualwheel**（wrapDualwheel）：`.dw-body` 三栏（左齿轮 `.dw-ring.dw-spin` dashed 圆环 + 中心圆盘内容 / 中央 `.dw-core` 战略盒（h2 + tag）/ 右齿轮 `.dw-ring.dw-spin.right` 反向），齿轮 16s 线性无限旋转；第 3 张起进 `.dw-foot` 横排标签
+- **triunity**（wrapTriunity）：`.tu` 固定 1120×516 画布，SVG `.tu-svg` 三条虚线从中心伸向三节点（`data-anim="draw"` 描画入场），中心 `.tu-core` 圆盘（h2 + tag），三卡片转 `.tu-node` 绝对定位（顶部 1 + 底左右 2，120° 环绕）
+- **highlights**（wrapHighlights）：`.hl-row` 五等分编号圆阵，`.hl-no` 大序号（01-05）+ b 标题 + span 说明，底部收束箭头（`.hl-arrow` 下箭头指向结论）
+- 四者均在 `applyTpl` 注册：`corewing/dualwheel/triunity/highlights`
+
+### T41 fishbone 鱼骨图 / T42 pipeline 管道流程 / T43 quadrant 四象限 / T44 pyramid 金字塔 / T45 kanban 看板 / T46 converge 汇聚目标（第五批天蝎布局扩充，包装器生成）
+- **fishbone**（wrapFishbone）：`.fb` 鱼骨图——右端 `.fb-head` 鱼头（clip-path 三角，h2 为目标）+ `.fb-spine` 主脊柱横线 + 斜骨 `.fb-bone`（上下交替 ±38°）+ `.fb-card` 卡片（h4 + p），≤6 卡按脊柱均分定位
+- **pipeline**（wrapPipeline）：`.pl-pipe` 圆角管道容器内 `.pl-seg` 均分节（序号徽章 + b + span），节间虚线分隔，≤5 环节
+- **quadrant**（wrapQuadrant）：`.qd` 2×2 矩阵（十字轴线 + 四格 `.qd-cell`），前 4 卡按序进四象限（h4 + p），SWOT/优先级分析
+- **pyramid**（wrapPyramid）：`.py` 三层 clip-path 梯形堆叠（宽度 56/74/92% 顶窄底宽），前三卡自顶向下排列（h4 + p）
+- **kanban**（wrapKanban）：`.kb` 三列看板，前三卡为列头 `.kb-col-h`（红/橙/绿渐变），其余卡片均分三列 `.kb-item`，待办/进行中/已完成
+- **converge**（wrapConverge）：`.cv` 固定 1120×520 画布，上排 `.cv-node` 支点（≤4）+ SVG `.cv-svg` 汇聚线（`data-anim="draw"` 描画入场）+ 底部 `.cv-goal` 目标盒（渐变底，h4 + p）
+- 六者均在 `applyTpl` 注册：`fishbone/pipeline/quadrant/pyramid/kanban/converge`
+
+### T47 swot SWOT 矩阵 / T48 roadmap 路线图 / T49 pricing 定价对比 / T50 org-chart 组织架构 / T51 iceberg 冰山模型 / T52 cycle 循环流程 / T53 comparison 对比对照 / T54 agenda 议程安排（第六批版式扩充，包装器生成，页头用共享 `.tpl-head`）
+- **swot**（wrapSwot）：`.sw-grid` 2×2 四色象限（`.sw-cell.s/.w/.o/.t` 角标绿/红/蓝/橙渐变），前四卡按序进四象限（b + span + i 角标），优势/劣势/机会/威胁分析
+- **roadmap**（wrapRoadmap）：`.rm-body` 横向时间轴（`.rm-line` 渐变主线），`.rm-item` 上下交替（alt 类镜像），节点圆点挂轴上，`.en` 转阶段标签（Q1/Q2…），≤6 里程碑
+- **pricing**（wrapPricing）：`.pcg-row` 三档价格卡（`.pc-card`），中档 `.hot` 高亮放大 + `.pc-tag` 推荐徽章，`.en` 转价格、p 转特性说明，套餐定价对比
+- **org-chart**（wrapOrgchart）：`.oc-root` 根节点（h2/tag 渐变底）+ `.oc-branch` 分支横排 `.oc-node`（::before 竖线 + 顶部横线连根），≤6 成员，树形组织架构
+- **iceberg**（wrapIceberg）：左 `.ib-fig` 冰山图形（`.ib-mount` 水上三角 + `.ib-under` 水下梯形 + `.ib-water` 水面线 + `.ib-wtag` 水面标注），右 `.ib-side` 上下两组 `.ib-item`（前半卡上组「显性因素」、后半卡下组「隐性因素」虚线卡），≤6 卡对半分
+- **cycle**（wrapCycle）：`.cy` 环形循环——`.cy-ring` 虚线轨道（cy-rot 26s 旋转）+ 中心 `.cy-core`（h2/tag）+ `.cy-node` 节点沿椭圆轨道均布（序号徽章 i + b + span），≤6 环节，闭环表达
+- **comparison**（wrapComparison）：`.cp-head` 列头（`.cp-blank` 空角 + `.cp-col` 双列名，取 tag 按 | 拆分，缺省方案 A/B）+ `.cp-row` 逐行（`.cp-attr` 维度名 + 双 `.cp-cell`，值按 p 文本 | 拆分，★ 前缀标记 `.win` 胜出高亮），≤7 行
+- **agenda**（wrapAgenda）：`.ag` 议程条列表——`.ag-time` 时间（.en 或 0X:00）+ `.ag-mid`（b 议题 + span 说明），条目左缘 accent 渐变竖条，≤6 项会议排期
+- 八者均在 `applyTpl` 注册：`swot/roadmap/pricing/org-chart/iceberg/cycle/comparison/agenda`（s-head 由包装器移除、标题入 `.tpl-head` 避免双标题）
+
+### T55 mesh 渐变网格 / T56 grain 噪点颗粒 / T57 cyberpunk 赛博朋克 / T58 neumorphism 新拟态 / T59 brutalism 粗野主义 / T60 y2k 千禧年 / T61 memphis 孟菲斯（第七批氛围模板，页面级变量覆盖 + 背景装饰层，纯 CSS 无包装器）
+- 七套均走 `[data-template="..."]{ --bg/--bg2/--panel/--panel-solid/--text/--muted/--accent/--accent2/--border/--glow/--title-grad/--tag-bg }` 页面级变量覆盖（同 dark/neon/aurora/paper），即点即换、切回经典恢复；卡片样式随模板微调
+- **mesh**：暗紫底色 + 四组 radial-gradient 弥散色块（紫/青/粉/蓝，半透明叠加）+ 卡片毛玻璃（backdrop-filter:blur(8px) + 半透明 panel），现代产品发布会风
+- **grain**：胶片颗粒噪点（`::after` 内嵌 SVG feTurbulence fractalNoise 覆盖层，opacity .14）+ 暖棕金配色，复古人文气质
+- **cyberpunk**：扫描线覆盖层（`::after` repeating-linear-gradient 4px 周期）+ 霓虹黄粉蓝配色，卡片 accent 描边外发光、标题 text-shadow 光晕，未来都市氛围
+- **neumorphism**：浅灰底 + 同色双阴影软 UI（卡片 `9px 9px 20px 暗 + -9px -9px 20px 亮` 凹凸阴影、圆角 18px 无边框），tag/bignum 同样双阴影处理，素雅留白
+- **brutalism**：米白底 + 高对比硬阴影（卡片 3px 黑描边 + `8px 8px 0` 硬投影、圆角 0，hover 位移加深阴影），accent 橙红，反精致设计
+- **y2k**：糖果粉紫渐变底 + 毛玻璃卡片（圆角 22px 半透明白）+ 标题/大数字七彩渐变字（background-clip:text），复古未来感
+- **memphis**：米白底 + 三色圆点阵背景（radial-gradient 黄/青/红 10% 点）+ 撞色几何，80s 波普风格
 
 ### 图片溢出卡片 + 独立投影（layered depth）
 - 卡片内图片用 `.card .img`：圆角 10px + 独立投影 `0 14px 30px -10px rgba(0,0,0,.38)`
@@ -355,27 +392,27 @@
 ### 页面管理边栏（缩略图浏览/跳转/新页/复页/排序/删页，像专业 PPT 软件）
 - 右侧 `.sidepanel` 264px 滑入面板（G 键或「▤ 页导航」开合，open 类 translateX 进场；z-index 11 高于工具栏 10，打开时头部「＋ 新页」不被右上工具栏遮挡，仍低于弹层面板 20）；顶部 `.sp-tabs` 双 Tab（▤ 页面 / ⚙ 工具，末位 tab 记忆）+ 头部「页面导航 + ＋新页 + ✕ 收起」+ `.sp-list` 竖向滚动缩略图列表；⚙ 工具 Tab（`#paneTools` 纵向滚动）收纳动画库与复制截图
 - 缩略图 = 各 slide `outerHTML` 克隆入 `.thumb-wrap`（16:9），克隆重置 class 为 `slide thumb-slide`（CSS !important 强制可见 + 1280×720 定宽），JS 按 `wrap 宽/1280` 设 transform:scale 等比缩小；序号角标（左上）+ 页标题 `.thumb-t`（左下，取 data-title，缺省「第 N 页」）+ 当前页 `.cur` 高亮（go() 里 thumbCur() 同步）+ hover 显 `.thumb-ops` 操作条（右下：⧉ 复页 / ↑ 上移 / ↓ 下移 / 🗑 删页，首尾页上/下移 disabled，N=1 删页 disabled）
-- 点击缩略图 go(i) 跳页；操作条分发：del → pushUndo + deletePage、dup → pushUndo + dupPage（cloneNode 当前页插其后，去 active，跳新页）、up/down → pushUndo + movePage（insertBefore 前后换位，跳新位）；边栏头部「＋ 新页」打开 addMask（35 版式任选）；全屏时 sidepanel 随操作元素一起隐藏
+- 点击缩略图 go(i) 跳页；操作条分发：del → pushUndo + deletePage、dup → pushUndo + dupPage（cloneNode 当前页插其后，去 active，跳新页）、up/down → pushUndo + movePage（insertBefore 前后换位，跳新位）；边栏头部「＋ 新页」打开 addMask（61 版式任选）；全屏时 sidepanel 随操作元素一起隐藏
 - 编辑改动后调用 buildThumbs() 重建（模板/主题/增删页/复页/排序/撤销还原都要刷）
 
 ### 新增 / 复页 / 排序 / 删除页面
-- 「＋ 新页」（边栏头部）打开 addMask：35 版式 mini 卡四列网格，点选 → pushUndo → `blankSlideHtml(tpl)` 生成语义骨架（s-head 新页面标题 + grid2 两张占位卡，非 classic 挂 data-template）→ `deck.insertBefore(s, slides[cur].nextSibling)` 插在当前页后 → refreshSlides → 非 classic 跑 applyTpl 包装 → buildThumbs → go(cur+1)
+- 「＋ 新页」（边栏头部）打开 addMask：61 版式 mini 卡四列网格，点选 → pushUndo → `blankSlideHtml(tpl)` 生成语义骨架（s-head 新页面标题 + grid2 两张占位卡，非 classic 挂 data-template）→ `deck.insertBefore(s, slides[cur].nextSibling)` 插在当前页后 → refreshSlides → 非 classic 跑 applyTpl 包装 → buildThumbs → go(cur+1)
 - 「⧉ 复页」cloneNode(true) 复制当前页（class 去 active）插其后 → refreshSlides → buildThumbs → go(i+1)；「↑/↓」insertBefore 换位（越界不动）→ 同刷 → go(j)
 - 「🗑 删页」删该页（N≤1 时禁删）：pushUndo → removeChild → refreshSlides → buildThumbs → cur 越界回退 N-1
 - 新增/复页/排序/删除只作用于内存（与模板/主题一致），不修改 HTML 源文件；重开页面回到原始 deck
 
 模板不再只限生成时定版式：user-config 的 `TEMPLATE` 是生成默认（AI 每页写语义结构 + 对应 slide 挂 data-template），用户放映时随时在模板面板切换（全部/仅本页/勾选页）；`?tpl=xxx` URL 参数全局应用（headless 截图用）。
 
-## 2.3 领域/业务成套模板（面板「💼 领域」Tab，二十二套一键生成整套页面）
+## 2.3 领域/业务成套模板（面板「💼 领域」Tab，二十五套一键生成整套页面）
 
-模板面板头部三 Tab：「🎨 版式」（35 版式应用全部/仅本页/勾选页，原逻辑）、「💼 领域」（22 套成套模板）与「👤 我的」（用户自定义模板）。领域 Tab 隐藏范围选择与「预览本页」，tplDo 变「生成成套页面（N 页）」并带两段确认（profArmed：第一击变「⚠ 确认：整份替换为「xx」（可撤销）」，第二击才执行）；「我的」Tab 隐藏范围选择与「预览本页」，显「＋ 存为我的模板」，tplDo 变「应用模板（整份套用「名字」）」。
+模板面板头部三 Tab：「🎨 版式」（61 版式应用全部/仅本页/勾选页，原逻辑）、「💼 领域」（25 套成套模板）与「👤 我的」（用户自定义模板）。领域 Tab 隐藏范围选择与「预览本页」，tplDo 变「生成成套页面（N 页）」并带两段确认（profArmed：第一击变「⚠ 确认：整份替换为「xx」（可撤销）」，第二击才执行）；「我的」Tab 隐藏范围选择与「预览本页」，显「＋ 存为我的模板」，tplDo 变「应用模板（整份套用「名字」）」。
 
-- **PROF 数据**：`PROF_CATS` 六分类（教育学术 / 职场商务 / 企业运营 / 专业领域 / 党政政务 / 生活场景）；`PROF` 22 套，每套 `{ id, cat, name, ds, main, pages[] }`，main 指向 35 版式之一，卡片迷你预览取 `tplById(main).mini`
+- **PROF 数据**：`PROF_CATS` 六分类（教育学术 / 职场商务 / 企业运营 / 专业领域 / 党政政务 / 生活场景）；`PROF` 25 套，每套 `{ id, cat, name, ds, main, pages[] }`，main 指向 61 版式之一，卡片迷你预览取 `tplById(main).mini`
 - **P 生成器**（8 函数，产物=语义骨架页字符串，页内结构与演示页一致：s-head/grid/card/points/bignum）：`cover(标题,副题)`（class="slide cover" 特殊页）/ `toc(标题,条目[])`（toc-item data-goto=2+i 自动指向内容页）/ `points(title,tag,tpl,pts[])` / `cards(title,tag,tpl,{h,en,p}[])`（按 2/3/4+ 张选 grid2/3/4）/ `nums(title,tag,tpl,{b,s}[])`（grid4 bignum）/ `chartHtml(kind,spec)`（bars 最高值归一化 --h；line 300×158 均布取点；pie C=351.86 段 stroke-dasharray+rotate 按占比累加；ring CC=389.56 不写 transform——CSS 已预置 rotate(-90deg)）/ `chart(title,tag,tpl,kind,spec,noteH,notes[])`（grid2 图表卡+要点卡）/ `end()`（class="slide endpage"）
 - **applyProf 引擎**：pushUndo → deck.innerHTML = pages.join('') → refreshSlides → 非 classic 非特殊页逐页 applyTpl 跑包装器 → buildThumbs → 关面板 → cur=0 go(0) → 按钮反馈「✓ 已套用「xx」」
 - **图表页保护**：applyTpl 在 setAttribute 之后先判 `s.querySelector('[data-anim-chart]')`——含图表卡的页直接 return，跳过 timeline/keynote/magazine/steps/poster 等重排包装器（它们会替换容器或清空整页吞掉图表）；图表页保持 grid2 语义结构 + 模板配色，图表动画照常触发。运行时手动切换版式同样受保护
 - **演示页 15 联动**：21 张 .prof-demo 紧凑卡（7 列 × 3 行，data-prof + data-anim 错落），deck 点击委托 → openTplPanel + setTplTab('prof') + 选中 + renderProfCards + updateTplBtn
-- 二十二套（id · 名称 · 主版式 · 页数）：edu——thesis 毕业答辩 minimal 7 / proposal 开题报告 executive 7 / teaching 教学课件 education 7；biz——report 年终汇报 executive 8 / competition 竞聘述职 timeline 7 / plan 商业计划书 finance 7 / hiring 求职简历 timeline 6；corp——product 产品发布 keynote 7 / tech 科技发布会 blueprint 7 / marketing 营销方案 poster 7 / sales 销售方案 executive 7 / training 企业培训 education 7 / ceremony 年会盛典 poster 7；pro——finance 金融分析 finance 7 / medical 医疗科普 metro 7 / law 法律合规 executive 6；gov——gov 政务汇报 executive 7 / party 党建汇报 executive 7；life——food 餐饮品牌 magazine 7 / travel 旅游攻略 magazine 7 / festival 节日庆典 poster 6 / charity 公益慈善 minimal 7
+- 二十五套（id · 名称 · 主版式 · 页数）：edu——thesis 毕业答辩 minimal 7 / proposal 开题报告 executive 7 / teaching 教学课件 education 7 / parent-meeting 家长会 swot 7；biz——report 年终汇报 executive 8 / competition 竞聘述职 timeline 7 / plan 商业计划书 finance 7 / hiring 求职简历 timeline 6 / retrospective 项目复盘 roadmap 7；corp——product 产品发布 keynote 7 / tech 科技发布会 blueprint 7 / marketing 营销方案 poster 7 / sales 销售方案 executive 7 / training 企业培训 education 7 / ceremony 年会盛典 poster 7；pro——finance 金融分析 finance 7 / medical 医疗科普 metro 7 / law 法律合规 executive 6；gov——gov 政务汇报 executive 7 / party 党建汇报 executive 7；life——food 餐饮品牌 magazine 7 / travel 旅游攻略 magazine 7 / festival 节日庆典 poster 6 / charity 公益慈善 minimal 7 / book-share 读书分享 roadmap 7
 - 生成后与版式/主题正交：每页照常挂 data-template 运行时任意切换，主题照常换肤；领域模板只在「生成整套」时决定页序+每页版式+图表选型，不新增版式骨架
 - 图表页生成规则不变：趋势 line / 占比 pie / 对比 bars / 达成率 ring，图表一律挂 data-anim-chart 保留自身动画（见 3.1 L6），关键数字挂 data-count 滚动
 
@@ -392,9 +429,9 @@
 ```
 缩放：`fit()` 里 `--sc = min(innerWidth/1280, innerHeight/720)`，resize 监听重算。
 
-## 3.1 动画库（翻页八套 + 入场十二式 + 离场十二式 + 强调八式 + 标题文字，与模板/主题正交）
+## 3.1 动画库（翻页九套 + 入场十六式 + 离场十二式 + 强调十式 + 标题文字，与模板/主题正交）
 
-### L1 翻页动画风格（deck 根标签 data-transition；slide-lr 为基础默认，以下七套覆盖）
+### L1 翻页动画风格（deck 根标签 data-transition；slide-lr 为基础默认，以下八套覆盖）
 
 ```css
 .deck[data-transition="fade"] .slide{ transform:none; }
@@ -420,9 +457,23 @@
 .deck[data-transition="dissolve"] .slide{ transform:none; transition:opacity .5s ease, filter .5s ease, visibility 0s linear .5s; }
 .deck[data-transition="dissolve"] .slide.active{ filter:none; }
 .deck[data-transition="dissolve"] .slide.dim{ opacity:0; filter:blur(8px); }
+/* 视差翻页（parallax）：页内元素按 data-depth 五档分层（1 远景→5 近景），离场 dim 态各层按深度反向位移，形成 3D 景深 */
+.deck[data-transition="parallax"]{ perspective:1800px; }
+.deck[data-transition="parallax"] .slide{ transform:translateX(44px); transition:opacity .5s ease, transform .65s cubic-bezier(.4,0,.2,1), visibility 0s linear .65s; }
+.deck[data-transition="parallax"] .slide.active{ transform:translateX(0); }
+.deck[data-transition="parallax"] .slide.dim{ opacity:0; transform:translateX(-44px); }
+.deck[data-transition="parallax"] .slide [data-depth]{ transition:transform .65s cubic-bezier(.4,0,.2,1); }
+.deck[data-transition="parallax"] .slide.dim [data-depth="1"]{ transform:translateX(32px); }
+.deck[data-transition="parallax"] .slide.dim [data-depth="2"]{ transform:translateX(16px); }
+.deck[data-transition="parallax"] .slide.dim [data-depth="3"]{ transform:none; }
+.deck[data-transition="parallax"] .slide.dim [data-depth="4"]{ transform:translateX(-16px); }
+.deck[data-transition="parallax"] .slide.dim [data-depth="5"]{ transform:translateX(-32px); }
+.deck[data-transition="parallax"] .slide.active [data-depth]{ transform:none; }
 ```
 
-### L2 元素入场动画（翻到该页自动播放；data-anim-delay 错落入场，十二式 + none）
+- **视差分层用法**：页内元素挂 `data-depth` 属性（1 远景 / 2 中远景 / 3 中景 / 4 中近景 / 5 近景），配 parallax 翻页时离场页各层按深度错位位移（远景快、近景慢，营造 3D 景深）；大标题/前景卡配 5，背景装饰/大图配 1，中间内容按层次 2-4
+
+### L2 元素入场动画（翻到该页自动播放；data-anim-delay 错落入场，十六式 + none）
 
 ```css
 .slide [data-anim]{ opacity:0; animation-fill-mode:both; }
@@ -439,6 +490,12 @@
 .slide.active [data-anim="bounce-in"]{ animation-name:md-bounce-in; animation-duration:.7s; animation-timing-function:cubic-bezier(.34,1.56,.64,1); }
 .slide.active [data-anim="flip-in"]{ animation-name:md-flip-in; animation-duration:.65s; animation-timing-function:cubic-bezier(.22,.61,.36,1); }
 .slide.active [data-anim="blur"]{ animation-name:md-blur; animation-duration:.6s; animation-timing-function:ease; }
+/* 补强两式：flip-num 翻牌入场（从下缘 3D 翻起）/ chars 逐字入场（JS 拆分 .tchar 逐字上浮） */
+.slide [data-anim="flip-num"]{ transform-origin:bottom center; }
+.slide.active [data-anim="flip-num"]{ animation-name:md-flip-num; animation-duration:.7s; animation-timing-function:cubic-bezier(.34,1.2,.64,1); }
+.slide [data-anim="chars"]{ opacity:1; }
+.slide [data-anim="chars"] .tchar{ display:inline-block; opacity:0; }
+.slide.active [data-anim="chars"] .tchar{ animation:md-fade-up .5s cubic-bezier(.22,.61,.36,1) both; animation-delay:calc(var(--ci,0)*45ms); }
 .slide.active [data-anim-delay="60"]{ animation-delay:60ms; }
 .slide.active [data-anim-delay="120"]{ animation-delay:120ms; }
 .slide.active [data-anim-delay="180"]{ animation-delay:180ms; }
@@ -449,8 +506,19 @@
 .slide.active [data-anim-delay="600"]{ animation-delay:600ms; }
 .deck[data-anim="off"] .slide [data-anim]{ opacity:1 !important; animation:none !important; }
 .deck[data-anim="off"] .slide [data-anim-emphasis]{ animation:none !important; }
+/* 生长动画两式：draw 线条描画（SVG 子路径沿 stroke 生长）/ path-slide 路径滑动（元素沿 offset-path 滑入） */
+.slide [data-anim="draw"]{ opacity:1; }
+.slide.active [data-anim="draw"] path, .slide.active [data-anim="draw"] polyline,
+.slide.active [data-anim="draw"] line, .slide.active [data-anim="draw"] circle{ animation:md-draw 1.1s cubic-bezier(.4,0,.2,1) both; }
+.slide [data-anim="path-slide"]{ opacity:0; offset-anchor:center; offset-rotate:auto; }
+.slide.active [data-anim="path-slide"]{ animation-name:md-path; animation-duration:1.2s; animation-fill-mode:forwards; }
 
 ```
+
+- **draw 线条描画**：SVG 容器（svg/g）挂 `data-anim="draw"`，JS `initDrawPaths` 自动为子 path/polyline/line/circle 用 getTotalLength 设 `stroke-dasharray` 与 `--mlen`，翻到页时 dashoffset 从 --mlen 扫到 0（线条沿路径生长描画），子路径按 DOM 序错峰 0.18s；生成时预置 `stroke-dasharray` 也可，JS 会覆盖重算
+- **path-slide 路径滑动**：元素挂 `data-anim="path-slide"` + `data-path="path('M …')"`，JS 设 `style.offsetPath`，翻到页时沿路径 offset-distance 0%→100% 滑入（animation-fill-mode:forwards 保持终态不回跳）
+- **flip-num 翻牌入场**：元素挂 `data-anim="flip-num"`，从下缘 3D 翻起（perspective(700px) rotateX(-90°→0)，transform-origin:bottom），适合大数字/价格/达成率揭晓
+- **chars 逐字入场**：文本元素挂 `data-anim="chars"`，JS `initChars` 自动拆分文本节点为 `.tchar` span（--ci 序号控 45ms 错峰），翻到页逐字上浮进场；幂等（data-chars-done 防重复拆分）
 
 ### L3 元素离场动画（翻离该页前播放；.slide.leaving 由 JS leaveThenGo 触发）
 
@@ -482,7 +550,15 @@
 .slide.active [data-anim-emphasis="tada"]{ animation:md-tada 1.8s ease-in-out infinite; }
 .slide.active [data-anim-emphasis="spin"]{ animation:md-spin 1.8s linear infinite; }
 .slide.active [data-anim-emphasis="glow"]{ animation:md-glow 1.6s ease-in-out infinite; }
+/* 补强两式：tilt 3D 悬浮（节奏性翻转倾斜）/ marquee 跑马灯（内容复制两遍 .mq-track 无缝循环） */
+.slide.active [data-anim-emphasis="tilt"]{ animation:md-tilt 4.2s ease-in-out infinite; }
+.slide.active [data-anim-emphasis="marquee"] .mq-track{ animation:md-marquee 14s linear infinite; }
+[data-anim-emphasis="marquee"]{ overflow:hidden; }
+[data-anim-emphasis="marquee"] .mq-track{ display:inline-flex; align-items:center; white-space:nowrap; will-change:transform; }
 ```
+
+- **tilt 3D 悬浮**：元素挂 `data-anim-emphasis="tilt"`，随节奏轻微 3D 翻转倾斜（rotateX/rotateY ±3-4° 循环），悬浮呼吸感，适合重点内容常驻强调
+- **marquee 跑马灯**：容器挂 `data-anim-emphasis="marquee"`，JS `initMarquee` 内容复制两遍包进 `.mq-track`，translateX(-50%) 无缝循环（幂等 data-mq-done）
 
 ### L5 标题文字动画（运行时拆分 h1/h2/h3/.s-title 为 span，复用入场机制）
 
@@ -492,7 +568,7 @@
 .s-title .tchar, .s-title .tword, .s-title .tline{ background:inherit; -webkit-background-clip:text; background-clip:text; }
 ```
 
-### L6 图表动画（bars/line/pie/ring/count 五式，图表容器挂 data-anim-chart，翻页自动播放、翻回重放）
+### L6 图表动画（bars/line/pie/ring/count/radar/funnel/gantt/heatmap 九式，图表容器挂 data-anim-chart，翻页自动播放、翻回重放）
 
 图表动画独立于元素入场动画：图表是「会动的数据」而非「会动的卡片」，翻到页自行生长/描画/扇入，不参与 data-anim 入场体系（可同时用，但不推荐图表卡再挂入场动画）。
 
@@ -500,11 +576,15 @@
 - **line 折线描画**：`.chart-line svg` 内 `polyline.ln` 预置 `stroke-dasharray:600; stroke-dashoffset:600`，激活时 dashoffset 动画归零（走线）+ 圆点 `.pt` 按 `--pi` 序浮现（描画完成后）
 - **pie 饼图扇入**：每段 `circle.pc` 预置 `stroke-dasharray:L C-L`（L=段弧长、C=整周长）+ 内联 `--po:C`，段起点用 CSS `transform:rotate(deg)` + `transform-box:fill-box; transform-origin:center`；激活时 dashoffset 从 --po 扫入 0，逐段 `--pi×140ms` 错峰；颜色按 s1/s2/s3 取 accent/accent2/固定绿
 - **ring 仪表扫弧**：单段 circle 同 pie 机制（`.rc` 预置 rotate(-90deg) 顶部起扫），底环 `.rc-bg` 用 --tag-bg；中心数字挂 `data-count` + `data-count-dec` 由 JS 滚动
-- **count 数字滚动**：`data-count="72" data-count-dec="1"` 元素在 go() 里 rAF 缓动 0→目标（900ms ease-out cubic），与入场动画重播同源，翻回重放
+- **count 数字滚动**：`data-count="72" data-count-dec="1" data-count-suffix="%"` 元素在 go() 里 rAF 缓动 0→目标（900ms ease-out cubic，suffix 可选单位后缀拼在末位），与入场动画重播同源，翻回重放；容器挂 `data-anim-chart="count"` 时数字伴随 md-pop 浮现（reduced-motion 直显终值）
+- **radar 雷达图**：`.chart-radar` 内 svg（`.rd-g` 同心网格 / `.rd-a` 轴线 / `.rd-area` 数据区预置 `stroke-dasharray:600;stroke-dashoffset:600`）+ `.rd-labels` 角标；激活时数据区 md-line-draw 描画闭合 + 顶点 `.rd-pt` 按 --pi 序浮现（0.8s 后错峰 90ms）
+- **funnel 漏斗图**：`.chart-funnel` 内 `.fu-seg` 梯形段（clip-path 收口），宽度 --fw 递减（如 100%/76%/54%/32%），内 b 名称 + em 占比；激活时逐段横向展开（scaleX 0→1，--fi 序错峰 140ms）
+- **gantt 甘特图**：`.chart-gantt` 内 `.gt-head`（标签列 + 均布刻度）+ `.gt-row`（`.gt-name` 行名 + `.gt-track` 轨道）；条带 i 左起 --gs、宽度 --gw 定位，激活时左起生长（--gi 序错峰 130ms）
+- **heatmap 热力图**：`.chart-heat` 内 `.hm-row`（`.hm-name` 行名 + 单元格 i）；单元格背景 accent、终值透明度 --ho（0-1 五档浓度），激活时逐格放大点亮（--gi 行序 + --hi 格序双错峰）
 - reduced-motion：图表动画全部退化为直显（柱 scaleY(1)、dashoffset 0、圆点 opacity 1）
 - 图表组件全部主题变量驱动（stroke 用 var(--accent)/var(--accent2)、底环 var(--tag-bg)、卡底 var(--panel)），换肤即变色
 
-### keyframes（入场 12 式 + 离场 12 式 + 强调 8 式 + 图表 5 式，与上面对应）
+### keyframes（入场 16 式 + 离场 12 式 + 强调 10 式 + 图表 9 式，与上面对应）
 
 ```css
 @keyframes md-fade-up{ from{ opacity:0; transform:translateY(24px); } to{ opacity:1; transform:none; } }
@@ -539,6 +619,11 @@
 @keyframes md-tada{ 0%{ transform:scale(1); } 25%{ transform:scale(1.16) rotate(-2.5deg); } 55%{ transform:scale(1.16) rotate(2.5deg); } 100%{ transform:scale(1); } }
 @keyframes md-spin{ from{ transform:rotate(0deg); } to{ transform:rotate(360deg); } }
 @keyframes md-glow{ 0%,100%{ box-shadow:0 0 6px var(--glow); } 50%{ box-shadow:0 0 26px var(--glow), 0 0 48px var(--glow); } }
+@keyframes md-draw{ from{ stroke-dashoffset:var(--mlen,1200); } to{ stroke-dashoffset:0; } }
+@keyframes md-path{ 0%{ offset-distance:0%; opacity:0; } 12%{ opacity:1; } 100%{ offset-distance:100%; opacity:1; } }
+@keyframes md-flip-num{ from{ opacity:0; transform:perspective(700px) rotateX(-90deg); } to{ opacity:1; transform:perspective(700px) rotateX(0); } }
+@keyframes md-tilt{ 0%,100%{ transform:perspective(900px) rotateX(3deg) rotateY(-4deg); } 25%{ transform:perspective(900px) rotateX(-3deg) rotateY(0deg); } 50%{ transform:perspective(900px) rotateX(2deg) rotateY(4deg); } 75%{ transform:perspective(900px) rotateX(-2deg) rotateY(0deg); } }
+@keyframes md-marquee{ from{ transform:translateX(0); } to{ transform:translateX(-50%); } }
 @media (prefers-reduced-motion:reduce){
   .slide, .slide.active, .slide.dim{ transition:none; }
   .slide [data-anim], .slide.active [data-anim], .slide [data-anim-emphasis], .slide.leaving [data-anim-leave]{ opacity:1 !important; animation:none !important; }
@@ -548,16 +633,24 @@
 ### 边栏工具 Tab 与 JS 控制（localStorage 记忆，失败静默）
 
 - 动画库/复制/截图全部收纳在右侧边栏「⚙ 工具」Tab（工具栏 ⚙ 按钮或 G 键进入；边栏双 Tab：▤ 页面缩略图管理 / ⚙ 动画与工具，宽度 264px，工具 Tab 纵向滚动）；动画 CSS 区紧跟全屏规则、位于版式组件之前
-- 翻页切换区：八套按钮网格（`data-tg`，当前套 .on 高亮）即点即换 deck `data-transition`
-- 元素动画区：`chkAnim` 复选框（入场动画开关，默认勾选）+ 应用范围 radio（`input[name="animScope"]`：all 全部页面 / current 仅本页，`.seg-btn.sel` 高亮）+ 三组网格——入场 12 式（`data-a` + none）、离场 12 式（`data-l` + none）、强调 8 式（`data-e` + none）；标题文字区：四选按钮（none 无动画 / char 逐字 / word 逐词 / line 逐行，`data-ta`）；页面操作区：⧉ 复制本页 / ▦ 选页复制 / 📷 截图本页 / ▦ 选页截图（原工具栏四按钮移入，ID 与事件照旧）
+- 翻页切换区：九套按钮网格（`data-tg`，当前套 .on 高亮，含 ◈ 视差）即点即换 deck `data-transition`；页面组织区：`chkScroll` 复选框切换长滚动模式（deck `data-mode="scroll"`）
+- 元素动画区：`chkAnim` 复选框（入场动画开关，默认勾选）+ 应用范围 radio（`input[name="animScope"]`：all 全部页面 / current 仅本页，`.seg-btn.sel` 高亮）+ 三组网格——入场 16 式（`data-a` + none，含描画/路径/翻牌/逐字）、离场 12 式（`data-l` + none）、强调 10 式（`data-e` + none，含悬浮/跑马灯）；标题文字区：四选按钮（none 无动画 / char 逐字 / word 逐词 / line 逐行，`data-ta`）；页面操作区：⧉ 复制本页 / ▦ 选页复制 / 📷 截图本页 / ▦ 选页截图（原工具栏四按钮移入，ID 与事件照旧）
 - 应用范围：`animSlides()` = scope 为 all 时全部 slides、current 时仅 slides[cur]；入场/离场/强调/标题文字设置均作用于范围页；互斥规则：挂强调时移除该元素 `data-anim`（强调优先）；applyEnter none = 移除 `data-anim` 与 `data-anim-delay`；applyLeave none = 移除 `data-anim-leave`；applyEmph none = 移除 `data-anim-emphasis`
 - 标题文字拆分：splitText 按 `<br>` 分行后逐字（char）/逐词（word，按空白分）/逐行（line）包 `<span class="tchar|tword|tline" data-anim="fade-up" style="animation-delay:min(序号×60,600)ms">`，原文存 `data-md-orig`；restoreText 按原文还原；none 时还原为纯文本（默认无动画）
 - 渐变字特例：`.s-title`（background-clip:text 渐变字）不拆分——span 行内块不参与父级文字剪裁，拆分后文字全透明只剩辉光（视觉成「蒙层」），改为整体 `data-anim="fade-up"`（自加属性标 `data-md-whole`，切回 none 时移除）；CSS 兜底 `.s-title .tchar/.tword/.tline` 补 `background:inherit` + `background-clip:text` 修复历史拆分 DOM；deck `data-anim="off"`（入场开关关）时刷新不回填 localStorage 的文字动画
 - deck 根标签：`data-transition="slide-lr" data-anim="on"`；JS 初始化时读 localStorage（键名均带 `md-deck:<deck-id>` 前缀命名空间：transition / anim / anim-scope / text-anim / side-tab，多份演示稿互不干扰、改名/移动目录记忆不丢），命中则回填控件并设置 deck 属性，无记忆则回退 DOM 属性；事件写 deck 属性 + 写 localStorage（try-catch 静默）
 - 离场引擎：`leaveThenGo(i)` = leaving 防抖；当前页无 `[data-anim-leave]:not(none)` 或 deck `data-anim="off"` 时直切 `go(i)`；否则 slide 加 `.leaving` 类触发 CSS 离场（0.45s），并重置节点 animation 重播，480ms 后移除类再 `go(i)`；next/prev/自动播放/键盘/缩略图/数字键/Home/End/data-goto/hashchange 全走 leaveThenGo
 - 生成侧规则：生成时按 user-config `TRANSITION` 写 deck 的 `data-transition` 初始值（用户口头点名风格当次优先）；`ANIM: false` 时 deck 挂 `data-anim="off"` 且 chkAnim 不勾选
-- `data-anim` 十二式选用建议：页标题/封面大字配 `fade-up`，整页要点配 `fade-in`，数据卡/图片配 `zoom-in`，左右分栏内容各配 `slide-left`/`slide-right`，强调结论配 `pop`，轻快元素配 `bounce-in`，翻牌感配 `flip-in`，整卡浮现配 `blur`；同页多元素按视觉次序挂 `data-anim-delay`（60/120/180/240/300/400/500/600 八档）错落入场
+- `data-anim` 十六式选用建议：页标题/封面大字配 `fade-up`，整页要点配 `fade-in`，数据卡/图片配 `zoom-in`，左右分栏内容各配 `slide-left`/`slide-right`，强调结论配 `pop`，轻快元素配 `bounce-in`，翻牌感配 `flip-in`，整卡浮现配 `blur`，流程图/拓扑连线配 `draw`，元素沿轨迹入场配 `path-slide`，大数字揭晓配 `flip-num`，金句/标语逐字进场配 `chars`；同页多元素按视觉次序挂 `data-anim-delay`（60/120/180/240/300/400/500/600 八档）错落入场
 - 入场动画纯 CSS 驱动（`.slide.active` 类切换即触发），无需 JS；翻离再翻回会重放入场动画（设计如此）
+
+### 长滚动模式（deck data-mode="scroll"，边栏「页面组织」区复选框切换）
+
+- deck 挂 `data-mode="scroll"` 时 stage 加 `.scroll` 类变纵向滚动容器（overflow-y:auto），slide 纵向堆叠（position:relative + height:720px 固定），透明度/可见性强制全开，翻页改为滚动定位
+- 缩放补偿：`layoutScroll()` 计算 `--deckm = 页数 × 720 × (--sc - 1)` 作 deck 底部 margin，滚动容器可滚完整 720×N 内容（scale 缩放只压缩视觉，不压缩占位）
+- 滚动联动翻页：`onScroll`（rAF 节流）按 `scrollTop / (720 × --sc)` 计算当前页并 `go(idx)`（`suppressScroll` 防递归），页码/缩略图/进度条照常联动；手动翻页按钮/键盘走 `leaveThenGo` → 滚动模式分流 `scrollPageTo(i)` 直滚目标页
+- **三层背景视差**：页内元素挂 `data-plx`（值正=下滚慢移、负=上滚快移），`scrollParallax()` 按 `translateY(-scrollTop × rate)` 位移，形成多层背景滚动视差（如背景图 rate .12、中景 .28、前景内容不挂）
+- 切换记忆 localStorage（键 `md-deck:<deck-id>-scroll`）；reduced-motion 下视差位移为 0
 
 ## 4. 版式组件（全部主题变量驱动，不写死颜色）
 
@@ -597,7 +690,7 @@
 - `.help-mask`：全屏遮罩（open 类显示）；`.help-panel` 内 kbd 键帽表格列全部热键 + `.help-note` 说明截图/复制只含主体、全屏自动隐藏操作元素、?shot 全量截图用法
 - `#copyMask`：选页复制面板；`#shotMask`：选页截图面板——两面板结构同款，均复用 help-mask 遮罩类（全屏自动隐藏）；`.copy-panel` 430px 宽纵向 flex（头部标题+全选 / 中部 `.cp-list` 页清单滚动区 / 底部取消+执行 / 末尾 .help-note 小字提示）；`.cp-item` 行 = checkbox + 页码（accent 加粗）+ 首行预览（muted 单行省略），hover 用 --tag-bg；`.cp-foot .tbtn.primary` 主按钮 accent 底；勾选项截图面板用 `.sp-check`、复制面板用 `.cp-check`，各面板容器内自查询互不干扰
 - `#tplMask`：模板应用面板——`.tpl-panel` 640px 宽纵向 flex（头部标题+「先预览本页」提示 / 中部 `.tpl-cards` 3 列模板卡（mini 结构示意图 + 名 + 描述，当前模板 .on 高亮，点击选中，预览中点击即时换预览）/ `.tpl-scope` 范围 radio 胶囊（全部页面/仅本页/选择页面，选「选择页面」展开 `.cp-list` 页清单勾选，label.sel 高亮当前）/ 底部取消 + 「👁 预览本页」+ 应用模板（N 页）主按钮 / 末尾 .help-note 说明标题自动映射与切回 classic 恢复）；与选页复制/截图面板互斥打开；Esc/点遮罩/取消关闭（关闭时自动还原预览态）
-- `#addMask`：新增页面板——`.add-panel` 560px 宽（头部标题+「插在当前页之后」提示 / `.add-cards` 4 列 35 版式 mini 卡 / 底部取消）；点版式卡即 pushUndo + 插页 + 跳新页
+- `#addMask`：新增页面板——`.add-panel` 560px 宽（头部标题+「插在当前页之后」提示 / `.add-cards` 4 列 61 版式 mini 卡 / 底部取消）；点版式卡即 pushUndo + 插页 + 跳新页
 
 ## 6. 播放引擎 JS（核心，逐条照做）
 
@@ -626,7 +719,7 @@ function prev(){ if (cur > 0) leaveThenGo(cur - 1); else if (chkLoop.checked) le
   - Ctrl+Z：撤销；Ctrl+Shift+Z / Ctrl+Y：重做（弹层面板打开时忽略）
 - **全屏**：`toggleFull()` = fullscreenElement 存在则 exitFullscreen，否则 document.documentElement.requestFullscreen
 - **主题作用域**：主题面板范围 radio 选「全部页面」时点色点 → `documentElement.setAttribute('data-theme', name)` + 遍历 slides 移除所有 slide 级 data-theme；选「仅本页」时 → `slides[cur].setAttribute('data-theme', name)`（仅当前页变色）；`?theme=biz` 参数走全局（任意 THEMES id 均可，如 ?theme=ocean；无参数时回退 localStorage `md-deck:<deck-id>-theme` 记忆）；面板色点 .on 态按 activeThemeName()（当前范围下的生效主题）显示
-- **模板应用**：TPLS 三十六套元信息（id/name/ic/ds/mini 结构示意图）；applyTpl(slide, tpl) = ensureOrigin 存档首次 innerHTML → 恢复语义态 → 挂 data-template（classic 则移除属性）→ 按需 wrapTimeline/wrapKeynote/wrapMagazine/wrapSteps/wrapPoster/wrapVintage/wrapFinance/wrapEditorial/wrapProfile/wrapTravel/wrapGallery/wrapFeature/wrapSplit/wrapImmersive/wrapQuote/wrapChapter/wrapAsym/wrapDashboard/wrapRadial/wrapStaircase/wrapCheckerboard/wrapMasonry/wrapQa（封面/结束页/目录页 isSpecialPage 保护不包装；blueprint/education/executive/metro/bento/dark/nature/stats 纯 CSS 无包装器）；applyScope(tpl, scope, selected) 按范围应用返回页数；初始化时每页 data-template 声明自动跑 applyTpl 生效；`?tpl=xxx` 参数全局应用（只认 TPLS 内 id）；「👤 我的」Tab 走 applyCustomTpl（base 版式 + theme + transition + anim 整套套用，见 2.2 用户自定义模板）
+- **模板应用**：TPLS 六十一套元信息（id/name/ic/ds/mini 结构示意图）；applyTpl(slide, tpl) = ensureOrigin 存档首次 innerHTML → 恢复语义态 → 挂 data-template（classic 则移除属性）→ 按需 wrapTimeline/wrapKeynote/wrapMagazine/wrapSteps/wrapPoster/wrapVintage/wrapFinance/wrapEditorial/wrapProfile/wrapTravel/wrapGallery/wrapFeature/wrapSplit/wrapImmersive/wrapQuote/wrapChapter/wrapAsym/wrapDashboard/wrapRadial/wrapStaircase/wrapCheckerboard/wrapMasonry/wrapQa/wrapCorewing/wrapDualwheel/wrapTriunity/wrapHighlights/wrapFishbone/wrapPipeline/wrapQuadrant/wrapPyramid/wrapKanban/wrapConverge/wrapSwot/wrapRoadmap/wrapPricing/wrapOrgchart/wrapIceberg/wrapCycle/wrapComparison/wrapAgenda（封面/结束页/目录页 isSpecialPage 保护不包装；blueprint/education/executive/metro/bento/dark/nature/stats 纯 CSS 无包装器）；applyScope(tpl, scope, selected) 按范围应用返回页数；初始化时每页 data-template 声明自动跑 applyTpl 生效；`?tpl=xxx` 参数全局应用（只认 TPLS 内 id）；「👤 我的」Tab 走 applyCustomTpl（base 版式 + theme + transition + anim 整套套用，见 2.2 用户自定义模板）
 - **标题自动映射**：包装器从语义节点取内容重建模板结构——timeline 节点标题=卡片标题、keynote 大观点=页标题、magazine 分栏标题=页标题；内容一条不丢
 - **页内连接**：deck 上事件委托，`closest('[data-goto]')` 跳页；目录条目/任意元素都可用
 - **外部链接**：任意 `<a href="https://…">` 正常打开，不拦截

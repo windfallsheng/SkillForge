@@ -51,6 +51,7 @@
 - user-config.md 头部写「升级技能时本文件不会被覆盖」+ .upstream 对照说明
 - CLI 层：user-config.md 常驻保护（升级永不覆盖）+ 官方新配置另存 .upstream 对照
 - 用户内容节宣导（user-config.md 含自定义模板等非 yaml 内容节的技能）：SKILL.md 配置节显式点名用户内容节为升级保护区（「改这里升级永不覆盖；官方内置版更新另存 .upstream 对照」）；配置版本机制节含模板保全声明（「迁移只动 yaml 块字段、用户内容节原样保留一字不碰」）；resources/ 下内置规则随升级覆盖，用户内容一律只写 user-config.md
+- **本地目录配置统一规范**（本地路径类配置，如 DIR/落盘根目录）：一律「单字段 + 跨系统注释」——只写一个字段（如 `DIR: ~/xxx`），注释一次说清：macOS/Linux 写 ~/xxx（$HOME 亦可），Windows 写 %USERPROFILE%\xxx（~ 亦可），绝对路径均可；并注明**谁负责展开 ~**：有脚本的注明「由 XX 脚本展开」（脚本内 os.path.expandvars + Path.home() 兜底），纯 AI 流程的注明「AI 执行时按当前系统展开 ~」。禁止 `DIR: auto + DIR_MAC/DIR_WIN` 双字段写法（配置面冗余、用户要记两行）。注意与 DATA_SOURCES 清单内 mac/win 双键区分：那是「同一数据源在两台机器各自路径」（每台机器各自取值），语义不同不在此规范内
 
 ### 机制三：reference 双轨（仅含 HTML 输出的技能）
 

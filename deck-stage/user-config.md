@@ -1,6 +1,6 @@
 # 落盘根目录（自动按目标日期建子目录；目录不存在时回退用户主目录下 reports）
-DIR_MAC: ~/reports
-DIR_WIN: %USERPROFILE%\reports
+# macOS/Linux 写 ~/reports（$HOME 亦可），Windows 写 %USERPROFILE%\reports（~ 亦可）；绝对路径均可；AI 执行时按当前系统展开 ~
+DIR: ~/reports
 
 # pptx 主题（与报告五主题同源）
 # 可选：tech 深蓝科技（默认）/ biz 浅色商务 / mono IDEA 黑亮 / light IDEA 白亮 / warm 温暖渐变
@@ -23,4 +23,4 @@ OPEN_PPTX: true
 CONFIRM: false
 
 # 配置结构版本（升级迁移用，勿手改）
-CONFIG_VERSION: 2
+CONFIG_VERSION: 3

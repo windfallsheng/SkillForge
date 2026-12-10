@@ -27,7 +27,7 @@ team-report-collector/
     └── summary-*.md      # 按日期分组的汇总
 ```
 
-**产物契约**：html 头部 `<meta name="trc-id">`（UUID v4 查重）+ `<meta name="sf-template" content="team-report-collector@3">`；五主题换肤坞；localStorage 键 `trc:<ID>-reports`。
+**产物契约**：html 头部 `<meta name="trc-id">`（UUID v4 查重）+ `<meta name="sf-template" content="team-report-collector@4">`；五主题换肤坞；localStorage 键 `trc:<ID>-reports`。
 
 ## 4. 工作流
 
@@ -47,7 +47,7 @@ team-report-collector/
 ## 6. 升级保护
 
 - **CONFIG_VERSION=1**：执行时发现版本不一致 → 备份 `.bak-时间戳` → 迁移 → 告知
-- **产物回炉**：sf-template@3，浅升级（替换 style+脚本）/深升级（从 reports.json 按当前 reference.html 重建），重建必须沿用原页 trc-id（换 ID = 页面运行时收集的本地数据失联）
+- **产物回炉**：sf-template@4，浅升级（替换 style+脚本）/深升级（从 reports.json 按当前 reference.html 重建），重建必须沿用原页 trc-id（换 ID = 页面运行时收集的本地数据失联）
 - **报修流程**：reference.html 立标准 → 比对定位 → 修复 → 自证 → 汇报
 - **文档同步自检纪律**：改任一文件后 grep 全仓核对新旧词零残留
 

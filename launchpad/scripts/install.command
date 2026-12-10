@@ -2,7 +2,7 @@
 # ────────────────────────────────────────────────────────────
 # 星港发射台 · macOS 一键安装器
 # 作用：探测技能部署目录 → 生成 launchpad.local.json →
-#       创建收藏架 ~/forge-pages → 生成桌面「启动星港发射台.app」（火箭图标）
+#       创建收藏架 ~/forge-pages → 生成桌面「星港发射台.app」（火箭图标）
 # 用法：双击本文件（首次可能需右键 → 打开）
 # ────────────────────────────────────────────────────────────
 set -e
@@ -74,9 +74,15 @@ if [ -n "$HTML_VAL" ]; then
   fi
 fi
 
-# 2. 生成桌面「启动星港发射台.app」（火箭图标，双击即开机，无终端窗口）
+# 2. 生成桌面「星港发射台.app」（火箭图标，双击即启动服务，无终端窗口）
 #    多实例共存：桌面已存在指向其他星港目录的 .app 时，生成带编号的副本（推荐一份，多份不反对）
-APP="$HOME/Desktop/启动星港发射台.app"
+APP="$HOME/Desktop/星港发射台.app"
+# 旧长名图标迁移（@58 图标改名「启动星港发射台」→「星港发射台」）：旧名存在且新名空缺时 mv 为短名，
+# 后续多实例检测与重建逻辑照常（mv 后 [ -e "$APP" ] 成立会 rm 重建为短名 plist）
+if [ -e "$HOME/Desktop/启动星港发射台.app" ] && [ ! -e "$APP" ]; then
+  mv "$HOME/Desktop/启动星港发射台.app" "$APP"
+  echo "  📛 桌面图标改名：「启动星港发射台」→「星港发射台」"
+fi
 if [ -f "$APP/Contents/MacOS/launcher" ]; then
   OLD_LP=$(grep -m1 -o '"[^"]*/scripts/launchpad\.py"' "$APP/Contents/MacOS/launcher" 2>/dev/null | head -1)
   OLD_LP="${OLD_LP%\"}"
@@ -84,9 +90,9 @@ if [ -f "$APP/Contents/MacOS/launcher" ]; then
   OLD_LP="${OLD_LP#\"}"
   if [ -n "$OLD_LP" ] && [ "$OLD_LP" != "$LP_DIR" ]; then
     N=2
-    while [ -e "$HOME/Desktop/启动星港发射台 $N.app" ]; do N=$((N + 1)); done
-    APP="$HOME/Desktop/启动星港发射台 $N.app"
-    echo "  检测到另一份星港发射台的 .app → 本次生成「启动星港发射台 $N.app」（多实例共存）"
+    while [ -e "$HOME/Desktop/星港发射台 $N.app" ]; do N=$((N + 1)); done
+    APP="$HOME/Desktop/星港发射台 $N.app"
+    echo "  检测到另一份星港发射台的 .app → 本次生成「星港发射台 $N.app」（多实例共存）"
   fi
 fi
 if [ -e "$APP" ]; then
@@ -100,9 +106,9 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>启动星港发射台</string>
+	<string>星港发射台</string>
 	<key>CFBundleDisplayName</key>
-	<string>启动星港发射台</string>
+	<string>星港发射台</string>
 	<key>CFBundleIdentifier</key>
 	<string>local.skillforge.starport.launcher</string>
 	<key>CFBundleVersion</key>
@@ -123,11 +129,11 @@ EOF
 
 cat > "$APP/Contents/MacOS/launcher" <<EOF
 #!/bin/bash
-# 星港发射台启动器（双击即开机；服务后台运行，页面「⏻ 停止」一键全部停止）
+# 星港发射台启动器（双击即启动服务；服务后台运行，页面「⏻ 停止」一键全部停止）
 # 需要局域网共享或鉴权时，去掉下行注释并改成你的令牌：
 # export DOCK_TOKEN=请改成你的令牌
 
-# 服务代码目录（锦囊式落盘）：user-config.md 配置了 SERVER_DIR 时每次开机动态跟随，
+# 服务代码目录（锦囊式落盘）：user-config.md 配置了 SERVER_DIR 时每次启动动态跟随，
 # 否则回退安装器落盘的部署目录；服务代码缺失时自愈从技能包复制（目录自动创建）
 LP_SERVER_LINE=\$(grep -m1 '^SERVER_DIR:' "$LP_DIR/user-config.md" 2>/dev/null || true)
 LP_SERVER_VAL=\$(printf '%s' "\$LP_SERVER_LINE" | sed -E 's/^SERVER_DIR:[[:space:]]*//' | sed 's/[[:space:]]*#.*$//' | tr -d \' | tr -d \" | xargs)
@@ -172,7 +178,7 @@ PY
   exit 0
 fi
 
-# 页面落盘目录（锦囊式）：user-config.md 配置了 HTML_DIR 时，每次开机自动读取并传给服务；
+# 页面落盘目录（锦囊式）：user-config.md 配置了 HTML_DIR 时，每次启动自动读取并传给服务；
 # 目标文件不存在时服务会自动从技能包复制一份过去（目录自动创建），无需手动处理
 LP_HTML_LINE=\$(grep -m1 '^HTML_DIR:' "$LP_DIR/user-config.md" 2>/dev/null || true)
 LP_HTML_VAL=\$(printf '%s' "\$LP_HTML_LINE" | sed -E 's/^HTML_DIR:[[:space:]]*//' | sed 's/[[:space:]]*#.*$//' | tr -d \' | tr -d \" | xargs)
@@ -198,7 +204,7 @@ fi
 # 4. 收尾提示
 echo ""
 echo "══ 安装完成 ══"
-echo "  ✅ 桌面已生成「启动星港发射台」火箭图标——以后双击它开机，不必找 AI"
+echo "  ✅ 桌面已生成「星港发射台」火箭图标——以后双击它启动服务，不必找 AI"
 echo "  ✅ 收藏架目录已就绪：把任意 HTML 丢进 ~/forge-pages 即可统一打开"
 if [ -n "$HTML_VAL" ]; then
   echo "  ✅ 页面落盘目录已就绪：${HTML_VAL}（想改页面改这份，升级技能包不覆盖）"

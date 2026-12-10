@@ -7,7 +7,7 @@
 ## 落盘
 
 - FORMATS 默认 [md, txt, html, content-png]：md/txt/html 文件名 `meeting-minutes-YYYY-MM-DD-{主题slug}.<格式>`（主题 slug 用简洁英文或拼音，如 spec-release；无主题时省略 slug 段：`meeting-minutes-YYYY-MM-DD.html`）、截图 `meeting-minutes-YYYY-MM-DD-{主题slug}-content.png`；txt 为纯文本版；DISK: false 时全部不落盘
-- 目录：按 SERIES_GROUP 规则（auto/series/off，见 user-config.md）——auto（默认）从会议主题提取稳定系列名（去日期词/序号词：产品周例会/技术评审/客户会议），提取到则 `{DIR}/meetings/{系列名}/`；未提取到回退 `{DIR}/meetings/YYYY-MM/` 月份平铺（DIR 按系统取 DIR_MAC/DIR_WIN，不存在回退用户主目录下 reports）；目录已存在直接复用，只覆盖本清单内同名文件；目录内存在非本 skill 命名的其它文件时对话中提示用户「该目录内已有其它文件，本次会议纪要已与它们并列存放，未做任何改动」
+- 目录：按 SERIES_GROUP 规则（auto/series/off，见 user-config.md）——auto（默认）从会议主题提取稳定系列名（去日期词/序号词：产品周例会/技术评审/客户会议），提取到则 `{DIR}/meetings/{系列名}/`；未提取到回退 `{DIR}/meetings/YYYY-MM/` 月份平铺（DIR 单字段跨系统写法，~ 由 AI 按当前系统展开，不存在回退用户主目录下 reports）；目录已存在直接复用，只覆盖本清单内同名文件；目录内存在非本 skill 命名的其它文件时对话中提示用户「该目录内已有其它文件，本次会议纪要已与它们并列存放，未做任何改动」
 - 系列名落盘确认时报给用户（「本次归入系列目录『产品周例会/』」），用户可改口：说「这个系列叫 XX」→ 当次用新名建目录；说「以后这个系列叫 XX」→ 永久记住该系列名（写入 user-config.md 的 SERIES_GROUP 注释旁，后续同主题会议沿用）；系列目录名清洗：非法字符 / \ : * ? " < > | 替换为 -，首尾空格去掉
 - 一次性整理指令：用户说「把我旧纪要按系列整理」→ 扫 `{DIR}/meetings/` 下全部 `meeting-minutes-*` 文件（含月份平铺目录内与已建系列目录内的）→ 从文件名 slug 或读 md 头部主题提取系列名 → 列移动计划（从哪 → 到哪，md/txt/html/png 全套）AskUserQuestion 确认 → 移动归置 → 报告三段式：✅ 已整理清单 / ⚠️ 无法归类留在原地的清单 / 🟡 失败项原因；移动后不删空月份目录（留给用户自行处置）；整理只移动不改内容
 - 对话中照常输出 md 正文（不受 FORMATS 影响）；OPEN_HTML: true 且落盘了 html 时 自动打开浏览器（macOS：open <html文件>；Windows PowerShell：Start-Process <html 文件>）；若用户未装星港，附一句轻提示：『装了星港以后双击桌面图标一个入口开完全部技能页面，说「装星港」即可』（同一会话内最多提示一次，用户说不用则静默）

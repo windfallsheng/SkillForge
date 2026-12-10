@@ -10,11 +10,9 @@
 
 ```yaml
 DISK: true                     # 是否落盘写文件；false = 默认只在对话输出，不写文件不开浏览器
-CONFIG_VERSION: 5              # 配置结构版本：skill 升级时若配置结构变化会递增；AI 每次执行前对比 SKILL.md「配置版本机制」节声明的当前版本，不一致时按 SKILL.md 的迁移规则处理（先备份本文件为带时间戳 .bak，再迁移，最后对话告知用户）
+CONFIG_VERSION: 6              # 配置结构版本：skill 升级时若配置结构变化会递增；AI 每次执行前对比 SKILL.md「配置版本机制」节声明的当前版本，不一致时按 SKILL.md 的迁移规则处理（先备份本文件为带时间戳 .bak，再迁移，最后对话告知用户）
 FORMATS: [md, txt, html, content-png] # 落盘哪些格式（数组，可删减/增，如 [md, html] / [md, txt, html]（不截图）；content-png = 整页内容区截图（头部标题卡片 + 今日任务进度/明日计划/风险阻塞点三张分节卡片整体截出，头部卡片必须带上），删除该项即不截图；不影响对话中的 md 正文输出）
-DIR: auto                      # 落盘根目录：auto = 按当前系统自动选 DIR_MAC / DIR_WIN（也可直接写死某个绝对路径）
-DIR_MAC: ~/reports                               # macOS 落盘根目录（自动按目标日期建子目录；目录不存在时回退用户主目录下 reports）
-DIR_WIN: %USERPROFILE%\reports                   # Windows 落盘根目录（自动按目标日期建子目录；目录/盘符不存在时回退用户主目录下 reports）
+DIR: ~/reports                  # 落盘根目录：macOS/Linux 写 ~/xxx（$HOME 亦可），Windows 写 %USERPROFILE%\xxx（~ 亦可）；绝对路径均可；AI 执行时按当前系统展开 ~；自动按目标日期建子目录；目录不存在时回退用户主目录下 reports
 OPEN_HTML: true                # 落盘后是否自动用浏览器打开 html（FORMATS 不含 html 时忽略）
 THEME: tech                    # html 页面主题：tech 深蓝科技（默认）/ biz 浅色商务 / mono IDEA 黑亮 / light IDEA 白亮 / warm 温暖渐变；生成时写 <html data-theme="THEME值"> 定默认，页面右下角换肤坞五色点随点随换（浏览器本地记忆（键按页内嵌唯一 ID 隔离、多份产物互不串台、改名/移动目录记忆不丢；生成时头部写 `<meta name="daily-id" content="<UUID>">`，每次新 UUID），?shot 截图模式自动隐藏，打印隐藏）
 TEMPLATE: default              # 报告模板（模板名）：default = 内置三段式（任务进度/明日计划/风险阻塞点）；写 user-templates/ 或 templates/ 下的其他模板名即用该模板（查模板顺序 user-templates/{名}.md → templates/{名}.md → default 兜底）；口头临时指定模板仅当次生效

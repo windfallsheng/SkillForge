@@ -67,7 +67,7 @@ REM 3. 生成桌面启动器（服务代码已落盘到 %SERVER_DIR%，启动器
 set "LAUNCHER=%USERPROFILE%\Desktop\Launchpad.bat"
 (
 echo @echo off
-echo REM 星港启动器（双击即开机，关闭本窗口即全部停止）
+echo REM 星港启动器（双击即启动服务，关闭本窗口即全部停止）
 echo REM 需要局域网共享或鉴权时，去掉下行注释并改成你的令牌：
 echo REM set DOCK_TOKEN=请改成你的令牌
 echo set "LP_SKILL_DIR=%LP_DIR%"
@@ -81,7 +81,7 @@ echo pause
 
 echo.
 echo ==== 安装完成 ====
-echo   [OK] 桌面已生成 Launchpad.bat —— 以后双击它开机，不必找 AI
+echo   [OK] 桌面已生成 Launchpad.bat —— 以后双击它启动服务，不必找 AI
 echo   [OK] 收藏架目录已就绪：把任意 HTML 丢进 %USERPROFILE%\forge-pages 即可统一打开
 echo   [OK] 服务代码落盘目录：%SERVER_DIR%（想改服务改 launchpad.py，升级技能包不覆盖你改过的）
 echo.

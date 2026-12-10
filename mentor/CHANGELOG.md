@@ -2,6 +2,18 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N` 写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。
 
+## @20（2026-12-09）方案分段条 + 锚点导航 + 信号色块 + 仓位进度条
+- 方案分段条：头部「方案」pill 内嵌 select 下拉升级为胶囊分段条（.preset-seg：轨道内按钮组 + 主题色渐变滑动指示器，left/width 丝滑滑动对齐当前项，窄屏横向滚动），与弹框方案匣同源（data/presets.json），点击即切换（applyPreset 复用）；syncPresetHead 重写渲染按钮 + movePresetInd 定位指示器（含滚动偏移），resize 重定位
+- 锚点导航：hero 新增 .anchor-nav（9 胶囊：概览 + 8 区块，自动收集 section h2 标题去图标/徽章），点击平滑滚动（section scroll-margin-top 避吸顶遮挡）+ IntersectionObserver 视口联动高亮，窄屏横向滚动
+- 信号色块单元格：信号清单表格升级为网格色块（.sig-grid/.sig-cell），整格按动作染色（买红/卖绿/暂停琥珀/观察粉/持有中性，左色带 + 低透明度整格底），涨跌幅按 A股红涨绿跌，动作变标签芯片，底部一行参考价/建议仓位/风险态，hover 上浮 + 主题色描边
+- 信号毛玻璃浮层：点击色块弹出 .sig-pop（backdrop-filter blur 遮罩 + 居中卡片 scale+fade 丝滑入场），详情含动作/类型/风险芯片 + 参考价/涨跌幅/建议仓位/优先级/来源/日期六格 + 触发理由全文，Esc/点遮罩/✕ 关闭（锁滚动）
+- 仓位进度条：持仓组合总仓位升级大数字卡（.pos-big + 上限标注 + 渐变进度条，仓位/上限比例超 80% 变红警示 hot），每只持仓新增仓位行（市值大数字 + 占比条 + 百分比），进度条 rAF 生长动画（先 0 宽后拉目标，animatePosBars 提取复用）；修复仓位条单位 bug（posPct/maxPos*100 换算错误）
+
+## @19（2026-12-08）原生弹框清零（自定义确认弹框 qdDialog）
+- 页面新增通用确认弹框 #qdMask（Promise 式 qdDialog：QD_RESOLVE 状态机，title/body/okText/okClass 可配，支持输入模式（input/def，Enter 确认/Esc 取消）与危险操作 danger 红色按钮，确定/取消/遮罩点击/Esc 关闭全部 resolve 归一）
+- 方案匣两处原生弹框替换：另存方案名（prompt → qdDialog 输入模式，默认值取自原方案名）与删除方案确认（confirm → qdDialog danger 模式），全局 Esc 关弹框并入 qdClose
+- 修复：#qdMask .dialog-body 覆写 min-height:0（防继承大面板 38vh 把小弹框撑高）
+
 ## @18（2026-11-17）头部方案下拉 + 回测报告新窗口 tab
 - 头部「方案」pill 改下拉：pill 内嵌原生 select（appearance:none + SVG 箭头 data URI，移动端走原生滚轮），options 与弹框方案匣同源（data/presets.json），change 即切换（applyPreset 抽取复用：PUT config.json → active 更新 → PUT presets.json → toast；失败回滚同步下拉，同名不切）
 - 回测报告改新窗口 tab：点击「回测」时预开空白 tab 写「回测进行中」等待页（异步回调 window.open 易被弹窗拦截），跑完 openBacktestReport 指向报告；弹窗被拦兜底退回当前页跳转，主页面不再被带走

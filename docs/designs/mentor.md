@@ -30,7 +30,7 @@ mentor/
     └── usage-guide.md    # 咨询应答原样输出源
 ```
 
-**产物契约**：`<DIR>/mentor.html`（reference.html 复制 + 注入 mentor-id UUID v4 查重 + `<meta name="sf-template" content="mentor@18">`）+ data/ 三份 JSON + outputs/ 信号结果；换肤记忆按 mentor-id 命名空间隔离。
+**产物契约**：`<DIR>/mentor.html`（reference.html 复制 + 注入 mentor-id UUID v4 查重 + `<meta name="sf-template" content="mentor@19">`）+ data/ 三份 JSON + outputs/ 信号结果；换肤记忆按 mentor-id 命名空间隔离。
 
 ## 4. 工作流
 
@@ -48,7 +48,7 @@ mentor/
 ## 6. 升级保护
 
 - **CONFIG_VERSION=1**：初始版本无迁移；user-config.md 的「📝 自定义说明」节是升级保护区
-- **产物回炉**：sf-template@18，浅升级（替换 style+脚本）/深升级（reference.html 重建），**重建沿用原页 mentor-id**（换 ID = 换肤记忆失联）；data/、outputs/ 数据一概不动；升级时在 CHANGELOG.md 记一条
+- **产物回炉**：sf-template@19，浅升级（替换 style+脚本）/深升级（reference.html 重建），**重建沿用原页 mentor-id**（换 ID = 换肤记忆失联）；data/、outputs/ 数据一概不动；升级时在 CHANGELOG.md 记一条
 - **写回前备份**：`.bak-时间戳` 滚动只留最近 3 份；自动备份双触发（页面 PUT + refresh 落盘）
 - **文档同步自检纪律**：目录名/JSON 字段名/参数名改名新旧词全仓核对
 - **脱敏纪律**：示例数据与文档零真实身份（示例持仓用占位标的）；历史回测 ≠ 未来收益，报告仅用于压力测试与风控认知

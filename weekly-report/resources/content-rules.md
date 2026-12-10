@@ -71,5 +71,5 @@
 - 模板优先级：用户临时口头指定的模板 > 顶部 TEMPLATE 配置（TEMPLATE 是模板名，查模板顺序 user-templates/{名}.md → templates/{名}.md → default 兜底）；自定义模板只改段名/段数/条目格式，其余规范（中文顿号序号、生成时间、落盘、HTML 样式）不变
 - 目录名 = 当周最后一天（顶部 WEEK_END，默认周五）的日期，不是生成时刻：本周周报目录用本周五日期；用户可改 WEEK_END: sunday 等（则用周日日期）；周范围、标题日期范围、提交记录收集范围同步跟随 WEEK_END
 - 周定位优先按自然语言解析（如"10月第2周"、"10月20号所在周"）；显式参数 `/weekly-report [YYYYMMDD] [md|txt|html]`（参数为该周任一日期）等价于自然语言，缺省为本周 + md
-- 跨系统兼容：执行时先检测当前系统（macOS/Windows），所有路径、命令、浏览器均按系统分支取值（DIR auto→DIR_MAC/DIR_WIN、仓库表对应路径列、Chrome/Edge 路径、open/Start-Process、桌面/回退目录）；禁止假设单一系统
-- 落盘行为读取顶部「默认配置」（DISK/FORMATS/DIR/OPEN_HTML/TEMPLATE/WEEK_END/CONFIRM）；优先级：用户临时口头要求（不落盘/写到桌面/只要 md/只要内容区截图/只要截图/这次不截图/别开浏览器/临时换模板/临时改周结束日/先看看效果/不用确认等，仅当次生效）> 顶部默认配置；DIR（按系统解析）目录/盘符不存在时回退用户主目录 reports（macOS=~/reports、Windows=%USERPROFILE%\reports）；同一周重复生成覆盖原文件，用户说"保留之前的"则时间戳另存
+- 跨系统兼容：执行时先检测当前系统（macOS/Windows），所有路径、命令、浏览器均按系统分支取值（DIR 单字段跨系统写法——AI 按当前系统展开 ~ 或 %USERPROFILE% 写法、仓库表对应路径列、Chrome/Edge 路径、open/Start-Process、桌面/回退目录）；禁止假设单一系统
+- 落盘行为读取顶部「默认配置」（DISK/FORMATS/DIR/OPEN_HTML/TEMPLATE/WEEK_END/CONFIRM）；优先级：用户临时口头要求（不落盘/写到桌面/只要 md/只要内容区截图/只要截图/这次不截图/别开浏览器/临时换模板/临时改周结束日/先看看效果/不用确认等，仅当次生效）> 顶部默认配置；DIR（AI 按当前系统展开 ~ 后）目录/盘符不存在时回退用户主目录 reports；同一周重复生成覆盖原文件，用户说"保留之前的"则时间戳另存

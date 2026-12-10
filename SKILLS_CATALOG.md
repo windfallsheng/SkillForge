@@ -3,8 +3,8 @@
 > 本文件供技能目录收录引用（skills.sh / awesome-claude-skills 等）：每个技能一段**独立可引用**的双语简介，目录维护者可直接整段摘录；提交 PR 或发布时请引用本文件对应锚点（如 `SKILLS_CATALOG.md#daily-report`）。
 > Each section is a self-contained, citable profile for directory submissions (skills.sh, awesome-claude-skills, etc.). Link to anchors like `SKILLS_CATALOG.md#daily-report` when submitting.
 
-**仓库一览**：23 个可复用 Agent 技能（SKILL.md 为入口，一次生成，跨宿主迁移），覆盖报表汇报、文档装裱、工程提效、演示汇演、数据整备、沟通协作、投资辅助、技能自造八类。全部离线可用、零外部依赖、配置抽离（user-config.md，升级不覆盖）。
-**Repository at a glance**: 23 reusable agent skills (SKILL.md as entry point, generated once, portable across hosts), covering reporting, document beautification, engineering efficiency, presentations, data preparation, collaboration, and meta-skill crafting. Fully offline, zero external dependencies, user config isolated in user-config.md.
+**仓库一览**：26 个可复用 Agent 技能（SKILL.md 为入口，一次生成，跨宿主迁移）， 覆盖报表汇报、文档装裱、工程提效、演示汇演、数据整备、沟通协作、投资辅助、技能自造、本地工作台九类。全部离线可用、零外部依赖、配置抽离（user-config.md，升级不覆盖）。
+**Repository at a glance**: 26 reusable agent skills (SKILL.md as entry point, generated once, portable across hosts), covering reporting, document beautification, engineering efficiency, presentations, data preparation, collaboration, investing, meta-skill crafting, and local workspaces. Fully offline, zero external dependencies, user config isolated in user-config.md.
 
 ---
 
@@ -100,6 +100,10 @@ A local prompt management console: groups, search, drag-and-drop sorting, favori
 重要决策四元组日志（结论 / 取舍权衡 / 被否方案 / 适用与失效条件）：按主题聚合落盘、INDEX 索引、随时检索复盘。
 Logs important decisions as four-tuples (conclusion / trade-offs / rejected alternatives / applicability & expiry conditions), aggregated by topic with an index for retrieval and review.
 
+### memory-recap 记忆回顾 / Memory Recap
+会话收尾/开头把「主要思想 / 意图 / 重要提示词 / 下一步」提炼成交接快照 HANDOFF.md 落盘，可复用提示词分发到锦囊、关键决策分发到决策日志。
+At session close/open, distills main ideas / intents / reusable prompts / next steps into a HANDOFF.md handoff snapshot; reusable prompts dispatched to prompt-pouch, key decisions to decision-log.
+
 ## 投资辅助 · Investing Assistance
 
 ### mentor 谋定 / Mentor
@@ -115,6 +119,16 @@ The meta-skill that forges new skills: generates a complete skill package (thin 
 ### skill-doctor 技能体检 / Skill Doctor
 技能体检：对技能目录跑静态检查（frontmatter 与目录名一致 / 资源引用可达 / 配置版本 / 占位符残留 / HTML 技能字体脱敏与多文件隔离与版本戳），三段式体检报告带文件行级定位。
 A static health check for skill directories: frontmatter-name consistency, reachable resource references, config versions, leftover placeholders, HTML skill font sanitization and multi-file isolation; reports issues with file-and-line locations.
+
+## 本地工作台 · Local Workspace
+
+### workdock 船坞 / Workdock
+个人 AI 工作台：引导创建多个互不干扰的本地工作台（职业模板预选、主题/布局可选），模块市场装卸标签页，数据按工作台隔离（UUID 主键）；写前自动备份 + 数据包/整目录导出导入 + 局域网共享（DOCK_TOKEN 鉴权）。
+A personal AI workspace: guided creation of multiple isolated local workspaces (career template presets, theme/layout options), module-market tab install/uninstall, per-workspace data isolation (UUID keys); pre-write auto-backup + package/whole-directory export-import + LAN sharing (DOCK_TOKEN auth).
+
+### launchpad 星港 / StarPort
+零依赖本地服务统一入口：dashboard 一页开完全部技能页面（锦囊直挂 / 船坞·谋定一键委派拉起 / 产物目录自动收录）+ 收藏架 ~/forge-pages 丢任意 HTML 即开 + 自定义目录；双击桌面启动器即启动服务不依赖 AI，PUT 写回自动备份，DOCK_TOKEN 鉴权。
+A zero-dependency local-service unified entry: one dashboard opens every skill page (prompt-pouch direct mount / workdock & mentor one-click delegation / artifacts auto-collected), a ~/forge-pages drop-in HTML shelf, custom directories; double-click desktop launcher (works without AI), auto-backup on PUT writes, DOCK_TOKEN auth.
 
 ---
 

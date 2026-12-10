@@ -10,6 +10,8 @@
   鉴权：环境变量 DOCK_TOKEN=<令牌>（dashboard 内输入登录，与船坞/谋定共用同一令牌）
   --open         起服务后自动打开浏览器
   --init-local   探测技能部署目录并生成 launchpad.local.json（安装器调用）"""
+import base64
+import io
 import json
 import os
 import shutil
@@ -19,6 +21,7 @@ import sys
 import threading
 import time
 import webbrowser
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -123,6 +126,10 @@ def _custom_items() -> list:
 TOKEN = os.environ.get("DOCK_TOKEN", "")  # 空 = 不鉴权；设了 = 与船坞/谋定共用同一令牌
 LOCK = threading.Lock()                   # 委派进程字典的并发保护
 PROCS = {}                                # key -> {proc, port, url}
+DEAD_KEYS = {}                            # @95 探活发现的死进程 key → 发现时间戳（展示「启动失败」而非「未启动」）
+LOG_DIR = DEPLOY_DIR / "logs"             # @95 委派服务 stdout/stderr 日志目录（每 key 一份，启动时覆盖）
+RECENT_JSON = DEPLOY_DIR / "launchpad.recent.json"  # @95 最近打开记录（轻量文件，不参与配置备份池）
+RECENT_KEEP = 8                           # 最近打开保留条数（按 url 去重，最新在前）
 
 VERSION = "0.1"
 
@@ -173,17 +180,29 @@ def _load_local() -> dict:
     return {}
 
 
+BK_KEEP = 10  # @91 备份池滚动保留份数（当前 + 近 9 次历史）：配置每次写回都自动备份、频次高，10 份≈一周回滚窗口；单份仅几 KB 不占空间
+
+
+def _backup_now() -> tuple:
+    """立即备份：当前 launchpad.local.json 存档到 backup/（滚动留最近 BK_KEEP 份，与写回自动备份同池）。
+    返回 (备份文件名, 池内现有份数)；配置文件不存在时返回 ("", 0)。@88 手动「立即备份」复用
+    @91 时间戳加毫秒 3 位（秒级时间戳同秒多次备份互相覆盖，锦囊同坑）"""
+    if not LOCAL_JSON.is_file():
+        return "", 0
+    backup = DEPLOY_DIR / "backup"
+    backup.mkdir(parents=True, exist_ok=True)
+    ts = time.strftime("%Y%m%d-%H%M%S") + "-%03d" % (time.time() * 1000 % 1000)
+    shutil.copy2(LOCAL_JSON, backup / f"{LOCAL_JSON.name}.{ts}")
+    olds = sorted(backup.glob(f"{LOCAL_JSON.name}.*"), key=lambda x: x.stat().st_mtime)
+    for old in olds[:-BK_KEEP]:
+        old.unlink(missing_ok=True)
+    return f"{LOCAL_JSON.name}.{ts}", min(len(olds), BK_KEEP)
+
+
 def _save_local(data: dict) -> None:
-    # 写前自动备份（同锦囊数据处理机制）：backup/ 目录滚动留最近 3 份，
+    # 写前自动备份（同锦囊数据处理机制）：backup/ 目录滚动留最近 BK_KEEP 份，
     # 每次覆盖写回（改卡片/目录/浏览器顺序/导入恢复等）前先存档旧配置
-    if LOCAL_JSON.is_file():
-        backup = DEPLOY_DIR / "backup"
-        backup.mkdir(parents=True, exist_ok=True)
-        ts = time.strftime("%Y%m%d-%H%M%S")
-        shutil.copy2(LOCAL_JSON, backup / f"{LOCAL_JSON.name}.{ts}")
-        olds = sorted(backup.glob(f"{LOCAL_JSON.name}.*"), key=lambda x: x.stat().st_mtime)
-        for old in olds[:-3]:
-            old.unlink(missing_ok=True)
+    _backup_now()
     LOCAL_JSON.write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
 
 
@@ -201,7 +220,7 @@ def _pick_dir(cands, need: str, local: dict, key: str) -> Path:
 
 
 def _scan_html(root: Path, depth: int = 0) -> list:
-    """递归扫描目录下全部 html（目录 + 多级子目录，限 4 级），返回相对路径列表；
+    """递归扫描目录下全部 html（目录 + 多级子目录，限 4 级），返回 [{"name": 相对路径, "mtime": 修改时间戳, "ctime": 创建时间戳}]（@59 文件排序：后端按名称序扫描，展示排序由前端按所选字段执行）；
     跳过噪声目录（node_modules/.git/隐藏目录等）——支持用户把整个前端工程目录托管进来"""
     if not root or not root.is_dir() or depth > 4:
         return []
@@ -211,25 +230,25 @@ def _scan_html(root: Path, depth: int = 0) -> list:
             if p.name.startswith(".") or p.name in _SKIP_DIRS:
                 continue
             for r in _scan_html(p, depth + 1):
-                out.append(f"{p.name}/{r}")
+                out.append({"name": f"{p.name}/{r['name']}", "mtime": r["mtime"], "ctime": r["ctime"]})
         elif p.suffix.lower() in (".html", ".htm"):
-            out.append(p.name)
+            st = p.stat()
+            out.append({"name": p.name, "mtime": st.st_mtime,
+                        "ctime": getattr(st, "st_birthtime", st.st_ctime)})  # macOS 真实创建时间，无则回退 ctime
     return out
 
 
 _SKIP_DIRS = {"node_modules", "backup", "__pycache__", "venv", ".venv"}
 
 
-def _entry_for(root: Path, cfg_key: str) -> str:
-    """目录入口页解析：用户配置（ext_entry/pages_entry，值为目录内相对路径）优先 →
-    默认根 index.html/index.htm；配置/文件失效时返回空串（前端回退列表第一个）"""
+def _entry_for(root: Path) -> str:
+    """目录入口页解析：用户配置（ext_entry，值为目录内相对路径）优先 →
+    默认根 index.html/index.htm；配置/文件失效时返回空串（前端回退列表第一个）。
+    @89 收藏架的 pages_entry 入口概念已移除（列表点开即用，入口徽章无实际作用），仅自定义目录保留入口页"""
     if not root or not root.is_dir():
         return ""
     local = _load_local()
-    if cfg_key == "pages_entry":
-        v = local.get("pages_entry")
-    else:
-        v = (local.get("ext_entry") or {}).get(str(root))
+    v = (local.get("ext_entry") or {}).get(str(root))
     if v and isinstance(v, str):
         vv = v.replace("\\", "/")
         if not vv.startswith((".", "/")) and ".." not in vv.split("/"):
@@ -342,19 +361,107 @@ def _open_with(bid: str, url: str) -> bool:
         return False
 
 
-def _open_url(url: str) -> bool:
-    """按用户配置的浏览器优先级打开 URL；未配置时用探测表顺序（Chrome 打头，支持目录授权等能力），全失败回退系统默认浏览器"""
+# ── 内置内核兑底（懒装）：系统无任何浏览器时用 Playwright Chromium 打开页面 ──
+# 内核装在 playwright 全局缓存（macOS ~/Library/Caches/ms-playwright / Windows %LOCALAPPDATA%\ms-playwright），
+# 不随 skill 分发（SkillForge 是文档仓库不塞二进制）；首次兑底时后台下载安装（官方源失败自动切
+# npmmirror 镜像），装一次长久有效、全局共享；打开用 subprocess 直接拉起 chromium 二进制，不依赖
+# playwright 库版本匹配。
+
+_KERNEL_LOCK = threading.Lock()
+_KERNEL_INSTALLING = False
+
+
+def _kernel_bin() -> str:
+    """返回 Playwright Chromium 可执行文件路径（取最新构建）；未安装返回空串"""
+    import glob
+    base = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "").strip()
+    if not base:
+        if sys.platform == "darwin":
+            base = str(Path.home() / "Library" / "Caches" / "ms-playwright")
+        elif os.name == "nt":
+            base = str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local"))) / "ms-playwright")
+        else:
+            base = str(Path.home() / ".cache" / "ms-playwright")
+    if sys.platform == "darwin":
+        pat = str(Path(base) / "chromium-*" / "chrome-mac" / "Chromium.app" / "Contents" / "MacOS" / "Chromium")
+    elif os.name == "nt":
+        pat = str(Path(base) / "chromium-*" / "chrome-win" / "chrome.exe")
+    else:
+        pat = str(Path(base) / "chromium-*" / "chrome-linux" / "chrome")
+    hits = sorted(glob.glob(pat))
+    return hits[-1] if hits else ""
+
+
+def _open_kernel(url: str) -> str:
+    """用内置内核打开 URL。返回 "ok"=已打开 / "installing"=内核安装中（装好自动打开）/ ""=失败"""
+    global _KERNEL_INSTALLING
+    bin_path = _kernel_bin()
+    if bin_path:
+        try:
+            subprocess.Popen([bin_path, "--no-first-run", "--no-default-browser-check", url],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return "ok"
+        except Exception:
+            return ""
+    with _KERNEL_LOCK:
+        if _KERNEL_INSTALLING:
+            return "installing"
+        _KERNEL_INSTALLING = True
+    threading.Thread(target=_install_kernel, args=(url,), daemon=True).start()
+    return "installing"
+
+
+def _install_kernel(url: str) -> None:
+    """后台懒装：pip 装 playwright（提供下载 CLI）→ 下载 chromium 内核（官方源失败切 npmmirror 镜像）→ 装好自动打开目标页"""
+    global _KERNEL_INSTALLING
+    try:
+        py = sys.executable
+        # 1) playwright CLI（--user 装不进时退回默认环境）
+        r1 = subprocess.run([py, "-m", "pip", "install", "--user", "--quiet", "playwright"],
+                            capture_output=True, text=True, timeout=600)
+        if r1.returncode != 0:
+            subprocess.run([py, "-m", "pip", "install", "--quiet", "playwright"],
+                           capture_output=True, text=True, timeout=600)
+        # 2) 内核下载：官方源 → 失败切 npmmirror 镜像重试
+        env = dict(os.environ)
+        r2 = subprocess.run([py, "-m", "playwright", "install", "chromium"],
+                            capture_output=True, text=True, timeout=1800, env=env)
+        if r2.returncode != 0:
+            env["PLAYWRIGHT_DOWNLOAD_HOST"] = "https://cdn.npmmirror.com/binaries/playwright"
+            subprocess.run([py, "-m", "playwright", "install", "chromium"],
+                           capture_output=True, text=True, timeout=1800, env=env)
+    except Exception:
+        pass
+    finally:
+        _KERNEL_INSTALLING = False
+    bin_path = _kernel_bin()
+    if bin_path:
+        try:
+            subprocess.Popen([bin_path, "--no-first-run", "--no-default-browser-check", url],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+
+
+def _open_url(url: str, preferred: str = "") -> str:
+    """按用户配置的浏览器优先级打开 URL；卡片指定专用浏览器（preferred）时先试它、失败回退全局顺序；未配置时用探测表顺序（Chrome 打头，支持目录授权等能力），全失败回退系统默认浏览器，仍失败走内置内核兑底（懒装）。
+    返回 "ok"=已打开 / "installing"=内核安装中（装好自动打开）/ ""=全部失败"""
+    if preferred and _open_with(preferred, url):
+        return "ok"
     order = _load_local().get("browsers") or []
     if not order:
         order = [b["id"] for b in _detect_browsers()]
     for bid in order:
+        if bid == preferred:  # 专用浏览器已试过，跳过
+            continue
         if _open_with(bid, url):
-            return True
+            return "ok"
     try:
         webbrowser.open(url)
-        return True
+        return "ok"
     except Exception:
-        return False
+        pass
+    return _open_kernel(url)
 
 
 def _safe_open_target(url: str) -> str:
@@ -467,10 +574,11 @@ def _config_err(cfg) -> str:
     if "order" in cfg and not (isinstance(cfg["order"], dict)
             and all(isinstance(v, list) for v in cfg["order"].values())):
         return "order 需为对象（值均为数组）"
+    if "card_browsers" in cfg and not (isinstance(cfg["card_browsers"], dict)
+            and all(isinstance(v, str) for v in cfg["card_browsers"].values())):
+        return "card_browsers 需为对象（值均为浏览器 id 字符串）"
     if "pages_dir" in cfg and not isinstance(cfg["pages_dir"], str):
         return "pages_dir 需为字符串"
-    if "pages_entry" in cfg and not isinstance(cfg["pages_entry"], str):
-        return "pages_entry 需为字符串"
     if "ext_entry" in cfg and not (isinstance(cfg["ext_entry"], dict)
             and all(isinstance(v, str) for v in cfg["ext_entry"].values())):
         return "ext_entry 需为对象（值均为字符串）"
@@ -497,6 +605,7 @@ def _services() -> dict:
             "status": "ok" if d else "missing",
             "dir": str(d.resolve()) if d else None,
             "entry": f"/s/{key}/{entry}" if d else None,
+            "added": _added_of(local, key, d, cands),
             "kind": "builtin",
         })
     for key, name, cands, script, port, entry, desc, icon in DELEGATES:
@@ -512,6 +621,8 @@ def _services() -> dict:
             elif info:
                 st, url = "failed", None
                 PROCS.pop(key, None)
+            elif d and key in DEAD_KEYS:  # @95 探活发现的死进程：显示「启动失败」而非「未启动」
+                st = "failed"
         if st == "missing" and d:
             st = "stopped"
         delegates.append({
@@ -521,6 +632,7 @@ def _services() -> dict:
             "default_port": port, "entry": entry,
             "url": url,
             "login_hint": f"/login?token={TOKEN}" if TOKEN else None,
+            "added": _added_of(local, key, d, cands),
             "kind": "builtin",
         })
     for key, name, cands, desc, icon in ARTIFACTS:
@@ -537,12 +649,13 @@ def _services() -> dict:
                 if p.is_dir():
                     d = p
                     break
-        pages = [{"name": f, "url": f"/a/{key}/{f}"} for f in _scan_html(d)]
+        pages = [{"name": f["name"], "url": f"/a/{key}/{f['name']}", "mtime": f["mtime"], "ctime": f["ctime"]} for f in _scan_html(d)]
         artifacts.append({
             "key": key, "name": names.get(key) or name, "icon": icon, "desc": desc,
             "status": "ok" if d else "missing",
             "dir": str(d.resolve()) if d else None,
             "pages": pages,
+            "added": _added_of(local, key, d, cands),
             "kind": "builtin",
         })
     # 自定义实例（用户基于模板添加，如第二个锦囊目录）：目录必填，独立挂载/独立启动
@@ -555,6 +668,7 @@ def _services() -> dict:
                 "status": "ok" if ok else "missing",
                 "dir": str(d.resolve()) if ok else str(d.resolve()),
                 "entry": f"/s/{c['key']}/{c['entry']}" if ok else None,
+                "added": _added_of(local, c["key"], d),
                 "kind": "custom",
             })
         elif c["type"] == "delegate":
@@ -567,24 +681,27 @@ def _services() -> dict:
                 elif info:
                     st, url = "failed", None
                     PROCS.pop(c["key"], None)
+                elif ok and c["key"] in DEAD_KEYS:  # @95 探活死进程记录
+                    st = "failed"
             delegates.append({
                 "key": c["key"], "name": c["name"], "icon": c["icon"], "desc": c["desc"],
                 "status": st, "dir": str(d.resolve()),
                 "default_port": c["port"], "entry": c["entry"],
                 "url": url,
                 "login_hint": f"/login?token={TOKEN}" if TOKEN else None,
+                "added": _added_of(local, c["key"], d),
                 "kind": "custom",
             })
         else:
-            pages = [{"name": f, "url": f"/a/{c['key']}/{f}"} for f in _scan_html(d)] if ok else []
+            pages = [{"name": f["name"], "url": f"/a/{c['key']}/{f['name']}", "mtime": f["mtime"], "ctime": f["ctime"]} for f in _scan_html(d)] if ok else []
             artifacts.append({
                 "key": c["key"], "name": c["name"], "icon": c["icon"], "desc": c["desc"],
                 "status": "ok" if ok else "missing", "dir": str(d.resolve()),
                 "pages": pages, "kind": "custom",
+                "added": _added_of(local, c["key"], d),
             })
     pd = _pages_dir()
-    pages = [{"name": f, "url": f"/pages/{f}"} for f in _scan_html(pd)]
-    pd_entry = _entry_for(pd, "pages_entry")
+    pages = [{"name": f["name"], "url": f"/pages/{f['name']}", "mtime": f["mtime"], "ctime": f["ctime"]} for f in _scan_html(pd)]
     exts = []
     for i, d in enumerate(_extra_dirs(), 1):
         p = _expand(d)
@@ -592,8 +709,8 @@ def _services() -> dict:
             "path": str(p.resolve()),
             "display": _short(p.resolve()),
             "url_base": f"/ext-{i}",
-            "entry": _entry_for(p.resolve(), "ext_entry"),
-            "pages": [{"name": f, "url": f"/ext-{i}/{f}"} for f in _scan_html(p)],
+            "entry": _entry_for(p.resolve()),
+            "pages": [{"name": f["name"], "url": f"/ext-{i}/{f['name']}", "mtime": f["mtime"], "ctime": f["ctime"]} for f in _scan_html(p)],
         })
     return {
         "version": VERSION,
@@ -601,13 +718,40 @@ def _services() -> dict:
         "delegates": delegates,
         "artifacts": artifacts,
         "order": dict(local.get("order") or {}),  # 卡片手动排序：{skills:[key…], artifacts:[key…]}（不含已移除卡片 key）
-        "pages_dir": {"path": str(pd), "display": "~/forge-pages" if str(pd) == str(Path.home() / "forge-pages") else str(pd), "pages": pages, "entry": pd_entry},
+        "pages_dir": {"path": str(pd), "display": "~/forge-pages" if str(pd) == str(Path.home() / "forge-pages") else str(pd), "pages": pages},
         "extra_dirs": exts,
         "hidden": sorted(local.get("hidden") or []),
         "templates": [{"key": k, "name": v["name"], "type": v["type"],
                        "desc": v["desc"], "icon": v["icon"]} for k, v in _TEMPLATES.items()],
         "auth": {"token_set": bool(TOKEN)},
+        "recent": _recent_load(),  # @95 最近打开（最近在前，按 url 去重）
+        "lan": {"ip": _lan_ip(), "port": CURRENT_PORT} if CURRENT_HOST not in ("127.0.0.1", "localhost") else None,  # @95 局域网共享地址（未开放 0.0.0.0 时为 None）
     }
+
+
+def _added_of(local: dict, key: str, d, fallback=None) -> str:
+    """卡片添加时间：自定义条目自身 added 优先 → local["added"] 表 → 部署目录 mtime 兜底
+    （老卡无记录时近似添加时间）；未部署的内置卡用候选目录里第一个存在的目录 mtime（技能包
+    安装时间近似）；卡片底部常驻时间戳用（@82）"""
+    for c in local.get("custom") or []:
+        if c.get("key") == key and c.get("added"):
+            return c["added"]
+    t = (local.get("added") or {}).get(key)
+    if t:
+        return t
+    cands = []
+    if d is not None:
+        cands.append(d)
+    if fallback:
+        cands.extend(fallback)
+    for p in cands:
+        try:
+            pp = _expand(p) if isinstance(p, str) else p
+            if pp.is_dir():
+                return time.strftime("%Y-%m-%d", time.localtime(pp.stat().st_mtime))
+        except OSError:
+            continue
+    return ""
 
 
 def _occupied_dirs(exclude_key: str = None) -> dict:
@@ -639,11 +783,15 @@ def _start_delegate(key: str) -> dict:
         if not port:
             return {"ok": False, "error": f"端口 {d['default_port']} 起均被占用"}
         script = Path(d["dir"]) / "scripts" / "serve.py"
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        lf = open(LOG_DIR / f"{key}.log", "wb")  # @95 stdout/stderr 落日志（启动覆盖），失败排障用
         proc = subprocess.Popen(
             [sys.executable, str(script), str(d["dir"]), str(port), "127.0.0.1"],
             cwd=str(d["dir"]),
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            stdout=lf, stderr=lf,
         )
+        lf.close()
+        DEAD_KEYS.pop(key, None)  # @95 重新启动即清失败记录
         url = f"http://127.0.0.1:{port}/{d['entry']}"
         PROCS[key] = {"proc": proc, "port": port, "url": url}
     # 就绪探测：最多 5 秒
@@ -686,6 +834,68 @@ def _shutdown_delegates():
         PROCS.clear()
 
 
+# ── @95 委派探活：后台线程每 30s 对运行中的委派做 TCP 探活 ──
+# 修「假运行」：进程活着但 HTTP 服务已挂（serve.py 内部崩溃/端口被外占）时，卡片一直显示
+# 「运行中」点开才 404。探活发现服务无响应 → 杀僵死进程、记 DEAD_KEYS（下次 /api/services
+# 显示「启动失败」+ 日志按钮）；进程已退出（外部 kill/崩溃）同步清理。
+def _tcp_alive(port: int) -> bool:
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.settimeout(0.5)
+    try:
+        s.connect(("127.0.0.1", port))
+        return True
+    except OSError:
+        return False
+    finally:
+        s.close()
+
+
+def _watchdog_loop():
+    while True:
+        time.sleep(30)
+        with LOCK:
+            for key in list(PROCS.keys()):
+                info = PROCS.get(key)
+                if not info:
+                    continue
+                if info["proc"].poll() is not None:
+                    PROCS.pop(key, None)
+                    DEAD_KEYS[key] = time.time()
+                    continue
+                if not _tcp_alive(info.get("port", 0)):
+                    try:
+                        info["proc"].terminate()
+                    except Exception:
+                        pass
+                    PROCS.pop(key, None)
+                    DEAD_KEYS[key] = time.time()
+
+
+def _recent_load() -> list:
+    try:
+        if RECENT_JSON.is_file():
+            items = json.loads(RECENT_JSON.read_text("utf-8"))
+            return items if isinstance(items, list) else []
+    except Exception:
+        pass
+    return []
+
+
+def _recent_save(items: list) -> None:
+    try:
+        RECENT_JSON.parent.mkdir(parents=True, exist_ok=True)
+        RECENT_JSON.write_text(json.dumps(items, ensure_ascii=False, indent=2), "utf-8")
+    except Exception:
+        pass
+
+
+def _recent_add(name: str, label: str, url: str) -> None:
+    """@95 最近打开记录：按 url 去重置顶，最多 RECENT_KEEP 条；独立轻量文件、无备份池（高频写不污染配置备份）"""
+    items = [it for it in _recent_load() if it.get("url") != url]
+    items.insert(0, {"name": name, "label": label, "url": url, "t": time.strftime("%m-%d %H:%M")})
+    _recent_save(items[:RECENT_KEEP])
+
+
 # ── HTTP 处理 ──
 class Handler(BaseHTTPRequestHandler):
     server_version = "Launchpad/0.1"
@@ -693,10 +903,12 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def _send_bytes(self, code, body: bytes, ctype: str):
+    def _send_bytes(self, code, body: bytes, ctype: str, extra: dict | None = None):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
@@ -728,7 +940,10 @@ class Handler(BaseHTTPRequestHandler):
         if not p.is_file():
             self._err(404, "文件不存在")
             return
-        self._send_bytes(200, p.read_bytes(), MIME.get(p.suffix, "application/octet-stream"))
+        # @90 静态文件带 no-cache：星港托管的页面常被技能升级更新，浏览器启发式缓存会卡旧版
+        #（曾导致用户看到旧版页面报「滚动行为没改」）；no-cache 每次条件验证，文件变即换新
+        self._send_bytes(200, p.read_bytes(), MIME.get(p.suffix, "application/octet-stream"),
+                         {"Cache-Control": "no-cache"})
 
     def _resolve_mount(self, rel: str):
         """返回 (root, sub) 或 None。挂载表：/s/<key> /a/<key> /pages /ext-N"""
@@ -782,6 +997,18 @@ class Handler(BaseHTTPRequestHandler):
         if rel == "login":
             self._do_login()
             return
+        if rel == "favicon.ico":
+            # 浏览器自动请求的站点图标：返回内联五角星 SVG，消除 404 console 噪音（@95）
+            svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+                   '<path fill="#f59e0b" d="M50 5 L60 36 L93 36 L66 55 L77 86 L50 67 L24 86 '
+                   'L34 55 L7 36 L40 36 Z"/></svg>').encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Cache-Control", "max-age=86400")
+            self.send_header("Content-Length", str(len(svg)))
+            self.end_headers()
+            self.wfile.write(svg)
+            return
         if not self._auth_ok():
             self._err(401, "未授权：请在页面输入令牌，或访问 /login?token=<你的令牌>")
             return
@@ -814,6 +1041,37 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(payload)
             return
+        if rel == "api/backup/list":
+            # @88 备份清单：backup/ 下 launchpad.local.json.* 按时间倒序（新在前），附内容摘要
+            # @91 最新一份标 current（前端「当前备份」组），其余进「以往历史备份」组；文件名时间戳带毫秒后缀解析
+            backup = DEPLOY_DIR / "backup"
+            items = []
+            files = sorted(backup.glob(f"{LOCAL_JSON.name}.*"),
+                           key=lambda x: x.stat().st_mtime, reverse=True)
+            for i, f in enumerate(files):
+                try:
+                    data = json.loads(f.read_text("utf-8"))
+                except Exception:
+                    data = {}
+                skills = dict(data.get("skills") or {})
+                customs = list(data.get("custom") or [])
+                extra = list(data.get("extra_dirs") or [])
+                ts_part = f.name.rsplit(".", 1)[-1]
+                sec_part = ts_part.rsplit("-", 1)[0] if "-" in ts_part else ts_part  # @91 剥离毫秒后缀
+                try:
+                    tm = time.strptime(sec_part, "%Y%m%d-%H%M%S")
+                    tstr = time.strftime("%Y-%m-%d %H:%M:%S", tm)
+                except Exception:
+                    tstr = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(f.stat().st_mtime))
+                items.append({
+                    "name": f.name,
+                    "time": tstr,
+                    "size": f.stat().st_size,
+                    "summary": f"技能 {len(skills)} · 自定义实例 {len(customs)} · 自定义目录 {len(extra)}",
+                    "current": i == 0,  # @91 最新一份即最近存档
+                })
+            self._send_json(200, {"ok": True, "list": items})
+            return
         if rel == "api/open-pages":
             pd = _pages_dir()
             pd.mkdir(parents=True, exist_ok=True)
@@ -825,14 +1083,86 @@ class Handler(BaseHTTPRequestHandler):
                 subprocess.Popen(["xdg-open", str(pd)])
             self._send_json(200, {"ok": True})
             return
+        if rel.startswith("api/delegate-log/"):
+            # @95 委派服务日志：启动失败的排障入口（stdout/stderr 全部落 logs/<key>.log）
+            key = rel[len("api/delegate-log/"):].strip()
+            allowed = {k for k, *_ in DELEGATES} | {c.get("key") for c in _custom_items()}
+            if not key or key not in allowed:
+                self._err(404, "未找到该委派卡片")
+                return
+            lp = LOG_DIR / f"{key}.log"
+            text = ""
+            running = False
+            with LOCK:
+                info = PROCS.get(key)
+                running = bool(info and info["proc"].poll() is None)
+            if lp.is_file():
+                try:
+                    raw = lp.read_bytes()
+                    text = raw[-65536:].decode("utf-8", errors="replace")  # 尾部 64KB
+                except Exception:
+                    text = "（日志读取失败）"
+            self._send_json(200, {"ok": True, "key": key, "log": text, "running": running})
+            return
+        if rel == "api/backup-all":
+            # @95 全量备份：配置 + 全部托管目录的 data/** 与 backup/*.json 打包 zip 下载
+            buf = io.BytesIO()
+            svc = _services()
+            seen = set()
+            total_files = 0
+
+            def _pack(root_str, prefix):
+                nonlocal total_files
+                rp = Path(root_str).resolve()
+                if rp in seen or not rp.is_dir():
+                    return
+                seen.add(rp)
+                for sub in ("data", "backup"):
+                    d = rp / sub
+                    if not d.is_dir():
+                        continue
+                    for f in d.rglob("*"):
+                        if not f.is_file() or total_files >= 4000:
+                            continue
+                        rel = f.relative_to(rp)
+                        z.write(f, f"{prefix}/{rel}")
+                        total_files += 1
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+                if LOCAL_JSON.is_file():
+                    z.write(LOCAL_JSON, "config/launchpad.local.json")
+                    total_files += 1
+                for s in svc["skills"]:
+                    if s.get("dir"):
+                        _pack(s["dir"], "skills/" + s["key"])
+                for d in svc["delegates"]:
+                    if d.get("dir"):
+                        _pack(d["dir"], "delegates/" + d["key"])
+                for a in svc["artifacts"]:
+                    if a.get("dir"):
+                        _pack(a["dir"], "artifacts/" + a["key"])
+                _pack(svc["pages_dir"]["path"], "pages")
+                for e in svc["extra_dirs"]:
+                    _pack(e["path"], "ext/" + Path(e["path"]).name)
+            data = buf.getvalue()
+            fname = f"starport-backup-{time.strftime('%Y%m%d-%H%M%S')}.zip"
+            self._send_bytes(200, data, "application/zip",
+                             {"Content-Disposition": f'attachment; filename="{fname}"'})
+            return
         if rel == "api/browsers":
             avail = _detect_browsers()
-            order = _load_local().get("browsers") or []
-            if not order:
-                # 未配置过顺序：默认填充全部已装浏览器（探测表顺序即 Chrome 优先），
-                # 与发射时的默认尝试顺序一致——页面直接展示完整列表，无需手动「＋ 加入」
+            local = _load_local()
+            configured = "browsers" in local
+            order = local.get("browsers") or []
+            if not configured:
+                # 从未配置过顺序：自动收录全部已装浏览器（探测表顺序即 Chrome 优先），
+                # 与发射默认尝试顺序一致，页面直接展示完整列表无需手动「＋ 加入」；
+                # 保存过一次后（含故意清空）即尊重用户手动配置，不再自动收录
                 order = [b["id"] for b in avail]
-            self._send_json(200, {"available": avail, "order": order})
+            self._send_json(200, {"available": avail, "order": order, "configured": configured})
+            return
+        if rel == "api/card-browsers":
+            # 卡片级专用浏览器映射（{卡片 key: 浏览器 id}），页面渲染卡片徽标用
+            self._send_json(200, {"mapping": _load_local().get("card_browsers") or {}})
             return
         root, sub = self._resolve_mount(rel)
         if root is None and sub is None and not rel.startswith("api/"):
@@ -878,7 +1208,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b'{"ok": true}')
 
-    # ── PUT：写回 data/*.json（写前备份 backup/，滚动留 3 份）──
+    # ── PUT：写回 data/*.json（写前备份 backup/，滚动留 BK_KEEP 份）──
     def do_PUT(self):
         rel = unquote(self.path.lstrip("/").split("?")[0])
         if not self._auth_ok():
@@ -907,11 +1237,11 @@ class Handler(BaseHTTPRequestHandler):
         if p.exists():
             backup = root / "backup"
             backup.mkdir(parents=True, exist_ok=True)
-            ts = time.strftime("%Y%m%d-%H%M%S")
+            ts = time.strftime("%Y%m%d-%H%M%S") + "-%03d" % (time.time() * 1000 % 1000)  # @91 毫秒后缀防同秒覆盖
             shutil.copy2(p, backup / f"{p.name}.{ts}")
-            # 滚动：同名只留最近 3 份
+            # 滚动：同名只留最近 BK_KEEP 份（@91 3→10，与配置备份池一致）
             olds = sorted(backup.glob(f"{p.name}.*"), key=lambda x: x.stat().st_mtime)
-            for old in olds[:-3]:
+            for old in olds[:-BK_KEEP]:
                 old.unlink(missing_ok=True)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(raw)
@@ -973,26 +1303,43 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True})
             return
         if rel == "api/pages-put":
-            # 拖放上传：页面内把 html 文件拖到收藏架区 → 前端读文件 POST 到这里 → 写入托管目录
+            # 拖放上传：页面内把 html/整个前端工程目录拖到收藏架区 → 前端递归读文件 POST 到这里 → 写入托管目录
+            # @95 支持子目录相对路径（文件夹拖放）与静态资源白名单（css/js/图片等），二进制走 base64
             name = (body.get("name") or "").strip()
             content = body.get("content") or ""
+            encoding = (body.get("encoding") or "").strip()
             if not name or not content:
                 self._err(400, "请提供文件名与内容")
                 return
-            if "/" in name or "\\" in name or name.startswith("."):
-                self._err(400, "文件名不合法（不允许路径）")
+            parts = name.replace("\\", "/").split("/")
+            if any(not p or p == ".." or p.startswith(".") for p in parts):
+                self._err(400, "文件名不合法（不允许路径穿越与隐藏文件）")
                 return
-            if not name.lower().endswith((".html", ".htm")):
-                self._err(400, "仅支持 html 文件")
+            ext = os.path.splitext(parts[-1])[1].lower()
+            _PAGE_EXTS = {".html", ".htm", ".css", ".js", ".mjs", ".json", ".map", ".txt", ".md",
+                          ".xml", ".csv", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico",
+                          ".woff", ".woff2", ".ttf", ".mp4", ".webm", ".mp3", ".pdf", ".webmanifest",
+                          ".wasm", ".zip"}
+            if ext not in _PAGE_EXTS:
+                self._err(400, f"不支持 {ext or '无扩展名'} 文件类型")
                 return
-            if len(content) > 8 * 1024 * 1024:
+            if encoding == "base64":
+                try:
+                    data = base64.b64decode(content)
+                except Exception:
+                    self._err(400, "base64 内容解析失败")
+                    return
+            else:
+                data = content.encode("utf-8")
+            if len(data) > 8 * 1024 * 1024:
                 self._err(413, "文件过大（超过 8MB）")
                 return
             pd = _pages_dir()
             pd.mkdir(parents=True, exist_ok=True)
-            dest = pd / name
+            dest = pd.joinpath(*parts)
             existed = dest.exists()
-            dest.write_text(content, "utf-8")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
             self._send_json(200, {"ok": True, "existed": existed})
             return
         if rel == "api/pages-dir":
@@ -1046,24 +1393,6 @@ class Handler(BaseHTTPRequestHandler):
             _save_local(local)
             self._send_json(200, {"ok": True})
             return
-        if rel == "api/pages-entry":
-            # 收藏架托管目录入口页配置：{entry}——空 entry = 清除配置恢复自动默认
-            entry = (body.get("entry") or "").strip()
-            local = _load_local()
-            if entry:
-                if entry.startswith(("/", "\\", ".")) or ".." in entry.replace("\\", "/").split("/"):
-                    self._err(400, "入口需为托管目录内相对路径")
-                    return
-                pd = _pages_dir()
-                if not (pd / entry).is_file():
-                    self._err(404, "入口文件不存在（托管目录内相对路径）")
-                    return
-                local["pages_entry"] = entry
-            else:
-                local.pop("pages_entry", None)
-            _save_local(local)
-            self._send_json(200, {"ok": True})
-            return
         if rel == "api/browsers":
             order = (body.get("order") or []) if isinstance(body, dict) else []
             if not isinstance(order, list) or any(not isinstance(x, str) for x in order):
@@ -1074,13 +1403,47 @@ class Handler(BaseHTTPRequestHandler):
             _save_local(local)
             self._send_json(200, {"ok": True, "order": order})
             return
+        if rel == "api/card-browsers":
+            # 卡片级专用浏览器：{name: 卡片 key, browser: 浏览器 id}；browser 为空 = 恢复跟随全局默认
+            local = _load_local()
+            mapping = dict(local.get("card_browsers") or {})
+            name = (body.get("name") or "").strip() if isinstance(body, dict) else ""
+            browser = (body.get("browser") or "").strip() if isinstance(body, dict) else ""
+            if not name:
+                self._err(400, "请提供卡片 key")
+                return
+            if browser:
+                mapping[name] = browser
+            else:
+                mapping.pop(name, None)
+            if mapping:
+                local["card_browsers"] = mapping
+            else:
+                local.pop("card_browsers", None)
+            _save_local(local)
+            self._send_json(200, {"ok": True, "mapping": mapping})
+            return
         if rel == "api/open-url":
             url = _safe_open_target((body.get("url") or "").strip() if isinstance(body, dict) else "")
             if not url:
                 self._err(400, "仅支持打开本机页面（/ 开头的相对路径或 127.0.0.1/localhost 地址）")
                 return
-            ok = _open_url(url)
-            self._send_json(200, {"ok": ok})
+            name = (body.get("name") or "").strip() if isinstance(body, dict) else ""
+            label = (body.get("label") or name or "").strip() if isinstance(body, dict) else ""  # @95 最近打开展示名
+            preferred = _load_local().get("card_browsers", {}).get(name, "") if name else ""
+            opened = _open_url(url, preferred)
+            if opened and opened != "installing":
+                _recent_add(name, label, url)  # @95 打开成功记最近（安装中不记）
+            self._send_json(200, {"ok": opened != "", "pending": opened == "installing"})
+            return
+        if rel == "api/recent-del":
+            # @95 最近打开移除：{url} 删单条 / {all:true} 清空
+            if body.get("all"):
+                _recent_save([])
+            else:
+                url = (body.get("url") or "").strip()
+                _recent_save([it for it in _recent_load() if it.get("url") != url])
+            self._send_json(200, {"ok": True})
             return
         if rel == "api/items":
             # 添加自定义实例：基于模板（如第二个锦囊目录），目录必填且全局唯一
@@ -1106,7 +1469,8 @@ class Handler(BaseHTTPRequestHandler):
             n = 2
             while f"{base}-{n}" in used:
                 n += 1
-            item = {"key": f"{base}-{n}", "base": base, "dir": str(p)}
+            item = {"key": f"{base}-{n}", "base": base, "dir": str(p),
+                    "added": time.strftime("%Y-%m-%d %H:%M")}
             name = (body.get("name") or "").strip()[:30]
             desc = (body.get("desc") or "").strip()[:80]
             if name:
@@ -1135,12 +1499,16 @@ class Handler(BaseHTTPRequestHandler):
             local = _load_local()
             if key in _TEMPLATES:
                 local.setdefault("skills", {})[key] = str(p)
+                local.setdefault("added", {})
+                if not local["added"].get(key):
+                    local["added"][key] = time.strftime("%Y-%m-%d %H:%M")
                 _save_local(local)
                 self._send_json(200, {"ok": True})
                 return
             for c in local.get("custom") or []:
                 if c.get("key") == key:
                     c["dir"] = str(p)
+                    c.setdefault("added", time.strftime("%Y-%m-%d %H:%M"))
                     _save_local(local)
                     self._send_json(200, {"ok": True})
                     return
@@ -1199,10 +1567,30 @@ class Handler(BaseHTTPRequestHandler):
             _save_local(local)
             self._send_json(200, {"ok": True, "order": order})
             return
+        if rel == "api/backup/now":
+            # @88 手动立即备份：当前配置存档到 backup/（滚动留 BK_KEEP 份，与写回自动备份同池）
+            name, count = _backup_now()
+            self._send_json(200, {"ok": True, "name": name, "count": count,
+                                 "note": "" if name else "尚无配置文件，暂无备份"})
+            return
         if rel == "api/backup/restore":
-            # 配置恢复：接受导出快照（{config:{…}}）或裸配置对象 → 结构校验 → 覆盖写回；
-            # _save_local 写前自动备份当前配置（导入前自动备份，同锦囊）；
+            # 配置恢复：接受导出快照（{config:{…}}）或裸配置对象，或 name 指定 backup/ 内已有备份文件名（@88 恢复弹框）；
+            # 结构校验 → 覆盖写回；_save_local 写前自动备份当前配置（恢复前自动备份，同锦囊）；
             # pages_dir 变化时状态文件迁移（先清旧位置、再写新位置，保持检测协议不断）
+            name = (body.get("name") or "").strip() if isinstance(body, dict) else ""
+            if name:
+                if "/" in name or "\\" in name or not name.startswith(LOCAL_JSON.name):
+                    self._err(400, "非法备份文件名")
+                    return
+                bf = DEPLOY_DIR / "backup" / name
+                if not bf.is_file():
+                    self._err(404, "备份文件不存在")
+                    return
+                try:
+                    body = json.loads(bf.read_text("utf-8"))
+                except Exception:
+                    self._err(400, "备份文件损坏，无法恢复")
+                    return
             cfg = body.get("config") if isinstance(body, dict) and isinstance(body.get("config"), dict) else body
             err = _config_err(cfg)
             if err:
@@ -1305,8 +1693,8 @@ def cmd_init_local():
         )
     out = {"version": 1, "skills": skills, "pages_dir": local.get("pages_dir", "~/forge-pages"),
            "extra_dirs": local.get("extra_dirs", [])}
-    # 保留用户配置（浏览器顺序/自定义实例/移除记录），重跑安装器不丢失
-    for _k in ("browsers", "custom", "hidden"):
+    # 保留用户配置（浏览器顺序/卡片专用浏览器/自定义实例/移除记录），重跑安装器不丢失
+    for _k in ("browsers", "card_browsers", "custom", "hidden"):
         if _k in local:
             out[_k] = local[_k]
     _save_local(out)
@@ -1357,6 +1745,8 @@ def main():
     _write_state(port, host)
     global CURRENT_PORT, CURRENT_HOST
     CURRENT_PORT, CURRENT_HOST = port, host
+    # @95 委派探活线程：30s 周期检测委派服务假运行（进程死/端口不通 → DEAD_KEYS 标记「启动失败」）
+    threading.Thread(target=_watchdog_loop, daemon=True).start()
     print(f"[星港发射台] 点火升空 → http://127.0.0.1:{port}/launch.html", flush=True)
     dash = _dashboard()
     if dash != SKILL_DIR / "resources" / "launch.html":

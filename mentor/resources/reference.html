@@ -3,13 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@18">
+<meta name="sf-template" content="mentor@20">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='none' stroke='%23f0b90b' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23f0b90b'/%3E%3Cpath d='M32 32 L44 20 A14 14 0 0 0 20 22 Z' fill='%23f9dd7d'/%3E%3C/svg%3E">
 <style>
-/* ══════════ 谋定 · 单文件看板样式（真相源 reference.html @1）══════════
+/* ══════════ 谋定 · 单文件看板样式（真相源 reference.html @2）══════════
    七套主题变量 + 45 色 @property 渐变换肤 + 三层底纹 + 卡片流 + 徽章表格 +
+   方案分段条 + 锚点导航 + 信号色块单元格 + 毛玻璃浮层 + 仓位进度条 +
    三区弹框（⛶ 全屏）+ 换肤坞；字体继承系统默认，零外部依赖 */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; }
@@ -73,17 +74,52 @@ body {
 .bd.info { color: var(--px-info-text); background: var(--px-info-bg); border-color: var(--px-info-border); }
 .bd.flat { color: var(--px-sub);       background: transparent;          border-color: var(--px-border); }
 .bd.flat::before { display: none; }
-/* 头部方案下拉：pill 内嵌原生 select（移动端走原生滚轮，option 跟随卡片底色） */
-.preset-head { padding: 0 0 0 11px; cursor: pointer; }
-.preset-head select.preset-head-sel {
-  appearance: none; -webkit-appearance: none; -moz-appearance: none;
-  border: 0; outline: 0; background: transparent; cursor: pointer;
-  color: var(--px-sub); font-size: .8rem; line-height: inherit;
-  padding: 3px 16px 3px 2px; max-width: 132px; text-align: right;
-  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%2399a3b0' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 2px center;
+/* 头部方案分段条：胶囊轨道内按钮组 + 主题色滑动指示器（移动端横向滚动） */
+.preset-seg { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; }
+.preset-seg-label { font-size: .8rem; color: var(--px-sub); flex: 0 0 auto; }
+.preset-seg-track {
+  position: relative; display: inline-flex; gap: 2px; padding: 3px;
+  border-radius: 999px; border: 1px solid var(--px-border);
+  background: var(--px-metric-bg); overflow-x: auto; scrollbar-width: none;
+  max-width: min(56vw, 420px);
 }
-.preset-head select.preset-head-sel option { background: var(--px-card); color: var(--px-text); }
+.preset-seg-track::-webkit-scrollbar { display: none; }
+.preset-seg-btn {
+  position: relative; z-index: 1; border: 0; background: transparent;
+  color: var(--px-sub); font-size: .78rem; line-height: 1;
+  padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  white-space: nowrap; transition: color .3s;
+}
+.preset-seg-btn:hover { color: var(--px-text); }
+.preset-seg-btn.on { color: #0b1120; font-weight: 700; }
+.preset-seg-ind {
+  position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 3px; width: 0;
+  border-radius: 999px; pointer-events: none;
+  background: linear-gradient(135deg, var(--px-accent), var(--px-accent-2));
+  box-shadow: 0 0 10px var(--px-accent);
+  transition: left .38s cubic-bezier(.4,0,.2,1), width .38s cubic-bezier(.4,0,.2,1);
+}
+
+/* ── 锚点导航（区块快速跳转，sticky 随 hero 吸顶，移动端横向滑动） ── */
+.anchor-nav {
+  flex-basis: 100%; display: flex; gap: 6px; align-items: center;
+  overflow-x: auto; scrollbar-width: none; padding-top: 2px;
+}
+.anchor-nav::-webkit-scrollbar { display: none; }
+.anchor-btn {
+  flex: 0 0 auto; border: 1px solid var(--px-border);
+  background: var(--px-metric-bg); color: var(--px-sub);
+  font-size: .76rem; padding: 4px 12px; border-radius: 999px; cursor: pointer;
+  transition: color .25s, border-color .25s, background .25s, transform .25s, box-shadow .25s;
+}
+.anchor-btn:hover { color: var(--px-text); transform: translateY(-1px); }
+.anchor-btn.on {
+  color: var(--px-accent-2); border-color: var(--px-accent);
+  background: var(--px-metric-bg);
+  background: color-mix(in srgb, var(--px-accent) 16%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--px-accent) 35%, transparent);
+}
+main.grid > section { scroll-margin-top: 132px; }
 
 /* ── 区块网格与卡片 ── */
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
@@ -165,6 +201,78 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
 .op.watch   { color: #fbbf24; background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.4); }
 .op.block   { color: #fca5a5; background: rgba(220,38,38,.16);  border: 1px solid rgba(220,38,38,.4); }
 
+/* ── 信号色块单元格（动作染色 + 涨跌色 + 点击浮层；买红卖绿遵循 A股红涨绿跌） ── */
+.sig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(224px, 100%), 1fr)); gap: 12px; }
+.sig-cell {
+  position: relative; border-radius: 10px; padding: 12px 14px; cursor: pointer;
+  border: 1px solid var(--px-border); background: var(--px-metric-bg);
+  overflow: hidden; transition: transform .25s, box-shadow .25s, border-color .25s;
+}
+.sig-cell::before { /* 左侧动作色带 */
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3.5px;
+}
+.sig-cell::after { /* 整格动作底色（低透明度） */
+  content: ""; position: absolute; inset: 0; opacity: .07; pointer-events: none;
+}
+.sig-cell:hover { transform: translateY(-2px); box-shadow: var(--px-shadow); border-color: var(--px-accent); }
+.sig-cell:focus-visible { outline: 2px solid var(--px-accent); outline-offset: 2px; }
+.sig-cell.buy::before,     .sig-cell.buy::after     { background: linear-gradient(180deg, #f87171, #dc2626); }
+.sig-cell.sell::before,    .sig-cell.sell::after    { background: linear-gradient(180deg, #4ade80, #16a34a); }
+.sig-cell.paused::before,  .sig-cell.paused::after  { background: linear-gradient(180deg, #fbbf24, #d97706); }
+.sig-cell.observe::before, .sig-cell.observe::after { background: linear-gradient(180deg, #f472b6, #db2777); }
+.sig-cell.hold::before,    .sig-cell.hold::after    { background: linear-gradient(180deg, var(--px-sub), var(--px-muted)); }
+.sig-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sig-name { font-weight: 600; font-size: .92rem; }
+.sig-chip { padding: 2px 9px; border-radius: 999px; font-size: .75rem; font-weight: 700; border: 1px solid; flex: 0 0 auto; }
+.sig-chip.buy     { color: #fca5a5; background: rgba(220,38,38,.18);  border-color: rgba(220,38,38,.45); }
+.sig-chip.sell    { color: #86efac; background: rgba(22,163,74,.18);  border-color: rgba(22,163,74,.45); }
+.sig-chip.paused  { color: #fbbf24; background: rgba(245,158,11,.15); border-color: rgba(245,158,11,.4); }
+.sig-chip.observe { color: #fda4af; background: rgba(244,114,182,.13); border-color: rgba(244,114,182,.38); }
+.sig-chip.hold    { color: var(--px-sub); background: var(--px-metric-bg); border-color: var(--px-border); }
+.sig-mid { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 9px; }
+.sig-code { color: var(--px-muted); font-size: .78rem; }
+.sig-pct { font-weight: 700; font-size: 1.06rem; font-variant-numeric: tabular-nums; }
+.sig-pct.up { color: var(--px-up); } .sig-pct.down { color: var(--px-down); } .sig-pct.flat { color: var(--px-sub); }
+.sig-bot { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 9px; border-top: 1px dashed var(--px-border); color: var(--px-sub); font-size: .75rem; flex-wrap: wrap; }
+.sig-bot b { color: var(--px-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sig-bot b.pass { color: #86efac; } .sig-bot b.watch { color: #fbbf24; } .sig-bot b.block { color: #fca5a5; }
+.sig-hint { color: var(--px-muted); font-size: .72rem; margin-top: 10px; text-align: right; }
+
+/* ── 信号浮层详情（毛玻璃遮罩 + 居中卡片，入场 scale+fade 丝滑展开） ── */
+.sig-pop {
+  position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(5, 12, 24, .45);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  opacity: 0; pointer-events: none; transition: opacity .28s;
+}
+.sig-pop.on { opacity: 1; pointer-events: auto; }
+.sig-pop-card {
+  position: relative; width: min(480px, 100%); max-height: min(72vh, 640px);
+  overflow-y: auto; background: var(--px-card); border: 1px solid var(--px-accent);
+  border-radius: 14px; box-shadow: 0 24px 64px rgba(0, 0, 0, .5);
+  padding: 22px 24px; transform: scale(.92) translateY(12px);
+  transition: transform .34s cubic-bezier(.34, 1.45, .64, 1);
+}
+.sig-pop.on .sig-pop-card { transform: scale(1) translateY(0); }
+.sig-pop-close {
+  position: absolute; top: 12px; right: 12px; width: 28px; height: 28px;
+  border-radius: 50%; border: 1px solid var(--px-border); background: var(--px-metric-bg);
+  color: var(--px-sub); cursor: pointer; font-size: .9rem; line-height: 1;
+  transition: color .2s, border-color .2s;
+}
+.sig-pop-close:hover { color: var(--px-danger); border-color: var(--px-danger); }
+.sig-pop-body h3 { font-size: 1.1rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-right: 32px; }
+.pop-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 14px; }
+.pop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 14px; margin-bottom: 14px; }
+.pop-grid .pk { color: var(--px-sub); font-size: .76rem; }
+.pop-grid .pv { font-size: .92rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pop-grid .pv.up { color: var(--px-up); } .pop-grid .pv.down { color: var(--px-down); } .pop-grid .pv.flat { color: var(--px-sub); }
+.pop-reason {
+  background: var(--px-metric-bg); border: 1px dashed var(--px-border);
+  border-radius: 8px; padding: 10px 12px; font-size: .84rem; line-height: 1.65; color: var(--px-text);
+}
+.pop-reason b { color: var(--px-accent-2); }
+
 /* ── 指标卡 / 持仓卡 ── */
 .metrics { display: flex; gap: 10px; flex-wrap: wrap; }
 .metric {
@@ -186,6 +294,23 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
 .hold-card .meta { display: flex; gap: 14px; flex-wrap: wrap; color: var(--px-sub); font-size: .8rem; margin-top: 7px; }
 .pos-bar { height: 5px; background: var(--px-border); border-radius: 3px; margin-top: 8px; overflow: hidden; }
 .pos-bar i { display: block; height: 100%; background: var(--px-accent); border-radius: 3px; }
+
+/* ── 仓位进度条（大数字 + 渐变生长条；接近上限变红警示） ── */
+.pos-big { font-size: 1.42rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.pos-big small { font-size: .8rem; font-weight: 600; color: var(--px-sub); }
+.pos-cap { float: right; font-size: .7rem; color: var(--px-muted); font-weight: 400; margin-top: 3px; }
+.pos-track { position: relative; height: 8px; background: var(--px-border); border-radius: 999px; margin-top: 8px; overflow: hidden; }
+.pos-track i {
+  display: block; height: 100%; width: 0; border-radius: 999px;
+  background: linear-gradient(90deg, var(--px-accent), var(--px-accent-2));
+  box-shadow: 0 0 8px var(--px-accent);
+  transition: width .8s cubic-bezier(.25, .8, .25, 1);
+}
+.pos-track.hot i { background: linear-gradient(90deg, #f87171, #dc2626); box-shadow: 0 0 8px rgba(248, 113, 113, .6); }
+.pos-row { display: flex; align-items: center; gap: 10px; margin-top: 9px; }
+.pos-row .pos-num { font-weight: 700; font-size: .95rem; font-variant-numeric: tabular-nums; min-width: 62px; }
+.pos-row .pos-pct { color: var(--px-sub); font-size: .78rem; min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.pos-row .pos-track { flex: 1; margin-top: 0; }
 
 /* ── 芯片墙 / 标签 ── */
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -734,6 +859,17 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
 .btn:hover { background: var(--px-accent-2); border-color: var(--px-accent-2); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(240, 185, 11, .34); }
 .btn:active { transform: translateY(0); }
 .btn.ghost { background: transparent; color: var(--px-sub); border-color: var(--px-border); box-shadow: none; }
+/* @19 小确认/输入弹框（替代原生 confirm/prompt）：复用 dialog 语言，窄面板 */
+#qdMask .dialog { width: min(460px, 92vw); height: auto; }
+#qdMask .dialog-body { min-height: 0; }  /* 覆写大面板的 38vh，小弹框不撑高 */
+.qd-body { font-size: .9rem; color: var(--px-sub); line-height: 1.7; padding-bottom: 14px;
+  white-space: pre-line; word-break: break-all; }
+.qd-input { width: 100%; box-sizing: border-box; padding: 9px 12px; border-radius: 8px;
+  border: 1px solid var(--px-border); background: var(--px-metric-bg); color: var(--px-text);
+  font-size: .9rem; outline: none; margin-bottom: 4px; font-family: inherit; }
+.qd-input:focus { border-color: var(--px-accent); }
+#qdOk.danger { background: var(--px-danger); border-color: var(--px-danger); color: #fff; }
+#qdOk.danger:hover { background: var(--px-danger); border-color: var(--px-danger); filter: brightness(1.08); }
 .btn.ghost:hover { color: var(--px-accent-2); border-color: var(--px-accent); transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
 /* 标的池动态行 */
 .tgt-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; align-items: center; }
@@ -857,11 +993,12 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
       <span class="bd flat" id="st-gen">数据未加载</span>
       <span class="bd flat" id="st-src">—</span>
       <span class="bd flat" id="st-gate">风控 —</span>
-      <label class="bd flat preset-head" id="st-preset" title="切换方案：预置参数快照（写前自动备份，切换后需重新刷新信号）">
-        <span>方案</span>
-        <select id="presetHeadSel" class="preset-head-sel"></select>
-      </label>
+      <nav class="preset-seg" id="st-preset" aria-label="方案分段切换" title="切换方案：预置参数快照（写前自动备份，切换后需重新刷新信号）">
+        <span class="preset-seg-label">方案</span>
+        <div class="preset-seg-track" id="presetSegTrack"></div>
+      </nav>
     </div>
+    <nav class="anchor-nav" id="anchorNav" aria-label="区块快速导航"></nav>
   </header>
 
   <main class="grid">
@@ -882,14 +1019,11 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
       </table></div>
     </section>
 
-    <!-- 区块 1 信号操作清单（wide） -->
+    <!-- 区块 1 信号操作清单（wide，色块单元格 + 浮层详情） -->
     <section class="card wide" id="sec-sig">
       <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r=".9" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r=".9" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r=".9" fill="currentColor" stroke="none"/></svg> 今日信号 · 操作清单<span class="h-stats" id="sig-stats"></span></h2>
-      <p class="hint">由 refresh.py 按规则引擎落盘（signals.json · signals），页面只读展示</p>
-      <div class="tb-wrap"><table class="tb">
-        <thead><tr><th>标的</th><th>动作</th><th>理由</th><th class="num">参考价</th><th class="num">建议仓位</th><th>风险态</th></tr></thead>
-        <tbody id="sig-body"><tr><td colspan="6" class="empty">暂无信号——请先刷新信号</td></tr></tbody>
-      </table></div>
+      <p class="hint">由 refresh.py 按规则引擎落盘（signals.json · signals），页面只读展示；色块按动作染色（买红卖绿遵循 A股红涨绿跌），点击色块看浮层详情</p>
+      <div class="sig-grid" id="sig-body"></div>
     </section>
 
     <!-- 区块 2 AI 隔离区 -->
@@ -945,6 +1079,14 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
   <input type="file" id="impFile" accept=".json,application/json" style="display:none">
 </div>
 <div class="toast" id="toast"></div>
+
+<!-- ══ 信号浮层详情（毛玻璃遮罩 + 居中卡片，Esc/点遮罩/✕ 关闭） ══ -->
+<div class="sig-pop" id="sigPop" role="dialog" aria-modal="true">
+  <div class="sig-pop-card">
+    <button class="sig-pop-close" id="sigPopClose" title="关闭" aria-label="关闭详情">✕</button>
+    <div class="sig-pop-body" id="sigPopBody"></div>
+  </div>
+</div>
 
 <!-- ══ 弹框一：参数配置（五 tab，写回 data/config.json） ══ -->
 <div class="dialog-mask" id="cfgMask">
@@ -1058,6 +1200,27 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
       <div class="dlg-btns">
         <button class="btn" id="holdSave" type="button">保存</button>
         <button class="btn ghost" id="holdCancel" type="button">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- @19 小确认/输入弹框（替代原生 confirm/prompt）：方案另存命名 + 删除方案确认 -->
+<div class="dialog-mask" id="qdMask">
+  <div class="dialog" role="dialog" aria-label="确认">
+    <div class="dialog-head">
+      <div class="dialog-title" id="qdTitle">确认</div>
+      <button class="dlg-close" id="qdClose" title="关闭">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div class="qd-body" id="qdBody"></div>
+      <input class="qd-input" id="qdInput" type="text" maxlength="40" style="display:none">
+    </div>
+    <div class="dialog-foot">
+      <span class="f-msg"></span>
+      <div class="dlg-btns">
+        <button class="btn ghost" id="qdCancel" type="button">取消</button>
+        <button class="btn" id="qdOk" type="button">确定</button>
       </div>
     </div>
   </div>
@@ -1480,7 +1643,7 @@ function renderSignals() {
   var st = document.getElementById("sig-stats");
   var sigs = s.signals || [];
   if (!sigs.length) {
-    body.innerHTML = '<tr><td colspan="6" class="empty">暂无信号——请先刷新信号</td></tr>';
+    body.innerHTML = '<div class="empty">暂无信号——请先刷新信号</div>';
     st.innerHTML = "";
     return;
   }
@@ -1492,20 +1655,78 @@ function renderSignals() {
   st.innerHTML = '<span class="h-stat ok">买 <b>' + cnt.buy + '</b></span>' +
     '<span class="h-stat bad">卖 <b>' + cnt.sell + '</b></span>' +
     (cnt.other ? '<span class="h-stat">其他 <b>' + cnt.other + '</b></span>' : "");
-  body.innerHTML = sigs.map(function (r) {
+  body.innerHTML = sigs.map(function (r, idx) {
     var act = String(r.action || "hold").toLowerCase();
     var cls = OP_CLS[act] || "hold", txt = OP_TXT[act] || r.action;
     var q = (s.quotes || {})[String(r.target_code)] || {};
-    var risk = r.risk_status === "blocked" ? '<span class="op block">拦截</span>'
-      : r.risk_status === "observe" ? '<span class="op watch">观察</span>'
-      : '<span class="op pass">通过</span>';
-    return '<tr><td>' + esc(r.target_name || r.target_code) + ' <span style="color:var(--px-muted)">' +
-      esc(r.target_code || "") + '</span></td><td><span class="op ' + cls + '">' + esc(txt) +
-      '</span></td><td class="reason">' + esc(r.trigger_reason || "") + '</td>' +
-      '<td class="num">' + esc(q.price == null ? "—" : q.price) + '</td>' +
-      '<td class="num">' + esc(r.amount || "—") + '</td><td>' + risk + '</td></tr>';
-  }).join("");
+    var pctv = q.pct_change == null ? null : Number(q.pct_change);
+    var dir = pctv == null ? "flat" : (pctv > 0 ? "up" : (pctv < 0 ? "down" : "flat"));
+    var riskCls = r.risk_status === "blocked" ? "block" : r.risk_status === "observe" ? "watch" : "pass";
+    var riskTxt = r.risk_status === "blocked" ? "拦截" : r.risk_status === "observe" ? "观察" : "通过";
+    return '<div class="sig-cell ' + cls + '" data-sig="' + idx + '" role="button" tabindex="0" title="点击查看完整触发理由与风险详情">' +
+      '<div class="sig-top"><span class="sig-name">' + esc(r.target_name || r.target_code) + '</span>' +
+      '<span class="sig-chip ' + cls + '">' + esc(txt) + '</span></div>' +
+      '<div class="sig-mid"><span class="sig-code">' + esc(r.target_code || "") + '</span>' +
+      '<span class="sig-pct ' + dir + '">' + (pctv == null ? "—" : (pctv > 0 ? "+" : "") + pctv.toFixed(2) + "%") + '</span></div>' +
+      '<div class="sig-bot"><span>参考价 <b>' + esc(q.price == null ? "—" : q.price) + '</b></span>' +
+      '<span>建议仓位 <b>' + esc(r.amount != null ? r.amount : "—") + '</b></span>' +
+      '<span>风险 <b class="' + riskCls + '">' + riskTxt + '</b></span></div>' +
+      '</div>';
+  }).join("") + '<div class="sig-hint">点击任意色块查看完整触发理由与风险详情</div>';
 }
+
+/* ── 信号浮层详情：点击色块弹出，Esc/点遮罩/✕ 关闭 ── */
+function openSigPop(i) {
+  var s = state.sig;
+  var r = (s.signals || [])[i];
+  if (!r) return;
+  var act = String(r.action || "hold").toLowerCase();
+  var cls = OP_CLS[act] || "hold", txt = OP_TXT[act] || r.action;
+  var q = (s.quotes || {})[String(r.target_code)] || {};
+  var pctv = q.pct_change == null ? null : Number(q.pct_change);
+  var dir = pctv == null ? "flat" : (pctv > 0 ? "up" : (pctv < 0 ? "down" : "flat"));
+  var riskTxt = r.risk_status === "blocked" ? "拦截" : r.risk_status === "observe" ? "观察" : "通过";
+  document.getElementById("sigPopBody").innerHTML =
+    '<h3>' + esc(r.target_name || r.target_code) + ' <span class="sig-code">' + esc(r.target_code || "") + '</span></h3>' +
+    '<div class="pop-chips">' +
+    '<span class="sig-chip ' + cls + '">' + esc(txt) + '</span>' +
+    '<span class="sig-chip hold">' + esc(r.target_type || "—") + '</span>' +
+    '<span class="sig-chip hold">风险 ' + riskTxt + '</span>' +
+    '</div>' +
+    '<div class="pop-grid">' +
+    '<div><div class="pk">参考价</div><div class="pv">' + esc(q.price == null ? "—" : q.price) + '</div></div>' +
+    '<div><div class="pk">涨跌幅</div><div class="pv ' + dir + '">' + (pctv == null ? "—" : (pctv > 0 ? "+" : "") + pctv.toFixed(2) + "%") + '</div></div>' +
+    '<div><div class="pk">建议仓位</div><div class="pv">' + esc(r.amount != null ? r.amount : "—") + '</div></div>' +
+    '<div><div class="pk">优先级</div><div class="pv">' + esc(r.priority != null ? r.priority : "—") + '</div></div>' +
+    '<div><div class="pk">信号来源</div><div class="pv">' + esc(r.source || "—") + '</div></div>' +
+    '<div><div class="pk">信号日期</div><div class="pv">' + esc(r.date || "—") + '</div></div>' +
+    '</div>' +
+    '<div class="pop-reason"><b>触发理由</b>：' + esc(r.trigger_reason || "—") + '</div>';
+  var pop = document.getElementById("sigPop");
+  pop.classList.add("on");
+  document.body.style.overflow = "hidden";
+}
+function closeSigPop() {
+  var pop = document.getElementById("sigPop");
+  pop.classList.remove("on");
+  document.body.style.overflow = "";
+}
+document.getElementById("sig-body").addEventListener("click", function (e) {
+  var cell = e.target && e.target.closest ? e.target.closest(".sig-cell") : null;
+  if (cell) openSigPop(Number(cell.getAttribute("data-sig")));
+});
+document.getElementById("sig-body").addEventListener("keydown", function (e) {
+  if (e.key === "Enter" && e.target && e.target.classList && e.target.classList.contains("sig-cell")) {
+    openSigPop(Number(e.target.getAttribute("data-sig")));
+  }
+});
+document.getElementById("sigPop").addEventListener("click", function (e) {
+  if (e.target === this) closeSigPop();
+});
+document.getElementById("sigPopClose").addEventListener("click", closeSigPop);
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && document.getElementById("sigPop").classList.contains("on")) closeSigPop();
+});
 
 function renderAI() {
   var s = state.sig;
@@ -1522,14 +1743,22 @@ function renderPortfolio() {
   if (!snap || !Object.keys(snap).length) {
     pm.innerHTML = ""; return;
   }
+  var maxPos = 0.88;
+  if (state.cfg && state.cfg.risk && state.cfg.risk.max_total_position != null) maxPos = Number(state.cfg.risk.max_total_position);
+  var posPct = Number(snap.position_pct || 0);
+  var posRatio = maxPos > 0 ? posPct / (maxPos * 100) : 0;   /* 仓位占上限比例 */
+  var posFill = Math.max(0, Math.min(100, posRatio * 100));
   pm.innerHTML =
     '<div class="metric"><div class="k">总资产</div><div class="v">' + esc(snap.total_asset) + '</div></div>' +
     '<div class="metric"><div class="k">现金</div><div class="v">' + esc(snap.cash) + '</div></div>' +
     '<div class="metric"><div class="k">网格市值</div><div class="v">' + esc(snap.grid_value) + '</div></div>' +
     '<div class="metric"><div class="k">转债市值</div><div class="v">' + esc(snap.cb_value) + '</div></div>' +
-    '<div class="metric"><div class="k">总仓位</div><div class="v">' + esc(snap.position_pct) + '%</div></div>' +
+    '<div class="metric"><div class="k">总仓位<span class="pos-cap">上限 ' + Math.round(maxPos * 100) + '%</span></div>' +
+    '<div class="pos-big">' + posPct.toFixed(1) + '<small>%</small></div>' +
+    '<div class="pos-track' + (posRatio > 0.8 ? ' hot' : '') + '" data-pos-w="' + posFill.toFixed(1) + '"><i></i></div></div>' +
     '<div class="metric"><div class="k">组合盈亏</div><div class="v ' +
     ((snap.combo_pnl_pct || 0) >= 0 ? "up" : "down") + '">' + esc(snap.combo_pnl_pct) + '%</div></div>';
+  animatePosBars();
   var pb = document.getElementById("pf-body");
   var pos = (state.hold && state.hold.positions) || [];
   if (!pos.length) {
@@ -1581,13 +1810,29 @@ function renderPortfolio() {
     var pnl = p.cost_price ? (price / p.cost_price - 1) * 100 : 0;
     var cls = pnl >= 0 ? "up" : "down";
     var mv = (p.quantity || 0) * price;
+    var share = allocTotal > 0 ? mv / allocTotal * 100 : 0;
     return '<div class="hold-card"><div class="top"><span class="nm">' + esc(p.name) +
       '<span class="code">' + esc(p.code) + '</span></span>' +
       '<span class="pnl ' + cls + '">' + (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + '%</span></div>' +
       '<div class="meta"><span>数量 ' + esc(p.quantity) + '</span><span>成本 ' + esc(p.cost_price) +
-      '</span><span>现价 ' + esc(price) + '</span><span>市值 ' + mv.toFixed(0) + '</span></div>' +
+      '</span><span>现价 ' + esc(price) + '</span></div>' +
+      '<div class="pos-row"><span class="pos-num">' + mv.toFixed(0) + '</span>' +
+      '<div class="pos-track" data-pos-w="' + Math.min(100, share).toFixed(1) + '"><i></i></div>' +
+      '<span class="pos-pct">' + share.toFixed(1) + '%</span></div>' +
       '<div class="pos-bar"><i style="width:' + Math.min(100, Math.abs(pnl) * 4) + '%"></i></div></div>';
   }).join("");
+  /* 仓位进度条生长动画：先渲染 0 宽，下一帧拉到目标宽度 */
+  animatePosBars();
+}
+function animatePosBars() {
+  requestAnimationFrame(function () {
+    requestAnimationFrame(function () {
+      document.querySelectorAll(".pos-track[data-pos-w]").forEach(function (tr) {
+        var i = tr.querySelector("i");
+        if (i) i.style.width = tr.getAttribute("data-pos-w") + "%";
+      });
+    });
+  });
 }
 
 /* ── 4. 网格阶梯：卡片式档位带（数字带 + SVG 价格阶梯图） ───────────────────────── */
@@ -1725,6 +1970,38 @@ var cfgMask = document.getElementById("cfgMask");
 var holdMask = document.getElementById("holdMask");
 function openMask(m) { m.classList.add("open"); document.body.style.overflow = "hidden"; }
 function closeMask(m) { m.classList.remove("open"); document.body.style.overflow = ""; }
+
+/* ── @19 小确认/输入弹框（替代原生 confirm/prompt）：Promise 式 ── */
+var qdMask = document.getElementById("qdMask");
+var qdInput = document.getElementById("qdInput");
+var qdOk = document.getElementById("qdOk");
+var QD_RESOLVE = null;
+function qdDialog(opts) {
+  return new Promise(function (resolve) {
+    QD_RESOLVE = resolve;
+    document.getElementById("qdTitle").textContent = opts.title || "确认";
+    document.getElementById("qdBody").textContent = opts.body || "";
+    var hasInput = !!opts.input;
+    qdInput.style.display = hasInput ? "" : "none";
+    if (hasInput) qdInput.value = opts.def || "";
+    qdOk.textContent = opts.okText || "确定";
+    qdOk.classList.toggle("danger", !!opts.danger);
+    openMask(qdMask);
+    if (hasInput) { qdInput.focus(); qdInput.select(); } else { qdOk.focus(); }
+  });
+}
+function qdClose(val) {
+  closeMask(qdMask);
+  if (QD_RESOLVE) { var r = QD_RESOLVE; QD_RESOLVE = null; r(val); }
+}
+qdMask.addEventListener("click", function (e) { if (e.target === qdMask) qdClose(null); });
+document.getElementById("qdClose").addEventListener("click", function () { qdClose(null); });
+document.getElementById("qdCancel").addEventListener("click", function () { qdClose(null); });
+qdOk.addEventListener("click", function () { qdClose(qdInput.style.display !== "none" ? qdInput.value.trim() : true); });
+qdInput.addEventListener("keydown", function (e) {
+  if (e.key === "Enter") { e.preventDefault(); qdClose(qdInput.value.trim()); }
+  else if (e.key === "Escape") { qdClose(null); }
+});
 document.getElementById("cfgBtn").addEventListener("click", function () { openCfg(); });
 document.getElementById("holdBtn").addEventListener("click", function () { openHold(); });
 document.getElementById("cfgClose").addEventListener("click", function () { closeMask(cfgMask); });
@@ -1734,7 +2011,7 @@ document.getElementById("holdCancel").addEventListener("click", function () { cl
 cfgMask.addEventListener("click", function (e) { if (e.target === cfgMask) closeMask(cfgMask); });
 holdMask.addEventListener("click", function (e) { if (e.target === holdMask) closeMask(holdMask); });
 document.addEventListener("keydown", function (e) {
-  if (e.key === "Escape") { closeMask(cfgMask); closeMask(holdMask); }
+  if (e.key === "Escape") { closeMask(cfgMask); closeMask(holdMask); qdClose(null); }
 });
 // tab 切换
 document.querySelectorAll("#cfgTabs .dlg-tab").forEach(function (t) {
@@ -1861,16 +2138,27 @@ function openHold() {
 function getPresets() {
   return state.presets || freshPresets();
 }
-/* 头部方案下拉：与弹框方案匣同源（data/presets.json），选中即切换 */
+/* 头部方案分段条：与弹框方案匣同源（data/presets.json），选中即切换 + 指示器滑动定位 */
 function syncPresetHead() {
   var p = getPresets();
-  var sel = document.getElementById("presetHeadSel");
-  if (!sel) return;
+  var track = document.getElementById("presetSegTrack");
+  if (!track) return;
   var names = Object.keys(p.presets || {});
   var cur = p.active || "default";
-  sel.innerHTML = names.length ? names.map(function (n) {
-    return '<option value="' + esc(n) + '"' + (n === cur ? " selected" : "") + '>' + esc(n) + "</option>";
-  }).join("") : '<option value="">default</option>';
+  track.innerHTML = '<i class="preset-seg-ind" id="presetSegInd"></i>' + (names.length ? names.map(function (n) {
+    return '<button type="button" class="preset-seg-btn' + (n === cur ? ' on' : '') + '" data-preset="' + esc(n) + '">' + esc(n) + '</button>';
+  }).join("") : '<button type="button" class="preset-seg-btn on" data-preset="default">default</button>');
+  movePresetInd();
+}
+/* 滑动指示器对齐当前选中按钮（含滚动偏移，窄屏横向滚动时也准确） */
+function movePresetInd() {
+  var track = document.getElementById("presetSegTrack");
+  var ind = document.getElementById("presetSegInd");
+  if (!track || !ind) return;
+  var on = track.querySelector(".preset-seg-btn.on");
+  if (!on) return;
+  ind.style.left = (on.offsetLeft - track.scrollLeft) + "px";
+  ind.style.width = on.offsetWidth + "px";
 }
 function renderPresets() {
   var p = getPresets();
@@ -1908,36 +2196,49 @@ function applyPreset(name) {
 document.getElementById("presetSwitch").addEventListener("click", function () {
   applyPreset(document.getElementById("presetSel").value);
 });
-document.getElementById("presetHeadSel").addEventListener("change", function () {
-  var name = this.value;
+document.getElementById("presetSegTrack").addEventListener("click", function (e) {
+  var btn = e.target && e.target.closest ? e.target.closest(".preset-seg-btn") : null;
+  if (!btn) return;
+  var name = btn.getAttribute("data-preset");
   if (!name || name === (getPresets().active || "default")) return;  // 未变不切
   applyPreset(name);
 });
 document.getElementById("presetSave").addEventListener("click", function () {
   var p = getPresets();
   var def = "方案" + (Object.keys(p.presets || {}).length + 1);
-  var name = prompt("新方案名（同名将覆盖）：", def);
-  if (name == null) return;
-  name = name.trim();
-  if (!name) { toast("方案名不能为空", false); return; }
-  var done = function (cfg) {
-    p.presets[name] = cfg;
-    p.active = name;
-    putPresets(p, "已把当前参数另存为方案「" + name + "」", "另存失败");
-  };
-  if (state.cfg) { done(state.cfg); return; }
-  jget("data/config.json").then(function (v) { state.cfg = v; done(v); })
-    .catch(function (e) { toast("读取 config.json 失败：" + e.message, false); });
+  qdDialog({
+    title: "另存方案",
+    body: "新方案名（同名将覆盖）：",
+    input: true, def: def, okText: "保存"
+  }).then(function (name) {
+    if (name == null) return;
+    name = name.trim();
+    if (!name) { toast("方案名不能为空", false); return; }
+    var done = function (cfg) {
+      p.presets[name] = cfg;
+      p.active = name;
+      putPresets(p, "已把当前参数另存为方案「" + name + "」", "另存失败");
+    };
+    if (state.cfg) { done(state.cfg); return; }
+    jget("data/config.json").then(function (v) { state.cfg = v; done(v); })
+      .catch(function (e) { toast("读取 config.json 失败：" + e.message, false); });
+  });
 });
 document.getElementById("presetDel").addEventListener("click", function () {
   var p = getPresets();
   var name = document.getElementById("presetSel").value;
   if (!name) { toast("没有可删除的方案", false); return; }
   if (name === "default") { toast("default 是内置兜底方案，不可删除", false); return; }
-  if (!confirm("确认删除方案「" + name + "」？只删快照，不影响当前生效参数。")) return;
-  delete p.presets[name];
-  if (p.active === name) p.active = "default";
-  putPresets(p, "已删除方案「" + name + "」", "删除失败");
+  qdDialog({
+    title: "删除方案",
+    body: "确认删除方案「" + name + "」？只删快照，不影响当前生效参数。",
+    okText: "删除", danger: true
+  }).then(function (ok) {
+    if (!ok) return;
+    delete p.presets[name];
+    if (p.active === name) p.active = "default";
+    putPresets(p, "已删除方案「" + name + "」", "删除失败");
+  });
 });
 
 /* ── 10. 收集、校验与 PUT 写回 ─────────────────────────── */
@@ -2142,8 +2443,53 @@ if (location.protocol === "file:") {
   document.getElementById("fileBanner").style.display = "block";
 }
 
+/* ── 12.5 锚点导航：自动收集 9 区块 + 顶部，点击平滑滚动 + 视口联动高亮 ── */
+function buildAnchorNav() {
+  var nav = document.getElementById("anchorNav");
+  if (!nav) return;
+  var secs = Array.prototype.slice.call(document.querySelectorAll("main.grid > section.card"));
+  var html = '<button type="button" class="anchor-btn" data-anchor="top">概览</button>';
+  secs.forEach(function (s) {
+    var label = "";
+    var h = s.querySelector("h2");
+    if (h) {
+      var clone = h.cloneNode(true);
+      Array.prototype.forEach.call(clone.querySelectorAll("svg, .h-stats"), function (n) { n.remove(); });
+      label = clone.textContent.replace(/\s+/g, "").trim();
+    }
+    html += '<button type="button" class="anchor-btn" data-anchor="' + s.id + '">' + esc(label || s.id) + "</button>";
+  });
+  nav.innerHTML = html;
+  nav.addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest(".anchor-btn") : null;
+    if (!btn) return;
+    var id = btn.getAttribute("data-anchor");
+    setAnchorActive(id);
+    if (id === "top") { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    var el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  if ("IntersectionObserver" in window) {
+    var obs = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) setAnchorActive(en.target.id);
+      });
+    }, { rootMargin: "-15% 0px -75% 0px" });
+    secs.forEach(function (s) { obs.observe(s); });
+  }
+}
+function setAnchorActive(id) {
+  var nav = document.getElementById("anchorNav");
+  if (!nav) return;
+  Array.prototype.forEach.call(nav.querySelectorAll(".anchor-btn"), function (b) {
+    b.classList.toggle("on", b.getAttribute("data-anchor") === id);
+  });
+}
+
 /* ── 13. 启动 ───────────────────────────────────────────── */
+buildAnchorNav();
 loadAll();
+window.addEventListener("resize", function () { movePresetInd(); });
 })();
 </script>
 </body>

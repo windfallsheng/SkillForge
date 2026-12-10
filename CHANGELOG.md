@@ -4,11 +4,45 @@
 
 SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forge`）版本变更记录。
 
+## 1.3.21（2026-12-09）
+
+**锦囊词条吸入动画重设计（带子加长 + 拉直冲入→飞行微弯→拉直消失 + 文字沿带印刻）+ 吸入位置对准袋口收口；锦囊时间占位与手动排序修复；星港产物卡时间占位与 ESC 关闭弹框修复；技能模板回写同步**
+
+- 锦囊（prompt-pouch）词条吸入动画重设计（@44）：彩带向尾部延长（a 20→26 / b 34→44 / c 44→54px，头部锚点不动）+ 吸入起点拉远——动画从「出现即弯曲飘入」改为「被吸力拉直冲入 → 飞行中段小幅弯曲（约为原幅度 1/3：a 拱 4px / b 波幅 6 / c 波幅 7）→ 吸入袋口时拉直缩入消失」，六组 morph keyframes 同步改「直 → 微弯 → 直」；文字沿带印刻（textPath 绑定彩带路径）随弯曲同步变化位置与角度（真实播放采样证实完全跟随）
+- 锦囊（prompt-pouch）词条吸入位置对准袋口收口（@44）：词条出现与消失位置校准到袋口收口水平居中、收口略靠下约 6.5px（正版偏差 0.15-0.22px、alt 版 0.23-0.28px）
+- 锦囊（prompt-pouch）时间缺失不展示占位（@44）：卡片时间与详情时间线在无创建时间时不显示占位行（与星港对齐）
+- 锦囊（prompt-pouch）手动排序 ▲▼ 相邻卡移动修复（@44）：moveItem 原先切手动排序会把 visiblePrompts 切成 manual 顺序、idx 错位导致相邻卡移动被误判跨组而失败——改为先按当前视图顺序取相邻目标卡、再切手动
+- 星港（launchpad）产物卡时间缺失不显示「🕒 —」+ ESC 关闭弹框修复（@104→@105）：产物卡右侧添加时间无记录不展示；全局 keydown 补齐全部弹框的 ESC 关闭
+- 模板同步：锦囊 reference 回写最新（含全部改进，pouch-id 恢复占位符 REF-POUCH-0000）；星港技能包模板回写部署页（避免升级回炉/新装拿到旧版丢改进），两技能冒烟验证通过
+
+## 1.3.20（2026-12-09）
+
+**锦囊 logo 袋形对齐用户原型福袋 + 方胜纹；星港「即开机」文案全仓改「启动服务」；magic-deck 版式/图表/动画/领域四向扩充**
+
+- 锦囊（prompt-pouch）logo 袋形对齐用户原型（@40→@43）：@41 竖向束口袋与用户给的福袋原型不符——@42 改圆墩福袋形（短颈收口 → 肩部圆鼓 → 腹部饱满 → 底部圆弧收）+ 袋口伸出两张提示词卷轴（深棕轴身 + 金黄捆扎线、略向外倾，静态实体；纸条飞入动画从卷轴身后钻入袋口自然「入囊」）+ 束结系带改左右下垂绳 + 末端金珠（原上竖绳头移除）+ 底部流苏穗移除（原型底部直接圆弧收）+ 袋面菱花绣纹升级「方胜纹」（双菱形相叠 + 中心珠 + 四角珠，中国传统吉祥织锦纹样，寓意同心吉祥）；@42 圆墩形仍与原型不符（用户「怎么椭圆开肚子呢，口上是两上角吗」）——@43 袋口改两上角（左右两个上翘尖角 y8.6 + 中间扎口凹口 y12.7，C 曲线凹口中留扎口平台）+ 袋身改上窄下宽布袋形（肩部外扩、腹侧微鼓近直线、底部圆弧收，不再椭圆）+ 方胜纹上移贴合新腹中心 + 褶皱/束结/束带/地影随新轮廓微调；钟摆/地影补偿/纸条吸入/袋口张合/星点/星光动画机制零改动；版本戳 @40→@43
+- 星港（launchpad）「即开机」易误解为开机箱，全仓文案统一改「启动服务」（launch.html 副标语/banner、SKILL.md、usage-guide.md、README、SKILLS_CATALOG、CHANGELOG、install.command/install.bat、user-config.md、designs/launchpad.md）；版本戳 @99→@100
+- 星港（launchpad）布局微调（@100→@102）：技能台网格固定 3 列（原 auto-fill 宽屏落 4 列太挤，1100px 以下落 2 列、640px 以下单列）；收藏架文件行「预览/打开」改 hover 抽屉——默认隐藏不占常驻空间，hover 行时从右侧滑出覆盖在文件名文字之上（渐变尾色遮罩透字，focus-within 保持可见，触屏无 hover 常显）；就绪技能卡补「👁 预览」内嵌弹框入口、path 移至左侧单行截断、「预览/打开」组与文件行同款 hover 右侧滑出；标题行按钮组居右修复（act/fold 双 auto margin 平分剩余空间导致按钮组悬中间，fold 紧跟 act 时不再抢 auto）
+- 星港（launchpad）页面组块 4 列改 3 列 + 技能卡按钮缩小（@103）：弹框/收藏架/自定义目录的页面组块网格从 auto-fill minmax(250px)（宽屏落 4 列太挤）改固定 3 列 + gap 8→11px（用户「一排3个」，1100px 以下落 2 列、640px 以下单列），产物卡内预览空间小保持单列不随全局；技能卡「打开 ↗」按钮缩小（padding 8×18→4×12、字号 13→12px、去常驻投影，与「预览」mini 按钮等高 25px 视觉协调），全局 .btn.primary（顶栏/委派卡/弹框保存）不动
+- 星港（launchpad）预览弹框加宽加大（@104）：内嵌预览弹框 1000px×84vh → 1400px×92vh（用户「预览弹框宽一些、整体大一些」，窄屏自动收窄 97vw）；需覆盖通用 .modal-panel 的 max-width:94vw / max-height:86vh 限制，否则 width/height 被截回旧尺寸
+- magic-deck 四向扩充（@12→@14）：图表动画五式→九式（新增 radar 雷达描画 / funnel 漏斗展开 / gantt 甘特生长 / heatmap 热力点亮）；元素入场十二式→十六式（新增 draw 线条描画 / path-slide 路径滑动 / flip-num 翻牌 / chars 逐字）、强调八式→十式（新增 tilt 3D 悬浮 / marquee 跑马灯）；版式扩至六十一套（新增 swot SWOT 矩阵 / roadmap 路线图 / pricing 定价对比 / org-chart 组织架构 / iceberg 冰山模型 / cycle 循环流程 / comparison 对比对照 / agenda 议程安排八套商务版式，deck-spec 补记 mesh/grain/cyberpunk/neumorphism/brutalism/y2k/memphis 七套氛围模板）；领域成套模板二十二套→二十五套（新增 parent-meeting 家长会 / retrospective 项目复盘 / book-share 读书分享，充分复用雷达图与新版式）；文字色跟随主题修复（radial/staircase/checkerboard/masonry 节点标题继承浏览器默认黑，深色主题下黑字叠深底不可读——body 补 color:var(--text) + 四版式节点标题显式设色）
+- magic-deck 热点标注修复与动效增强（@15）：hs-card 悬浮卡定位修复（--hx/--hy 变量只沿祖先继承，卡片读不到兄弟圆点的行内变量 → left/top 失效落容器左上角顶到标题；改为圆点与卡片成对写相同行内变量）+ 脉冲圆点动效增强（双层涟漪错峰 1.2s/1.8s + hover 放大光晕）+ 悬浮卡从圆点上方弹入（scale 回弹 cubic-bezier(.34,1.56,.64,1) + 下指小箭头，视频级丝滑）；deck-spec 同步成对写法说明
+- magic-deck 三模板入场动画（@15→@16）：radial/travel/profile 模板自带入场动画（类名规则触发、不走 data-anim，翻到页自动播放）——radial 虚线环描画展开后 46s 慢速旋转流动 + 中心圆盘弹性弹出 + 六节点按 --ni 序错峰弹入 + 节点 hover 边框高亮/序号放大；travel 满版图淡入 + 山层自下升起 + 太阳光晕呼吸 + 标题/副标/说明逐行上浮；profile 左图自左滑入 + 头像头身呼吸浮动 + 右列文案逐行上浮 + 标签 pop 弹入；动画选择器挂 `.slide[data-template=...]`（属性在 slide 自身，写后代选择器永不匹配）+ `.slide.active` 门控翻到页才播、翻离自动重播；`deck[data-anim="off"]` 总开关同步停用三模板动画、prefers-reduced-motion 静止态降级；keyframes 全程保留 translate(-50%,-50%) 定位避免与居中 transform 冲突；deck-spec 同步三模板动画说明
+- magic-deck 设计借鉴指南（生成时按主题借业内优秀方案）：新增 resources/design-borrowing.md——内容叙事框架六式（金字塔/SCQA/STAR/黄金圈/英雄之旅/时间线，各带适用场景与落地方式）+ 业内优秀 PPT 风格库八套（麦肯锡咨询/苹果发布会/华为科技发布会/TED 演讲/学术答辩/投资 BP/政务党建/杂志画册，每套含内容·版面·配色·动画四维借鉴要点 + 模板/主题/转场/入场落地组合）+ 版面与 UI 领域借鉴八项（瑞士网格/Dieter Rams 十原则/苹果 HIG 动效原则/Material 层级/Tufte 数据墨水比/IBCS 图表规范/Bento 模块化/玻璃拟态）+ 交互与动画节奏六条（节奏总表/层级错落/翻页语言/强调克制/舞台感/无障碍）+ 主题→方案决策表十一行（主题词命中即套组合，含页数结构）+ 借鉴纪律（借鉴≠照搬/克制优先/一次一风格/拿不准就问）；SKILL.md 生成流程第 1 步挂载（content-guide 选骨架 → design-borrowing 锁风格）
+- deck-stage 新增设计借鉴指南（.pptx 语境）：resources/design-borrowing.md 与 magic-deck 版同源思路但落地目标不同——静态可编辑 pptx 无动画，借鉴重心转结构叙事/信息设计/版面节奏/封面气质/演讲话术；八风格库落地为 theme+节色+页型+封面+话术五维组合；Tufte/IBCS 落到原生图表纪律（chart 去网格留基线/pie ≤5 类/同指标同节色）；动效借鉴转译为版面节奏（字号三级对比/留白即节奏/节色叙事递进/页数节奏）；演讲话术按 TED 结构（开场钩子 15 秒/数据解读三句式/过渡句/号召收尾）；新增纪律：封面截图 data-theme 必须与 data.json theme 一致、静态可编辑优先（原生形状能表达不截图）；SKILL.md 生成流程第 2 步挂载 + 规则速览补设计借鉴条
+
+## 1.3.19（2026-12-08）
+
+**本地目录配置跨系统写法统一：DIR 单字段化（九技能）**
+
+- 配置语义变更：落盘根目录类配置从「DIR: auto + DIR_MAC/DIR_WIN 双字段」统一为「单字段 DIR + 跨系统注释」（macOS/Linux 写 ~/xxx（$HOME 亦可）、Windows 写 %USERPROFILE%\xxx（~ 亦可）、绝对路径均可；~ 由 AI 执行时按当前系统展开）。涉及九技能：article-to-html（CONFIG_VERSION 2→3）、prompt-pouch（4→5）、daily/weekly/annual/monthly/quarterly-report（5→6）、meeting-minutes（3→4）、deck-stage（2→3）——各 SKILL.md 版本机制节已附迁移规则（备份 → DIR_MAC 值移入 DIR → 删双字段 → 版本号 +1），用户侧下次执行时按规则自动迁移并告知
+- meta-forge 锻造规范固化：forge-rules.md 机制二新增「本地目录配置统一规范」——新技能本地路径配置一律「单字段 + 跨系统注释」并注明谁负责展开 ~（脚本展开注明脚本名，纯 AI 流程注明 AI 展开）；禁止 auto + 双字段写法；与 DATA_SOURCES 清单内 mac/win 双键（同一数据源在两台机器的各自路径，语义不同）区分
+- docs/designs/article-to-html.md 配置描述同步至 CONFIG_VERSION=3
+
 ## 1.3.18（2026-12-07）
 
 **新技能 launchpad 星港发射台 + memory-recap 记忆回顾；船坞 workdock 工作台化升级；magic-deck 氛围模板与版式扩展**
 
-- 新技能 launchpad（星港）：零依赖本地服务统一入口——dashboard 一页开完全部技能页面（锦囊直挂 / 船坞·谋定一键委派拉起 / 产物目录自动收录），收藏架 ~/forge-pages 丢任意 HTML 即开，自定义目录，双击桌面启动器即开机不依赖 AI，PUT 写回自动备份，DOCK_TOKEN 鉴权
+- 新技能 launchpad（星港）：零依赖本地服务统一入口——dashboard 一页开完全部技能页面（锦囊直挂 / 船坞·谋定一键委派拉起 / 产物目录自动收录），收藏架 ~/forge-pages 丢任意 HTML 即开，自定义目录，双击桌面启动器即启动服务不依赖 AI，PUT 写回自动备份，DOCK_TOKEN 鉴权
 - 新技能 memory-recap（记忆回顾）：会话收尾/开头把「主要思想 / 意图 / 重要提示词 / 下一步」提炼成交接快照 HANDOFF.md 落盘，可复用提示词分发到锦囊、关键决策分发到决策日志
 - 船坞（workdock）工作台化升级：引导创建多个互不干扰的本地工作台（职业模板预选、主题/布局可选），模块市场装卸标签页，数据按工作台隔离（UUID 主键），写前自动备份 + 数据包/整目录导出导入 + 局域网共享（DOCK_TOKEN 鉴权）
 - magic-deck 氛围模板与版式扩展：氛围模板 neon/aurora/paper/mesh/grain/cyberpunk/neumorphism/brutalism/y2k/memphis，演示氛围 parallax 视差/magnetic 磁吸/particles 粒子，标题文字动画 typewriter/whiteout/svg-stroke，版式扩展 split/immersive/quote/chapter/asym/dashboard，图文混排 profile/travel/gallery/feature，卡片翻转 + 图片溢出示例页

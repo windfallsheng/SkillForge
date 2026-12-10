@@ -10,7 +10,7 @@
 ## 2. 设计理念
 
 1. **单文件零依赖**：所有 CSS/JS/字体内联在 HTML（系统字体栈），禁 CDN/@import/外链，双击 `file://` 即可放映。
-2. **模板（版式）与主题（配色）正交**：三十六套版式骨架 × 十七套配色换肤，两轴独立即点即换，运行时组合不固化。
+2. **模板（版式）与主题（配色）正交**：四十六套版式骨架 × 十七套配色换肤，两轴独立即点即换，运行时组合不固化。
 3. **数据驱动、运行时可换**：模板经 `data-template` 声明，主题经 `data-theme`，动画经 `data-anim*`——全部运行时即点即切，非生成时写死。
 4. **编辑可回退**：所有编辑操作（换模板/换主题/增删页/成套生成）走 undo/redo 快照栈；全部编辑只作用于内存，刷新后回到原始 deck。
 5. **产物自包含**：每次生成落盘到 `{DIR}/{文件名}/` 子目录，各次互不干扰；重名加日期后缀不覆盖。
@@ -19,27 +19,27 @@
 
 ## 3. 现有架构
 
-- **三十六套内置版式模板**（TPLS：classic/minimal/magazine/keynote/timeline/steps/poster/vintage/finance/blueprint/education/executive/metro/bento/dark/nature/stats/editorial/neon/aurora/paper/profile/travel/gallery/feature/split/immersive/quote/chapter/asym/dashboard/radial/staircase/checkerboard/masonry/qa）。
+- **四十六套内置版式模板**（TPLS：classic/minimal/magazine/keynote/timeline/steps/poster/vintage/finance/blueprint/education/executive/metro/bento/dark/nature/stats/editorial/neon/aurora/paper/profile/travel/gallery/feature/split/immersive/quote/chapter/asym/dashboard/radial/staircase/checkerboard/masonry/qa/corewing/dualwheel/triunity/highlights/fishbone/pipeline/quadrant/pyramid/kanban/converge）。
 - **十七套内置主题**（tech/biz/mono/light/warm/aurora/dracula/nord/midnight/matrix/cyber/apple/stripe/notion/gruvbox/gold/ocean）。
 - **二十二套领域成套模板**（六分类：教育学术/职场商务/企业运营/专业领域/党政政务/生活场景，面板「💼 领域」Tab 一键生成整套 6-8 页）。
 - **用户自定义模板**（面板「👤 我的」Tab）：官方模板与用户模板同构（base 版式 + theme 主题 + transition 翻页 + anim 动画 + group 分组），「＋ 存为我的模板」采集当前态一键保存（localStorage 快照 + 导出 JSON 交 AI 落盘 data/custom-templates.json）。
 - **图表动画五式**（bars 柱状生长/line 折线描画/pie 饼图扇入/ring 仪表扫弧/count 数字滚动，容器挂 data-anim-chart，独立于元素入场体系）。
-- **动画库**（翻页 8 套 + 入场 12 式 + 离场 12 式 + 强调 8 式 + 标题文字动画 4 式，收纳在右侧边栏「⚙ 工具」Tab）。
-- **编辑能力**（撤销重做/页面管理边栏：新页/复页/排序/删页）、**播放引擎**、**热键**（翻页/直达/截图/复制/全屏）、**全屏放映纯净模式**、**演讲者模式**（V 键：计时/下一张/备注）、**热点标注**（脉冲圆点 hover 弹卡）、**互动问答/投票**（qa 模板：data-qa-key 标正确项判分，无 key 为投票百分比条）。
+- **动画库**（翻页 9 套含视差 parallax + 入场 14 式含 draw 描画/path-slide 路径滑动 + 离场 12 式 + 强调 8 式 + 标题文字动画 4 式，收纳在右侧边栏「⚙ 工具」Tab）。
+- **编辑能力**（撤销重做/页面管理边栏：新页/复页/排序/删页）、**播放引擎**、**热键**（翻页/直达/截图/复制/全屏）、**全屏放映纯净模式**、**演讲者模式**（V 键：计时/下一张/备注）、**热点标注**（脉冲圆点 hover 弹卡）、**互动问答/投票**（qa 模板：data-qa-key 标正确项判分，无 key 为投票百分比条）、**长滚动模式**（边栏页面组织区切换，纵向滚动翻页 + data-plx 多层背景滚动视差）、**页内 3D 视差翻页**（parallax 过渡 + data-depth 五档分层）、**生长动画**（data-anim 的 draw 线条描画 / path-slide 路径滑动）。
 - **演示氛围交互**：光标 spotlight（⚙ 工具 Tab 开关，主题色光晕）、卡片翻转揭示 `.card.flip`、图片溢出卡片 `.card .img` + `.card.over`（独立投影叠层深度）。
-- **布局扩展**：split 分屏对比/immersive 全屏沉浸/quote 金句引用/chapter 章节分隔/asym 不对称双栏/dashboard 仪表盘/radial 中心圆盘/staircase 错落阶梯/checkerboard 交错方格/masonry 三列瀑布流。
+- **布局扩展**：split 分屏对比/immersive 全屏沉浸/quote 金句引用/chapter 章节分隔/asym 不对称双栏/dashboard 仪表盘/radial 中心圆盘/staircase 错落阶梯/checkerboard 交错方格/masonry 三列瀑布流/corewing 一核两翼/dualwheel 双轮协同/triunity 三位一体/highlights 编号圆阵/fishbone 鱼骨图/pipeline 管道流程/quadrant 四象限/pyramid 金字塔/kanban 看板三列/converge 汇聚目标。
 
 ## 4. 后续路线（暂缓项，记录在案）
 
 - **图表扩展**：雷达/桑基图/漏斗图/热力图/地图/甘特图
-- **交互增强**：磁吸按钮、视差滚动、打字机/涂改液标题
-- **氛围扩展**：渐变网格、噪点颗粒、赛博朋克、新拟态、粗野主义、Y2K、孟菲斯、粒子背景、SVG 描边动画、页面 morph 过渡
+- **交互增强**：磁吸按钮、打字机/涂改液标题
+- **氛围扩展**：粒子背景、页面 morph 过渡
 
 ## 5. 关键文件与真相源
 
 | 文件 | 角色 |
 |:---|:---|
-| `resources/reference.html` | **样式真相源**（巨大 HTML：36 版式/17 主题/动画库/播放引擎/模板面板全在代码里），升级时更新 |
+| `resources/reference.html` | **样式真相源**（巨大 HTML：46 版式/17 主题/动画库/播放引擎/模板面板全在代码里），升级时更新 |
 | `resources/deck-spec.md` | reference.html 的规格说明（双处同步纪律） |
 | `resources/content-guide.md` | 按内容气质选版式的指导 |
 | `data/custom-templates.json` | 用户自定义模板（用户数据，升级不覆盖） |

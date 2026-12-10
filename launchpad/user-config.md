@@ -11,7 +11,7 @@ HOST: 127.0.0.1         # 仅本机；局域网共享改 0.0.0.0（建议配合 
 AUTO_OPEN: true         # 起服务后自动打开浏览器（false 则 AI 手动开）
 PAGES_DIR: ~/forge-pages  # 收藏架目录：macOS/Linux 写 ~/forge-pages（$HOME 亦可），Windows 写 %USERPROFILE%\forge-pages（~ 亦可）；绝对路径均可；改完重跑 --init-local 生效
 SERVER_DIR: ~/starport  # 服务代码落盘目录（锦囊式）：安装器把 launchpad.py 与 launchpad.local.json 落盘到这里，桌面启动器从这启动（技能包只是默认模板——你改过的服务代码升级不覆盖、没改过则模板升级自动同步）；留空 = 默认 ~/starport；Windows 写 %USERPROFILE%\starport 亦可；macOS 改路径后桌面启动器自动跟随（新目录缺 launchpad.py 时自动复制），Windows 改后重跑安装器
-HTML_DIR: ~/starport/launch.html  # 页面文件落盘目录（锦囊式）：默认落盘到用户目录，目录不存在时自动创建并从技能包复制页面（升级技能包不覆盖，页面归你所有，随便改）；留空 = 用技能包自带页面；Windows 写 %USERPROFILE%\starport\launch.html 亦可。页面与 API 解耦，技能台/产物架/收藏架/自定义目录等多前端托管能力不变；AI 启动时以 LAUNCHPAD_HTML 环境变量传给服务，桌面启动器每次开机自动读取本配置
+HTML_DIR: ~/starport/launch.html  # 页面文件落盘目录（锦囊式）：默认落盘到用户目录，目录不存在时自动创建并从技能包复制页面（升级技能包不覆盖，页面归你所有，随便改）；留空 = 用技能包自带页面；Windows 写 %USERPROFILE%\starport\launch.html 亦可。页面与 API 解耦，技能台/产物架/收藏架/自定义目录等多前端托管能力不变；AI 启动时以 LAUNCHPAD_HTML 环境变量传给服务，桌面启动器每次启动自动读取本配置
 ```
 
 ## 📝 自定义说明

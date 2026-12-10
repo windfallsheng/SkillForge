@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="launchpad@43">
+<meta name="sf-template" content="launchpad@105">
 <title>星港发射台 · StarPort 本地服务统一入口</title>
 <style>
 :root, [data-theme="tech"]{ /* 深蓝科技（默认） */
@@ -50,6 +50,8 @@ body {
   font-family: system-ui, 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
   min-height: 100vh; overflow-x: hidden;
 }
+/* @69 弹框滚动锁：任一弹框打开时锁背景滚动（滚动条随之消失），关闭恢复 */
+body.modal-open { overflow: hidden; }
 /* ── 四层科技氛围 + 顶部光晕/160° 渐变（同锦囊：光晕渐变、网格、星点、扫描线、光带随主题换色） ── */
 body::before {
   content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
@@ -97,9 +99,9 @@ body::after {
   100% { transform: translate(-48px, 56px) scale(.94); }
 }
 [data-theme="mono"] .nebula, [data-theme="light"] .nebula { display: none; }
-/* 横向扫描条纹（同锦囊 scanlines：4px 周期 2px 微亮线，盖在全部内容之上不挡交互） */
+/* 横向扫描条纹（同锦囊 scanlines：4px 周期 2px 微亮线，盖在全部内容之上不挡交互；@98 z-index 5→999 对齐锦囊——此前低于 header(30) 与弹框(50/60/70)，标题栏与弹框区域无条纹） */
 .scanline {
-  position: fixed; inset: 0; pointer-events: none; z-index: 5;
+  position: fixed; inset: 0; pointer-events: none; z-index: 999;
   background: repeating-linear-gradient(0deg, transparent 0 2px,
     color-mix(in srgb, var(--accent) 4%, transparent) 2px 4px);
 }
@@ -109,31 +111,53 @@ body::after {
   opacity: .55; animation: flow 7s linear infinite;
   background-size: 220% 100%;
 }
-/* 扫描光带（同锦囊 scanband：淡光横条自上而下扫过，正文之上不挡交互） */
+/* 扫描光带（同锦囊 scanband：淡光横条自上而下扫过，正文之上不挡交互；@98 z-index 4→998 对齐锦囊——此前低于 header(30)，扫过标题栏时被盖住） */
 .scanband {
-  position: fixed; left: 0; right: 0; height: 150px; z-index: 4; pointer-events: none;
+  position: fixed; left: 0; right: 0; height: 150px; z-index: 998; pointer-events: none;
   background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 3%, transparent) 50%, transparent);
   animation: scanMove 11s linear infinite;
 }
 @keyframes scanMove { from { top: -22%; } to { top: 112%; } }
 @keyframes flow { 0% { background-position: 0% 0; } 100% { background-position: 220% 0; } }
-.wrap { position: relative; z-index: 3; max-width: 1280px; margin: 0 auto; padding: 40px 20px 64px; }
+.wrap { position: relative; z-index: 3; max-width: 1280px; margin: 0 auto; padding: 40px 20px 132px; } /* @87 底部边距盖过右下角悬浮坞（回顶按钮+换肤坞堆叠约 100px），滚动到底时最后一张卡片不被压住 */
 
-/* ── 头部（通栏 sticky 顶栏，同锦囊：渐变 + 毛玻璃 + 底边框；全宽两端对齐——标题贴最左、搜索顶最右） ── */
+/* ── 头部（通栏 sticky 顶栏，同锦囊：渐变 + 毛玻璃 + 底边框；全宽两端对齐——标题贴最左、搜索顶最右）；@55 标题栏高度对齐锦囊（padding 18/14、行距 gap 18，此前 14/12 偏矮偏紧） ── */
 header {
   position: sticky; top: 0; z-index: 30;
   background: linear-gradient(180deg, color-mix(in srgb, var(--panel-solid) 92%, transparent), color-mix(in srgb, var(--bg) 80%, transparent));
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
-  padding: 14px 28px 12px;
+  padding: 18px 28px 14px;
+  /* @92 滚动隐藏/呼出：主内容区下滑过阈值滑出视口、上滑立即呼出（同锦囊 @29） */
+  transition: transform .28s cubic-bezier(.4,0,.2,1);
 }
-.hd-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+header.hd-hide { transform: translateY(-100%); }
+@media (prefers-reduced-motion: reduce) { header { transition: none; } }
+.hd-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 header .titles { display: flex; flex-direction: column; }
-header .sub { font-size: 11.5px; color: var(--dim); letter-spacing: 1px; margin-top: 2px; }
-header h1 { font-size: 22px; letter-spacing: 2px; font-weight: 900;
+header .sub { font-size: 12px; color: var(--dim); letter-spacing: 1px; margin-top: 2px; }
+header h1 { font-size: 22px; letter-spacing: 2px; font-weight: 900; line-height: 1.36; /* 对齐锦囊 mono 字体 22px 字行高（system-ui 默认行高偏高，标题栏会多 2px） */
   background: linear-gradient(120deg, var(--text), color-mix(in srgb, var(--accent) 75%, var(--text)) 45%, color-mix(in srgb, var(--accent2) 70%, var(--text)) 75%, var(--gold));
-  -webkit-background-clip: text; background-clip: text; color: transparent; line-height: 1.25; }
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
 header .searchbox { margin-left: auto; width: 300px; max-width: 100%; }
+/* @77 高频操作上移 sticky 顶栏（Linear/Notion 式命令栏集成）：添加/刷新直放 + 低频收进 ⋯ 菜单，
+   工具栏整行删除——操作全程可见不滚动、不占内容区空间、右下角换肤坞不动 */
+.hd-ops { display: flex; align-items: center; gap: 8px; }
+.hd-ops .hd-btn { padding: 7px 10px; font-size: 13px; }
+.hd-more { position: relative; }
+.hd-menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 172px;
+  background: var(--panel-solid); border: 1px solid var(--border); border-radius: 12px;
+  padding: 10px; display: none; flex-direction: column; gap: 6px; z-index: 70;
+  box-shadow: 0 14px 36px rgba(0,0,0,.45); }
+.hd-menu.open { display: flex; }
+.hd-menu .btn { justify-content: flex-start; text-align: left; font-size: 13px; }
+/* 菜单项：默认无边框只留圆角背景色，hover 才亮边框线（透明边框占位防抖动） */
+.hd-menu .btn.ghost { border-color: transparent; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.hd-menu .btn.ghost:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.hd-menu .btn.rm { background: color-mix(in srgb, var(--bad) 8%, transparent); }
+.hd-menu .btn.rm:hover { border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 16%, transparent); }
+.hd-menu .btn.on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.hd-menu .hd-sep{ height:1px; margin:4px 2px; background:var(--border); } /* 菜单语义分组分隔线（数据传输 / 备份 / 显示 / 停止） */
 
 /* ── 弹框（同锦囊 modal-mask：遮罩毛玻璃 + 居中卡片） ── */
 .modal-mask {
@@ -142,17 +166,75 @@ header .searchbox { margin-left: auto; width: 300px; max-width: 100%; }
 }
 .modal-mask.open { display: flex; }
 .modal-panel {
+  position: relative; /* @85 顶部 accent 细光条定位基准（::before 相对面板而非遮罩） */
   width: 560px; max-width: 94vw; max-height: 86vh; overflow-y: auto;
   background: linear-gradient(180deg, var(--panel) 0%, var(--panel-solid) 100%);
   border: 1px solid var(--border); border-radius: 16px; padding: 20px 22px;
   box-shadow: 0 20px 60px rgba(0,0,0,.5);
 }
+/* @85 弹框质感：入场弹性动画 + 顶部 accent 细光条（与卡片顶线同语言） */
+.modal-mask.open .modal-panel { animation: mpIn .24s cubic-bezier(.34,1.4,.5,1); }
+.modal-panel::before { content: ""; position: absolute; top: 0; left: 12%; right: 12%; height: 1px;
+  border-radius: 999px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: .85; }
+@keyframes mpIn { from { opacity: 0; transform: scale(.96) translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce){ .modal-mask.open .modal-panel { animation: none; } }
 .mp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+/* @59 文件排序：弹框标题行右侧的下拉（六档排序），与关闭按钮并排；@75 原生箭头紧贴右缘不美观（padding 对浏览器自绘箭头无效），
+   appearance:none 去原生箭头自绘 chevron 背景图，右侧留 9px 边距 */
+.mp-head-r { display: flex; align-items: center; gap: 8px; }
+.sort-sel { background-color: var(--inset); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 5px 26px 5px 10px; font-size: 12.5px; cursor: pointer;
+  appearance: none; -webkit-appearance: none;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa0aa' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center; }
+.sort-sel:focus { outline: none; border-color: var(--accent); }
+.sort-sel option { background: var(--panel-solid); color: var(--text); }
+/* @60 卡片浏览器弹框：选项单选列表（当前值高亮 + 右侧对勾） */
+.blist { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.bopt { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--inset); cursor: pointer; font-size: 13.5px;
+  transition: border-color .18s ease, background .18s ease; }
+.bopt:hover { border-color: var(--accent); }
+.bopt.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 25%, transparent); }
+.bopt-ico { width: 20px; text-align: center; }
+.bopt-check { margin-left: auto; color: var(--accent); font-weight: 900; visibility: hidden; }
+.bopt.on .bopt-check { visibility: visible; }
+.browser-hint { font-size: 12px; color: var(--dim); line-height: 1.6; margin-bottom: 14px; }
 .mp-title { font-size: 16px; font-weight: 900; letter-spacing: 2px;
   background: linear-gradient(90deg, var(--text), var(--accent));
   -webkit-background-clip: text; background-clip: text; color: transparent; }
 .mp-x { background: none; border: none; color: var(--dim); font-size: 15px; cursor: pointer; padding: 4px 8px; border-radius: 8px; }
 .mp-x:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+/* @72 弹框内搜索框（查看全部页面模糊搜索）+ 面板加大：宽 95vw 上限 1100px、高 86vh，列表占满剩余空间 */
+.mp-search { display: flex; align-items: center; gap: 5px; background: var(--inset);
+  border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; }
+.mp-search input { background: none; border: none; outline: none; color: var(--text);
+  font-size: 12.5px; width: 150px; }
+.mp-search input::placeholder { color: color-mix(in srgb, var(--dim) 80%, transparent); }
+.mp-search .mp-sclear { background: none; border: none; color: var(--dim); cursor: pointer; padding: 0 2px; font-size: 11px; }
+.mp-search .mp-sclear:hover { color: var(--text); }
+/* @88 恢复备份弹框清单（同锦囊 bk-item）：小卡片 + 分组展示；@91 当前组高亮边框 + 分组标题 + 名称/时间/摘要三行 */
+.bk-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--inset); margin-bottom: 8px; }
+.bk-item.bk-cur { border-color: var(--accent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 20%, transparent); }
+.bk-item-main { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--dim); min-width: 0; }
+.bk-item-main b { color: var(--accent); font-size: 12.5px; word-break: break-all; }
+.bk-item-main b .bk-cur-tag { font-size: 11px; color: var(--accent); }
+.bk-group-title { font-size: 11px; letter-spacing: 2px; color: var(--dim); padding: 6px 2px 2px; }
+.bk-group-title:first-child { padding-top: 0; }
+.bk-empty { font-size: 12px; color: var(--dim); padding: 12px 4px; line-height: 1.8; }
+#allArtMask .modal-panel { width: min(1100px, 95vw); height: min(86vh, 900px);
+  display: flex; flex-direction: column; }
+#allArtMask .mp-head { flex-wrap: wrap; gap: 8px; }
+#allArtBody { flex: 1; overflow-y: auto; max-height: none; }
+/* @79 弹框组块卡高度上限：卡片内容多时组内滚动（glist 限高），卡片高度合适不无限长；
+   容器 #allArtBody 本身不够高时仍整体滚动，两处滚动互不干扰 */
+#allArtBody .gwrap { display: flex; flex-direction: column; max-height: 320px; }
+#allArtBody .gwrap .glist { overflow-y: auto; overflow-x: hidden; flex: 1; min-height: 0; }
+#allArtBody .gwrap .glist::-webkit-scrollbar { width: 6px; }
+#allArtBody .gwrap .glist::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 3px; }
 .mp-group { display: flex; gap: 8px; margin-bottom: 14px; }
 .mp-group .seg {
   flex: 1; padding: 8px 0; text-align: center; font-size: 13px; cursor: pointer;
@@ -169,166 +251,236 @@ header .searchbox { margin-left: auto; width: 300px; max-width: 100%; }
 .mp-field input:focus, .mp-field select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 .mp-hint { font-size: 12px; color: var(--dim); line-height: 1.6; margin: -4px 0 14px; }
 .mp-actions { display: flex; justify-content: flex-end; gap: 8px; }
-/* 品牌 logo 方块（同锦囊 .logo：独立占位圆角渐变方块 + 发光）内嵌火箭 SVG——@31 镜头跟随式发射（方块即追踪镜头，背景向下运动表现升空）；@33 升级：天空渐变太空、火箭冲出框顶；@36 发射架艺术化：极简塔身 + 机械臂摆杆抱箭；@38 单侧塔；@39 夹子：塔在左侧、钳形双爪夹箭、点火前钳口张开 + 扬臂让行 */
-.logo { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 12px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 26%, var(--panel)), color-mix(in srgb, var(--accent2) 20%, var(--panel)));
+/* @96 通用确认弹框（替代原生 confirm）：窄面板 + 正文保留换行 + 危险操作红色按钮 */
+#cfMask .modal-panel { width: 440px; }
+#cfBody { white-space: pre-line; word-break: break-all; }
+/* 品牌 logo 方块（同锦囊 .logo：独立占位圆角渐变方块 + 发光）内嵌火箭 SVG——@31 镜头跟随式发射（方块即追踪镜头，背景向下运动表现升空）；@33 升级：天空渐变太空、火箭冲出框顶；@36 发射架艺术化：极简塔身 + 机械臂摆杆抱箭；@38 单侧塔；@39 夹子：塔在左侧、钳形双爪夹箭、点火前钳口张开 + 扬臂让行；@54 呼吸辉光→@57 移除（用户「圆角框内不需要呼吸效果」），底色调浅（accent 混入 26/20%→12/9%），仅留点火闪光；@97 恢复外部呼吸：内部渐变背景保持恒定，仅 box-shadow 外部光晕恢复慢呼吸（呼吸挂在 logo-ignite 内，与点火爆发同轨） */
+.logo { width: 56px; height: 56px; flex: 0 0 auto; border-radius: 15px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--panel)), color-mix(in srgb, var(--accent2) 9%, var(--panel)));
   border: 1px solid var(--border);
   display: flex; align-items: center; justify-content: center;
   box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent);
   overflow: hidden; /* 火箭飞出时裁切在方块内，不遮标题 */
-  animation: logo-ignite 9s linear infinite; /* 点火闪光随发射周期爆发 */ }
-.logo .logo-rocket { width: 42px; height: 42px;
+  animation: logo-ignite 11s linear infinite; /* 外部光晕慢呼吸 + 点火闪光随发射周期爆发（@97 内部背景恒定，仅 box-shadow 呼吸） */ }
+
+/* @45 点击 logo 放大预览（页面中心 lightbox）：弹层居中放大展示（动画继续播放），点背景 / ESC / ✕ 关闭 */
+.lp-mask{ position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center;
+  background:rgba(6,5,4,.64); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  cursor:zoom-out; animation:lp-in .22s ease; }
+.lp-mask .lp-logo{ position:relative; width:min(66vw,400px); height:min(66vw,400px);
+  border-radius:27%; cursor:zoom-out; }
+.lp-mask .lp-logo svg{ width:calc(100% - 16px); height:calc(100% - 16px); }
+.lp-mask .lp-x{ position:absolute; top:-36px; right:4px; color:#fff; opacity:.6;
+  font-size:14px; letter-spacing:1px; cursor:pointer; }
+.lp-mask .lp-x:hover{ opacity:1; }
+
+/* @46 放大预览专属光晕：随弹层尺寸等比放大（呼吸谷 64px / 峰 110px / 点火爆发 170px），覆盖小图标的 logo-ignite */
+.lp-mask .lp-logo{ animation:lp-ignite 11s linear infinite; }
+@keyframes lp-ignite {
+  0%, 3.2%  { box-shadow: 0 0 64px color-mix(in srgb, var(--accent) 40%, transparent); }
+  12.5%     { box-shadow: 0 0 110px color-mix(in srgb, var(--accent) 55%, transparent); }
+  22%       { box-shadow: 0 0 64px color-mix(in srgb, var(--accent) 40%, transparent); }
+  22.1%     { box-shadow: 0 0 170px color-mix(in srgb, var(--accent) 85%, transparent); }
+  25.4%     { box-shadow: 0 0 64px color-mix(in srgb, var(--accent) 40%, transparent); }
+  37.9%     { box-shadow: 0 0 110px color-mix(in srgb, var(--accent) 55%, transparent); }
+  50.4%     { box-shadow: 0 0 64px color-mix(in srgb, var(--accent) 40%, transparent); }
+  62.9%     { box-shadow: 0 0 110px color-mix(in srgb, var(--accent) 55%, transparent); }
+  75.4%     { box-shadow: 0 0 64px color-mix(in srgb, var(--accent) 40%, transparent); }
+  87.9%     { box-shadow: 0 0 110px color-mix(in srgb, var(--accent) 55%, transparent); }
+  100%      { box-shadow: 0 0 64px color-mix(in srgb, var(--accent) 40%, transparent); }
+}
+@keyframes lp-in{ from{ opacity:0; transform:scale(.9); } to{ opacity:1; transform:scale(1); } }
+
+.logo .logo-rocket { width: 54px; height: 54px;
   filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 40%, transparent)); }
-/* 火箭组（箭体 + 尾焰整体）：@31 镜头跟随 9s——台上待命 → 点火震动 → 高空微飘 → 落回台上 */
-.logo-rocket .craft { animation: craft-launch 9s linear infinite; }
-.logo-rocket .ship { animation: ship-hover 9s linear infinite; } /* 仅在台上待命阶段轻微悬浮呼吸 */
-.logo-rocket .flame-outer { animation: flame-pulse 1.5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 0%; }
-.logo-rocket .flame-inner { animation: flame-pulse 1.5s ease-in-out .12s infinite; transform-box: fill-box; transform-origin: 50% 0%; }
+/* @57 白色主题 logo 专属配色：浅色页面上黑→蓝渐变箭体太沉，改蓝渐变箭身 + 更浅天空 + 白色高光，与深色主题区分 */
+[data-theme="light"] .logo .body { fill: url(#rg-body-l); }
+[data-theme="light"] .logo .body-hi { fill: #ffffff; }
+[data-theme="light"] .logo .sky-bg { fill: url(#rg-sky-l); }
+/* 火箭组（箭体 + 尾焰整体）：@31 镜头跟随 11s——坐台待命（未点火）→ 塔架展开 → 点火升空 → 高空微飘 → 落回坐台（@52 重排叙事：先展架后点火，未点火状态火箭下移坐台） */
+.logo-rocket .craft { animation: craft-launch 11s linear infinite; }
+.logo-rocket .ship { animation: ship-hover 11s linear infinite; } /* 仅在台上待命阶段轻微悬浮呼吸 */
+.logo-rocket .flame-outer { animation: flame-pulse 1.5s ease-in-out infinite, flame-gate 11s linear infinite; transform-box: fill-box; transform-origin: 50% 0%; }
+.logo-rocket .flame-inner { animation: flame-pulse 1.5s ease-in-out .12s infinite, flame-gate 11s linear infinite; transform-box: fill-box; transform-origin: 50% 0%; }
 /* 星点闪烁（scale 不覆盖 attribute opacity；太空星 @33 走自己的出场动画，排除在外） */
 .logo-rocket circle:not(.space-star) { animation: twinkle 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .logo-rocket circle:not(.space-star):nth-of-type(2n) { animation-delay: 1.5s; }
-/* 镜头跟随式发射（@31→@33→@35）：方框即追踪镜头——升空段背景加速下坠，太空段镜头停住、火箭加速冲出框顶，9s 一轮 */
+/* 镜头跟随式发射（@31→@33→@35，@49 飞行加长，@52 先展架后点火）：方框即追踪镜头——未点火坐台（下移坐台）→ 塔架展开让行 → 点火跃起 → 升空段背景加速下坠 → 太空段镜头停住、火箭加速冲出框顶 → 回场落回坐台，11s 一轮（太空段拉长 1.5s） */
 @keyframes craft-launch {
-  0%, 20%    { transform: translateY(0); opacity: 1; }        /* 台上待命 */
-  22%        { transform: translateY(-1.5px); opacity: 1; }   /* 点火震动 */
-  24%        { transform: translateY(0); opacity: 1; }
-  26%        { transform: translateY(-2px); opacity: 1; }
-  30%        { transform: translateY(-3px); opacity: 1; }     /* 升空（镜头滞后，火箭领先） */
-  40%, 54%   { transform: translateY(-2.2px); opacity: 1; }   /* 高空微飘 */
-  64%, 74%   { transform: translateY(-2px); opacity: 1; }     /* 太空巡航 */
-  79%        { transform: translateY(-8px); opacity: 1; }     /* 冲出：起步慢（镜头停住） */
-  82%        { transform: translateY(-24px); opacity: 1; }    /* 加速 */
-  85%        { transform: translateY(-46px); opacity: 1; }    /* 更快 */
-  87%        { transform: translateY(-72px); opacity: 0; }    /* 极速冲出框顶 */
-  87.1%, 90% { transform: translateY(-72px); opacity: 0; }    /* 出框停留 */
-  93%        { transform: translateY(-16px); opacity: 1; }    /* 回场：从上方落回 */
-  96%        { transform: translateY(-3px); opacity: 1; }
-  100%       { transform: translateY(0); opacity: 1; }        /* 落回台上 */
+  0%, 21.3%  { transform: translateY(13px); opacity: 1; }      /* 坐台待命（未点火；18~21.3% 塔展开中火箭不动） */
+  22.2%      { transform: translateY(11.5px); opacity: 1; }    /* 点火震动 */
+  23.2%      { transform: translateY(13px); opacity: 1; }
+  24.5%      { transform: translateY(-3px); opacity: 1; }      /* 点火升空：跃至巡航位（镜头跟上） */
+  32.7%, 44.2% { transform: translateY(-2.2px); opacity: 1; }  /* 高空微飘 */
+  52.4%, 84%   { transform: translateY(-2px); opacity: 1; }    /* 太空巡航（@49 加长） */
+  84.5%      { transform: translateY(-8px); opacity: 1; }      /* 冲出：起步慢（镜头停住） */
+  87%        { transform: translateY(-24px); opacity: 1; }     /* 加速 */
+  89.5%      { transform: translateY(-46px); opacity: 1; }     /* 更快 */
+  92%        { transform: translateY(-72px); opacity: 0; }     /* 极速冲出框顶 */
+  92.1%, 94% { transform: translateY(-72px); opacity: 0; }     /* 出框停留 */
+  94.5%      { transform: translateY(-16px); opacity: 1; }     /* 回场：从上方落回 */
+  96.5%      { transform: translateY(-3px); opacity: 1; }
+  100%       { transform: translateY(13px); opacity: 1; }      /* 落回坐台 */
 }
-/* 点火闪光：升空瞬间 logo 方块 glow 爆发 */
+/* 外部光晕慢呼吸 + 点火闪光（@97 恢复外部呼吸、内部背景恒定）：光晕 2.75s 一轮慢呼吸（11s 周期内 4 轮，谷 16px↔峰 28px），升空瞬间 22.1% 爆发闪亮后快速回落；只动 box-shadow，不碰渐变背景 */
 @keyframes logo-ignite {
-  0%, 22% { box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent); }
-  27%     { box-shadow: 0 0 32px color-mix(in srgb, var(--accent) 75%, transparent); }
-  31%, 100% { box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent); }
+  0%, 3.2%  { box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent); }  /* 呼吸谷 */
+  12.5%     { box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 50%, transparent); }  /* 呼吸峰 */
+  22%       { box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent); }  /* 回谷 */
+  22.1%     { box-shadow: 0 0 44px color-mix(in srgb, var(--accent) 85%, transparent); }  /* 点火爆发 */
+  25.4%     { box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent); }  /* 回落谷 */
+  37.9%     { box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 50%, transparent); }
+  50.4%     { box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent); }
+  62.9%     { box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 50%, transparent); }
+  75.4%     { box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent); }
+  87.9%     { box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 50%, transparent); }
+  100%      { box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent); }
 }
 /* 天空→太空背景层（@33，@35 变速）：先升空后变黑——升空前半段天空保持，物体加速下坠时快速渐变深空，回场复原 */
-.sky-bg { animation: sky-fade 9s linear infinite; }
-.space-bg { opacity: 0; animation: space-fade 9s linear infinite; }
+.sky-bg { animation: sky-fade 11s linear infinite; }
+.space-bg { opacity: 0; animation: space-fade 11s linear infinite; }
 @keyframes sky-fade {
-  0%, 28%    { opacity: 1; }
-  34%        { opacity: .72; }
-  42%        { opacity: .3; }
-  48%        { opacity: 0; }
-  48.1%, 90% { opacity: 0; }
-  100%       { opacity: 1; }
+  0%, 22.9%   { opacity: 1; }
+  27.8%       { opacity: .72; }
+  34.4%       { opacity: .3; }
+  39.3%       { opacity: 0; }
+  39.4%, 92.7% { opacity: 0; }
+  100%        { opacity: 1; }
 }
 @keyframes space-fade {
-  0%, 28%    { opacity: 0; }
-  34%        { opacity: .28; }
-  42%        { opacity: .7; }
-  48%        { opacity: 1; }
-  48.1%, 90% { opacity: 1; }
-  100%       { opacity: 0; }
+  0%, 22.9%   { opacity: 0; }
+  27.8%       { opacity: .28; }
+  34.4%       { opacity: .7; }
+  39.3%       { opacity: 1; }
+  39.4%, 92.7% { opacity: 1; }
+  100%        { opacity: 0; }
 }
 /* 低空云（@33，@35 变速）：升空时加速下掠出框（位移增量递增 = 越来越快），近层视差 */
-.cloud { animation: cloud-fall 9s linear infinite; }
+.cloud { animation: cloud-fall 11s linear infinite; }
 .cloud-2 { animation-name: cloud-fall2; }
 @keyframes cloud-fall {
-  0%, 26%    { transform: translateY(0); opacity: 1; }
-  33%        { transform: translateY(9px); opacity: 1; }   /* 起步缓 */
-  41%        { transform: translateY(27px); opacity: .7; } /* 加速 */
-  50%        { transform: translateY(56px); opacity: 0; }  /* 极速出框 */
-  50.1%, 90% { transform: translateY(56px); opacity: 0; }
+  0%, 21.3%  { transform: translateY(0); opacity: 1; }
+  27%        { transform: translateY(9px); opacity: 1; }   /* 起步缓 */
+  33.5%      { transform: translateY(27px); opacity: .7; } /* 加速 */
+  40.9%      { transform: translateY(56px); opacity: 0; }  /* 极速出框 */
+  41%, 92.7% { transform: translateY(56px); opacity: 0; }
   100%       { transform: translateY(0); opacity: 1; }
 }
 @keyframes cloud-fall2 {
-  0%, 26%    { transform: translateY(0); opacity: 1; }
-  33%        { transform: translateY(7px); opacity: 1; }
-  41%        { transform: translateY(21px); opacity: .7; }
-  50%        { transform: translateY(44px); opacity: 0; }
-  50.1%, 90% { transform: translateY(44px); opacity: 0; }
+  0%, 21.3%  { transform: translateY(0); opacity: 1; }
+  27%        { transform: translateY(7px); opacity: 1; }
+  33.5%      { transform: translateY(21px); opacity: .7; }
+  40.9%      { transform: translateY(44px); opacity: 0; }
+  41%, 92.7% { transform: translateY(44px); opacity: 0; }
   100%       { transform: translateY(0); opacity: 1; }
 }
 /* 天空星点（@33，@35 变速）：升空时加速视差下移淡出（太空阶段由太空星接管） */
-.stars-grp { animation: stars-fall 9s linear infinite; }
+.stars-grp { animation: stars-fall 11s linear infinite; }
 @keyframes stars-fall {
-  0%, 26%    { transform: translateY(0); opacity: 1; }
-  35%        { transform: translateY(4px); opacity: .85; }
-  43%        { transform: translateY(11px); opacity: .4; }
-  48%        { transform: translateY(18px); opacity: 0; }
-  48.1%, 90% { transform: translateY(18px); opacity: 0; }
+  0%, 21.3%  { transform: translateY(0); opacity: 1; }
+  28.6%      { transform: translateY(4px); opacity: .85; }
+  35.2%      { transform: translateY(11px); opacity: .4; }
+  39.3%      { transform: translateY(18px); opacity: 0; }
+  39.4%, 92.7% { transform: translateY(18px); opacity: 0; }
   100%       { transform: translateY(0); opacity: 1; }
 }
 /* 太空星（@33，@35 变速）：升入太空渐显缓移，火箭冲出时加速下移（相对运动），回场隐去 */
-.space-star { opacity: 0; animation: space-star-rise 9s linear infinite; }
+.space-star { opacity: 0; animation: space-star-rise 11s linear infinite; }
 .space-star.ss-2 { animation-delay: .5s; }
 .space-star.ss-4 { animation-delay: .9s; }
 @keyframes space-star-rise {
-  0%, 45%  { transform: translateY(6px); opacity: 0; }
-  56%      { transform: translateY(0); opacity: 1; }
-  74%      { transform: translateY(-4px); opacity: 1; }
-  83%      { transform: translateY(-14px); opacity: .8; }
-  87%      { transform: translateY(-28px); opacity: .35; }  /* 火箭冲出，星点加速下掠 */
-  90%      { transform: translateY(-34px); opacity: 0; }
-  100%     { transform: translateY(6px); opacity: 0; }
+  0%, 37%  { transform: translateY(6px); opacity: 0; }
+  46%      { transform: translateY(0); opacity: 1; }
+  60%      { transform: translateY(-4px); opacity: 1; }
+  80%      { transform: translateY(-14px); opacity: .8; }
+  84%      { transform: translateY(-28px); opacity: .35; }  /* 火箭冲出，星点加速下掠 */
+  86.5%    { transform: translateY(-34px); opacity: 0; }
+  92.7%, 100% { transform: translateY(6px); opacity: 0; }
 }
-/* 镜头场景层（@31，@32 发射架，@35 变速）：发射架展开发射 + 台面加速远去（位移增量递增）+ 点火云烟 + 高空星线下掠，全部 9s 与火箭同相位 */
-.pad { animation: pad-fall 9s linear infinite; }
+/* 镜头场景层（@31，@32 发射架，@35 变速）：发射架展开发射 + 台面加速远去（位移增量递增）+ 点火云烟 + 高空星线下掠，全部 11s 与火箭同相位 */
+.pad { animation: pad-fall 11s linear infinite; }
 @keyframes pad-fall {
-  0%, 24%     { transform: translateY(0); opacity: 1; }
-  30%         { transform: translateY(7px); opacity: 1; }   /* 刚离地，缓 */
-  36%         { transform: translateY(22px); opacity: 1; }  /* 加速 */
-  42%         { transform: translateY(46px); opacity: 1; }  /* 更快 */
-  46%         { transform: translateY(78px); opacity: 0; }  /* 极速出框 */
-  46.1%, 90%  { transform: translateY(78px); opacity: 0; }  /* 火箭出框期间镜头停在太空，地面保持出框 */
-  94%         { transform: translateY(40px); opacity: .85; }  /* 镜头回落，地面回场 */
-  96%, 100%   { transform: translateY(0); opacity: 1; }
+  0%, 19.6%    { transform: translateY(0); opacity: 1; }
+  24.5%        { transform: translateY(7px); opacity: 1; }   /* 刚离地，缓 */
+  29.5%        { transform: translateY(22px); opacity: 1; }  /* 加速 */
+  34.4%        { transform: translateY(46px); opacity: 1; }  /* 更快 */
+  37.6%        { transform: translateY(78px); opacity: 0; }  /* 极速出框 */
+  37.7%, 92.7% { transform: translateY(78px); opacity: 0; }  /* 火箭出框期间镜头停在太空，地面保持出框 */
+  94.5%        { transform: translateY(40px); opacity: .85; }  /* 镜头回落，地面回场 */
+  97%, 100%    { transform: translateY(0); opacity: 1; }
 }
-/* 发射架双钳（@36 机械臂化，@38 单侧塔，@41 双钳→@42 弧臂钳）：单侧塔（左侧）——塔身保持不动，上钳/下钳的四条弧形钳臂直接从立柱上两个铰接点分别伸出（无主臂），上下两条弧各自弯曲包夹箭体左缘；点火前两对钳口同时张开，随地面出框 → 回场收拢衔接下轮 */
-.claw-top .jaw-t, .claw-bottom .jaw-t { transform-box: fill-box; transform-origin: 0% 100%; animation: jaw-t-open 9s linear infinite; }
-.claw-top .jaw-b, .claw-bottom .jaw-b { transform-box: fill-box; transform-origin: 0% 0%; animation: jaw-b-open 9s linear infinite; }
-@keyframes jaw-t-open {
-  0%, 22%  { transform: rotate(0deg); }    /* 钳口闭合夹箭 */
-  26%      { transform: rotate(-40deg); }  /* 上弧向上张开 */
-  26%, 90% { transform: rotate(-40deg); }
-  95%, 100% { transform: rotate(0deg); }   /* 回场收拢 */
+/* 发射架双塔（@33 构塔→@36 艺术化→@38 单侧塔→@44 桁架塔→@47 双塔展角→@48 上下双勤务平台→@49 向箭体靠拢）：左右两侧各一根双线桁架塔柱（两条竖轨 + 横档格构 + 塔帽 + 塔基楔形 + 上下两对勤务平台，粗实空心非单线），两塔直立夹持箭体两侧；点火前两塔绕各自塔底向外展开一定角度让行（左塔逆时针、右塔顺时针），随地面出框 → 回场重新立直衔接下轮 */
+.tower-L, .tower-R { transform-box: fill-box; transform-origin: 50% 100%; }
+.tower-L { animation: tower-open-L 11s linear infinite; }
+.tower-R { animation: tower-open-R 11s linear infinite; }
+@keyframes tower-open-L {
+  0%, 18%   { transform: rotate(0deg); }    /* 两塔直立 */
+  21.3%     { transform: rotate(-25deg); }  /* 左塔向外展开让行 */
+  21.3%, 92.7% { transform: rotate(-25deg); }
+  96.5%, 100% { transform: rotate(0deg); }  /* 回场重新立直 */
 }
-@keyframes jaw-b-open {
-  0%, 22%  { transform: rotate(0deg); }
-  26%      { transform: rotate(40deg); }   /* 下弧向下张开 */
-  26%, 90% { transform: rotate(40deg); }
-  95%, 100% { transform: rotate(0deg); }
+@keyframes tower-open-R {
+  0%, 18%   { transform: rotate(0deg); }
+  21.3%     { transform: rotate(25deg); }   /* 右塔向外展开让行 */
+  21.3%, 92.7% { transform: rotate(25deg); }
+  96.5%, 100% { transform: rotate(0deg); }
+}
+/* 勤务平台横线夹持（@53 回收夹持）：飞行期随塔展开出框；回场时先收起（缩回塔侧给火箭让路），火箭落定后展开夹住——回收≠倒放 */
+.arm-top, .arm-bot { animation: arm-grab 11s linear infinite; }
+.arm-L, .arm-R { transform-box: fill-box; }
+.arm-L { transform-origin: 0% 50%; }   /* 左塔横线从塔侧右端伸出 */
+.arm-R { transform-origin: 100% 50%; } /* 右塔横线从塔侧左端伸出 */
+@keyframes arm-grab {
+  0%, 94.5%  { transform: scaleX(1); }   /* 夹持（待命 + 升空出框期） */
+  95.5%      { transform: scaleX(0); }   /* 回场收起（缩回塔侧） */
+  97.5%      { transform: scaleX(0); }   /* 塔立直中保持收起 */
+  99%        { transform: scaleX(1); }   /* 火箭落定，展开夹住 */
+  100%       { transform: scaleX(1); }
 }
 .smoke { opacity: 0; transform-box: fill-box; transform-origin: center; }
-.smoke-1 { animation: smoke-burst 9s linear infinite; }
-.smoke-2 { animation: smoke-burst 9s linear infinite; animation-delay: .18s; }
+.smoke-1 { animation: smoke-burst 11s linear infinite; }
+.smoke-2 { animation: smoke-burst 11s linear infinite; animation-delay: .18s; }
 @keyframes smoke-burst {
-  0%, 21%  { transform: translateY(0) scale(0); opacity: 0; }
-  25%      { transform: translateY(3px) scale(1); opacity: .55; }
-  35%      { transform: translateY(15px) scale(2); opacity: 0; }
-  100%     { transform: translateY(15px) scale(2); opacity: 0; }
+  0%, 21.3% { transform: translateY(0) scale(0); opacity: 0; }  /* 点火前无烟（@52 随点火延后） */
+  23.6%     { transform: translateY(3px) scale(1); opacity: .55; }
+  28.6%     { transform: translateY(15px) scale(2); opacity: 0; }
+  100%      { transform: translateY(15px) scale(2); opacity: 0; }
 }
 .streak { opacity: 0; }
-.streak-1 { animation: streak-fall 9s linear infinite; }
-.streak-2 { animation: streak-fall 9s linear infinite; animation-delay: 1.1s; }
-.streak-3 { animation: streak-fall 9s linear infinite; animation-delay: 2.2s; }
-.streak-4 { animation: streak-fall 9s linear infinite; animation-delay: 3.3s; }
+/* 高空星线（@49 渐次增多）：升空后逐条错峰出场，前段间隔 1.1s、后段加密到 0.6s，太空段持续两条同场（加速感） */
+.streak-1 { animation: streak-fall 11s linear infinite; }
+.streak-2 { animation: streak-fall 11s linear infinite; animation-delay: 1.1s; }
+.streak-3 { animation: streak-fall 11s linear infinite; animation-delay: 2s; }
+.streak-4 { animation: streak-fall 11s linear infinite; animation-delay: 2.8s; }
+.streak-5 { animation: streak-fall 11s linear infinite; animation-delay: 3.5s; }
+.streak-6 { animation: streak-fall 11s linear infinite; animation-delay: 4.1s; }
+.streak-7 { animation: streak-fall 11s linear infinite; animation-delay: 4.7s; }
+.streak-8 { animation: streak-fall 11s linear infinite; animation-delay: 5.3s; }
+.streak-9 { animation: streak-fall 11s linear infinite; animation-delay: 5.9s; }
 @keyframes streak-fall {
-  0%, 29%  { transform: translateY(-24px); opacity: 0; }
-  31%      { opacity: .7; }
-  37%      { transform: translateY(88px); opacity: 0; }
+  0%, 20%  { transform: translateY(-24px); opacity: 0; }
+  22%      { opacity: .7; }
+  32%      { transform: translateY(88px); opacity: 0; }
   100%     { transform: translateY(88px); opacity: 0; }
 }
 @keyframes ship-hover {
-  0%, 14% { transform: translateY(0); }
-  5%       { transform: translateY(-2.2px); }
-  20%, 100% { transform: translateY(0); }
+  0%, 11.5% { transform: translateY(0); }
+  4.1%      { transform: translateY(-2.2px); }
+  16.4%, 100% { transform: translateY(0); }
 }
-@keyframes flame-pulse { 0%, 100% { transform: scaleY(1); opacity: .95; } 50% { transform: scaleY(.68); opacity: .62; } }
+@keyframes flame-pulse { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.68); } }
+/* 火焰门控（@52 先展架后点火）：未点火隐藏，点火瞬间燃起（与 logo-ignite 同步），回场落台熄火 */
+@keyframes flame-gate {
+  0%, 21.3% { opacity: 0; }
+  22.1%     { opacity: 1; }
+  92%       { opacity: 1; }
+  94.5%     { opacity: 0; }
+  100%      { opacity: 0; }
+}
 @keyframes twinkle { 0%, 100% { transform: scale(1); } 50% { transform: scale(.55); } }
 @media (prefers-reduced-motion: reduce){
   .logo-rocket .craft, .logo-rocket .ship, .logo-rocket .flame-outer, .logo-rocket .flame-inner, .logo-rocket circle,
-  .nb, .sec-head .sec-ico::after, .pad, .claw-top, .claw-bottom, .claw-top .jaw-t, .claw-top .jaw-b, .claw-bottom .jaw-t, .claw-bottom .jaw-b, .smoke, .streak, .logo,
+  .nb, .sec-head .sec-ico::after, .pad, .tower-L, .tower-R, .arm-top, .arm-bot, .smoke, .streak, .logo,
   .sky-bg, .space-bg, .cloud, .stars-grp, .space-star { animation: none !important; }
   .card::before, .card::after { display: none; }
 }
@@ -348,15 +500,13 @@ header .searchbox { margin-left: auto; width: 300px; max-width: 100%; }
 .searchbox input { width: 100%; background: var(--inset); border: 1px solid var(--border);
   border-radius: 999px; padding: 10px 40px; color: var(--text); font-size: 13.5px;
   font-family: inherit; outline: none; transition: border-color .15s; }
-.searchbox input:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.searchbox input:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
 .searchbox .clear { position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
   background: none; border: none; color: var(--dim); cursor: pointer; font-size: 14px;
   padding: 2px 4px; display: none; }
 
-/* ── 操作栏（内容区顶部，同锦囊 bar：主操作在左，工具组右对齐；⏻ 停止与普通操作分隔） ── */
-.toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 26px; flex-wrap: wrap; }
-.toolbar .tb-spacer { margin-left: auto; }
-.toolbar .sep { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
+/* @77 操作栏已整体上移进 sticky 顶栏（.hd-ops），原内容区工具栏删除 */
 .searchbox .clear:hover { color: var(--text); }
 .searchbox .clear.show { display: block; }
 mark { background: color-mix(in srgb, var(--gold) 32%, transparent); color: var(--text);
@@ -384,12 +534,13 @@ mark { background: color-mix(in srgb, var(--gold) 32%, transparent); color: var(
 .sec-head .act { margin-left: auto; }
 
 /* ── 卡片 ── */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+/* @96 网格固定 3 列（原 auto-fill 宽屏落 4 列太挤）：1100px 以下落 2 列、640px 以下单列（见响应式断点） */
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .card {
   background:
     repeating-linear-gradient(180deg, color-mix(in srgb, var(--accent) 4%, transparent) 0 1px, transparent 1px 8px),
     linear-gradient(180deg, var(--panel) 0%, var(--panel-solid) 100%);
-  border: 1px solid var(--border); border-radius: 14px;
+  border: 1px solid var(--border); border-radius: 16px; /* @85 圆角 14→16，卡片更圆润 */
   padding: 16px 18px; backdrop-filter: blur(8px);
   display: flex; flex-direction: column; gap: 10px;
   position: relative; overflow: hidden; /* 坞位光斑定位 + 裁切 */
@@ -403,11 +554,11 @@ mark { background: color-mix(in srgb, var(--gold) 32%, transparent); color: var(
     color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%);
   opacity: 0; transition: opacity .25s; }
 .card:hover::before { opacity: 1; }
-/* 坞位指示灯：hover 顶部 accent 细线亮起 */
+/* 坞位指示灯：顶部 accent 细线，常驻弱光（@85 停泊位质感：默认 45% 微亮，hover 全亮） */
 .card::after { content: ""; position: absolute; top: 0; left: 16%; right: 16%; height: 1px;
   background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  opacity: 0; transition: opacity .25s; }
-.card:hover::after { opacity: .9; }
+  opacity: .45; transition: opacity .25s; }
+.card:hover::after { opacity: 1; }
 /* 区块图标轨道环（@28）：虚线环缓转，行星轨道感 */
 .sec-head .sec-ico { position: relative; }
 .sec-head .sec-ico::after { content: ""; position: absolute; inset: -6px; border-radius: 50%;
@@ -422,8 +573,18 @@ mark { background: color-mix(in srgb, var(--gold) 32%, transparent); color: var(
 .card .icon svg { width: 20px; height: 20px; color: var(--accent); }
 .card .name { font-size: 15.5px; font-weight: 700; }
 .card .desc { font-size: 12.5px; color: var(--dim); line-height: 1.6; min-height: 38px; }
-.card .row2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card .row2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  position: relative; /* @96 操作按钮组绝对定位锚点 */ }
 .card .path { font-size: 11px; color: var(--dim); opacity: .85; word-break: break-all; }
+/* @96 就绪技能卡 row2：path 占满左侧（单行截断），预览/打开组 hover 时从右侧滑出覆盖在 path 之上
+   （渐变尾色遮罩文字透出），focus-within 保持可见；触屏无 hover 常显 */
+.card .row2 .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .r2ops { position: absolute; right: 0; top: 50%; transform: translate(14px, -50%);
+  display: flex; align-items: center; gap: 6px; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--panel-solid) 26%); padding-left: 18px;
+  transition: opacity .18s ease, transform .18s ease; }
+.card:hover .r2ops, .card:focus-within .r2ops { opacity: 1; transform: translate(0, -50%); pointer-events: auto; }
+@media (hover: none) { .card .r2ops { opacity: 1; transform: translate(0, -50%); pointer-events: auto; } }
 .card.missing { opacity: .55; filter: saturate(.4); }
 .card.missing .row2 { display: none; }
 .card.missing .missing-tip { font-size: 11.5px; color: var(--warn); }
@@ -442,6 +603,10 @@ mark { background: color-mix(in srgb, var(--gold) 32%, transparent); color: var(
   box-shadow: 0 3px 14px color-mix(in srgb, var(--accent) 30%, transparent); }
 .btn.primary:hover { filter: brightness(1.1); transform: translateY(-1px);
   box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 45%, transparent); }
+/* @103 技能卡「打开」按钮缩小：卡片 row2 与 mini「预览」配套的紧凑胶囊（不改变全局 .btn.primary，
+   顶栏/委派卡/弹框保存按钮保持原尺寸） */
+.card .r2ops .btn.primary { padding: 4px 12px; font-size: 12px; font-weight: 700; box-shadow: none; }
+.card .r2ops .btn.primary:hover { box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 40%, transparent); }
 .btn.warn { background: color-mix(in srgb, var(--warn) 12%, transparent); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
 .btn.warn:hover { background: color-mix(in srgb, var(--warn) 24%, transparent); }
 .btn.ghost { background: transparent; }
@@ -454,11 +619,26 @@ mark { background: color-mix(in srgb, var(--gold) 32%, transparent); color: var(
 .dot.stopped { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
 .dot.bad { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
 .st-tag { font-size: 11px; color: var(--dim); display: inline-flex; align-items: center; gap: 6px; }
+/* @66 相邻标签间距（状态标签 + 浏览器徽标）：后一个标签与前一标签保持 8px，不与其他场景冲突 */
+.st-tag + .st-tag { margin-left: 8px; }
 
 /* ── 页面列表 ── */
-.plist { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; }
-.plist::-webkit-scrollbar { width: 6px; }
-.plist::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 3px; }
+.plist { display: flex; flex-direction: column; gap: 7px; }
+/* @83 滚动收归组块内部：文件多的组块自身限高滚动（滚动条在组块内），列表容器不滚不出外层滚动条
+   （收藏架/自定义目录/产物卡三处一致）；@78 产物卡预览限流全展开，不再需要 .plist 滚动 */
+.plist .gwrap { display: flex; flex-direction: column; max-height: 220px; }
+.plist .gwrap .glist { overflow-y: auto; overflow-x: hidden; flex: 1; min-height: 0; }
+/* @67 文件卡片多列网格（用户「不要这么占一行」）：@103 用户「一排3个」——宽屏 4 列太挤，固定 3 列
+   （弹框/收藏架/自定义目录统一），gap 8→11px 缓解组块间距；浏览器顺序弹框 list-browsers 不加 gd 保持行式；
+   @71 自定义目录组块也占一格（多列排布卡片化），同行卡片 stretch 拉到与最高项等高（不再参差）；
+   @103 产物卡内预览 .plist-preview 空间小保持单列，不随全局 3 列 */
+.plist.gd { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; align-items: stretch; }
+.plist.gd.plist-preview { grid-template-columns: 1fr; }
+/* @104 自定义目录内部目录组块单列：组块内再套 3 列把每个目录组块压成窄条（文件名截断、内容贴边），
+   目录树本就是垂直层级，单列让每个组块吃满组块宽度 */
+.gwrap.extwrap .plist.gd { grid-template-columns: 1fr; }
+.plist .gwrap .glist::-webkit-scrollbar { width: 6px; }
+.plist .gwrap .glist::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 3px; }
 /* 卡片内列表「查看全部」入口（@34：卡片只预览有限条数，超出进弹框看全部） */
 .plist-more { margin-top: 8px; width: 100%; padding: 7px 0; text-align: center;
   font-size: 12.5px; color: var(--accent); background: var(--inset);
@@ -473,34 +653,42 @@ mark { background: color-mix(in srgb, var(--gold) 32%, transparent); color: var(
 .pitem a { color: var(--accent); text-decoration: none; font-size: 12.5px; flex: none; }
 .pitem a:hover { text-decoration: underline; }
 
-/* 页面文件行（行化列表：细分隔线 + hover 高亮，不用补丁背景） */
-.fitem { display: flex; align-items: center; gap: 8px; font-size: 13px;
-  padding: 6px 4px; border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
-  transition: background .15s; }
-.fitem:last-child { border-bottom: none; }
-.fitem:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); border-radius: 8px; }
+/* 页面文件行（@64 卡片式：圆角补丁底 + 描边，hover 提亮，与 pitem 同款卡片语言；间距由 .plist gap 管；
+   @71 min-height 统一最小高度，网格同行 stretch 拉到与文件夹组块等高） */
+.fitem { display: flex; align-items: center; gap: 8px; font-size: 13px; min-height: 44px;
+  padding: 7px 10px; border-radius: 9px; background: var(--inset);
+  border: 1px solid transparent; transition: border-color .15s, background .15s;
+  position: relative; /* @96 操作按钮组绝对定位锚点 */ }
+.fitem:hover { border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .fitem .fname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fitem a { color: var(--accent); text-decoration: none; font-size: 12.5px; flex: none; }
 .fitem a:hover { text-decoration: underline; }
+/* @96 文件行操作按钮 hover 抽屉：默认隐藏不占常驻空间，hover 行时从右侧滑出覆盖在文件名文字之上
+   （渐变尾色遮罩下方文字透出），focus-within 保持可见；触屏无 hover 常显 */
+.fitem .fops { position: absolute; right: 8px; top: 50%; transform: translate(16px, -50%);
+  display: flex; align-items: center; gap: 6px; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--panel-solid) 30%); padding-left: 20px;
+  transition: opacity .18s ease, transform .18s ease; }
+.fitem:hover .fops, .fitem:focus-within .fops { opacity: 1; transform: translate(0, -50%); pointer-events: auto; }
+@media (hover: none) { .fitem .fops { opacity: 1; transform: translate(0, -50%); pointer-events: auto; } }
 
-/* 目录组块（目录头 + 文件列表包成整体：深色抽屉底 + 边框圆角 + 组间距，与文件行/相邻组自然分开） */
+/* 目录组块（目录头 + 文件列表包成整体：深色抽屉底 + 边框圆角 + 组间距，与文件行/相邻组自然分开；@71 min-height 与文件行统一） */
 .gwrap { background: var(--inset); border: 1px solid var(--border);
-  border-radius: 10px; padding: 4px 10px 8px; margin: 8px 0; }
+  border-radius: 10px; padding: 4px 10px 8px; min-height: 44px; }
 /* 目录组头（组块内：文件夹图标 + 目录名 + 计数） */
-.ghead { display: flex; align-items: center; gap: 6px; padding: 5px 2px 4px;
+.ghead { display: flex; align-items: center; gap: 6px; padding: 5px 2px 6px;
   color: var(--dim); font-size: 12px; }
 .ghead svg { width: 12px; height: 12px; opacity: .85; flex: none; }
 .ghead .gname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ghead .gcnt { font-size: 10px; border: 1px solid var(--border); border-radius: 8px;
   padding: 0 6px; color: var(--dim); flex: none; }
-.glist { border-left: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+.glist { display: flex; flex-direction: column; gap: 6px;
+  border-left: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   margin-left: 5px; padding-left: 10px; }
 
-/* 自定义目录组块（目录行 + 入口行 + 文件列表整体；ext-head 即组头） */
-.extwrap > .plist { margin-left: 12px;
-  border-left: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-  padding-left: 8px; }
-/* 自定义目录组头（组块内：图标 + 缩写路径 + 页数 + 操作组） */
+/* 自定义目录组块（@71 占网格一格卡片化：组头一行 + 操作行一行 + 文件列表；文件列表全宽不再缩进） */
+/* 自定义目录组头（组块内：图标 + 缩写路径 + 页数） */
 .ext-head { display: flex; align-items: center; gap: 8px; font-size: 13px;
   padding: 5px 4px 4px; border-radius: 8px; transition: background .15s; }
 .ext-head:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
@@ -508,10 +696,11 @@ mark { background: color-mix(in srgb, var(--gold) 32%, transparent); color: var(
 .ext-head .fname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .ext-head .gcnt { font-size: 10px; color: var(--dim); border: 1px solid var(--border);
   border-radius: 8px; padding: 0 6px; flex: none; }
-.ext-head .gact { display: flex; align-items: center; gap: 10px; flex: none; }
-.ext-head a { color: var(--accent); text-decoration: none; font-size: 12.5px; flex: none; }
-.ext-head a:hover { text-decoration: underline; }
-.ext-head a.rm { color: var(--bad); }
+/* 自定义目录操作行（@71 从组头拆出：窄格子内不挤名字） */
+.gwrap.extwrap .ext-ops { display: flex; align-items: center; gap: 10px; padding: 0 4px 6px; flex-wrap: wrap; }
+.gwrap.extwrap .ext-ops a { color: var(--accent); text-decoration: none; font-size: 12.5px; flex: none; }
+.gwrap.extwrap .ext-ops a:hover { text-decoration: underline; }
+.gwrap.extwrap .ext-ops a.rm { color: var(--bad); }
 
 /* ── 浏览器打开顺序 ── */
 .pitem .b-no { display: inline-flex; align-items: center; justify-content: center;
@@ -527,7 +716,10 @@ button.mini { background: none; border: 1px solid var(--border); border-radius: 
 button.mini:hover { border-color: color-mix(in srgb, var(--accent) 60%, transparent);
   background: color-mix(in srgb, var(--accent) 14%, transparent); }
 button.mini.rm { color: var(--bad); }
-.mini-slot { display: inline-block; width: 24px; flex: none; }
+/* @68 排序按钮禁用态：▲/▼ 始终占位（不可用方向灰显），各行 ▲ 列/▼ 列垂直对齐，不再用 mini-slot 占位错开 */
+button.mini:disabled { opacity: .28; cursor: default; border-color: transparent;
+  background: transparent; }
+button.mini:disabled:hover { border-color: transparent; background: transparent; }
 .btn.mini { font-size: 11.5px; padding: 5px 10px; }
 .btn.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .empty { font-size: 12.5px; color: var(--dim); padding: 8px 2px; }
@@ -538,6 +730,48 @@ button.mini.rm { color: var(--bad); }
 /* 拖放上传高亮（收藏架接收 html 拖入） */
 .sec.drop-hint { outline: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -6px; border-radius: 14px; }
 .sec.drop-hint .card { border-color: var(--accent); box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 25%, transparent); }
+
+/* @95 分组折叠：sec 折叠后隐藏网格与卡片，箭头随状态翻转；记忆存 localStorage */
+.fold { margin-left: auto; background: none; border: 1px solid var(--border); color: var(--dim);
+  border-radius: 6px; padding: 1px 9px 2px; font-size: 11px; line-height: 1.5; cursor: pointer;
+  transition: color .15s, border-color .15s; }
+.fold:hover { color: var(--accent); border-color: var(--accent); }
+/* @102 标题行按钮组居右修复：act 与 fold 同存时两个 auto margin 平分剩余空间导致按钮组悬中间，
+   fold 紧跟 act 时不再抢 auto，由 act 的 margin-left:auto 负责推右（fold 紧贴按钮组右端） */
+.sec-head .act + .fold { margin-left: 0; }
+.sec.collapsed .grid, .sec.collapsed .card { display: none; }
+
+/* @95 最近打开 chips 行（页首横幅下，空时隐藏） */
+.sec-recent { margin-bottom: 14px; }
+.recent-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.recent-chips .rc-label { font-size: 12px; color: var(--dim); flex: none; }
+.rc-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; font-size: 12.5px;
+  border-radius: 999px; border: 1px solid var(--border); background: var(--inset); color: var(--text);
+  cursor: pointer; transition: border-color .15s, color .15s; max-width: 280px; }
+.rc-chip:hover { border-color: var(--accent); color: var(--accent); }
+.rc-chip .rc-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-chip .rc-x { color: var(--dim); font-size: 11px; padding: 0; border: none; background: none; cursor: pointer; flex: none; }
+.rc-chip .rc-x:hover { color: #ff6b6b; }
+.rc-clear { font-size: 11.5px; color: var(--dim); cursor: pointer; border: none; background: none; padding: 0 2px; }
+.rc-clear:hover { color: #ff6b6b; }
+
+/* @95 委派日志弹框：深底日志终端风，限高滚动 */
+#logMask .modal-panel { width: min(860px, 94vw); }
+.log-pre { margin: 0; padding: 14px; font-size: 12px; line-height: 1.65; white-space: pre-wrap; word-break: break-all;
+  background: #0a0f1c; border: 1px solid var(--border); border-radius: 10px; max-height: 56vh; overflow-y: auto;
+  font-family: ui-monospace, Menlo, Consolas, monospace; color: #c9d6e8; }
+
+/* @95 内嵌预览弹框：iframe 撑满面板；@104 用户「预览弹框宽一些、整体大一些」——1000×84vh → 1400×92vh（窄屏自动收窄），
+   需覆盖通用 .modal-panel 的 max-width:94vw / max-height:86vh，否则被截回旧尺寸 */
+#prevMask .modal-panel { width: min(1400px, 97vw); height: 92vh; max-width: 97vw; max-height: 92vh; display: flex; flex-direction: column; }
+#prevMask .mp-head { flex: none; }
+#prevFrame { flex: 1; border: none; width: 100%; border-radius: 10px; background: #fff; min-height: 0; }
+
+/* @95 局域网二维码弹框 */
+#qrMask .modal-panel { width: 370px; text-align: center; }
+.qr-canvas { margin: 10px auto 6px; display: block; image-rendering: pixelated; }
+.qr-url { font-size: 12px; color: var(--dim); word-break: break-all; margin: 6px 18px 12px; }
+.qr-hint { font-size: 11.5px; color: var(--dim); margin-bottom: 12px; }
 
 /* ── 添加目录表单 ── */
 .addrow { display: flex; gap: 10px; margin-top: 12px; }
@@ -554,12 +788,26 @@ button.mini.rm { color: var(--bad); }
 }
 .addrow select:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 .addrow input.narrow { flex: 0 1 200px; }
-/* 卡片尾部操作：hover 淡入（默认隐藏），margin-top:auto 吸底固定——不随内容高度上下漂；
-   展开改名/改目录输入行时（focus-within）保持可见；触屏无 hover 常显 */
-.ops { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 8px;
-  opacity: 0; transition: opacity .18s ease; }
-.card:hover .ops, .card:focus-within .ops { opacity: 1; }
-@media (hover: none) { .ops { opacity: 1; } }
+/* @85 自定义目录添加改弹框：入口搬标题行右侧小图标按钮（hover 亮圈），表单走 extMask 弹框 */
+.ext-add { margin-left: auto; width: 30px; height: 30px; border-radius: 9px; flex: none;
+  border: 1px dashed var(--border); background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent); cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: all .18s ease; }
+.ext-add:hover { background: color-mix(in srgb, var(--accent) 26%, transparent);
+  border-style: solid; border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 30%, transparent); }
+.ext-add:active { transform: scale(.94); }
+.ext-add svg { width: 15px; height: 15px; }
+/* 卡片尾部操作：hover 淡入按钮组（默认隐藏），右侧常驻添加时间占行（未 hover 不空荡）；
+   margin-top:auto 吸底固定——不随内容高度上下漂；展开改名/改目录输入行时（focus-within）
+   保持可见；触屏无 hover 常显 */
+.ops { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; }
+.ops-btns { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; opacity: 0; transition: opacity .18s ease; }
+.card:hover .ops-btns, .card:focus-within .ops-btns { opacity: 1; }
+@media (hover: none) { .ops-btns { opacity: 1; } }
+.ops-meta { margin-left: auto; font-size: 11px; color: var(--muted); letter-spacing: .5px; white-space: nowrap; }
+/* @84 时间图标改内联 SVG 时钟（emoji 🕐 在系统 emoji 字体里渲染成模糊金属小球，表盘看不清） */
+.ops-meta svg { width: 12px; height: 12px; vertical-align: -2px; margin-right: 4px; opacity: .85; }
 
 /* ── 登录弹层 ── */
 #loginBox { position: fixed; inset: 0; background: color-mix(in srgb, var(--bg) 85%, transparent); z-index: 50;
@@ -575,9 +823,20 @@ button.mini.rm { color: var(--bad); }
 .login-panel .err { color: var(--bad); font-size: 12px; margin-bottom: 10px; display: none; }
 
 /* ── 主题换肤坞（右下角，随主题换色） ── */
-.theme-dock{ position:fixed; right:18px; bottom:18px; z-index:40; display:flex; gap:8px;
+.theme-dock{ display:flex; gap:8px;
   padding:8px 10px; border-radius:999px; background:var(--panel-solid); border:1px solid var(--border);
   box-shadow:0 4px 18px color-mix(in srgb, var(--bg) 55%, transparent); }
+/* 右下角堆叠坞（@81 回到顶部 + 换肤坞垂直居中堆叠）：fixed 定位上移到本容器，
+   回顶按钮与换肤坞同轴对齐、各占一行，右侧 18px 由容器统一管 */
+.corner-stack{ position:fixed; right:18px; bottom:18px; z-index:40;
+  display:flex; flex-direction:column; align-items:center; gap:10px; }
+.to-top{ width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  background:var(--panel-solid); border:1px solid var(--border); color:var(--dim); cursor:pointer;
+  opacity:0; visibility:hidden; transform:translateY(6px); transition:all .25s ease;
+  box-shadow:0 4px 14px color-mix(in srgb, var(--bg) 55%, transparent); }
+.to-top.show{ opacity:1; visibility:visible; transform:none; }
+.to-top:hover{ border-color:var(--accent); color:var(--accent); }
+.to-top svg{ width:16px; height:16px; }
 .theme-dock .th-dot{ width:22px; height:22px; border-radius:50%; cursor:pointer;
   border:2px solid transparent; padding:0; transition:transform .15s ease, border-color .15s ease; }
 .theme-dock .th-dot:hover{ transform:scale(1.18); }
@@ -587,10 +846,11 @@ button.mini.rm { color: var(--bad); }
 .theme-dock .th-dot[data-theme="mono"]{ background:#1e1f22; }
 .theme-dock .th-dot[data-theme="light"]{ background:#ffffff; }
 .theme-dock .th-dot[data-theme="mint"]{ background:#4ade80; }
-@media print{ .theme-dock{ display:none; } }
+@media print{ .corner-stack{ display:none; } }
 
-/* ── 轻提示 toast（替换 alert） ── */
-#toast{ position:fixed; left:50%; bottom:76px; transform:translateX(-50%) translateY(12px);
+/* ── 轻提示 toast（替换 alert）；@74 从底部中央移到顶部中央（sticky 标题栏下方）：
+   不再遮挡页脚（本机访问/版本）与右下换肤坞，弹框打开时也常驻顶部可见 ── */
+#toast{ position:fixed; top:76px; left:50%; transform:translateX(-50%) translateY(-12px);
   z-index:60; background:var(--panel-solid); border:1px solid var(--border); color:var(--text);
   border-radius:10px; padding:10px 18px; font-size:13px; max-width:min(480px,86vw);
   opacity:0; pointer-events:none; transition:opacity .25s, transform .25s;
@@ -606,19 +866,31 @@ button.mini.rm { color: var(--bad); }
 
 /* ── 页脚 ── */
 footer { text-align: center; color: var(--dim); font-size: 12px; line-height: 1.9; margin-top: 40px; }
-footer .addr { color: var(--accent); }
+footer .addr { color: var(--accent); text-decoration: none; }
+footer .addr:hover { text-decoration: underline; }
+
+/* @96 中屏断点：1100px 以下网格落 2 列（固定 3 列后需显式断点，原 auto-fill 自然落列）
+   @103 页面组块同步 3→2 列（组块内文件名太窄会截断），产物卡内预览保持单列 */
+@media (max-width: 1100px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plist.gd { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plist.gd.plist-preview { grid-template-columns: 1fr; }
+}
 
 @media (max-width: 640px) {
-  .wrap { padding: 24px 14px 48px; }
+  .wrap { padding: 24px 14px 128px; } /* @87 移动端底部边距同盖过悬浮坞 */
   header { padding: 10px 12px 8px; }
   header h1 { font-size: 19px; }
   header .sub { display: none; }
-  .logo { width: 38px; height: 38px; border-radius: 10px; }
-  .logo .logo-rocket { width: 26px; height: 26px; }
+  .logo { width: 48px; height: 48px; border-radius: 13px; }
+  .logo .logo-rocket { width: 34px; height: 34px; }
   .hd-row { gap: 10px; }
   header .searchbox { width: 100%; margin-left: 0; }
-  .toolbar .btn { padding: 6px 9px; font-size: 12px; }
+  /* @77 窄屏：操作组换到搜索框下一行靠右，不挤标题 */
+  .hd-ops { margin-left: auto; }
+  .hd-ops .btn.primary { padding: 6px 10px; font-size: 12.5px; }
   .grid { grid-template-columns: 1fr; }
+  .plist.gd { grid-template-columns: 1fr; }
 }
 </style>
 </head>
@@ -654,6 +926,15 @@ footer .addr { color: var(--accent); }
               <stop offset="0" stop-color="#141c44" stop-opacity=".97"/>
               <stop offset="1" stop-color="#0a0f26" stop-opacity=".98"/>
             </linearGradient>
+            <!-- @57 白色主题专属渐变：更浅天空 + 蓝渐变箭身（浅色页面上黑→蓝渐变太沉） -->
+            <linearGradient id="rg-sky-l" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#cfe3f5" stop-opacity=".8"/>
+              <stop offset="1" stop-color="#e8f1f9" stop-opacity=".55"/>
+            </linearGradient>
+            <linearGradient id="rg-body-l" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#2675bf"/>
+              <stop offset="1" stop-color="#5aa9e8"/>
+            </linearGradient>
           </defs>
           <!-- 天空/太空背景层（@33，@37 圆角）：rx 与 logo 圆角框同心，背景铺满圆角框不露直角 -->
           <rect class="sky-bg" x="0" y="0" width="64" height="64" rx="17" fill="url(#rg-sky)"/>
@@ -680,12 +961,17 @@ footer .addr { color: var(--accent); }
           <circle class="space-star ss-2" cx="50" cy="12" r="1.5" fill="var(--text)"/>
           <circle class="space-star ss-3" cx="36" cy="8" r="1" fill="var(--accent2)"/>
           <circle class="space-star ss-4" cx="24" cy="23" r="1.1" fill="var(--gold)"/>
-          <!-- 高空星线（@31 镜头跟随：升空后向下掠过 = 火箭相对上升） -->
+          <!-- 高空星线（@31 镜头跟随，@49 渐次增多：9 条错峰下掠，升空后逐条出场、后段加密，太空段越往后同场越多） -->
           <line class="streak streak-1" x1="16" y1="0" x2="16" y2="12" stroke="var(--accent)" stroke-width="1.1" stroke-linecap="round" opacity=".7"/>
           <line class="streak streak-2" x1="44" y1="0" x2="44" y2="10" stroke="var(--accent2)" stroke-width="1" stroke-linecap="round" opacity=".65"/>
           <line class="streak streak-3" x1="28" y1="0" x2="28" y2="9" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" opacity=".6"/>
           <line class="streak streak-4" x1="52" y1="0" x2="52" y2="11" stroke="var(--accent2)" stroke-width="1.1" stroke-linecap="round" opacity=".65"/>
-          <!-- 发射架 + 地面（@36 艺术化，@38 单侧塔，@42 弧臂钳：塔在左侧，上钳/下钳的四条弧形钳臂从立柱上两个铰接点分别伸出、弯曲包夹箭体左缘，点火前两对钳口同时张开；升空后随地面移出画面，发射轨迹随台面同进退） -->
+          <line class="streak streak-5" x1="20" y1="0" x2="20" y2="11" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" opacity=".6"/>
+          <line class="streak streak-6" x1="40" y1="0" x2="40" y2="9" stroke="var(--accent2)" stroke-width="1.1" stroke-linecap="round" opacity=".65"/>
+          <line class="streak streak-7" x1="12" y1="0" x2="12" y2="8" stroke="var(--accent)" stroke-width=".9" stroke-linecap="round" opacity=".55"/>
+          <line class="streak streak-8" x1="56" y1="0" x2="56" y2="12" stroke="var(--accent2)" stroke-width="1" stroke-linecap="round" opacity=".6"/>
+          <line class="streak streak-9" x1="8" y1="0" x2="8" y2="10" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" opacity=".6"/>
+          <!-- 发射架 + 地面（@33 构塔→@36 艺术化→@44 桁架塔→@47 双塔展角→@48 上下双勤务平台→@49 向箭体靠拢：左右两侧各一根双线桁架塔柱，两塔直立夹持箭体两侧，点火前两塔绕塔底向外展开让行；升空后随地面移出画面，发射轨迹随台面同进退） -->
           <g class="pad">
             <rect x="13" y="57" width="38" height="2.6" rx="1.3" fill="var(--accent2)" opacity=".6"/>
             <rect x="8" y="61" width="11" height="1" rx=".5" fill="var(--accent2)" opacity=".3"/>
@@ -693,20 +979,32 @@ footer .addr { color: var(--accent); }
             <line x1="32" y1="46.5" x2="32" y2="58" stroke="var(--accent2)" stroke-width="1.4"
               stroke-linecap="round" stroke-dasharray="1.6 4.2" opacity=".55"/>
             <g class="tower-L">
-              <!-- 单侧塔身（不动，只随地面出框）：单立柱 + 塔顶横杠 + 塔基楔形 + 勤务平台 -->
-              <rect x="9.6" y="17" width="2" height="40" rx="1" fill="var(--accent2)" opacity=".55"/>
-              <rect x="7.6" y="15.5" width="6" height="1.8" rx=".9" fill="var(--accent2)" opacity=".45"/>
-              <path d="M8.6 57 L12.6 57 L10.6 49.5 Z" fill="var(--accent2)" opacity=".3"/>
-              <rect x="11.6" y="40" width="12.8" height="1.6" rx=".8" fill="var(--accent2)" opacity=".38"/>
+              <!-- 双线桁架塔身（@44 丰富化，@47 展角，@48 上下双勤务平台，@49 向箭体靠拢，@50 支撑长短适配锥形箭体，@51 下部支撑再缩短，@52 支撑下移匹配坐台箭体，@53 横线回收夹持）：两条竖轨 + 横档格构，粗实空心非单线；塔帽 + 塔基楔形 + 上下两对勤务平台（上部最长抵到坐台箭体曲线缘、下部更短留出小间隙；横线独立收起/展开——回收时缩回塔侧让路、火箭落定后展开夹住）；点火前绕塔底向外展开 -->
+              <rect x="9.5" y="15" width="1.2" height="42" rx=".6" fill="var(--accent2)" opacity=".6"/>
+              <rect x="12.9" y="15" width="1.2" height="42" rx=".6" fill="var(--accent2)" opacity=".6"/>
+              <rect x="9.5" y="23" width="4.6" height="1" rx=".5" fill="var(--accent2)" opacity=".35"/>
+              <rect x="9.5" y="30.5" width="4.6" height="1" rx=".5" fill="var(--accent2)" opacity=".35"/>
+              <rect x="9.5" y="38" width="4.6" height="1" rx=".5" fill="var(--accent2)" opacity=".35"/>
+              <rect x="9.5" y="45.5" width="4.6" height="1" rx=".5" fill="var(--accent2)" opacity=".35"/>
+              <rect x="9.5" y="53" width="4.6" height="1" rx=".5" fill="var(--accent2)" opacity=".35"/>
+              <rect x="8.3" y="14.6" width="7" height="2.2" rx="1.1" fill="var(--accent2)" opacity=".5"/>
+              <rect class="arm-top arm-L" x="14.1" y="33" width="13.1" height="1.6" rx=".8" fill="var(--accent2)" opacity=".38"/>
+              <path d="M8.8 57 L15.4 57 L12.1 48.5 Z" fill="var(--accent2)" opacity=".32"/>
+              <rect class="arm-bot arm-L" x="14.1" y="49" width="10.3" height="1.6" rx=".8" fill="var(--accent2)" opacity=".38"/>
             </g>
-            <!-- 双钳（@42 弧臂钳）：上钳/下钳的四条弧形钳臂从立柱两个铰接点分别伸出，上下两条弧弯曲包夹箭体左缘，发射时钳口张开 -->
-            <g class="claw-top">
-              <path class="jaw-t" d="M10.6 19 Q19 12.8 27 16.2" stroke="var(--accent2)" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>
-              <path class="jaw-b" d="M10.6 19 Q19 25.2 27 22.6" stroke="var(--accent2)" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>
-            </g>
-            <g class="claw-bottom">
-              <path class="jaw-t" d="M10.6 36.5 Q19 30.2 27 33.8" stroke="var(--accent2)" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>
-              <path class="jaw-b" d="M10.6 36.5 Q19 42.8 27 40.2" stroke="var(--accent2)" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>
+            <g class="tower-R">
+              <!-- 右塔（@47 双塔展角，@48 上下双勤务平台，@49 向箭体靠拢，@50 支撑长短适配锥形箭体，@51 下部支撑再缩短，@52 支撑下移匹配坐台箭体，@53 横线回收夹持）：左塔桁架结构镜像，与左塔对称直立夹持箭体右侧，点火前绕塔底向外展开 -->
+              <rect x="53.3" y="15" width="1.2" height="42" rx=".6" fill="var(--accent2)" opacity=".6"/>
+              <rect x="49.9" y="15" width="1.2" height="42" rx=".6" fill="var(--accent2)" opacity=".6"/>
+              <rect x="49.9" y="23" width="4.6" height="1" rx=".5" fill="var(--accent2)" opacity=".35"/>
+              <rect x="49.9" y="30.5" width="4.6" height="1" rx=".5" fill="var(--accent2)" opacity=".35"/>
+              <rect x="49.9" y="38" width="4.6" height="1" rx=".5" fill="var(--accent2)" opacity=".35"/>
+              <rect x="49.9" y="45.5" width="4.6" height="1" rx=".5" fill="var(--accent2)" opacity=".35"/>
+              <rect x="49.9" y="53" width="4.6" height="1" rx=".5" fill="var(--accent2)" opacity=".35"/>
+              <rect x="48.7" y="14.6" width="7" height="2.2" rx="1.1" fill="var(--accent2)" opacity=".5"/>
+              <rect class="arm-top arm-R" x="36.8" y="33" width="13.1" height="1.6" rx=".8" fill="var(--accent2)" opacity=".38"/>
+              <path d="M55.2 57 L48.6 57 L51.9 48.5 Z" fill="var(--accent2)" opacity=".32"/>
+              <rect class="arm-bot arm-R" x="39.6" y="49" width="10.3" height="1.6" rx=".8" fill="var(--accent2)" opacity=".38"/>
             </g>
           </g>
           <!-- 点火云烟（@31：22~35% 喷出扩散渐隐） -->
@@ -717,10 +1015,10 @@ footer .addr { color: var(--accent); }
             <!-- 侧翼 -->
             <path d="M25.5 33.5 L18.5 43.5 L26 41.5 Z" fill="var(--accent2)"/>
             <path d="M38.5 33.5 L45.5 43.5 L38 41.5 Z" fill="var(--accent2)"/>
-            <!-- 箭体 -->
-            <path d="M32 7.5 C35.6 13.5 37.6 20.5 37.6 28.5 L37.6 42 L26.4 42 L26.4 28.5 C26.4 20.5 28.4 13.5 32 7.5 Z" fill="url(#rg-body)"/>
+            <!-- 箭体（@57 加 class 供白主题切换配色） -->
+            <path class="body" d="M32 7.5 C35.6 13.5 37.6 20.5 37.6 28.5 L37.6 42 L26.4 42 L26.4 28.5 C26.4 20.5 28.4 13.5 32 7.5 Z" fill="url(#rg-body)"/>
             <!-- 整流罩高光 -->
-            <path d="M32 7.5 C35.6 13.5 37.6 20.5 37.6 28.5 C37.3 23 35.7 17.5 33.4 12.8 Z" fill="var(--text)" opacity=".3"/>
+            <path class="body-hi" d="M32 7.5 C35.6 13.5 37.6 20.5 37.6 28.5 C37.3 23 35.7 17.5 33.4 12.8 Z" fill="var(--text)" opacity=".3"/>
             <!-- 舷窗 -->
             <circle cx="32" cy="27.2" r="3.1" fill="var(--bg)" stroke="var(--gold)" stroke-width="1.5"/>
             <circle cx="31" cy="26.3" r=".9" fill="var(--gold)" opacity=".85"/>
@@ -733,7 +1031,7 @@ footer .addr { color: var(--accent); }
       </div>
       <div class="titles">
       <h1>星港发射台 · STARPORT</h1>
-        <div class="sub">本地服务统一入口 · 双击图标即开机</div>
+        <div class="sub">本地服务统一入口 · 双击桌面图标即启动服务</div>
       </div>
       <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importConfig(this)" />
       <div class="searchbox">
@@ -741,15 +1039,76 @@ footer .addr { color: var(--accent); }
         <input id="searchInput" placeholder="搜索技能、产物、页面…" autocomplete="off" name="sp-search" />
         <button class="clear" id="searchClear" onclick="clearSearch()" title="清空">✕</button>
       </div>
+      <!-- @77 高频操作（添加/刷新）+ ⋯ 菜单收纳低频（导出/导入/浏览器/隐藏未装/停止），随 sticky 顶栏常驻可见，主操作最右 -->
+      <div class="hd-ops">
+        <button class="btn primary" onclick="toggleAdd()" title="弹出添加项目表单">🚀 添加项目</button>
+        <button class="btn ghost hd-btn" id="btn-refresh" onclick="load()" title="重新扫描">↻</button>
+        <div class="hd-more">
+          <button class="btn ghost hd-btn" id="btn-more" onclick="toggleHdMenu(event)" title="更多操作">⋯</button>
+          <div class="hd-menu" id="hdMenu" onclick="setTimeout(function(){el('hdMenu').classList.remove('open')},60)">
+            <button class="btn ghost" onclick="backupConfig()" title="把当前全部配置导出为 JSON 备份文件">⤓ 导出配置</button>
+            <button class="btn ghost" onclick="el('importFile').click()" title="从 JSON 备份文件导入（覆盖现有配置，导入前自动备份）">⤒ 导入配置</button>
+            <div class="hd-sep"></div>
+            <button class="btn ghost" onclick="backupNow()" title="把当前配置立即备份到 backup/（滚动留 10 份，与自动备份同池）">💾 立即备份</button>
+            <button class="btn ghost" onclick="backupAll()" title="配置 + 全部托管目录的数据打包 zip 下载（@95 全量备份）">🗜 全量备份</button>
+            <button class="btn ghost" onclick="openBkRestore()" title="从 backup/ 目录滚动备份中选一份恢复">↩ 恢复备份</button>
+            <div class="hd-sep"></div>
+            <button class="btn ghost" onclick="openBrowserOrder()" title="设置默认浏览器打开顺序">🌐 浏览器顺序</button>
+            <button class="btn ghost" id="btn-hide-missing" onclick="toggleHideMissing()" title="隐藏/显示未安装的卡片（浏览器记忆）">👁 隐藏未装</button>
+            <div class="hd-sep"></div>
+            <button class="btn ghost rm" onclick="stopStarport()" title="停止星港发射台（全部服务）">⏻ 停止星港</button>
+          </div>
+        </div>
+      </div>
     </div>
   </header>
 
-  <!-- @34 查看全部页面弹框（产物架卡片截断时进入，列表滚动） -->
+  <!-- @34 查看全部页面弹框（产物架卡片截断时进入，列表滚动）；@59 标题行加排序下拉（创建/修改时间 × 正倒序 + 名称序） -->
   <div class="modal-mask" id="allArtMask" onclick="if(event.target===this)closeAllArt()">
     <div class="modal-panel">
       <div class="mp-head"><span class="mp-title" id="allArtTitle">全部页面</span>
-        <button class="mp-x" onclick="closeAllArt()">✕</button></div>
-      <div class="plist" id="allArtBody" style="max-height:56vh"></div>
+        <div class="mp-head-r">
+          <span class="mp-search">🔍<input id="allArtSearch" placeholder="搜索页面名称…" autocomplete="off" oninput="renderAllArt()" /><button class="mp-sclear" onclick="el('allArtSearch').value='';renderAllArt();" title="清空">✕</button></span>
+          <select id="allArtSort" class="sort-sel" title="排序方式" onchange="changeFileSort(this)">
+            <option value="ctime:-1">创建时间 ↓</option>
+            <option value="ctime:1">创建时间 ↑</option>
+            <option value="mtime:-1">修改时间 ↓</option>
+            <option value="mtime:1">修改时间 ↑</option>
+            <option value="name:1">名称 A→Z</option>
+            <option value="name:-1">名称 Z→A</option>
+          </select>
+          <button class="mp-x" onclick="closeAllArt()">✕</button>
+        </div>
+      </div>
+      <div class="plist gd" id="allArtBody"></div>
+    </div>
+  </div>
+
+  <!-- @60 卡片浏览器弹框（原操作行内联下拉改弹框：单选列表 + ✓ 保存） -->
+  <div class="modal-mask" id="browserMask" onclick="if(event.target===this)closeBrowserPick()">
+    <div class="modal-panel">
+      <div class="mp-head"><span class="mp-title" id="browserTitle">🌐 浏览器</span>
+        <button class="mp-x" onclick="closeBrowserPick()">✕</button></div>
+      <div class="browser-hint">打开这个卡片时优先用所选浏览器；打不开时自动回退全局顺序。「跟随全局默认」= 清除专用设置。</div>
+      <div class="blist" id="browserOpts"></div>
+      <div class="mp-actions">
+        <button class="btn ghost" onclick="closeBrowserPick()">取消</button>
+        <button class="btn primary" onclick="saveBrowserPick()">✓ 保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="orderMask" onclick="if(event.target===this)closeBrowserOrder()">
+    <div class="modal-panel">
+      <div class="mp-head"><span class="mp-title">🌐 浏览器打开顺序</span>
+        <button class="mp-x" onclick="closeBrowserOrder()">✕</button></div>
+      <div class="browser-hint">点卡片「打开」时按顺序找<b>第一个已装</b>的浏览器发射，某个没了自动跳下一个；顺序为空 = Chrome 优先（锦囊目录授权等数据权限仅 Chrome/Edge 支持）。单张卡片可点操作行「🌐 浏览器」设专用浏览器——优先于全局顺序，失败自动回退，选「跟随全局默认」即恢复。</div>
+      <div class="plist" id="list-browsers"></div>
+      <div class="row2" id="browser-cands" style="margin-top:8px; display:none"></div>
+      <div class="row2" style="margin-top:10px">
+        <button class="btn primary" onclick="saveBrowserOrder()">✓ 保存顺序</button>
+        <span class="st-tag" id="browser-tip">未设置：默认 Chrome 优先</span>
+      </div>
     </div>
   </div>
 
@@ -791,18 +1150,78 @@ footer .addr { color: var(--accent); }
     </div>
   </div>
 
-<div class="wrap">
-
-  <div class="toolbar">
-    <button class="btn primary" onclick="toggleAdd()" title="弹出添加项目表单">🚀 添加项目</button>
-    <span class="tb-spacer"></span>
-    <button class="btn ghost" id="btn-refresh" onclick="load()" title="重新扫描">⟳ 刷新</button>
-    <button class="btn ghost" onclick="backupConfig()" title="把当前全部配置导出为 JSON 备份文件">⤓ 导出</button>
-    <button class="btn ghost" onclick="el('importFile').click()" title="从 JSON 备份文件导入（覆盖现有配置，导入前自动备份）">⤒ 导入</button>
-    <span class="sep"></span>
-    <button class="btn ghost" id="btn-hide-missing" onclick="toggleHideMissing()" title="隐藏/显示未安装的卡片（浏览器记忆）">👁 隐藏未装</button>
-    <button class="btn ghost rm" onclick="stopStarport()" title="停止星港发射台（全部服务）">⏻ 停止</button>
+  <!-- @85 自定义目录添加改弹框：入口搬到卡片标题行右侧 + 图标，表单走弹框（input 保留 id=extPath，addDir 零改动） -->
+  <div class="modal-mask" id="extMask" onclick="if(event.target===this)toggleExtAdd()">
+    <div class="modal-panel">
+      <div class="mp-head"><span class="mp-title">📂 添加自定义目录</span>
+        <button class="mp-x" onclick="toggleExtAdd()" title="关闭">✕</button></div>
+      <div class="mp-field">
+        <label>目录路径（必填）</label>
+        <input id="extPath" placeholder="目录路径，如 ~/Downloads/我的页面" autocomplete="off" onkeydown="if(event.key==='Enter')addDir()" />
+      </div>
+      <div class="mp-hint">装 HTML 页面的文件夹（可含子目录）。添加后自动扫描，配置存 launchpad.local.json，每次修改自动备份（滚动留 10 份），重启不丢。</div>
+      <div class="mp-actions">
+        <button class="btn ghost" onclick="toggleExtAdd()">取消</button>
+        <button class="btn primary" onclick="addDir()">✓ 添加</button>
+      </div>
+    </div>
   </div>
+
+  <!-- @88 恢复备份弹框（同锦囊）：清单选自 backup/ 滚动备份（当前 + 近 9 次历史） -->
+  <div class="modal-mask" id="bkMask" onclick="if(event.target===this)closeBkRestore()">
+    <div class="modal-panel">
+      <div class="mp-head"><span class="mp-title">↩ 恢复备份</span>
+        <button class="mp-x" onclick="closeBkRestore()" title="关闭">✕</button></div>
+      <div class="browser-hint">从 backup/ 目录滚动备份（当前 + 近 9 次历史）中选一份恢复；恢复前会先把当前配置自动另存一份新备份，可随时再恢复回来。改动配置会自动备份，也可点菜单「💾 立即备份」手动存档。</div>
+      <div class="plist" id="bkList" style="max-height:50vh;overflow-y:auto"></div>
+    </div>
+  </div>
+
+  <!-- @95 委派服务日志弹框（启动失败排障：logs/<key>.log 尾部） -->
+  <div class="modal-mask" id="logMask" onclick="if(event.target===this)closeDelegateLog()">
+    <div class="modal-panel">
+      <div class="mp-head"><span class="mp-title" id="logTitle">📄 服务日志</span>
+        <button class="mp-x" onclick="closeDelegateLog()" title="关闭">✕</button></div>
+      <div class="browser-hint" id="logHint"></div>
+      <pre class="log-pre" id="logBody">加载中…</pre>
+    </div>
+  </div>
+
+  <!-- @95 内嵌预览弹框（页面文件不离开 dashboard 直接预览） -->
+  <div class="modal-mask" id="prevMask" onclick="if(event.target===this)closePreview()">
+    <div class="modal-panel">
+      <div class="mp-head"><span class="mp-title" id="prevTitle">👁 预览</span>
+        <button class="mp-x" onclick="closePreview()" title="关闭">✕</button></div>
+      <iframe id="prevFrame" title="预览"></iframe>
+    </div>
+  </div>
+
+  <!-- @95 局域网二维码弹框（手机同 Wi-Fi 扫码访问） -->
+  <div class="modal-mask" id="qrMask" onclick="if(event.target===this)closeQr()">
+    <div class="modal-panel">
+      <div class="mp-head"><span class="mp-title">📱 局域网访问</span>
+        <button class="mp-x" onclick="closeQr()" title="关闭">✕</button></div>
+      <canvas class="qr-canvas" id="qrCanvas"></canvas>
+      <div class="qr-url" id="qrUrl"></div>
+      <div class="qr-hint">手机与电脑连同一 Wi-Fi，扫码即可打开星港</div>
+      <div class="mp-actions"><button class="btn ghost" onclick="closeQr()">关闭</button></div>
+    </div>
+  </div>
+
+  <!-- @96 通用确认弹框（替代原生 confirm）：危险操作二次确认，Promise 式回调 -->
+  <div class="modal-mask" id="cfMask" onclick="if(event.target===this)cfClose()">
+    <div class="modal-panel">
+      <div class="mp-head"><span class="mp-title" id="cfTitle">⚠️ 确认操作</span>
+        <button class="mp-x" onclick="cfClose()" title="关闭">✕</button></div>
+      <div class="browser-hint" id="cfBody"></div>
+      <div class="mp-actions">
+        <button class="btn ghost" onclick="cfClose()">取消</button>
+        <button class="btn" id="cfOk" onclick="cfGo()">确定</button>
+      </div>
+    </div>
+  </div>
+
+<div class="wrap">
 
   <!-- 技能台 -->
   <section class="sec" id="sec-skills">
@@ -812,6 +1231,7 @@ footer .addr { color: var(--accent); }
       <span class="act">
         <button class="btn ghost" id="btn-restore-skills" onclick="restoreItems()" style="display:none">恢复移除项</button>
       </span>
+      <button class="fold" id="fold-skills" onclick="toggleSec('sec-skills')" title="折叠/展开">▴</button>
     </div>
     <div class="grid" id="grid-skills"></div>
   </section>
@@ -825,6 +1245,7 @@ footer .addr { color: var(--accent); }
       <span class="act">
         <button class="btn ghost" id="btn-restore-artifacts" onclick="restoreItems()" style="display:none">恢复移除项</button>
       </span>
+      <button class="fold" id="fold-artifacts" onclick="toggleSec('sec-artifacts')" title="折叠/展开">▴</button>
     </div>
     <div class="grid" id="grid-artifacts"></div>
   </section>
@@ -832,11 +1253,17 @@ footer .addr { color: var(--accent); }
   <section class="sec" id="sec-pages">
     <div class="sec-head">
       <span class="sec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></span><h2>收藏架 · 自托管目录</h2>
-      <span class="act"><button class="btn" onclick="openPagesDir()">📂 打开托管目录</button></span>
+      <span class="act">
+        <span id="pagesBrowserTag"></span>
+        <button class="btn ghost" onclick="togglePagesDir()" title="更换收藏架托管目录">✎ 更换目录</button>
+        <button class="btn" onclick="openBrowserPick('pages', '收藏架')" title="设置收藏架文件打开用的浏览器">🌐 浏览器</button>
+        <button class="btn" onclick="openPagesDir()">📂 打开托管目录</button>
+      </span>
+      <button class="fold" id="fold-pages" onclick="toggleSec('sec-pages')" title="折叠/展开">▴</button>
     </div>
     <div class="card">
       <div class="desc">
-        把<b>任意 HTML</b>（跟咱们无关的也欢迎）丢进 <b id="pagesPath">~/forge-pages</b>，刷新即出现在下方，点开即用。
+        <b>任意 HTML / 前端项目</b>均可托管：丢进 <b id="pagesPath">~/forge-pages</b>，整个目录自动起服务（子目录与配套资源一并可用），刷新即出现在下方，点开即用。
         需要写数据的页面（如 data/*.json）在这里打开后可正常保存，自动备份。
       </div>
       <div class="addrow" id="pagesDirRow" style="display:none">
@@ -844,49 +1271,33 @@ footer .addr { color: var(--accent); }
         <button class="btn primary" onclick="changePagesDir()">✓ 保存</button>
         <button class="btn ghost" onclick="togglePagesDir()">取消</button>
       </div>
-      <div class="plist" id="list-pages"></div>
-      <div class="row2" style="margin-top:4px">
-        <button class="btn" onclick="togglePagesDir()">✎ 更换目录</button>
-        <button class="btn" id="btn-pages-entry" style="display:none" onclick="togglePagesEntry()">🎯 设置入口</button>
-        <span class="st-tag">不同系统默认位置不同（macOS ~/forge-pages / Windows %USERPROFILE%\forge-pages），随时可换</span>
-      </div>
-      <div class="entryrow" id="pagesEntryRow" style="display:none">
-        <span class="st-tag">「打开托管目录」时打开哪个 html：</span>
-        <select id="pagesEntrySel"></select>
-        <button class="btn primary" onclick="setPagesEntry()">✓ 保存</button>
-        <button class="btn ghost" onclick="togglePagesEntry()">取消</button>
-      </div>
+      <div class="plist gd" id="list-pages"></div>
     </div>
     <div class="card" style="margin-top:14px">
-      <div class="row1"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="M9 13h6"/></svg></span><span class="name">自定义目录</span></div>
-      <div class="desc">把电脑上任意装 HTML 的文件夹加进来，一并发射。配置存 launchpad.local.json，每次修改自动备份（backup/ 滚动留 3 份），重启不丢。</div>
-      <div class="plist" id="list-ext"></div>
-      <div class="addrow">
-        <input id="extPath" placeholder="目录路径，如 ~/Downloads/我的页面" autocomplete="off" />
-        <button class="btn primary" onclick="addDir()">＋ 添加</button>
-      </div>
+      <div class="row1"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="M9 13h6"/></svg></span><span class="name">自定义目录</span><button class="ext-add" id="btnExtAdd" onclick="toggleExtAdd()" title="添加自定义目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button></div>
+      <div class="desc">把电脑上任意装 HTML 的文件夹加进来，一并发射。配置存 launchpad.local.json，每次修改自动备份（backup/ 滚动留 10 份），重启不丢。</div>
+      <div class="plist gd" id="list-ext"></div>
     </div>
-    <div class="card" style="margin-top:14px">
-      <div class="row1"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></span><span class="name">浏览器打开顺序</span></div>
-      <div class="desc">点卡片「打开」时按下面顺序找<b>第一个已装</b>的浏览器发射；某个浏览器没了自动跳下一个。顺序为空 = 按默认顺序发射（<b>Chrome 优先</b>，锦囊目录授权等数据权限仅 Chrome/Edge 支持）。</div>
-      <div class="plist" id="list-browsers"></div>
-      <div class="row2" id="browser-cands" style="margin-top:6px; display:none"></div>
-      <div class="row2" style="margin-top:8px">
-        <button class="btn primary" onclick="saveBrowserOrder()">✓ 保存顺序</button>
-        <span class="st-tag" id="browser-tip">未设置：默认 Chrome 优先</span>
-      </div>
+  </section>
+
+  <!-- @95 最近打开（open-url 记录，点击直达；空时隐藏） -->
+  <section class="sec sec-recent" id="sec-recent" style="display:none">
+    <div class="recent-chips">
+      <span class="rc-label">🕘 最近打开</span>
+      <span id="recentBody"></span>
+      <button class="rc-clear" id="btn-recent-clear" onclick="clearRecent()" style="display:none" title="清空最近打开">清空</button>
     </div>
   </section>
 
   <!-- 使用说明与安全提示（低调放在页脚上方，不占顶部主位） -->
   <div class="banner">
-    💡 <b>不必依赖 AI</b>：桌面「<b>启动星港发射台</b>」图标双击即开机、自动打开本页；无终端窗口，工具栏「⏻ 停止」一键全部停止。
+    💡 <b>不必依赖 AI</b>：桌面「<b>星港发射台</b>」图标双击即启动服务、自动打开本页；无终端窗口，工具栏「⏻ 停止」一键全部停止。
     以后打开锦囊、船坞、谋定、文章页、报告……都从这里点，一个入口全搞定。<br>
     🔒 服务只在本机（127.0.0.1）；局域网共享时才需令牌。
   </div>
 
   <footer>
-    <div>本机访问 <span class="addr" id="foot-local">…</span></div>
+    <div>本机访问 <a class="addr" id="foot-local" target="_blank" rel="noopener">…</a></div>
     <div id="foot-lan"></div>
     <div>星港 v<span id="foot-ver">…</span> · 关终端即停 · 数据全部留在本地</div>
   </footer>
@@ -904,6 +1315,8 @@ footer .addr { color: var(--accent); }
 </div>
 
 <div id="toast"></div>
+<div class="corner-stack">
+<button class="to-top" id="btnTop" title="回到顶部" aria-label="回到顶部"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
 <div class="theme-dock" id="themeDock">
   <button class="th-dot" type="button" data-theme="tech" title="tech 深蓝科技"></button>
   <button class="th-dot" type="button" data-theme="gold" title="gold 暖棕金"></button>
@@ -911,11 +1324,52 @@ footer .addr { color: var(--accent); }
   <button class="th-dot" type="button" data-theme="light" title="light IDEA 白亮"></button>
   <button class="th-dot" type="button" data-theme="mint" title="mint 薄荷绿"></button>
 </div>
+</div>
 
 <script>
+/* @81 回到顶部：滚动超过一屏淡入（与换肤坞堆叠在右下角），点击平滑回顶 */
+(function(){
+  var btnTop = document.getElementById('btnTop');
+  if (!btnTop) return;
+  function onScrollTop(){ btnTop.classList.toggle('show', window.scrollY > 600); }
+  window.addEventListener('scroll', onScrollTop, { passive: true });
+  onScrollTop();
+  btnTop.addEventListener('click', function(){ window.scrollTo({ top: 0, behavior: 'smooth' }); });
+})();
+/* @92 标题栏滚动隐藏/呼出：主内容区窗口滚动；下滑越过 80px 滑出、上滑 6px 即呼出、
+   回顶强制显示；rAF 节流（同锦囊 @29，星港无侧栏无吸顶联动） */
+(function(){
+  var hd = document.querySelector('header');
+  if (!hd) return;
+  var lastY = 0, ticking = false;
+  function update(){
+    var y = window.scrollY || document.documentElement.scrollTop;
+    if (y <= 16){ hd.classList.remove('hd-hide'); }
+    else if (y > lastY + 6 && y > 80){ hd.classList.add('hd-hide'); }
+    else if (y < lastY - 6){ hd.classList.remove('hd-hide'); }
+    lastY = y; ticking = false;
+  }
+  window.addEventListener('scroll', function(){
+    if (!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, { passive:true });
+})();
 var SVC = null;
 var busy = {};
 var query = '';   // 当前搜索词（输入即重绘，卡片/页面实时过滤 + 高亮）
+/* @59 文件排序：产物架/收藏架/自定义目录共享的排序状态（创建时间/修改时间 × 正倒序 + 名称序），
+   localStorage lp:filesort 记忆，默认创建时间倒序（最新文件在前）；卡片预览与「查看全部」弹框同享 */
+var FILE_SORT = { field: 'ctime', dir: -1 };
+(function () {
+  try {
+    var saved = localStorage.getItem('lp:filesort');
+    if (saved) {
+      var parts = saved.split(':');
+      if (parts.length === 2 && (parts[0] === 'ctime' || parts[0] === 'mtime' || parts[0] === 'name')) {
+        FILE_SORT = { field: parts[0], dir: parts[1] === '1' ? 1 : -1 };
+      }
+    }
+  } catch (e) {}
+})();
 
 function el(id) { return document.getElementById(id); }
 
@@ -1028,11 +1482,11 @@ function applyManual(manual, arr) {  // manual 优先排（不存在的 key 跳�
   return out.concat(arr.filter(function (x) { return manual.indexOf(x.key) < 0; }));
 }
 
-function sortBtns(group, key) {  // 首张无 ▲、末张无 ▼（mini-slot 占位保持对齐）
+function sortBtns(group, key) {  // @68 ▲/▼ 始终占位（不可用方向禁用灰显），各行对齐不再用 mini-slot
   var list = RENDER_ORDER[group] || [];
   var i = list.indexOf(key);
-  var up = i > 0 ? '<button class="mini" onclick="moveCard(\'' + group + '\',\'' + key + '\',-1)" title="上移">▲</button>' : '<span class="mini-slot"></span>';
-  var down = i >= 0 && i < list.length - 1 ? '<button class="mini" onclick="moveCard(\'' + group + '\',\'' + key + '\',1)" title="下移">▼</button>' : '<span class="mini-slot"></span>';
+  var up = i > 0 ? '<button class="mini" onclick="moveCard(\'' + group + '\',\'' + key + '\',-1)" title="上移">▲</button>' : '<button class="mini" disabled title="已在最前">▲</button>';
+  var down = i >= 0 && i < list.length - 1 ? '<button class="mini" onclick="moveCard(\'' + group + '\',\'' + key + '\',1)" title="下移">▼</button>' : '<button class="mini" disabled title="已在最后">▼</button>';
   return up + down;
 }
 
@@ -1051,12 +1505,16 @@ async function moveCard(group, key, delta) {
   load();
 }
 
-function itemOps(key, group) {  // 卡片尾部：▲▼ 排序 / ✎ 改名 / ✎ 目录 / ✕ 移除 + 展开的输入行
+function itemOps(key, group, added) {  // 卡片尾部：▲▼ 排序 / ✎ 改名 / ✎ 目录 / 🌐 浏览器（弹框）/ ✕ 移除 + 展开的输入行；右侧常驻添加时间（无记录不展示）
+  var meta = added ? '<span class="ops-meta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' + esc(added.slice(5, 10)) + '</span>' : '';
   return '<div class="ops">' +
+    '<span class="ops-btns">' +
     sortBtns(group, key) +
     '<button class="mini" onclick="toggleNameRow(\'' + key + '\')">✎ 名称</button>' +
     '<button class="mini" onclick="toggleDirRow(\'' + key + '\')">📁 目录</button>' +
+    '<button class="mini" onclick="openBrowserPick(\'' + key + '\')">🌐 浏览器</button>' +
     '<button class="mini rm" onclick="removeItem(\'' + key + '\')">✕ 移除</button>' +
+    '</span>' + meta +
     '</div>' +
     '<div class="addrow" id="nameRow-' + key + '" style="display:none">' +
     '<input id="nameInput-' + key + '" placeholder="新名称（留空 = 恢复默认名）" autocomplete="off" onkeydown="if(event.key===\'Enter\')changeItemName(\'' + key + '\')" />' +
@@ -1071,53 +1529,76 @@ function itemOps(key, group) {  // 卡片尾部：▲▼ 排序 / ✎ 改名 / �
 }
 
 function skillCard(s) {
+  var bTag = cardBrowserTag(s.key);
   if (s.status === 'missing') {
     return '<div class="card missing"><div class="row1"><span class="icon">' + s.icon + '</span>' +
-      '<div><div class="name">' + hl(s.name) + '</div></div></div>' +
+      '<div><div class="name">' + hl(s.name) + '</div>' + bTag + '</div></div>' +
       '<div class="desc">' + hl(s.desc) + '</div>' +
-      '<div class="missing-tip">' + missingTip(s) + '</div>' + itemOps(s.key, 'skills') + '</div>';
+      '<div class="missing-tip">' + missingTip(s) + '</div>' + itemOps(s.key, 'skills', s.added) + '</div>';
   }
   return '<div class="card"><div class="row1"><span class="icon">' + s.icon + '</span>' +
     '<div><div class="name">' + hl(s.name) + '</div>' +
-    '<span class="st-tag"><span class="dot ok"></span>就绪</span></div></div>' +
+    '<span class="st-tag"><span class="dot ok"></span>就绪</span>' + bTag + '</div></div>' +
     '<div class="desc">' + hl(s.desc) + '</div>' +
-    '<div class="row2"><a class="btn primary" href="' + esc(s.entry) + '" target="_blank" onclick="openUrl(\'' + escJs(s.entry) + '\', event)">打开 ↗</a>' +
-    '<span class="path">' + hl(s.dir) + '</span></div>' + itemOps(s.key, 'skills') + '</div>';
+    '<div class="row2"><span class="path">' + hl(s.dir) + '</span><span class="r2ops">' +
+    '<button class="mini" onclick="previewPage(\'' + escJs(s.entry) + '\', \'' + escJs(s.name) + '\', event)" title="在此弹框内预览，不离开星港">👁 预览</button>' +
+    '<a class="btn primary" href="' + esc(s.entry) + '" target="_blank" onclick="openUrl(\'' + escJs(s.entry) + '\', event, \'' + escJs(s.key) + '\', \'' + escJs(s.name) + '\')">打开 ↗</a></span></div>' + itemOps(s.key, 'skills', s.added) + '</div>';
 }
 
 function delegateCard(d) {
+  var bTag = cardBrowserTag(d.key);
   var tag = '';
   if (d.status === 'running') tag = '<span class="st-tag"><span class="dot ok"></span>运行中</span>';
   else if (d.status === 'stopped') tag = '<span class="st-tag"><span class="dot stopped"></span>未启动</span>';
   else if (d.status === 'failed') tag = '<span class="st-tag"><span class="dot bad"></span>启动失败</span>';
   if (d.status === 'missing') {
     return '<div class="card missing"><div class="row1"><span class="icon">' + d.icon + '</span>' +
-      '<div><div class="name">' + hl(d.name) + '</div></div></div>' +
+      '<div><div class="name">' + hl(d.name) + '</div>' + bTag + '</div></div>' +
       '<div class="desc">' + hl(d.desc) + '</div>' +
-      '<div class="missing-tip">' + missingTip(d) + '</div>' + itemOps(d.key, 'skills') + '</div>';
+      '<div class="missing-tip">' + missingTip(d) + '</div>' + itemOps(d.key, 'skills', d.added) + '</div>';
   }
   var btns = '';
   if (d.status === 'stopped' || d.status === 'failed') {
     btns = '<button class="btn primary" id="b-start-' + d.key + '" onclick="startDelegate(\'' + d.key + '\')">▶ 启动服务</button>';
   }
+  if (d.status === 'failed') {
+    // @95 启动失败排障：logs/<key>.log 弹框查看 stdout/stderr 尾部
+    btns += '<button class="btn ghost" onclick="showDelegateLog(\'' + d.key + '\')" title="查看服务启动日志">📄 日志</button>';
+  }
   if (d.status === 'running') {
-    btns = '<a class="btn primary" href="' + esc(d.url) + '" target="_blank" onclick="openUrl(\'' + escJs(d.url) + '\', event)">打开 ↗</a>' +
+    btns = '<a class="btn primary" href="' + esc(d.url) + '" target="_blank" onclick="openUrl(\'' + escJs(d.url) + '\', event, \'' + escJs(d.key) + '\', \'' + escJs(d.name) + '\')">打开 ↗</a>' +
       '<button class="btn warn" onclick="stopDelegate(\'' + d.key + '\')">■ 停止</button>';
   }
   var hint = d.login_hint && d.status === 'running'
     ? '<div class="missing-tip">首次打开需登录：' + esc(d.login_hint) + '</div>' : '';
-  return '<div class="card"><div class="row1"><span class="icon">' + d.icon + '</span>' +
-    '<div><div class="name">' + hl(d.name) + '</div>' + tag + '</div></div>' +
+  return '<div class="card" id="dcard-' + d.key + '"><div class="row1"><span class="icon">' + d.icon + '</span>' +
+    '<div><div class="name">' + hl(d.name) + '</div>' + tag + bTag + '</div></div>' +
     '<div class="desc">' + hl(d.desc) + '</div>' +
     '<div class="row2">' + btns + '</div>' + hint +
-    (d.dir ? '<div class="path">' + hl(d.dir) + '</div>' : '') + itemOps(d.key, 'skills') + '</div>';
+    (d.dir ? '<div class="path">' + hl(d.dir) + '</div>' : '') + itemOps(d.key, 'skills', d.added) + '</div>';
 }
 
-function pageList(pages, entry) {
+/* @59 文件排序：按 FILE_SORT 排序页面列表（时间字段数值差 × 方向、名称字段 localeCompare，
+   同时间戳用名称序 tie-break 保证稳定；不修改原数组） */
+function sortPages(pages) {
+  var fs = FILE_SORT;
+  return pages.slice().sort(function (a, b) {
+    if (fs.field === 'name') {
+      var c = String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN');
+      return fs.dir > 0 ? c : -c;
+    }
+    var va = a[fs.field] == null ? 0 : a[fs.field];
+    var vb = b[fs.field] == null ? 0 : b[fs.field];
+    return (va - vb) * fs.dir || String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN');
+  });
+}
+
+function pageList(pages, entry, ownerKey) {
   var q = query.trim().toLowerCase();
-  var list = q ? pages.filter(function (p) { return (p.name || '').toLowerCase().indexOf(q) >= 0; }) : pages;
+  var list = sortPages(q ? pages.filter(function (p) { return (p.name || '').toLowerCase().indexOf(q) >= 0; }) : pages);
   if (!list.length) return '';  // 空串由调用方决定空态文案（无页面引导 / 搜索无结果）
-  // 按目录分组：根目录文件直接列出，子目录文件收进「组头 + 缩进列表」（文件树式层级）
+  // 按目录分组：@76 根目录文件也收进组块（组头 + 列表），与子目录组视觉一致——
+  // 组头 文件夹图标 + 名字（根目录显示「根目录」）+ 徽章计数，不再有裸文件与组块参差
   var root = [], groups = [], gi = {};
   list.forEach(function (p) {
     var seg = p.name.split('/');
@@ -1129,64 +1610,101 @@ function pageList(pages, entry) {
   });
   var frow = function (o) {
     var badge = (entry && o.p.name === entry) ? '<span class="etag">入口</span>' : '';
-    return '<div class="fitem" data-url="' + esc(o.p.url) + '"><span class="fname" title="' + esc(o.p.name) + '">' + hl(o.file) + badge +
-      '</span><a href="' + esc(o.p.url) + '" target="_blank" onclick="openUrl(\'' + escJs(o.p.url) + '\', event)">打开 ↗</a></div>';
+    // @61 文件打开继承所属上下文（卡片 key / 收藏架 / 自定义目录路径）的专用浏览器设置
+    var nm = ownerKey ? ', \'' + escJs(ownerKey) + '\'' : '';
+    return '<div class="fitem" data-url="' + esc(o.p.url) + '" data-owner="' + esc(ownerKey || '') + '"><span class="fname" title="' + esc(o.p.name) + '">' + hl(o.file) + badge +
+      '</span><span class="fops"><button class="mini" onclick="previewPage(\'' + escJs(o.p.url) + '\', \'' + escJs(o.p.name) + '\', event)" title="在此弹框内预览，不离开星港">👁 预览</button><a href="' + esc(o.p.url) + '" target="_blank" onclick="openUrl(\'' + escJs(o.p.url) + '\', event' + nm + ', \'' + escJs(o.p.name) + '\')">打开 ↗</a></span></div>';
   };
   // 容器由调用方提供（收藏架 #list-pages.plist / 自定义目录 .extwrap > .plist），避免 .plist 双重嵌套
-  return root.map(frow).join('') + groups.map(function (g) {
+  var gblock = function (name, title, items) {
     return '<div class="gwrap"><div class="ghead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>' +
-      '<span class="gname" title="' + esc(g.dir) + '">' + hl(g.dir) + '</span><span class="gcnt">' + g.items.length + '</span></div>' +
-      '<div class="glist">' + g.items.map(frow).join('') + '</div></div>';
+      '<span class="gname"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + hl(name) + '</span><span class="gcnt">' + items.length + '</span></div>' +
+      '<div class="glist">' + items.map(frow).join('') + '</div></div>';
+  };
+  // @76 根目录组块在前（组头无 title），子目录组按首次出现顺序
+  return (root.length ? gblock('根目录', '', root) : '') + groups.map(function (g) {
+    return gblock(g.dir, g.dir, g.items);
   }).join('');
 }
 
-var ART_PEEK = 4; /* 产物架卡片预览条数上限 */
+var ART_PEEK = 3; /* 产物架卡片预览条数上限（@80：4→3，卡片更紧凑，超出进「查看全部」弹框） */
 function artifactCard(a) {
   var inner = '';
   if (a.status === 'missing') {
     inner = '<div class="missing-tip">' + missingTip(a, true) + '</div>';
   } else {
     // @34：卡片只预览前 ART_PEEK 条（与 pageList 同款搜索过滤），超出滚入 .plist + 「查看全部」弹框
+    // @59：先按 FILE_SORT 排序再截前 ART_PEEK 条，卡片预览即「最新在前」
     var q = query.trim().toLowerCase();
-    var pages = q ? a.pages.filter(function (p) { return (p.name || '').toLowerCase().indexOf(q) >= 0; }) : a.pages;
+    var pages = sortPages(q ? a.pages.filter(function (p) { return (p.name || '').toLowerCase().indexOf(q) >= 0; }) : a.pages);
     var total = pages.length;
-    inner = '<div class="plist">' +
-      (pageList(pages.slice(0, ART_PEEK)) || '<div class="empty">（暂无页面）</div>') + '</div>';
+    inner = '<div class="plist gd plist-preview">' +
+      (pageList(pages.slice(0, ART_PEEK), '', a.key) || '<div class="empty">（暂无页面）</div>') + '</div>';
     if (total > ART_PEEK) {
       inner += '<button class="plist-more" onclick="showAllArt(\'' + escJs(a.key) + '\')">查看全部 ' + total + ' 个</button>';
     }
   }
   return '<div class="card' + (a.status === 'missing' ? ' missing' : '') + '">' +
-    '<div class="row1"><span class="icon">' + a.icon + '</span><span class="name">' + hl(a.name) + '</span></div>' +
+    '<div class="row1"><span class="icon">' + a.icon + '</span><span class="name">' + hl(a.name) + '</span>' + cardBrowserTag(a.key) + '</div>' +
     '<div class="desc">' + hl(a.desc) + '</div>' + inner +
-    (a.dir ? '<div class="path">' + hl(a.dir) + '</div>' : '') + itemOps(a.key, 'artifacts') + '</div>';
+    (a.dir ? '<div class="path">' + hl(a.dir) + '</div>' : '') + itemOps(a.key, 'artifacts', a.added) + '</div>';
 }
 
-/* @34：弹框看全部页面（卡片截断时点「查看全部」进入） */
-function showAllArt(key) {
+/* @34：弹框看全部页面（卡片截断时点「查看全部」进入）；@59 同步排序下拉当前值并记录弹框对象；
+   @72 弹框加大 + 模糊搜索：renderAllArt 统一渲染（排序 + 全局搜索词 + 弹框搜索词三重过滤），
+   标题随搜索显示 匹配/总数，排序切换/搜索输入都走它不丢状态 */
+var ALL_ART_KEY = null;
+function renderAllArt() {
   var a = null;
-  (SVC.artifacts || []).forEach(function (x) { if (x.key === key) a = x; });
+  (SVC.artifacts || []).forEach(function (x) { if (x.key === ALL_ART_KEY) a = x; });
   if (!a) return;
-  var q = query.trim().toLowerCase();
-  var pages = q ? a.pages.filter(function (p) { return (p.name || '').toLowerCase().indexOf(q) >= 0; }) : a.pages;
-  el('allArtTitle').textContent = a.name + ' · 全部页面（' + pages.length + ' 个）';
-  el('allArtBody').innerHTML = pageList(pages) || '<div class="empty">（暂无页面）</div>';
-  el('allArtMask').classList.add('open');
+  var q = el('allArtSearch').value.trim().toLowerCase();
+  var gq = query.trim().toLowerCase();
+  var pages = sortPages(a.pages.filter(function (p) {
+    var n = (p.name || '').toLowerCase();
+    if (gq && n.indexOf(gq) < 0) return false;
+    if (q && n.indexOf(q) < 0) return false;
+    return true;
+  }));
+  el('allArtTitle').textContent = a.name + ' · 全部页面（' + pages.length + (q ? ' / ' + a.pages.length : '') + ' 个）';
+  el('allArtBody').innerHTML = pageList(pages, '', ALL_ART_KEY) || '<div class="empty">（无匹配页面）</div>';
 }
-function closeAllArt() { el('allArtMask').classList.remove('open'); }
+function showAllArt(key) {
+  var found = false;
+  (SVC.artifacts || []).forEach(function (x) { if (x.key === key) found = true; });
+  if (!found) return;
+  ALL_ART_KEY = key;
+  el('allArtSort').value = FILE_SORT.field + ':' + FILE_SORT.dir;
+  el('allArtSearch').value = '';
+  renderAllArt();
+  el('allArtMask').classList.add('open');
+  lockScroll(true);
+}
+function closeAllArt() { ALL_ART_KEY = null; el('allArtSearch').value = ''; el('allArtMask').classList.remove('open'); lockScroll(false); }
+
+/* @59 排序下拉切换：更新 FILE_SORT + 记忆 + 重绘卡片；弹框开着时同步重排弹框列表（@72 走 renderAllArt 保留搜索词） */
+function changeFileSort(sel) {
+  var parts = sel.value.split(':');
+  if (parts.length !== 2) return;
+  FILE_SORT = { field: parts[0], dir: parts[1] === '1' ? 1 : -1 };
+  try { localStorage.setItem('lp:filesort', sel.value); } catch (e) {}
+  render(SVC);
+  if (ALL_ART_KEY) renderAllArt();
+}
 
 function extCard(e, i) {
   var entry = e.entry ? e.url_base + '/' + e.entry : (e.pages.length ? e.url_base + '/' + e.pages[0].name : '');
   var open = entry
-    ? '<a href="' + esc(entry) + '" target="_blank" onclick="openUrl(\'' + escJs(entry) + '\', event)">打开 ↗</a>' : '';
+    ? '<a href="' + esc(entry) + '" target="_blank" onclick="openUrl(\'' + escJs(entry) + '\', event, \'' + escJs(e.path) + '\', \'' + escJs(e.display || e.path) + '\')">打开 ↗</a>' : '';
+  var brBtn = '<a href="#" onclick="openBrowserPick(\'' + escJs(e.path) + '\', \'' + escJs(e.display || e.path) + '\');return false">🌐 浏览器</a>';
   var entryBtn = e.pages.length > 1
     ? '<a href="#" onclick="toggleExtEntry(\'' + escJs(e.path) + '\');return false">🎯 入口</a>' : '';
-  return '<div class="gwrap extwrap"><div class="ext-head"' + (entry ? ' data-url="' + esc(entry) + '"' : '') + ' data-path="' + esc(e.path) + '">' +
+  return '<div class="gwrap extwrap"><div class="ext-head"' + (entry ? ' data-url="' + esc(entry) + '"' : '') + ' data-owner="' + esc(e.path) + '" data-path="' + esc(e.path) + '">' +
     '<svg class="ext-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="M9 13h6"/></svg>' +
-    '<span class="fname" title="' + esc(e.path) + '">' + hl(e.display || e.path) + '</span>' +
-    '<span class="gcnt">' + e.pages.length + ' 页</span>' +
-    '<span class="gact">' + open + entryBtn +
-    '<a href="#" class="rm" onclick="removeDir(\'' + escJs(e.path) + '\');return false">✕ 移除</a></span></div>' +
+    '<span class="fname" title="' + esc(e.path) + '">' + hl(e.display || e.path) + '</span>' + cardBrowserTag(e.path) +
+    '<span class="gcnt">' + e.pages.length + ' 页</span></div>' +
+    '<div class="ext-ops">' + open + entryBtn + brBtn +
+    '<a href="#" class="rm" onclick="removeDir(\'' + escJs(e.path) + '\');return false">✕ 移除</a></div>' +
     '<div class="entryrow" id="ext-entry-' + i + '" style="display:none">' +
     '<span class="st-tag">打开这个目录时用哪个 html 当入口：</span>' +
     '<select id="ext-entry-sel-' + i + '">' + e.pages.map(function (p) {
@@ -1194,11 +1712,13 @@ function extCard(e, i) {
     }).join('') + '</select>' +
     '<button class="btn primary" onclick="setExtEntry(\'' + escJs(e.path) + '\', ' + i + ')">✓ 保存</button>' +
     '<button class="btn ghost" onclick="toggleExtEntry(\'' + escJs(e.path) + '\')">取消</button></div>' +
-    '<div class="plist">' + pageList(e.pages, e.entry) + '</div></div>';
+    '<div class="plist gd">' + pageList(e.pages, e.entry, e.path) + '</div></div>';
 }
 
 function render(svc) {
   SVC = svc;
+  // @95 探活轮询快照：委托卡状态数组序列化，变化才重绘（避免 30s 一次全页重绘）
+  DELEG_SNAP = JSON.stringify((svc.delegates || []).map(function (d) { return d.key + ':' + d.status; }));
   var q = query.trim().toLowerCase();
   // 排序：就绪/运行中在前，未装在后（同状态保持服务端顺序）；搜索时计数显示命中/总数
   var skills = svc.skills.slice().sort(function (a, b) {
@@ -1236,14 +1756,23 @@ function render(svc) {
   el('cnt-artifacts').textContent = arReady + '/' + arts.length;
   el('cnt-artifacts').title = arReady + ' 可用 · ' + (arts.length - arReady) + ' 待生成';
   el('pagesPath').textContent = svc.pages_dir.display;
-  el('list-pages').innerHTML = pageList(svc.pages_dir.pages, svc.pages_dir.entry) || (q ? noHit() : pagesEmptyState());
-  var peBtn = el('btn-pages-entry');
-  if (peBtn) peBtn.style.display = svc.pages_dir.pages.length > 1 ? '' : 'none';
+  el('list-pages').innerHTML = pageList(svc.pages_dir.pages, '', 'pages') || (q ? noHit() : pagesEmptyState());
+  el('pagesBrowserTag').innerHTML = cardBrowserTag('pages');
   var exts = svc.extra_dirs.filter(extMatches);
   el('list-ext').innerHTML = exts.map(extCard).join('') || (q ? '' : '');
   el('foot-ver').textContent = svc.version;
-  el('foot-local').textContent = 'http://' + location.host + '/launch.html';
-  if (!svc.auth.token_set) el('foot-lan').textContent = '';
+  var localUrl = 'http://' + location.host + '/launch.html';
+  var fl = el('foot-local');
+  fl.textContent = localUrl;
+  fl.href = localUrl;
+  // @95 局域网访问（HOST 非 127.0.0.1/localhost 时服务端给 lan）→ 地址 + 二维码入口
+  if (svc.lan) {
+    var lanUrl = 'http://' + svc.lan.ip + ':' + svc.lan.port + '/launch.html';
+    el('foot-lan').innerHTML = '<span>局域网访问 <a class="addr" href="' + lanUrl + '" target="_blank" rel="noopener">' + lanUrl + '</a></span> <button class="rc-clear" onclick="openQr()" title="手机扫码访问">📱 二维码</button>';
+  } else {
+    el('foot-lan').textContent = '';
+  }
+  renderRecent(svc.recent || []);
   // 恢复移除项按钮：hidden 按模板类型分到技能台/产物架
   var tplType = {};
   (svc.templates || []).forEach(function (t) { tplType[t.key] = t.type; });
@@ -1269,6 +1798,138 @@ async function load() {
   if (btn) btn.classList.remove('spin');
 }
 
+/* @95 探活轮询：每 30s 拉一次服务状态，仅委托卡状态变化时重绘（服务端探活线程同时更新 DEAD_KEYS）。
+   静默 fetch（不走 api()）：未登录/临时网络抖动时安静跳过，不弹登录框 */
+var DELEG_SNAP = '';
+setInterval(function () {
+  if (document.hidden) return;
+  fetch('/api/services').then(function (res) {
+    if (!res.ok) return null;
+    return res.json();
+  }).then(function (svc) {
+    if (!svc) return;
+    var snap = JSON.stringify((svc.delegates || []).map(function (d) { return d.key + ':' + d.status; }));
+    if (snap !== DELEG_SNAP) { DELEG_SNAP = snap; render(svc); }
+  }).catch(function () {});
+}, 30000);
+
+// ── @95 全量备份：配置 + 全部托管目录数据打包 zip 下载（fetch blob 带鉴权 cookie） ──
+async function backupAll() {
+  try {
+    toast('正在打包备份…');
+    var res = await fetch('/api/backup-all');
+    if (!res.ok) { toast('备份失败：' + res.status, true); return; }
+    var blob = await res.blob();
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    var cd = res.headers.get('Content-Disposition') || '';
+    var m = cd.match(/filename="?([^"]+)"?/);
+    a.download = m ? m[1] : 'starport-backup.zip';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+    toast('备份已打包下载');
+  } catch (e) { toast('备份失败', true); }
+}
+
+// ── @95 委派服务日志弹框（启动失败排障：logs/<key>.log 尾部 64KB） ──
+async function showDelegateLog(key) {
+  el('logMask').classList.add('open');
+  lockScroll(true);
+  el('logTitle').textContent = '📄 服务日志 · ' + key;
+  el('logHint').textContent = 'logs/' + key + '.log（stdout/stderr 全部落盘，每次启动覆盖）';
+  el('logBody').textContent = '加载中…';
+  try {
+    var r = await api('/api/delegate-log/' + key);
+    el('logBody').textContent = r.log || '（无日志：服务可能尚未启动或日志为空）';
+    if (r.running) el('logHint').textContent += ' · 当前运行中';
+  } catch (e) { el('logBody').textContent = '（日志读取失败）'; }
+}
+function closeDelegateLog() { el('logMask').classList.remove('open'); lockScroll(false); }
+
+// ── @95 内嵌预览弹框（页面文件不离开 dashboard 直接预览） ──
+function previewPage(url, name, ev) {
+  if (ev) ev.stopPropagation();
+  el('prevTitle').textContent = '👁 预览 · ' + name;
+  el('prevFrame').src = url;
+  el('prevMask').classList.add('open');
+  lockScroll(true);
+}
+function closePreview() { el('prevMask').classList.remove('open'); el('prevFrame').src = 'about:blank'; lockScroll(false); }
+
+// ── @95 分组折叠（技能台/产物架/收藏架，状态记忆 localStorage） ──
+function toggleSec(id) {
+  var sec = el(id);
+  if (!sec) return;
+  var on = sec.classList.toggle('collapsed');
+  try { localStorage.setItem('lp-fold-' + id, on ? '1' : '0'); } catch (e) {}
+  var btn = el('fold-' + id.replace('sec-', ''));
+  if (btn) btn.textContent = on ? '▾' : '▴';
+}
+(function initFold() {
+  ['sec-skills', 'sec-artifacts', 'sec-pages'].forEach(function (id) {
+    var on = false;
+    try { on = localStorage.getItem('lp-fold-' + id) === '1'; } catch (e) {}
+    if (on) { var sec = el(id); if (sec) sec.classList.add('collapsed'); }
+    var btn = el('fold-' + id.replace('sec-', ''));
+    if (btn) btn.textContent = on ? '▾' : '▴';
+  });
+})();
+
+// ── @95 最近打开 chips（服务端 recent 数组，点击直达 / 单条移除 / 清空） ──
+function renderRecent(recent) {
+  var box = el('sec-recent');
+  var body = el('recentBody');
+  if (!box || !body) return;
+  var q = query.trim().toLowerCase();
+  var items = recent || [];
+  if (!items.length || q) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  body.innerHTML = items.map(function (r) {
+    return '<span class="rc-chip" title="' + esc(r.url || '') + '" onclick="openUrl(\'' + escJs(r.url) + '\', event)">' +
+      '<span class="rc-n">' + esc(r.label || r.name || r.url) + '</span>' +
+      '<button class="rc-x" onclick="event.stopPropagation();delRecent(\'' + escJs(r.url) + '\')" title="移出最近打开">✕</button></span>';
+  }).join('');
+  el('btn-recent-clear').style.display = items.length ? '' : 'none';
+}
+async function delRecent(url) {
+  await api('/api/recent-del', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: url }) });
+  load();
+}
+async function clearRecent() {
+  await api('/api/recent-del', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ all: true }) });
+  load();
+}
+
+// ── @95 局域网二维码（QRGEN 本地生成，无任何网络依赖） ──
+function openQr() {
+  var lan = SVC && SVC.lan;
+  if (!lan) { toast('当前仅本机访问（局域网共享需以 0.0.0.0 启动）', true); return; }
+  var url = 'http://' + lan.ip + ':' + lan.port + '/launch.html';
+  el('qrMask').classList.add('open');
+  lockScroll(true);
+  el('qrUrl').textContent = url;
+  drawQr(url);
+}
+function closeQr() { el('qrMask').classList.remove('open'); lockScroll(false); }
+function drawQr(text) {
+  var mod = QRGEN.make(text);
+  var c = el('qrCanvas');
+  if (!mod) { toast('地址太长，无法生成二维码', true); return; }
+  var n = mod.length, cell = 8, quiet = 4;
+  c.width = c.height = (n + quiet * 2) * cell;
+  var ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = '#0e1420';
+  for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
+    if (mod[y][x]) ctx.fillRect((x + quiet) * cell, (y + quiet) * cell, cell, cell);
+  }
+  c.style.width = '240px';
+  c.style.height = '240px';
+}
+
 // ── 委派启停 ──
 async function startDelegate(key) {
   var btn = el('b-start-' + key);
@@ -1291,26 +1952,65 @@ async function stopDelegate(key) {
   load();
 }
 
-// ── 页面打开：走 /api/open-url 按浏览器顺序发射；Cmd/Ctrl/Shift+点击保持浏览器默认行为 ──
-async function openUrl(url, ev) {
+// ── 页面打开：走 /api/open-url 按浏览器顺序发射（name 带卡片 key 时优先用该卡片专用浏览器；label 为最近打开展示名）；Cmd/Ctrl/Shift+点击保持浏览器默认行为 ──
+async function openUrl(url, ev, name, label) {
   if (ev && (ev.metaKey || ev.ctrlKey || ev.shiftKey)) return;
   if (ev) ev.preventDefault();
   try {
     var r = await api('/api/open-url', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: url })
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: url, name: name || '', label: label || '' })
     });
+    if (r.pending) { toast('未找到可用浏览器，正在安装内置内核（首次约 1 分钟），装好自动打开；若 2 分钟后没打开，再点一次重试'); return; }
     if (!r.ok) toast('打开失败：' + (r.error || '未找到可用浏览器'), true);
   } catch (e) {}
 }
 
-// ── 浏览器打开顺序（GET/POST /api/browsers） ──
+// ── 弹框打开顺序（GET/POST /api/browsers）+ 卡片级专用浏览器（GET/POST /api/card-browsers） ──
+/* @69 弹框滚动锁：计数式（多弹框叠加时不提前解锁），任一弹框打开时 body 加 .modal-open 锁滚动 */
+var MODAL_COUNT = 0;
+function lockScroll(on) {
+  MODAL_COUNT = Math.max(0, MODAL_COUNT + (on ? 1 : -1));
+  document.body.classList.toggle('modal-open', MODAL_COUNT > 0);
+}
+
+// ── @96 通用确认弹框（替代原生 confirm）──
+// 用法：if (!(await cfConfirm({ title, body, okText, okClass }))) return;
+// body 支持 \n 换行（textContent 赋值天然防注入）；okClass 默认 warn（危险红），可传 primary
+var CF_RESOLVE = null;
+function cfConfirm(opts) {
+  return new Promise(function (resolve) {
+    CF_RESOLVE = resolve;
+    el('cfTitle').textContent = opts.title || '⚠️ 确认操作';
+    el('cfBody').textContent = opts.body || '';
+    var ok = el('cfOk');
+    ok.className = 'btn ' + (opts.okClass || 'warn');
+    ok.textContent = opts.okText || '确定';
+    el('cfMask').classList.add('open');
+    lockScroll(true);
+    ok.focus();
+  });
+}
+function cfClose() {
+  el('cfMask').classList.remove('open');
+  lockScroll(false);
+  if (CF_RESOLVE) { CF_RESOLVE(false); CF_RESOLVE = null; }
+}
+function cfGo() {
+  el('cfMask').classList.remove('open');
+  lockScroll(false);
+  if (CF_RESOLVE) { CF_RESOLVE(true); CF_RESOLVE = null; }
+}
 var BROWSERS = { available: [], order: [] };
 var BROWSER_ICONS = { chrome: '🌐', safari: '🧭', edge: '🌊', firefox: '🦊', arc: '🌙', brave: '🦁', opera: '🎭', vivaldi: '🎻', chromium: '🧪' };
+var CARD_BROWSERS = {};  // 卡片级专用浏览器映射 {卡片 key: 浏览器 id}（空 = 跟随全局默认）
 
 async function loadBrowsers() {
   try {
     BROWSERS = await api('/api/browsers');
+    var m = await api('/api/card-browsers');
+    CARD_BROWSERS = m.mapping || {};
     renderBrowsers();
+    if (SVC) render(SVC);  // 卡片专用浏览器徽标随映射刷新
   } catch (e) {}
 }
 
@@ -1319,13 +2019,25 @@ function browserName(id) {
   return hit ? hit.name : id;
 }
 
+/* @60 卡片显示名查询（浏览器弹框标题用） */
+function itemNameOf(key) {
+  var svc = SVC || {};
+  var all = (svc.skills || []).concat(svc.delegates || []).concat(svc.artifacts || []);
+  var hit = all.find(function (x) { return x.key === key; });
+  return hit ? hit.name : key;
+}
+
 function renderBrowsers() {
   var list = BROWSERS.order.slice();
   el('list-browsers').innerHTML = list.length
     ? list.map(function (id, i) {
         var installed = BROWSERS.available.some(function (b) { return b.id === id; });
-        var up = i > 0 ? '<button class="mini" onclick="moveBrowser(' + i + ',-1)" title="上移">▲</button>' : '<span class="mini-slot"></span>';
-        var down = i < list.length - 1 ? '<button class="mini" onclick="moveBrowser(' + i + ',1)" title="下移">▼</button>' : '<span class="mini-slot"></span>';
+        var up = i > 0
+          ? '<button class="mini" onclick="moveBrowser(' + i + ',-1)" title="上移">▲</button>'
+          : '<button class="mini" disabled title="已在最前">▲</button>';
+        var down = i < list.length - 1
+          ? '<button class="mini" onclick="moveBrowser(' + i + ',1)" title="下移">▼</button>'
+          : '<button class="mini" disabled title="已在最后">▼</button>';
         return '<div class="pitem' + (installed ? '' : ' missing-b') + '"><span class="fname">' +
           '<span class="b-no">' + (i + 1) + '</span>' + (BROWSER_ICONS[id] || '🌐') + ' ' + esc(browserName(id)) +
           (installed ? '' : ' <span class="b-tag">未安装·自动跳过</span>') +
@@ -1339,9 +2051,11 @@ function renderBrowsers() {
         return '<button class="btn mini" onclick="addBrowser(\'' + b.id + '\')">＋ ' + (BROWSER_ICONS[b.id] || '🌐') + ' ' + esc(b.name) + '</button>';
       }).join('') : '';
   el('browser-cands').style.display = cands.length ? 'flex' : 'none';
-  el('browser-tip').textContent = list.length
-    ? '当前 ' + list.length + ' 个候选，依次尝试'
-    : '未设置：默认 Chrome 优先';
+  /* @73 未保存过顺序（configured=false）时后端已自动收录全部已装：列表直接展示，tip 提示保存生效；
+     保存过后 tip 恢复 候选数/未设置 两种文案 */
+  el('browser-tip').textContent = BROWSERS.configured
+    ? (list.length ? '当前 ' + list.length + ' 个候选，依次尝试' : '未设置：默认 Chrome 优先')
+    : '已自动收录全部已装浏览器，调整后点保存生效';
 }
 
 function moveBrowser(i, delta) {
@@ -1367,18 +2081,88 @@ async function saveBrowserOrder() {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order: BROWSERS.order })
   });
   if (!r.ok) { toast(r.error, true); return; }
+  BROWSERS.configured = true;  // @73 保存过即切到手动管理模式，tip 与后续重开弹框不再自动收录
+  renderBrowsers();
   toast('浏览器顺序已保存：' + (BROWSERS.order.length ? BROWSERS.order.map(browserName).join(' → ') : '系统默认浏览器'));
 }
+
+// ── 卡片级专用浏览器（操作行「🌐 浏览器」：单卡片打开优先用它，失败自动回退全局顺序；选「跟随全局默认」= 清除专用设置） ──
+function cardBrowserTag(key) {
+  var bid = CARD_BROWSERS[key];
+  if (!bid) return '';
+  return '<span class="st-tag" title="此处专用浏览器（点「🌐 浏览器」可改回全局默认）">🌐 ' + esc(browserName(bid)) + '</span>';
+}
+
+/* @60 弹框形态：原操作行内联下拉改弹框（标题 + 单选列表 + ✓ 保存），点选项即选中 */
+var BR_PICK_KEY = null;   // 弹框对应的卡片 key
+var BR_PICK_VAL = '';     // 弹框内当前选中值（'' = 跟随全局默认）
+
+function openBrowserPick(key, display) {
+  BR_PICK_KEY = key;
+  BR_PICK_VAL = CARD_BROWSERS[key] || '';
+  lockScroll(true);
+  el('browserTitle').textContent = '🌐 浏览器 · ' + (display || itemNameOf(key));
+  el('browserOpts').innerHTML = ['<div class="bopt' + (BR_PICK_VAL === '' ? ' on' : '') + '" data-bid="" onclick="pickBrowserOpt(\'\')"><span class="bopt-ico">🌐</span><span>跟随全局默认</span><span class="bopt-check">✓</span></div>']
+    .concat(BROWSERS.available.map(function (b) {
+      return '<div class="bopt' + (b.id === BR_PICK_VAL ? ' on' : '') + '" data-bid="' + b.id + '" onclick="pickBrowserOpt(\'' + b.id + '\')"><span class="bopt-ico">' + (BROWSER_ICONS[b.id] || '🌐') + '</span><span>' + esc(b.name) + '</span><span class="bopt-check">✓</span></div>';
+    })).join('');
+  el('browserMask').classList.add('open');
+}
+
+function pickBrowserOpt(id) {
+  BR_PICK_VAL = id;
+  var opts = el('browserOpts').children;
+  for (var i = 0; i < opts.length; i++) {
+    opts[i].classList.toggle('on', opts[i].getAttribute('data-bid') === id);
+  }
+}
+
+async function saveBrowserPick() {
+  var key = BR_PICK_KEY;
+  if (!key) return;
+  var val = BR_PICK_VAL;
+  var r = await api('/api/card-browsers', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: key, browser: val })
+  });
+  if (!r.ok) { toast(r.error, true); return; }
+  CARD_BROWSERS = r.mapping || {};
+  closeBrowserPick();
+  toast(val
+    ? '「' + key + '」已设专用浏览器 ' + browserName(val) + '（优先于全局顺序，失败自动回退）'
+    : '「' + key + '」已恢复跟随全局默认');
+  if (SVC) render(SVC);
+}
+
+function closeBrowserPick() { BR_PICK_KEY = null; el('browserMask').classList.remove('open'); lockScroll(false); }
+
+/* @65 浏览器打开顺序弹框（顶栏 ⋯ 菜单「🌐 浏览器顺序」入口：原页面底部卡片搬进弹框，复用渲染函数） */
+function openBrowserOrder() {
+  renderBrowsers();
+  el('orderMask').classList.add('open');
+  lockScroll(true);
+}
+function closeBrowserOrder() { el('orderMask').classList.remove('open'); lockScroll(false); }
 
 // ── 卡片增删改（顶栏「＋ 添加」弹框：先选组 → 模板随组联动；✎ 改目录 / ✕ 移除 / 恢复移除项） ──
 function toggleAdd() {
   var mask = el('addMask');
   var show = !mask.classList.contains('open');
   mask.classList.toggle('open', show);
+  lockScroll(show);
   if (show) {
     fillTplMain();
     el('itemDir-main').focus();
   }
+}
+
+/* @85 自定义目录添加弹框：仿 toggleAdd 模式（开/关 + 滚动锁 + 自动聚焦路径输入） */
+function toggleExtAdd() {
+  var mask = el('extMask');
+  var show = !mask.classList.contains('open');
+  mask.classList.toggle('open', show);
+  lockScroll(show);
+  if (show) el('extPath').focus();
 }
 
 function setAddGroup(g) {
@@ -1391,6 +2175,14 @@ function setAddGroup(g) {
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && el('addMask').classList.contains('open')) toggleAdd();
   if (e.key === 'Escape' && el('allArtMask').classList.contains('open')) closeAllArt();
+  if (e.key === 'Escape' && el('browserMask').classList.contains('open')) closeBrowserPick();
+  if (e.key === 'Escape' && el('orderMask').classList.contains('open')) closeBrowserOrder();
+  if (e.key === 'Escape' && el('extMask').classList.contains('open')) toggleExtAdd();
+  if (e.key === 'Escape' && el('bkMask').classList.contains('open')) closeBkRestore();
+  if (e.key === 'Escape' && el('logMask').classList.contains('open')) closeDelegateLog();
+  if (e.key === 'Escape' && el('prevMask').classList.contains('open')) closePreview();
+  if (e.key === 'Escape' && el('cfMask').classList.contains('open')) cfClose();
+  if (e.key === 'Escape') el('hdMenu').classList.remove('open');
 });
 
 function fillTplMain() {
@@ -1462,7 +2254,11 @@ async function removeItem(key) {
       .find(function (x) { return x.key === key; });
     if (hit) name = hit.name;
   }
-  if (!confirm('移除「' + (name || key) + '」？（默认项可随时恢复，自定义项将被删除）')) return;
+  if (!(await cfConfirm({
+    title: '移除项',
+    body: '移除「' + (name || key) + '」？（默认项可随时恢复，自定义项将被删除）',
+    okText: '移除'
+  }))) return;
   var r = await api('/api/items/remove', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: key })
   });
@@ -1519,8 +2315,67 @@ async function importConfig(input) {
   setTimeout(load, 600);
 }
 
+/* @88 手动备份（同锦囊备份机制）：💾 立即备份 + ↩ 恢复备份弹框 */
+async function backupNow() {
+  var r = await api('/api/backup/now', { method: 'POST' });
+  if (!r.ok) { toast(r.error, true); return; }
+  if (!r.name) { toast('尚无配置文件，暂无备份'); return; }
+  toast('✓ 已备份 · backup/' + r.name + '（滚动留 ' + r.count + ' 份）');
+}
+function openBkRestore() {
+  el('bkList').innerHTML = '<div class="bk-empty">读取备份清单…</div>';
+  el('bkMask').classList.add('open');
+  lockScroll(true);
+  api('/api/backup/list').then(function (r) {
+    if (!r.ok) { el('bkList').innerHTML = '<div class="bk-empty">' + (r.error || '读取失败') + '</div>'; return; }
+    if (!r.list || !r.list.length) {
+      el('bkList').innerHTML = '<div class="bk-empty">暂无备份。改动配置会自动备份到 backup/（当前 + 近 9 次历史），也可点菜单「💾 立即备份」手动存档。</div>';
+      return;
+    }
+    var html = '';
+    // @91 分组展示（同锦囊）：当前备份组 + 以往历史备份组，小卡片三行信息（名称/时间/摘要）
+    function bkCard(it) {
+      return '<div class="bk-item' + (it.current ? ' bk-cur' : '') + '">'
+        + '<div class="bk-item-main"><b>' + it.name
+        + (it.current ? ' <span class="bk-cur-tag">· 当前</span>' : '') + '</b>'
+        + '<span>备份时间 ' + it.time + '</span>'
+        + '<span>' + it.summary + '</span></div>'
+        + '<button class="btn bk-restore" data-name="' + it.name + '">恢复</button>'
+        + '</div>';
+    }
+    var cur = r.list.filter(function (it) { return it.current; });
+    var hist = r.list.filter(function (it) { return !it.current; });
+    if (cur.length) html += '<div class="bk-group-title">当前备份</div>' + cur.map(bkCard).join('');
+    if (hist.length) html += '<div class="bk-group-title">以往历史备份</div>' + hist.map(bkCard).join('');
+    el('bkList').innerHTML = html;
+    document.querySelectorAll('.bk-restore').forEach(function (btn) {
+      btn.addEventListener('click', function () { doBkRestore(btn.getAttribute('data-name')); });
+    });
+  });
+}
+function closeBkRestore() { el('bkMask').classList.remove('open'); lockScroll(false); }
+async function doBkRestore(name) {
+  if (!(await cfConfirm({
+    title: '恢复备份',
+    body: '用这份备份覆盖当前配置？\n\n' + name + '\n\n恢复前会先把当前配置自动另存一份新备份，可随时再恢复回来。',
+    okText: '恢复', okClass: 'primary'
+  }))) return;
+  var r = await api('/api/backup/restore', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: name })
+  });
+  if (!r.ok) { toast(r.error, true); return; }
+  closeBkRestore();
+  toast('配置已恢复，正在刷新…');
+  setTimeout(load, 600);
+}
+
 async function stopStarport() {
-  if (!confirm('停止星港发射台？\n（全部服务与委派进程都会停止；双击桌面「启动星港发射台」图标可重新启动）')) return;
+  if (!(await cfConfirm({
+    title: '停止星港',
+    body: '停止星港发射台？\n（全部服务与委派进程都会停止；双击桌面「星港发射台」图标可重新启动）',
+    okText: '停止'
+  }))) return;
   try {
     await api('/api/shutdown', { method: 'POST' });
   } catch (e) {}
@@ -1539,6 +2394,9 @@ async function addDir() {
   });
   if (!r.ok) { toast(r.error, true); return; }
   el('extPath').value = '';
+  /* @85 添加成功后自动关闭弹框并解除滚动锁 */
+  el('extMask').classList.remove('open');
+  lockScroll(false);
   toast('已添加目录：' + path);
   load();
 }
@@ -1564,7 +2422,11 @@ async function changePagesDir() {
 }
 
 async function removeDir(path) {
-  if (!confirm('从发射台移除该目录？（不会删除目录本身）')) return;
+  if (!(await cfConfirm({
+    title: '移除目录',
+    body: '从发射台移除该目录？（不会删除目录本身）',
+    okText: '移除'
+  }))) return;
   await api('/api/dirs/remove', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: path })
   });
@@ -1600,29 +2462,6 @@ function toggleExtEntry(path) {
   }
 }
 
-async function setPagesEntry() {
-  var entry = el('pagesEntrySel').value;
-  var r = await api('/api/pages-entry', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entry: entry })
-  });
-  if (!r.ok) { toast(r.error, true); return; }
-  toast('托管目录入口已设置：' + entry);
-  togglePagesEntry();
-  load();
-}
-
-function togglePagesEntry() {
-  var row = el('pagesEntryRow');
-  var show = row.style.display === 'none';
-  row.style.display = show ? 'flex' : 'none';
-  if (show && SVC) {
-    var sel = el('pagesEntrySel');
-    sel.innerHTML = SVC.pages_dir.pages.map(function (p) {
-      return '<option value="' + esc(p.name) + '"' + (p.name === SVC.pages_dir.entry ? ' selected' : '') + '>' + esc(p.name) + '</option>';
-    }).join('');
-  }
-}
-
 // ── 搜索（输入即重绘，卡片/页面实时过滤 + 高亮） ──
 var hideMissing = false;
 try { hideMissing = localStorage.getItem('lp-hide-missing') === '1'; } catch (e) {}
@@ -1634,7 +2473,8 @@ function noHitOrEmpty(kind, total) {
   return '<div class="empty-big"><div class="eb-ico">📦</div>暂无产物——生成日报 / 文章页 / 海报后自动收录</div>';
 }
 function pagesEmptyState() {
-  return '<div class="empty-big"><div class="eb-ico">📄</div>把任意 HTML 丢进托管目录（<b>' + esc(SVC ? SVC.pages_dir.display : '') + '</b>），<br>或直接把 html 文件拖到这里，刷新即上架<br><button class="btn primary" onclick="openPagesDir()">📂 打开托管目录</button></div>';
+  // @95 空态增强：引导拖文件/文件夹（保留子目录与配套资源），与打开目录两条路并列
+  return '<div class="empty-big"><div class="eb-ico">📄</div>把任意 HTML 丢进托管目录（<b>' + esc(SVC ? SVC.pages_dir.display : '') + '</b>），<br>或直接把 <b>html 文件 / 整个文件夹</b>拖到这里，刷新即上架<br><span style="font-size:11.5px;opacity:.8">拖文件夹会保留子目录结构，css/js/图片等配套资源一并上架</span><br><button class="btn primary" onclick="openPagesDir()">📂 打开托管目录</button></div>';
 }
 function toggleHideMissing() {
   hideMissing = !hideMissing;
@@ -1643,6 +2483,18 @@ function toggleHideMissing() {
   if (b) { b.textContent = hideMissing ? '👁 显示未装' : '👁 隐藏未装'; b.classList.toggle('on', hideMissing); }
   if (SVC) render(SVC);
 }
+
+/* @77 顶栏 ⋯ 菜单：点按钮开合、点外部/Esc 关闭（菜单内点项 60ms 后自动关） */
+function toggleHdMenu(e) {
+  if (e) e.stopPropagation();
+  el('hdMenu').classList.toggle('open');
+}
+document.addEventListener('click', function (e) {
+  var m = el('hdMenu');
+  if (m && m.classList.contains('open') && !m.contains(e.target) && e.target.id !== 'btn-more') {
+    m.classList.remove('open');
+  }
+});
 
 // ── 键盘：⌘K/Ctrl+K 聚焦搜索；Esc 清空搜索 ──
 document.addEventListener('keydown', function (e) {
@@ -1656,14 +2508,16 @@ document.addEventListener('keydown', function (e) {
   }
 });
 
-// ── 整行点击打开（点行内链接/按钮时不拦截）──
+// ── 整行点击打开（点行内链接/按钮时不拦截；@61 带上所属上下文 data-owner 继承专用浏览器）──
 document.addEventListener('click', function (e) {
   if (e.target.closest('a') || e.target.closest('button')) return;
   var row = e.target.closest('.pitem[data-url], .fitem[data-url], .ext-head[data-url]');
-  if (row) openUrl(row.getAttribute('data-url'), e);
+  if (row) openUrl(row.getAttribute('data-url'), e, row.getAttribute('data-owner') || '');
 });
 
-// ── 收藏架拖放上传：把 html 文件拖到收藏架区 → 自动复制进托管目录 ──
+// ── 收藏架拖放上传：html 文件 / 整个文件夹拖到收藏架区 → 自动上架（保留子目录结构） ──
+// @95 文件夹递归：webkitGetAsEntry 遍历目录树（跳过 node_modules 等噪声、限 5 层/400 文件），
+// 静态资源白名单与后端 _PAGE_EXTS 一致，二进制走 base64 上传
 function setupDrop() {
   var sec = el('sec-pages');
   if (!sec) return;
@@ -1677,30 +2531,94 @@ function setupDrop() {
   sec.addEventListener('drop', function (e) {
     e.preventDefault();
     sec.classList.remove('drop-hint');
+    var items = e.dataTransfer && e.dataTransfer.items ? Array.prototype.slice.call(e.dataTransfer.items) : [];
+    if (items.length && items[0].webkitGetAsEntry) {
+      toast('正在扫描拖入内容…');
+      readDropped(items).then(function (entries) { uploadPages(entries); });
+      return;
+    }
     var files = Array.prototype.slice.call(e.dataTransfer.files || []);
-    uploadPages(files);
+    uploadPages(files.map(function (f) { return { path: f.name, file: f }; }));
   });
 }
-async function uploadPages(files) {
-  var htmls = files.filter(function (f) { return /\.html?$/i.test(f.name); });
-  if (!htmls.length) { toast('只支持 html 文件', true); return; }
-  var okN = 0, overN = 0, errN = 0;
-  for (var i = 0; i < htmls.length; i++) {
-    var f = htmls[i];
-    var content = await new Promise(function (res) {
-      var r = new FileReader();
-      r.onload = function () { res(String(r.result)); };
-      r.onerror = function () { res(null); };
-      r.readAsText(f);
+
+var PAGE_EXT_WHITELIST = ['.html', '.htm', '.css', '.js', '.mjs', '.json', '.map', '.txt', '.md', '.xml', '.csv',
+  '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.mp4', '.webm', '.mp3',
+  '.pdf', '.webmanifest', '.wasm', '.zip'];
+var PAGE_TEXT_EXTS = ['.html', '.htm', '.css', '.js', '.mjs', '.json', '.map', '.txt', '.md', '.xml', '.csv', '.webmanifest'];
+var DROP_SKIP_DIRS = ['node_modules', '.git', '__pycache__', 'venv', '.venv', 'backup'];
+var DROP_MAX = 400;   // 单次拖放文件上限
+var DROP_MAX_DEPTH = 5;
+
+function readDropped(items) {
+  return new Promise(function (resolve) {
+    var out = [];
+    var pending = 0;
+    function settle() { if (--pending === 0) resolve(out); }
+    function walk(entry, prefix) {
+      if (out.length >= DROP_MAX || prefix.split('/').length > DROP_MAX_DEPTH) return;
+      if (entry.isFile) {
+        pending++;
+        entry.file(function (file) {
+          var ext = (file.name.toLowerCase().match(/\.[^.]+$/) || [''])[0];
+          if (PAGE_EXT_WHITELIST.indexOf(ext) >= 0) out.push({ path: prefix + file.name, file: file });
+          settle();
+        }, function () { settle(); });
+      } else if (entry.isDirectory) {
+        if (DROP_SKIP_DIRS.indexOf(entry.name) >= 0) return;
+        pending++;
+        var reader = entry.createReader();
+        (function readBatch() {
+          reader.readEntries(function (ents) {
+            if (!ents.length) { settle(); return; }
+            ents.forEach(function (en) { walk(en, prefix + entry.name + '/'); });
+            readBatch();
+          }, function () { settle(); });
+        })();
+      }
+    }
+    items.forEach(function (it) {
+      var entry = it.webkitGetAsEntry && it.webkitGetAsEntry();
+      if (entry) { pending++; walk(entry, ''); }
     });
-    if (content == null) { errN++; continue; }
+    if (!pending) resolve(out);
+  });
+}
+
+async function uploadPages(entries) {
+  if (!entries.length) { toast('没有可上架的文件（支持 html 及配套静态资源）', true); return; }
+  var okN = 0, overN = 0, errN = 0;
+  for (var i = 0; i < entries.length; i++) {
+    var en = entries[i];
+    var ext = (en.file.name.toLowerCase().match(/\.[^.]+$/) || [''])[0];
+    var isText = PAGE_TEXT_EXTS.indexOf(ext) >= 0;
+    var payload = null;
+    if (isText) {
+      payload = await new Promise(function (res) {
+        var r = new FileReader();
+        r.onload = function () { res(String(r.result)); };
+        r.onerror = function () { res(null); };
+        r.readAsText(en.file);
+      });
+    } else {
+      // 二进制（图片/字体/音视频等）：readAsDataURL 取 base64，后端 b64decode 落盘
+      payload = await new Promise(function (res) {
+        var r = new FileReader();
+        r.onload = function () { res(String(r.result).split(',')[1] || ''); };
+        r.onerror = function () { res(null); };
+        r.readAsDataURL(en.file);
+      });
+    }
+    if (payload == null) { errN++; continue; }
+    var body = { name: en.path, content: payload };
+    if (!isText) body.encoding = 'base64';
     var r = await api('/api/pages-put', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: f.name, content: content })
+      body: JSON.stringify(body)
     });
     if (r.ok) { okN++; if (r.existed) overN++; } else errN++;
   }
-  var msg = '已上架 ' + okN + ' 个页面';
+  var msg = '已上架 ' + okN + ' 个文件';
   if (overN) msg += '（' + overN + ' 个同名已覆盖）';
   if (errN) msg += '，' + errN + ' 个失败';
   toast(msg, errN > 0 && !okN);
@@ -1742,7 +2660,256 @@ document.addEventListener('mousemove', function (e) {
   card.style.setProperty('--my', (e.clientY - r.top) + 'px');
 }, { passive: true });
 
+/* ── @95 极简 QR 生成器（byte 模式 / EC-L / 版本 1-10 自动 / 8 掩码惩罚选优，纯本地无网络依赖） ──
+   用于局域网访问二维码：URL 长度短（版本 2-3 足够），纠错 L 级扫码稳定 */
+var QRGEN = (function () {
+  var EXP = new Array(512), LOG = new Array(256);
+  (function () {
+    var x = 1;
+    for (var i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x = (x << 1) ^ ((x >>> 7) * 0x11D); }
+    for (var i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+  })();
+  function gmul(a, b) { return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]]; }
+  function getBit(x, i) { return ((x >>> i) & 1) !== 0; }
+  // 版本 1-10（EC 级 L）：[data codewords, ecc per block, block 数]
+  var CAPS = [null, [19, 7, 1], [34, 10, 1], [55, 15, 1], [80, 20, 1], [108, 26, 1],
+    [136, 18, 2], [156, 20, 2], [194, 24, 2], [232, 30, 2], [274, 18, 4]];
+  var ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+
+  function rsDivisor(degree) {
+    var result = [];
+    for (var i = 0; i < degree - 1; i++) result.push(0);
+    result.push(1);
+    var root = 1;
+    for (var i = 0; i < degree; i++) {
+      for (var j = 0; j < result.length; j++) {
+        result[j] = gmul(result[j], root);
+        if (j + 1 < result.length) result[j] ^= result[j + 1];
+      }
+      root = gmul(root, 2);
+    }
+    return result;
+  }
+  function rsRemainder(data, divisor) {
+    var result = divisor.map(function () { return 0; });
+    data.forEach(function (b) {
+      var factor = b ^ result.shift();
+      result.push(0);
+      divisor.forEach(function (c, i) { result[i] ^= gmul(c, factor); });
+    });
+    return result;
+  }
+  function buildCodewords(bytes, version) {
+    var cap = CAPS[version];
+    var dataCap = cap[0], eccLen = cap[1], nBlocks = cap[2];
+    var bits = [false, true, false, false]; // 0100 byte mode
+    for (var i = 7; i >= 0; i--) bits.push(getBit(bytes.length, i));
+    bytes.forEach(function (b) { for (var i = 7; i >= 0; i--) bits.push(getBit(b, i)); });
+    var capacity = dataCap * 8;
+    if (bits.length > capacity) return null;
+    var term = Math.min(4, capacity - bits.length);
+    for (var i = 0; i < term; i++) bits.push(false);
+    while (bits.length % 8 !== 0) bits.push(false);
+    var pad = 0;
+    while (bits.length < capacity) {
+      var v = pad ? 0x11 : 0xEC; pad ^= 1;
+      for (var i = 7; i >= 0; i--) bits.push(getBit(v, i));
+    }
+    var shortLen = Math.floor(dataCap / nBlocks), longN = dataCap % nBlocks;
+    var dBlocks = [], eBlocks = [], divisor = rsDivisor(eccLen), pos = 0;
+    for (var b = 0; b < nBlocks; b++) {
+      var len = shortLen + (b < longN ? 1 : 0), blk = [];
+      for (var k = 0; k < len; k++) {
+        var vv = 0;
+        for (var t = 0; t < 8; t++) vv = (vv << 1) | (bits[pos + t] ? 1 : 0);
+        blk.push(vv); pos += 8;
+      }
+      dBlocks.push(blk);
+      eBlocks.push(rsRemainder(blk, divisor));
+    }
+    var out = [], maxLen = shortLen + (longN > 0 ? 1 : 0);
+    for (var k = 0; k < maxLen; k++) for (var b = 0; b < nBlocks; b++) if (k < dBlocks[b].length) out.push(dBlocks[b][k]);
+    for (var k = 0; k < eccLen; k++) for (var b = 0; b < nBlocks; b++) out.push(eBlocks[b][k]);
+    return out;
+  }
+  function formatBits(mask) {
+    var data = (1 << 3) | mask; // EC L = 01
+    var rem = data;
+    for (var i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+    return ((data << 10) | rem) ^ 0x5412;
+  }
+  function drawFinder(mod, isF, cx, cy) {
+    var size = mod.length;
+    for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) {
+      var x = cx + dx, y = cy + dy;
+      if (x < 0 || x >= size || y < 0 || y >= size) continue;
+      var d = Math.max(Math.abs(dx), Math.abs(dy));
+      mod[y][x] = d !== 2 && d !== 4;
+      isF[y][x] = true;
+    }
+  }
+  function drawAlign(mod, isF, cx, cy) {
+    for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) {
+      var d = Math.max(Math.abs(dx), Math.abs(dy));
+      mod[cy + dy][cx + dx] = d !== 1;
+      isF[cy + dy][cx + dx] = true;
+    }
+  }
+  function drawFormat(mod, isF, mask) {
+    var size = mod.length, data = formatBits(mask);
+    function sf(x, y, bit) { mod[y][x] = bit; isF[y][x] = true; }
+    for (var i = 0; i <= 5; i++) sf(8, i, getBit(data, i));
+    sf(8, 7, getBit(data, 6));
+    sf(8, 8, getBit(data, 7));
+    sf(7, 8, getBit(data, 8));
+    for (var i = 9; i < 15; i++) sf(14 - i, 8, getBit(data, i));
+    for (var i = 0; i < 8; i++) sf(size - 1 - i, 8, getBit(data, i));
+    for (var i = 8; i < 15; i++) sf(8, size - 15 + i, getBit(data, i));
+    sf(size - 8, 8, true); // 暗模块（第 8 行、右数第 8 列）
+  }
+  function drawFunctionPatterns(mod, isF, version, mask) {
+    var size = mod.length;
+    for (var i = 8; i < size - 8; i++) {
+      mod[6][i] = mod[i][6] = i % 2 === 0;
+      isF[6][i] = isF[i][6] = true;
+    }
+    drawFinder(mod, isF, 3, 3);
+    drawFinder(mod, isF, size - 4, 3);
+    drawFinder(mod, isF, 3, size - 4);
+    var pos = ALIGN[version];
+    for (var i = 0; i < pos.length; i++) for (var j = 0; j < pos.length; j++) {
+      if ((i === 0 && j === 0) || (i === 0 && j === pos.length - 1) || (i === pos.length - 1 && j === 0)) continue;
+      drawAlign(mod, isF, pos[i], pos[j]);
+    }
+    drawFormat(mod, isF, mask);
+  }
+  function drawCodewords(mod, isF, data) {
+    var size = mod.length, i = 0;
+    for (var right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (var vert = 0; vert < size; vert++) {
+        for (var j = 0; j < 2; j++) {
+          var x = right - j;
+          var upward = ((right + 1) & 2) === 0;
+          var y = upward ? size - 1 - vert : vert;
+          if (!isF[y][x] && i < data.length * 8) {
+            mod[y][x] = getBit(data[i >> 3], 7 - (i & 7));
+            i++;
+          }
+        }
+      }
+    }
+  }
+  function applyMask(mod, isF, mask) {
+    var size = mod.length;
+    for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) {
+      if (isF[y][x]) continue;
+      var invert = false;
+      switch (mask) {
+        case 0: invert = (x + y) % 2 === 0; break;
+        case 1: invert = y % 2 === 0; break;
+        case 2: invert = x % 3 === 0; break;
+        case 3: invert = (x + y) % 3 === 0; break;
+        case 4: invert = (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0; break;
+        case 5: invert = (x * y) % 2 + (x * y) % 3 === 0; break;
+        case 6: invert = ((x * y) % 2 + (x * y) % 3) % 2 === 0; break;
+        case 7: invert = ((x + y) % 2 + (x * y) % 3) % 2 === 0; break;
+      }
+      if (invert) mod[y][x] = !mod[y][x];
+    }
+  }
+  function penalty(mod) {
+    var size = mod.length, score = 0;
+    function c(y, x) { return mod[y][x] ? 1 : 0; }
+    // N1：行/列连续同色 run ≥ 5
+    for (var y = 0; y < size; y++) {
+      var run = 1, prev = c(y, 0);
+      for (var x = 1; x < size; x++) {
+        var v = c(y, x);
+        if (v === prev) run++;
+        else { if (run >= 5) score += run - 2; run = 1; prev = v; }
+      }
+      if (run >= 5) score += run - 2;
+    }
+    for (var x = 0; x < size; x++) {
+      var run2 = 1, prev2 = c(0, x);
+      for (var y = 1; y < size; y++) {
+        var v2 = c(y, x);
+        if (v2 === prev2) run2++;
+        else { if (run2 >= 5) score += run2 - 2; run2 = 1; prev2 = v2; }
+      }
+      if (run2 >= 5) score += run2 - 2;
+    }
+    // N2：2x2 同色块
+    for (var y = 0; y < size - 1; y++) for (var x = 0; x < size - 1; x++) {
+      var v3 = c(y, x);
+      if (c(y, x + 1) === v3 && c(y + 1, x) === v3 && c(y + 1, x + 1) === v3) score += 3;
+    }
+    return score;
+  }
+  return {
+    make: function (text) {
+      var bytes = [];
+      for (var i = 0; i < text.length; i++) bytes.push(text.charCodeAt(i) & 0xFF);
+      var version = 1;
+      while (version < CAPS.length - 1 && bytes.length + 2 > CAPS[version][0]) version++;
+      var codewords = buildCodewords(bytes, version);
+      if (!codewords) return null;
+      var size = version * 4 + 17, best = null, bestScore = Infinity;
+      for (var mask = 0; mask < 8; mask++) {
+        var mod = [], isF = [];
+        for (var y = 0; y < size; y++) {
+          mod.push(new Array(size).fill(null));
+          isF.push(new Array(size).fill(false));
+        }
+        drawFunctionPatterns(mod, isF, version, mask);
+        drawCodewords(mod, isF, codewords);
+        applyMask(mod, isF, mask);
+        var s = penalty(mod);
+        if (s < bestScore) { bestScore = s; best = mod; }
+      }
+      return best;
+    }
+  };
+})();
+
 load();
+</script>
+<script>
+
+/* @45 点击 logo 放大预览：中心弹层展示放大动画（克隆 logo，动画继续播放），点背景 / ESC / ✕ 关闭 */
+(function(){
+  var logo = document.querySelector('header .logo');
+  if (!logo) return;
+  logo.style.cursor = 'zoom-in';
+  logo.title = '点击放大预览';
+  var mask = null;
+  function close(){
+    if (!mask) return;
+    mask.remove(); mask = null;
+    document.removeEventListener('keydown', onKey);
+  }
+  function onKey(e){ if (e.key === 'Escape') close(); }
+  logo.addEventListener('click', function(){
+    if (mask) return;
+    mask = document.createElement('div');
+    mask.className = 'lp-mask';
+    var clone = logo.cloneNode(true);
+    clone.classList.add('lp-logo');
+    clone.title = '';
+    clone.style.cursor = 'zoom-out';
+    clone.addEventListener('click', close);
+    var x = document.createElement('div');
+    x.className = 'lp-x'; x.textContent = '✕';
+    x.addEventListener('click', close);
+    clone.appendChild(x);
+    mask.appendChild(clone);
+    document.body.appendChild(mask);
+    mask.addEventListener('click', function(e){ if (e.target === mask) close(); });
+    document.addEventListener('keydown', onKey);
+  });
+})();
+
 </script>
 </body>
 </html>

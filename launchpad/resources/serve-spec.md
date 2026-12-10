@@ -46,14 +46,14 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 }
 ```
 
-收藏架 `pages_dir` 挂载 `/pages/`；自定义目录按序挂载 `/ext-1/`、`/ext-2/`…（目录缺失自动跳过，编号随序）。html 扫描为**递归**：目录 + 多级子目录（限 4 级），跳过噪声目录（node_modules/.git/backup/隐藏目录等）——用户把整个前端工程目录（html + css/js/图片资源）托管进来即可，相对路径资源正常加载。每个目录条目带 `entry` 入口页：用户配置（ext_entry/pages_entry）优先 → 默认根 index.html/index.htm → 无则空（前端回退列表第一个）；另带 `display` 显示名（绝对路径主目录前缀缩写为 `~`，页面展示用，完整路径留 title）。
+收藏架 `pages_dir` 挂载 `/pages/`；自定义目录按序挂载 `/ext-1/`、`/ext-2/`…（目录缺失自动跳过，编号随序）。html 扫描为**递归**：目录 + 多级子目录（限 4 级），跳过噪声目录（node_modules/.git/backup/隐藏目录等）——用户把整个前端工程目录（html + css/js/图片资源）托管进来即可，相对路径资源正常加载。每个**自定义目录**条目带 `entry` 入口页：用户配置（ext_entry）优先 → 默认根 index.html/index.htm → 无则空（前端回退列表第一个）；另带 `display` 显示名（绝对路径主目录前缀缩写为 `~`，页面展示用，完整路径留 title）。
 
 ## HTTP 端点
 
 | 方法 | 路径 | 说明 |
 |:---|:---|:---|
 | GET | `/` `/launch.html` | 发射台首页（resources/launch.html）；旧名 `/dashboard.html` 301 兼容 |
-| GET | `/api/services` | 服务清单 JSON（实时扫描，目录变化即时反映）：`pages_dir` 与 `extra_dirs` 条目带 `entry`（入口页，未配置时默认 index.html）、递归扫描的 `pages` 与 `display` 显示名（主目录前缀 `~` 缩写） |
+| GET | `/api/services` | 服务清单 JSON（实时扫描，目录变化即时反映）：`extra_dirs` 条目带 `entry`（入口页，未配置时默认 index.html）、递归扫描的 `pages` 与 `display` 显示名（主目录前缀 `~` 缩写） |
 | GET/POST | `/login` | 鉴权登录：GET 带 `?token=` 302 跳 launch.html；POST JSON `{token}` 返回 ok；均 Set-Cookie `dock_auth=<TOKEN>` |
 | POST | `/api/start/<key>` | 拉起委派服务：探测空闲端口（默认端口起 +20 内）→ 子进程 `python serve.py <dir> <port> 127.0.0.1` → 就绪探测（TCP 连接，最多 5s）→ 返回 `{ok, url}` |
 | POST | `/api/stop/<key>` | 停止委派子进程（terminate） |
@@ -62,11 +62,10 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 | POST | `/api/dirs/remove` | 移除自定义目录 `{path}`（只取消收录，不删目录） |
 | POST | `/api/pages-dir` | 更换收藏架托管目录 `{path}`：校验存在且为目录 → 写 pages_dir → 运行时状态文件迁移（先清旧位置、再写新位置，保持检测协议不断） |
 | POST | `/api/pages-put` | 收藏架拖放上架 `{name, content}`：文件名合法校验（拒绝路径分隔符/`.` 开头、仅 .html/.htm）→ 单文件 ≤8MB → 写 pages_dir（目录自动创建）→ 返回 `{ok, existed}`（existed 表示是否同名覆盖） |
-| POST | `/api/ext-entry` | 自定义目录入口页配置 `{path, entry}`：path 需已在 extra_dirs；entry 为该目录内相对路径（可带子目录，拒绝 `/`/`..` 开头与穿越）→ 校验文件存在 → 写 local.json `ext_entry`；空 entry = 清除配置恢复自动默认 |
-| POST | `/api/pages-entry` | 收藏架托管目录入口页配置 `{entry}`：校验同 ext-entry → 写 local.json `pages_entry`；空 entry = 清除配置 |
+| POST | `/api/ext-entry` | 自定义目录入口页配置 `{path, entry}`：path 需已在 extra_dirs；entry 为该目录内相对路径（可带子目录，拒绝 `/`/`..` 开头与穿越）→  校验文件存在 → 写 local.json `ext_entry`；空 entry = 清除配置恢复自动默认 |
 | GET | `/api/browsers` | 浏览器清单 `{available:[{id,name}], order:[ids]}`：available 为探测表实时检测到的已装浏览器；order 为用户在页面配置的打开优先级（local.json `browsers` 字段，未配置时默认返回探测表全部已装浏览器即 Chrome 打头，页面可直接排序；打开兜底仍按探测表顺序） |
 | POST | `/api/browsers` | 保存打开顺序 `{order:[ids]}`（需为字符串数组）→ 写 local.json `browsers` |
-| POST | `/api/open-url` | 按优先级打开 `{url}`：仅接受相对路径（拼 127.0.0.1:当前端口）或 127.0.0.1/localhost 绝对地址，其余 400 拒绝 → 逐个尝试 `open -a <浏览器>`（macOS）/ 浏览器 exe（Windows）/ 命令（Linux），全失败回退系统默认浏览器 |
+| POST | `/api/open-url` | 按优先级打开 `{url}`：仅接受相对路径（拼 127.0.0.1:当前端口）或 127.0.0.1/localhost 绝对地址，其余 400 拒绝 → 逐个尝试 `open -a < 浏览器>`（macOS）/ 浏览器 exe（Windows）/ 命令（Linux），全失败回退系统默认浏览器，仍失败走内置内核兑底（Playwright Chromium 懒装，见下）。响应 `{ok: bool, pending?: bool}`：ok=true 已打开；ok=false 且 pending=true 内核安装中（装好自动打开，前端 toast 提示）；ok=false 无 pending 全部失败 |
 | POST | `/api/items` | 添加自定义实例 `{base, dir, name?, desc?}`：base 需为内置模板 key（pouch/dock/mentor/articles/reports/slides）、dir 必填且为目录（已被其他卡片/收藏架/自定义目录占用 → 409，一个目录只能对应一张卡片）、name ≤30 字、desc ≤80 字（留空用模板默认描述）→ key 服务端生成 `<base>-N` 递增防撞（唯一 ID）→ 写 local.json `custom`；写回后立即生效（挂载路由每请求动态读配置，无需重启服务） |
 | POST | `/api/items/dir` | 改目录 `{key, path}`：内置 key → 写 skills 固化；custom key → 改 custom[].dir；均校验目录存在且不被他人占用（409，排除自身） |
 | POST | `/api/items/name` | 改名 `{key, name}`：key 是唯一 ID 不变，name 只是展示用——内置 key 写 local.json `names` 覆盖；custom key 改 custom[].name；name 为空恢复默认名 |
@@ -74,11 +73,13 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 | POST | `/api/items/restore` | 清空 hidden，恢复全部移除的默认项 |
 | POST | `/api/order` | 卡片手动排序 `{group: skills|artifacts, order: [key…]}` → 写 local.json `order` 字段（只保留当前存在的 key，group 非法 400） |
 | GET | `/api/backup` | 配置备份导出：`{format: "starport-config", version: 1, exported_at, config: <local.json 快照>}`，Content-Disposition 附件下载（多实例/换机器迁移用） |
-| POST | `/api/backup/restore` | 配置恢复：接受导出快照（`{config:{…}}`）或裸配置对象 → 结构校验（skills/names 对象、extra_dirs/browsers/custom/hidden 数组、pages_dir 字符串，非法 400）→ 覆盖写回（写前自动备份当前配置，同 `_save_local`）；pages_dir 变化时状态文件迁移（先清旧位置、再写新位置，保持检测协议不断） |
+| POST | `/api/backup/restore` | 配置恢复：接受导出快照（`{config:{…}}`）或裸配置对象，或 `{name}` 指定 `backup/` 内已有备份文件名（仅允许 `launchpad.local.json.*` 无路径分隔，不存在 404）；结构校验（skills/names 对象、extra_dirs/browsers/custom/hidden 数组、pages_dir 字符串，非法 400）→ 覆盖写回（写前自动备份当前配置，同 `_save_local`）；pages_dir 变化时状态文件迁移（先清旧位置、再写新位置，保持检测协议不断） |
+| POST | `/api/backup/now` | @88 手动立即备份：当前 `launchpad.local.json` 存档到 `backup/`（@91 滚动留最近 10 份，时间戳毫秒 3 位防同秒覆盖，与写回自动备份同池）→ `{ok, name, count}`（无配置文件时 name 空） |
+| GET | `/api/backup/list` | @88 备份清单：`backup/` 下 `launchpad.local.json.*` 按时间倒序 → `{ok, list:[{name, time, size, summary, current}]}`（time 取自文件名时间戳（@91 毫秒后缀剥离）；summary 含技能/自定义实例/自定义目录数；@91 最新一份 current=true，前端「当前备份」组） |
 | POST | `/api/shutdown` | 一键停止（.app 无终端窗口的停止方式）：0.6s 后停靠全部委派进程 → 清理状态文件 → 进程退出（供页面「⏻ 停止」调用） |
 | GET | `/s/<key>/<rel>` | 静态类技能文件（防目录穿越） |
 | GET | `/a/<key>/<rel>` `/pages/<rel>` `/ext-N/<rel>` | 产物目录 / 收藏架 / 自定义目录文件 |
-| PUT | 上述挂载下 `data/*.json` | 写回：JSON 校验 → 写前备份 `backup/<name>.<ts>` → 滚动留 3 份 → 原子写 |
+| PUT | 上述挂载下 `data/*.json` | 写回：JSON 校验 → 写前备份 `backup/<name>.<ts>`（@91 毫秒 3 位后缀）→ 滚动留 10 份 → 原子写 |
 
 ## 鉴权规则
 
@@ -96,6 +97,6 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 ## 数据纪律
 
 - 星港发射台是入口不是容器：不复制、不搬家各技能数据；PUT 写回只发生在挂载目录自身的 `data/*.json`。
-- 写回前备份：`<挂载根>/backup/<文件名>.<YYYYMMDD-HHMMSS>`，同名滚动只留最近 3 份。
-- 配置写回同样自动备份：`_save_local` 每次覆盖 `launchpad.local.json` 前（改卡片/目录/浏览器顺序/导入恢复等）自动备份旧配置到 `<skill目录>/backup/`，同名滚动留最近 3 份（同锦囊数据处理机制）。
+- 写回前备份：`<挂载根>/backup/<文件名>.<YYYYMMDD-HHMMSS-毫秒>`（@91 毫秒后缀防同秒覆盖），同名滚动只留最近 10 份（@91 3→10）。
+- 配置写回同样自动备份：`_save_local` 每次覆盖 `launchpad.local.json` 前（改卡片/目录/浏览器顺序/导入恢复等）自动备份旧配置到 `<skill目录>/backup/`，同名滚动留最近 10 份（@91 3→10，单份几 KB，10 份≈一周回滚窗口；同锦囊数据处理机制）；页面菜单「💾 立即备份」调 `/api/backup/now` 手动存档进同一备份池。
 - 防穿越：所有挂载读取与写回均 resolve 后校验根目录前缀。

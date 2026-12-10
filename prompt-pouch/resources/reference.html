@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="prompt-pouch@17">
-<meta name="pouch-id" content="REF-POUCH-0000">
+<meta name="sf-template" content="prompt-pouch@43">
+<meta name="pouch-id" content="abeae3a1-b11c-4442-95cb-ec8a5bac31cb">
 <title>锦囊 Prompt Pouch — 提示词管理台</title>
 <style>
 /* ============ 锦囊 · 深棕金配色 ============ */
@@ -48,8 +48,7 @@
   --btn-ink:#1e1f22;
   --bar-hi:rgba(30,31,34,.96); --bar-lo:rgba(30,31,34,.88);
 }
-/* mono IDEA 黑亮组件适配：魔法棒提亮、图标灰白提亮、蓝标签、白星标、深灰弹层、输入区微亮、色点蓝描边 */
-[data-theme="mono"] .lg{ filter:grayscale(1) brightness(.5); }
+/* mono IDEA 黑亮组件适配：图标灰白提亮、蓝标签、白星标、深灰弹层、输入区微亮、色点蓝描边（@32 魔法棒 .lg 规则随 emoji logo 换 SVG 移除） */
 [data-theme="mono"] .nav-item .icon,
 [data-theme="mono"] .search .kw{ filter:grayscale(1) brightness(1.25); }
 [data-theme="mono"] .tpl-badge{ color:#dfe1e5; background:rgba(223,225,229,.12); }
@@ -79,8 +78,7 @@
   --btn-ink:#ffffff;
   --bar-hi:rgba(255,255,255,.96); --bar-lo:rgba(255,255,255,.88);
 }
-/* light IDEA 白亮组件适配：魔法棒灰黑、图标灰化、蓝标签、暖金星标、白弹层、输入区浅灰、色点蓝描边 */
-[data-theme="light"] .lg{ filter:grayscale(1) brightness(.7); }
+/* light IDEA 白亮组件适配：图标灰化、蓝标签、暖金星标、白弹层、输入区浅灰、色点蓝描边（@32 魔法棒 .lg 规则随 emoji logo 换 SVG 移除） */
 [data-theme="light"] .nav-item .icon,
 [data-theme="light"] .search .kw{ filter:grayscale(1) brightness(.85); }
 [data-theme="light"] .tpl-badge{ color:#2675bf; background:rgba(38,117,191,.1); }
@@ -171,13 +169,132 @@ header{
   backdrop-filter:blur(8px);
   border-bottom:1px solid var(--border);
   padding:18px 28px 14px;
+  /* @29 滚动隐藏/呼出：主内容区（右侧 main）下滑过阈值滑出视口、上滑立即呼出 */
+  transition:transform .28s cubic-bezier(.4,0,.2,1);
 }
+header.hd-hide{ transform:translateY(-100%); }
+@media (prefers-reduced-motion: reduce){ header{ transition:none; } }
 .hd-row{ display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
 .logo{
   width:42px; height:42px; flex:0 0 auto; border-radius:12px;
   background:linear-gradient(135deg, var(--gold), var(--gold2));
   display:flex; align-items:center; justify-content:center;
-  font-size:22px; box-shadow:0 0 18px var(--glow);
+  box-shadow:0 0 18px var(--glow);
+  overflow:hidden; /* @32 纸条升起时裁切在方块内，不遮标题 */
+  perspective:90px; /* @35 袋身 3D 倾斜（rotateX 透视生效） */
+  animation:pouch-glow 8s linear infinite; /* @32 妙计入囊瞬间辉光爆发（参考发射台 logo-ignite） */
+}
+/* @35 锦囊袋 logo v2：倾斜立体袋 + 提示词纸条扇形飞入——「妙计入囊·随取随用」动态叙事：待命微晃 → 开囊 → 三张提示词纸条从袋口前方扇形区（左上/正上/右上）沿弧线依次飞入 → 星点迸发 → 归位合囊，8s 一轮。
+   袋身 rotateZ(-9deg)+rotateX(-10deg) 斜置（不再正对），左右渐变 + 褶皱线 + 地影营造立体感；纸条只从袋口前方扇形区飞入，不做 360 度包围。
+   @36 袋形改束口福袋：圆鼓鼓宽扁袋身（顶部收束口、底部饱满）+ 束口放射褶皱 + 袋面菱花绣纹 + 底部流苏穗——上窄下宽筒形远看像手雷，改宽扁形根治。
+   @40 袋形改梨形 + 「朱褐锦缎」配色（用户「这样的锦囊形状可以吗，颜色你自己配搭」）：宽扁改梨形——颈部收窄扎口（束结/束带/绳头随窄颈内收）、肩部外鼓、底部圆润饱满，更贴传统锦囊意象；配色由冷棕改暖红棕（受光 #7d4a2c → 中调 #54301c → 暗部 #2b170c）+ 褶皱/高光改暖褐系，束口/绣纹/流苏仍走主题金 var(--gold)。
+   @42 袋形改回用户原型福袋 + 传统纹样（用户「怎么画成这个形状了？应该是我给的这个形状呀」）：袋口伸出两张提示词卷轴（静态实体，深棕轴身 + 金黄捆扎线，略向外倾；纸条动画从卷轴身后飞入入囊）、束结系带改左右下垂绳 + 末端金珠（原型系带无上竖绳头）、去底部流苏穗、袋身改圆墩福袋形（短颈收口 → 肩部圆鼓 → 腹部饱满 → 底部圆收，高 21.2×宽 15）；袋面菱花绣纹升级「方胜纹」（双菱形相叠 + 中心珠 + 四角珠，中国传统吉祥织锦纹样，寓意同心吉祥）。
+   @38 升级「钟摆吸囊 + 星光放出」：微晃升级为大幅钟摆（.lg-svg 整体 ±9° 左右摆，8s 两轮，段内 ease-in-out 钟摆节奏；地影 .lg-ground 反向补偿保持静止；动画运行时覆盖静态 transform、reduce 回退静态斜置）；纸条吸入与摆动方向联动——摆至左端吸左、摆经中心吸中（正上俯冲）、摆至右端吸右（4~40% 三张依次入囊）；吸满迸发+辉光爆发（38~62%）；新增三颗星光从袋口放出上飘消散（58~80%，「随取随用」取用之意）；袋口张合配合吸入+放出两段。 */
+.logo .lg-svg{ width:42px; height:42px; display:block;
+  transform:rotateX(-10deg) rotateZ(-9deg); transform-origin:50% 50%; /* @38 顺序改 Rx·Rz：子级地影反向补偿 Rz 可精确抵消（Rz 与 Rx 不交换，旧顺序 Rz·Rx 补偿不净） */
+  animation:pouch-swing 8s linear infinite; /* @38 钟摆：整体 ±9° 左右摆（动画运行时覆盖静态 transform；prefers-reduced-motion 回退静态斜置） */
+  /* @35 移除 drop-shadow filter——filter 会压平 3D 透视，辉光由 .logo 的 box-shadow 承担 */ }
+/* @38 地影反向补偿：随父级反向摆动抵消，影子保持静止（绕同中心旋转可交换，精确抵消；仅余 rotateX 透视随袋一致） */
+.lg-ground{ animation:pouch-ground 8s linear infinite; transform-box:view-box; transform-origin:50% 50%; }
+.lg-bag{ transform-box:fill-box; /* @38 袋身微晃 pouch-breathe 删除——大幅钟摆由 .lg-svg 整体承担 */ }
+.lg-mouth{ animation:pouch-mouth 8s linear infinite; transform-box:fill-box; transform-origin:center; }
+.lg-infly{ animation-duration:8s; animation-timing-function:linear; animation-iteration-count:infinite;
+  transform-box:fill-box; transform-origin:center; }
+.lg-infly-a{ animation-name:pouch-infly-a; }
+.lg-infly-b{ animation-name:pouch-infly-b; }
+.lg-infly-c{ animation-name:pouch-infly-c; }
+.lg-spark path{ animation:pouch-spark 8s linear infinite; transform-box:fill-box; transform-origin:center; }
+.lg-spark.s2 path{ animation-delay:.12s; }
+.lg-spark.s3 path{ animation-delay:.24s; }
+/* @38 放出星光：吸满后袋口放出三颗星上飘消散（错峰 .18s，左右微散） */
+.lg-release{ animation:pouch-release 8s linear infinite; transform-box:fill-box; transform-origin:center; }
+.lg-release.r2{ animation-delay:.18s; }
+.lg-release.r3{ animation-delay:.36s; }
+/* @38 钟摆：整体 ±9° 左右摆，8s 两轮（0/50% 左端 -9°、25/75% 右端 +9°），段内 ease-in-out 钟摆节奏（端点慢、中间快）；transform 顺序 rotateX·rotateZ——子级地影反向补偿 Rz 精确抵消（Rz 与 Rx 不交换） */
+@keyframes pouch-swing{
+  0%    { transform:rotateX(-10deg) rotateZ(-9deg); animation-timing-function:ease-in-out; }
+  25%   { transform:rotateX(-10deg) rotateZ(9deg); animation-timing-function:ease-in-out; }
+  50%   { transform:rotateX(-10deg) rotateZ(-9deg); animation-timing-function:ease-in-out; }
+  75%   { transform:rotateX(-10deg) rotateZ(9deg); animation-timing-function:ease-in-out; }
+  100%  { transform:rotateX(-10deg) rotateZ(-9deg); }
+}
+/* @38 地影反向摆动（与 pouch-swing 同时刻反角度，抵消父级旋转保持静止） */
+@keyframes pouch-ground{
+  0%    { transform:rotate(9deg); animation-timing-function:ease-in-out; }
+  25%   { transform:rotate(-9deg); animation-timing-function:ease-in-out; }
+  50%   { transform:rotate(9deg); animation-timing-function:ease-in-out; }
+  75%   { transform:rotate(-9deg); animation-timing-function:ease-in-out; }
+  100%  { transform:rotate(9deg); }
+}
+/* 开囊/合囊：袋口束结束带张合（scaleX 以袋口中心展开；@38 吸入段 14~42% 与放出段 58~76% 两段张开） */
+@keyframes pouch-mouth{
+  0%, 8% { transform:scaleX(1); }
+  14%      { transform:scaleX(1.5); }
+  42%      { transform:scaleX(1.5); }
+  48%      { transform:scaleX(1); }
+  58%      { transform:scaleX(1.5); }
+  76%      { transform:scaleX(1.5); }
+  84%      { transform:scaleX(1); }
+  100%     { transform:scaleX(1); }
+}
+/* 妙计飞入①：左前上方弧线飞入（扇形区 -50° 方向，@38 与钟摆联动——摆至左端时吸，起点在 logo 外被裁切） */
+@keyframes pouch-infly-a{
+  0%, 4%    { transform:translate(-20px,-20px) rotate(26deg) scale(.7); opacity:0; }
+  9%        { transform:translate(-20px,-20px) rotate(26deg) scale(.7); opacity:1; }
+  18%       { transform:translate(-9px,-8px) rotate(12deg) scale(.85); opacity:1; }
+  25%       { transform:translate(0,0) rotate(0deg) scale(.55); opacity:.85; }
+  29%, 100% { transform:translate(0,0) rotate(0deg) scale(.25); opacity:0; }
+}
+/* 妙计飞入②：正前上方直线俯冲（扇形区 0° 方向，@38 摆经中心时吸） */
+@keyframes pouch-infly-b{
+  0%, 9%    { transform:translate(-1px,-24px) rotate(-10deg) scale(.7); opacity:0; }
+  13.5%     { transform:translate(-1px,-24px) rotate(-10deg) scale(.7); opacity:1; }
+  20%       { transform:translate(5px,-9px) rotate(-15deg) scale(.85); opacity:1; }
+  27%       { transform:translate(0,0) rotate(0deg) scale(.55); opacity:.85; }
+  31%, 100% { transform:translate(0,0) rotate(0deg) scale(.25); opacity:0; }
+}
+/* 妙计飞入③：右前上方弧线飞入（扇形区 +50° 方向，@38 摆至右端时吸） */
+@keyframes pouch-infly-c{
+  0%, 17%   { transform:translate(20px,-20px) rotate(-26deg) scale(.7); opacity:0; }
+  21%       { transform:translate(20px,-20px) rotate(-26deg) scale(.7); opacity:1; }
+  29%       { transform:translate(9px,-8px) rotate(-12deg) scale(.85); opacity:1; }
+  36%       { transform:translate(0,0) rotate(0deg) scale(.55); opacity:.85; }
+  40%, 100% { transform:translate(0,0) rotate(0deg) scale(.25); opacity:0; }
+}
+/* 灵感星点：末张纸条入囊时迸发消散（@38 吸满时刻 38~58%） */
+@keyframes pouch-spark{
+  0%, 38%   { transform:scale(0); opacity:0; }
+  45%       { transform:scale(1); opacity:1; }
+  52%       { transform:scale(1.3); opacity:.9; }
+  58%       { transform:scale(.5); opacity:0; }
+  59%, 100% { transform:scale(0); opacity:0; }
+}
+/* @38 放出星光：袋口放出三颗星上飘消散（取用之意，58~80%） */
+@keyframes pouch-release{
+  0%, 58%   { transform:translate(0,0) scale(0); opacity:0; }
+  62%       { transform:translate(0,-3px) scale(.55); opacity:.9; }
+  70%       { transform:translate(-2.5px,-11px) scale(.85); opacity:.9; }
+  80%       { transform:translate(1.5px,-20px) scale(.45); opacity:0; }
+  81%, 100% { transform:translate(1.5px,-20px) scale(0); opacity:0; }
+}
+/* 妙计入囊辉光：末张纸条入囊时 logo 方块 glow 爆发（@38 吸满时刻 42~62%） */
+@keyframes pouch-glow{
+  0%, 42%  { box-shadow:0 0 18px var(--glow); }
+  49%      { box-shadow:0 0 36px color-mix(in srgb, var(--gold) 85%, transparent); }
+  62%, 100%{ box-shadow:0 0 18px var(--glow); }
+}
+@media (prefers-reduced-motion: reduce){
+  .logo, .lg-svg, .lg-bag, .lg-mouth, .lg-infly, .lg-spark path, .lg-release, .lg-ground{ animation:none !important; }
+  /* 静态展示：三张纸条悬停袋口前方扇形区（「妙计正飞入」） */
+  .lg-infly-a{ transform:translate(-7px,-7px) rotate(13deg) scale(.8); opacity:.9; }
+  .lg-infly-b{ transform:translate(4px,-9px) rotate(-15deg) scale(.8); opacity:.9; }
+  .lg-infly-c{ transform:translate(7px,-7px) rotate(-13deg) scale(.8); opacity:.9; }
+  .lg-mouth{ transform:scaleX(1.5); }
+  /* 星光静态悬停袋口上方（「取用中」） */
+  .lg-release{ opacity:.9; }
+  .lg-release.r1{ transform:translate(-2px,-6px) scale(.7); }
+  .lg-release.r2{ transform:translate(2px,-9px) scale(.8); }
+  .lg-release.r3{ transform:translate(0,-13px) scale(.5); }
 }
 .title{
   font-size:22px; font-weight:900; letter-spacing:3px;
@@ -195,24 +312,58 @@ header{
   font-family:inherit; font-size:13px; letter-spacing:.5px;
 }
 .search .kw{ font-size:13px; color:var(--muted); }
+/* 顶栏操作组（@18 Header 集成）：高频「＋ 新增提示词」直放顶栏、低频备份操作收进 ⋯ 菜单；
+   顶栏 sticky 常驻，滚动后操作入口随手可点；.bar 原位按钮保留一份，两侧均可操作 */
+.hd-ops{ display:flex; align-items:center; gap:8px; }
+.hd-more{ position:relative; }
+.hd-btn{ padding:6px 10px; font-size:15px; }
+.hd-menu{ position:absolute; right:0; top:calc(100% + 8px); min-width:152px;
+  display:none; flex-direction:column; gap:2px; padding:6px;
+  background:var(--panel); border:1px solid var(--border); border-radius:10px;
+  box-shadow:0 10px 28px rgba(0,0,0,.4); z-index:70; }
+.hd-menu.open{ display:flex; }
+.hd-menu .btn{ justify-content:flex-start; width:100%; padding:7px 10px; border-radius:8px; }
+/* @37 菜单语义分组分隔线：内容与目录 / 备份 / 数据传输三区 */
+.hd-menu .hd-sep{ height:1px; margin:3px 2px; background:var(--border); }
 /* ============ 主体布局 ============ */
-.layout{ display:flex; gap:22px; padding:22px 28px 64px; max-width:1440px; margin:0 auto; }
+.layout{ display:flex; gap:22px; padding:22px 28px 132px; max-width:1440px; margin:0 auto; /* @25 底部边距盖过右下角悬浮坞（回顶按钮+换肤坞堆叠约 100px），滚动到底时最后一行内容不被压住 */
+  min-height:calc(100vh + 126px); /* @23 兜底高度：保证 sticky 侧栏在任何窗口高度/内容高度下都有足够的吸顶围栏，不被围栏底边压出视口（含分组滚动引入的双层滚动佣金） */
+}
 /* 侧栏 */
 aside{ width:200px; flex:0 0 auto;
   display:flex; flex-direction:column;
-  align-self:flex-start; /* 自然流式随页面整体滚动：说明卡完整展示，页面滚到底即可读完 */
-}
-/* 侧栏分组滚动区：收藏 + 分组局部滚动——滚动区最大高度 = 视口高度减去顶栏、「全部」行与底部「锦囊用法」说明卡（完整展示不裁剪），分组再多说明卡也完整可见；窄滚动条 */
-.nav-scroll{
-  flex:0 0 auto; min-height:0;
-  max-height:calc(100vh - 360px);
-  overflow-y:auto;
-  margin:0 -4px 0 0; padding-right:4px;
+  align-self:flex-start;
+  position:sticky; top:var(--aside-top, 96px); /* @20 左右独立滚动：侧栏吸顶，右区滚动时左栏不随动；@23 偏移改 JS 动态跟随顶栏实际高度（顶栏随窗口宽换行、高度不定） */
+  max-height:calc(100vh - var(--aside-top, 96px) - 20px); /* 可视高度 = 视口 - 吸顶偏移 - 底部呼吸（@24 动态化：@23 硬编码 116 在顶栏换行变高时不匹配） */
+  overflow-y:auto; /* @26 单层滚动：整个侧栏（全部行+分组+用法区）整体滚动；@33 滚到头/无溢出时自然传导到页面滚动（原生 scroll chaining），右侧随滚 */
   scrollbar-width:thin; scrollbar-color:var(--border) transparent;
+}
+aside::-webkit-scrollbar{ width:5px; }
+aside::-webkit-scrollbar-thumb{ background:var(--border); border-radius:999px; }
+aside::-webkit-scrollbar-thumb:hover{ background:var(--muted); }
+/* 侧栏分组区（@31 双层滚动）：分组区限高内部滚动（把用法区顶到只露一小段——标题+首行可见即可，想看完整用法滚整个侧栏），鼠标在分组区内滚只滚分组、滚到头接棒侧栏；其余区域滚整个侧栏 */
+.nav-scroll{
+  flex:1 0 auto; min-height:0; /* 分组少时占满剩余空间把用法区推到底；分组多时不收缩、被 max-height 截住内部滚 */
+  max-height:calc(100vh - var(--aside-top, 96px) - 140px); /* 140px = 吸顶「全部」项 ~51px + 用法区露头 ~69px（标题+首行可见） + 底部呼吸 20px */
+  overflow-y:auto;
+  scrollbar-width:thin; scrollbar-color:var(--border) transparent;
+  padding-right:4px; /* 分组滚动条与行尾操作按钮留缝 */
 }
 .nav-scroll::-webkit-scrollbar{ width:5px; }
 .nav-scroll::-webkit-scrollbar-thumb{ background:var(--border); border-radius:999px; }
 .nav-scroll::-webkit-scrollbar-thumb:hover{ background:var(--muted); }
+/* @28 「全部」吸顶固定：侧栏滚动时「全部」始终可见、不随滚（用户「全部部分不滚动，分组部分可单独滚动」）；与 tip 粘底同手法 */
+aside > .nav-item:first-child{
+  position:sticky; top:0; z-index:2;
+  flex:0 0 auto; /* @31 吸顶项不参与 flex 收缩，高度恒定（分组区 max-height 预算基于它） */
+  background:var(--panel);
+  box-shadow:0 6px 0 0 var(--panel); /* 向下延伸遮住 margin-bottom 4px 缝隙，滚过的分组项不从缝里露出 */
+}
+/* 选中/悬停态背景叠不透明底（gold-dim 半透明，吸顶时滚过内容会透出） */
+aside > .nav-item:first-child:hover,
+aside > .nav-item:first-child.on{
+  background:linear-gradient(var(--gold-dim), var(--gold-dim)), var(--panel);
+}
 .nav-item{
   display:flex; align-items:center; gap:10px;
   padding:10px 14px; border-radius:10px; cursor:pointer;
@@ -232,7 +383,8 @@ aside{ width:200px; flex:0 0 auto;
 }
 .nav-item.on .cnt{ color:var(--gold); background:var(--gold-dim); }
 .side-tip{
-  flex:0 0 auto; /* 完整展示不裁剪：分组滚动区为其留出空间，侧栏随页面整体滚动即可读完 */
+  flex:0 0 auto; /* @31 自然流不再粘底：分组区限高后用法区常露一小段（标题+首行可见），想看完整滚整个侧栏 */
+  background:var(--panel); /* 侧栏滚动时遮住从下方滚过的分组项 */
   margin:12px 0 0 0; padding:12px 14px 14px; border-radius:10px;
   border:1px dashed var(--border); font-size:11px; line-height:1.9; color:var(--muted);
 }
@@ -439,6 +591,7 @@ mark.hl{ background:var(--gold-dim); color:var(--gold); border-radius:3px; paddi
 }
 .fp-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
 .fp-title{
+  flex:0 0 auto; white-space:nowrap; /* @27 标题永不换行（弹框窄时被右侧说明文字挤压的折行问题） */
   font-size:16px; font-weight:900; letter-spacing:2px;
   background:linear-gradient(90deg,var(--star),var(--gold));
   -webkit-background-clip:text; background-clip:text; color:transparent;
@@ -532,6 +685,9 @@ mark.hl{ background:var(--gold-dim); color:var(--gold); border-radius:3px; paddi
 /* 备份与数据安全 */
 .bk-wrap{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .bk-status{ font-size:12px; color:var(--muted); letter-spacing:1px; }
+/* @36 数据源状态：默认源灰色、已切换源金色高亮 */
+.data-src-status{ font-size:12px; color:var(--muted); letter-spacing:1px; }
+.data-src-status.on{ color:var(--gold); font-weight:700; }
 .cache-badge{
   font-size:11px; letter-spacing:1px; color:var(--gold);
   background:var(--gold-dim); border:1px solid var(--border);
@@ -545,6 +701,8 @@ mark.hl{ background:var(--gold-dim); color:var(--gold); border-radius:3px; paddi
 .bk-item-main{ flex:1; display:flex; flex-direction:column; gap:2px; font-size:12px; color:var(--muted); }
 .bk-item-main b{ color:var(--gold); font-size:13px; }
 .bk-empty{ font-size:12px; color:var(--muted); padding:12px 4px; line-height:1.8; }
+.bk-group-title{ font-size:11px; letter-spacing:2px; color:var(--muted); padding:6px 2px 2px; }
+.bk-group-title:first-child{ padding-top:0; }
 .tpl-badge{
   flex:0 0 auto; font-size:10px; letter-spacing:1px; color:var(--btn-ink); font-weight:900;
   background:linear-gradient(135deg, var(--gold), var(--gold2));
@@ -636,7 +794,7 @@ footer.open .ht-arrow{ transform:rotate(180deg); }
 .detail-panel{ width:660px; }
 /* 弹框尺寸：表单类加宽、内容区加高，避免局促 */
 #itemMask .fill-panel, #fillMask .fill-panel{ width:640px; }
-#bkMask .fill-panel{ width:560px; }
+#bkMask .fill-panel{ width:660px; }
 .detail-content{
   max-height:56vh; overflow-y:auto; padding:14px 16px; margin-bottom:10px;
   background:rgba(0,0,0,.22); border:1px solid var(--border); border-radius:10px;
@@ -668,19 +826,31 @@ footer.open .ht-arrow{ transform:rotate(180deg); }
 .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
 .toast.warn{ color:#e06c5b; border-color:rgba(224,108,91,.5); }
 @media (max-width:820px){
-  .layout{ flex-direction:column; padding:16px 16px 72px; }
-  aside{ width:100%; display:flex; flex-wrap:wrap; gap:6px; position:static; height:auto; }
+  .layout{ flex-direction:column; padding:16px 16px 128px; } /* @25 移动端底部边距同盖过悬浮坞 */
+  aside{ width:100%; display:flex; flex-wrap:wrap; gap:6px; position:static; height:auto; max-height:none; overflow:visible; }
   .nav-scroll{ display:contents; overflow:visible; }
   .nav-item{ margin-bottom:0; }
+  aside > .nav-item:first-child{ position:static; box-shadow:none; background:transparent; } /* @28 移动端 aside 不滚动，吸顶规则禁用 */
   .side-tip{ display:none; }
   .search{ min-width:0; width:100%; margin-left:0; }
   .list{ grid-template-columns:1fr; }
   .card-ops{ opacity:1; }
 }
 /* 主题换肤坞：右下角五色点随点随换，记忆上次选择；层级低于浮层（modal-mask 50），弹框全屏不遮按钮；打印隐藏 */
-.theme-dock{ position:fixed; right:18px; bottom:18px; z-index:40; display:flex; gap:8px;
+.theme-dock{ display:flex; gap:8px;
   padding:8px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--border);
   box-shadow:0 4px 18px rgba(0,0,0,.3); }
+/* 右下角堆叠坞（@19 回到顶部 + 换肤坞垂直居中堆叠，对齐星港 launchpad@81）：
+   fixed 定位上移到本容器，回顶按钮与换肤坞同轴对齐、各占一行 */
+.corner-stack{ position:fixed; right:18px; bottom:18px; z-index:40;
+  display:flex; flex-direction:column; align-items:center; gap:10px; }
+.to-top{ width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  background:var(--panel2); border:1px solid var(--border); color:var(--muted); cursor:pointer;
+  opacity:0; visibility:hidden; transform:translateY(6px); transition:all .25s ease;
+  box-shadow:0 4px 14px rgba(0,0,0,.28); }
+.to-top.show{ opacity:1; visibility:visible; transform:none; }
+.to-top:hover{ border-color:var(--gold); color:var(--gold); }
+.to-top svg{ width:16px; height:16px; }
 .theme-dock .th-dot{ width:22px; height:22px; border-radius:50%; cursor:pointer;
   border:2px solid transparent; padding:0; transition:transform .15s ease, border-color .15s ease; }
 .theme-dock .th-dot:hover{ transform:scale(1.18); }
@@ -690,7 +860,7 @@ footer.open .ht-arrow{ transform:rotate(180deg); }
 .theme-dock .th-dot[data-theme="mono"]{ background:#1e1f22; }
 .theme-dock .th-dot[data-theme="light"]{ background:#ffffff; }
 .theme-dock .th-dot[data-theme="mint"]{ background:#4ade80; }
-@media print{ .theme-dock{ display:none; } }
+@media print{ .corner-stack{ display:none; } }
 /* 主题切换渐变：切换瞬间给 html 挂 .theming 类（650ms 后自动摘除），期间全页颜色属性平滑过渡；平时类不存在，不影响任何元素 */
 html.theming, html.theming *, html.theming *::before, html.theming *::after{ transition: background .45s cubic-bezier(.4,0,.2,1), background-color .45s cubic-bezier(.4,0,.2,1), color .45s cubic-bezier(.4,0,.2,1), border-color .45s cubic-bezier(.4,0,.2,1), box-shadow .45s cubic-bezier(.4,0,.2,1), fill .45s cubic-bezier(.4,0,.2,1), stroke .45s cubic-bezier(.4,0,.2,1) !important; }
 @media (prefers-reduced-motion: reduce){ html.theming, html.theming *{ transition: none !important; } }
@@ -705,7 +875,89 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
 
 <header>
   <div class="hd-row">
-    <div class="logo"><span class="lg">🪄</span></div>
+    <div class="logo">
+      <svg class="lg-svg" viewBox="0 0 42 42" aria-hidden="true">
+        <defs>
+          <!-- @40 左右不对称渐变改「朱褐锦缎」配色：受光暖红棕 → 中调褐 → 暗部深褐（比 @35 冷棕更暖更饱和，锦缎光泽） -->
+          <linearGradient id="lg-bag-grad" x1=".12" y1=".05" x2=".92" y2=".95">
+            <stop offset="0" stop-color="#7d4a2c"/><stop offset=".45" stop-color="#54301c"/><stop offset="1" stop-color="#2b170c"/>
+          </linearGradient>
+        </defs>
+        <!-- 地影：袋身斜置的落影（立体感；@43 随新袋底上移至 37.6；@38 加 lg-ground 反向补偿随袋摆保持静止） -->
+        <ellipse class="lg-ground" cx="21" cy="37.6" rx="7.4" ry="1.15" fill="#000" opacity=".35"/>
+        <!-- 锦囊袋身（@43 袋口改两上角：袋口左右两个上翘尖角 + 中间扎口凹口，腹部不再椭圆——上窄下宽布袋形，肩部外扩、腹侧微鼓近直线、底部圆弧收；角尖高 8.6 vs 凹口 12.7 凸起明显（C 曲线凹口中间留扎口平台）；@42 圆滑顶视觉与用户原型不符，用户「怎么椭圆开肚子呢，口上是两上角吗」；配色「朱褐锦缎」不变） -->
+        <path class="lg-bag" d="M15.2 8.6 C17.6 11.8 19.4 12.7 21 12.7 C22.6 12.7 24.4 11.8 26.8 8.6 C27.6 11.4 28.2 13.6 28.4 16.6 C28.6 19.6 28.4 22.8 27.2 26 C26.6 27.6 25.5 29.1 23.9 30 C22.4 30.7 19.6 30.7 18.1 30 C16.5 29.1 15.4 27.6 14.8 26 C13.6 22.8 13.4 19.6 13.6 16.6 C13.8 13.6 14.4 11.4 15.2 8.6 Z" fill="url(#lg-bag-grad)" stroke="var(--gold)" stroke-width="1"/>
+        <!-- @43 束口褶皱与鼓胀高光随新袋形重画：贴合两上角布袋轮廓自肩向底放射（暖褐系不变） -->
+        <path d="M18.8 16.6 Q17.1 20.6 17.1 26.8" stroke="#a06a3f" stroke-width=".7" fill="none" opacity=".5"/>
+        <path d="M19.8 16.3 Q18.7 20.3 18.8 28" stroke="#8a5a36" stroke-width=".6" fill="none" opacity=".45"/>
+        <path d="M21 16.1 Q21 20.1 21 29.6" stroke="#6d4527" stroke-width=".5" fill="none" opacity=".4"/>
+        <path d="M22.2 16.3 Q23.3 20.3 23.2 28" stroke="#221107" stroke-width=".65" fill="none" opacity=".5"/>
+        <path d="M23.2 16.6 Q24.9 20.6 24.9 26.8" stroke="#1c0e05" stroke-width=".5" fill="none" opacity=".45"/>
+        <path d="M15.6 20 Q15 24 15.4 27.2" stroke="#c99a6b" stroke-width="1" fill="none" opacity=".4"/>
+        <!-- @43 袋面绣纹：方胜纹上移贴合新袋腹中心（双菱形相叠 + 中心珠 + 四角珠，中国传统吉祥织锦纹样，寓意同心吉祥） -->
+        <g opacity=".9">
+          <path d="M21 20.4 L24.2 23.9 L21 27.4 L17.8 23.9 Z" fill="none" stroke="var(--gold)" stroke-width=".7"/>
+          <path d="M18.4 23.9 L21 21.5 L23.6 23.9 L21 26.3 Z" fill="none" stroke="var(--gold)" stroke-width=".65"/>
+          <circle cx="21" cy="23.9" r=".8" fill="var(--gold)"/>
+          <circle cx="17.8" cy="23.9" r=".3" fill="var(--gold)"/>
+          <circle cx="24.2" cy="23.9" r=".3" fill="var(--gold)"/>
+          <circle cx="21" cy="20.4" r=".3" fill="var(--gold)"/>
+          <circle cx="21" cy="27.4" r=".3" fill="var(--gold)"/>
+        </g>
+        <!-- @42 底部流苏穗移除：用户原型福袋底部直接圆弧收（无流苏）；@36 金珠 + 三细线删除 -->
+        <!-- @35 提示词纸条 ×3（画在袋口下层：飞入袋口时被束口遮住自然「入囊」；三张各写一「提示词」单字） -->
+        <g class="lg-infly lg-infly-a">
+          <rect x="17.6" y="10.4" width="6.8" height="4" rx="1" fill="#f7ecd8" stroke="#c9a86a" stroke-width=".35"/>
+          <text x="21" y="13.5" font-size="3.3" text-anchor="middle" fill="#8a6d3b" font-weight="700">提</text>
+        </g>
+        <g class="lg-infly lg-infly-b">
+          <rect x="17.6" y="10.4" width="6.8" height="4" rx="1" fill="#f7ecd8" stroke="#c9a86a" stroke-width=".35"/>
+          <text x="21" y="13.5" font-size="3.3" text-anchor="middle" fill="#8a6d3b" font-weight="700">示</text>
+        </g>
+        <g class="lg-infly lg-infly-c">
+          <rect x="17.6" y="10.4" width="6.8" height="4" rx="1" fill="#f7ecd8" stroke="#c9a86a" stroke-width=".35"/>
+          <text x="21" y="13.5" font-size="3.3" text-anchor="middle" fill="#8a6d3b" font-weight="700">词</text>
+        </g>
+        <!-- @42 袋口伸出提示词卷轴 ×2（用户原型元素：卷轴斜插袋口、金黄捆扎线，静态实体；纸条飞入动画从卷轴身后钻入袋口自然「入囊」） -->
+        <g transform="rotate(-10 18.7 13.2)">
+          <rect x="16.9" y="7.4" width="3.5" height="6.1" rx=".8" fill="#5a3520" stroke="var(--gold)" stroke-width=".5"/>
+          <path d="M16.9 9.3 H20.4 M16.9 11.7 H20.4" stroke="var(--gold)" stroke-width=".5" fill="none" opacity=".95"/>
+        </g>
+        <g transform="rotate(10 23.3 13.2)">
+          <rect x="21.6" y="7.4" width="3.5" height="6.1" rx=".8" fill="#5a3520" stroke="var(--gold)" stroke-width=".5"/>
+          <path d="M21.6 9.3 H25.1 M21.6 11.7 H25.1" stroke="var(--gold)" stroke-width=".5" fill="none" opacity=".95"/>
+        </g>
+        <!-- 袋口束结 + 梭形束带 + 左右下垂系带（@43 束结/束带随两上角凹口微调：束结尖朝上骑凹口平台、束带包袋颈；开囊时张开） -->
+        <g class="lg-mouth">
+          <path d="M19.2 12.5 L21 9.8 L22.8 12.5 Z" fill="#54301c" stroke="var(--gold)" stroke-width=".8"/>
+          <path d="M18.1 14.2 Q21 16 23.9 14.2 Q21 12.6 18.1 14.2 Z" fill="var(--gold)"/>
+          <path d="M19.3 15 Q18.4 17.7 17.9 20.4" stroke="var(--gold)" stroke-width=".8" fill="none" opacity=".95"/>
+          <circle cx="17.9" cy="20.9" r=".95" fill="var(--gold)"/>
+          <path d="M22.7 15 Q23.6 17.7 24.1 20.4" stroke="var(--gold)" stroke-width=".8" fill="none" opacity=".95"/>
+          <circle cx="24.1" cy="20.9" r=".95" fill="var(--gold)"/>
+        </g>
+        <!-- 灵感星点（妙计入囊时迸发；白金色固定值——在 gold 渐变底上比主题金更醒目） -->
+        <g class="lg-spark s1" transform="translate(10,9)">
+          <path d="M0,-2.2 L0.6,-0.6 L2.2,0 L0.6,0.6 L0,2.2 L-0.6,0.6 L-2.2,0 L-0.6,-0.6 Z" fill="#ffe9b8"/>
+        </g>
+        <g class="lg-spark s2" transform="translate(32,9)">
+          <path d="M0,-2.2 L0.6,-0.6 L2.2,0 L0.6,0.6 L0,2.2 L-0.6,0.6 L-2.2,0 L-0.6,-0.6 Z" fill="#ffe9b8"/>
+        </g>
+        <g class="lg-spark s3" transform="translate(21,4.5)">
+          <path d="M0,-2.4 L0.65,-0.65 L2.4,0 L0.65,0.65 L0,2.4 L-0.65,0.65 L-2.4,0 L-0.65,-0.65 Z" fill="#ffe9b8"/>
+        </g>
+        <!-- @38 放出星光 ×3（取用：吸满后袋口放出星点上飘消散；白金固定值同 spark） -->
+        <g class="lg-release r1" transform="translate(19.4,13.8)">
+          <path d="M0,-1.6 L0.45,-0.45 L1.6,0 L0.45,0.45 L0,1.6 L-0.45,0.45 L-1.6,0 L-0.45,-0.45 Z" fill="#ffe9b8"/>
+        </g>
+        <g class="lg-release r2" transform="translate(22.6,13.4)">
+          <path d="M0,-1.4 L0.4,-0.4 L1.4,0 L0.4,0.4 L0,1.4 L-0.4,0.4 L-1.4,0 L-0.4,-0.4 Z" fill="#ffe9b8"/>
+        </g>
+        <g class="lg-release r3" transform="translate(21,12.4)">
+          <path d="M0,-1.2 L0.35,-0.35 L1.2,0 L0.35,0.35 L0,1.2 L-0.35,0.35 L-1.2,0 L-0.35,-0.35 Z" fill="#ffe9b8"/>
+        </g>
+      </svg>
+    </div>
     <div>
       <div class="title">锦囊 · PROMPT POUCH</div>
       <div class="sub">妙计入囊 · 随取随用</div>
@@ -714,6 +966,23 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
       <span class="kw">🔍</span>
       <input id="searchInput" type="text" placeholder="搜标题 / 内容 / 标签…" />
       <span class="kw" id="searchClear" style="cursor:pointer;display:none;">✕</span>
+    </div>
+    <div class="hd-ops">
+      <button class="btn primary" id="hdAddItem" title="滚动后也能随时新增提示词">＋ 新增提示词</button>
+      <div class="hd-more">
+        <button class="btn ghost hd-btn" id="btnMore" title="更多操作">⋯</button>
+        <div class="hd-menu" id="hdMenu" onclick="setTimeout(function(){document.getElementById('hdMenu').classList.remove('open')},60)">
+          <button class="btn ghost" id="btnHdAddGroup" title="在侧栏新建一个分组">＋ 新建分组</button>
+          <button class="btn ghost" id="btnDataChangeHd" style="display:none">📂 数据目录</button>
+          <button class="btn ghost" id="btnBkChangeHd" style="display:none" title="更换备份目录：选择 backup/pouch-backup.json 的存放位置">📂 备份目录</button>
+          <div class="hd-sep"></div>
+          <button class="btn ghost" id="btnBkEnableHd" style="display:none">💾 立即备份</button>
+          <button class="btn ghost" id="btnBkRestore" style="display:none">↩ 恢复备份</button>
+          <div class="hd-sep"></div>
+          <button class="btn ghost" id="btnBkExport" title="把当前全部数据导出为 JSON 文件">⤓ 导出</button>
+          <button class="btn ghost" id="btnBkImport" title="从 JSON 文件导入（覆盖现有数据，导入前自动备份）">⤒ 导入</button>
+        </div>
+      </div>
     </div>
   </div>
 </header>
@@ -744,13 +1013,13 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
         <button class="btn" id="btnMarkSaved" style="display:none" title="把指令交给 AI 落盘后点此清除未保存标记">✓ 已落盘</button>
       </div>
       <div class="bk-wrap" id="bkWrap">
-        <span class="cache-badge" id="cacheBadge" style="display:none">⚠️ 快照模式：data/prompts.json 读取失败，当前显示上次快照</span>
-        <button class="btn" id="btnBkEnable" style="display:none">💾 授权目录备份</button>
+        <span class="cache-badge" id="cacheBadge" style="display:none">⚠️ 快照模 式：data/prompts.json 读取失败，当前显示上次快照</span>
+        <span class="data-src-status" id="dataStatus"></span>
+        <button class="btn" id="btnDataChange" style="display:none" title="切换数据源目录：授权一个存放 prompts.json 的目录，页面直读写该目录数据">📂 数据目录</button>
+        <button class="btn" id="btnDataReset" style="display:none" title="切回默认数据目录（data/prompts.json）">↩ 默认数据</button>
+        <button class="btn" id="btnBkEnable" style="display:none">💾 授权目录备 份</button>
         <span class="bk-status" id="bkStatus">本地快照备份中</span>
-        <button class="btn" id="btnBkChange" style="display:none">📂 换目录</button>
-        <button class="btn" id="btnBkRestore" style="display:none">↩ 恢复备份</button>
-        <button class="btn" id="btnBkExport" title="把当前全部数据导出为 JSON 文件">⤓ 导出</button>
-        <button class="btn" id="btnBkImport" title="从 JSON 文件导入（覆盖现有数据，导入前自动备份）">⤒ 导入</button>
+        <button class="btn" id="btnBkChange" style="display:none" title="更换备份目录：选择 backup/pouch-backup.json 的存放位置">📂 备份目录</button>
         <input type="file" id="importFile" accept=".json,application/json" style="display:none" />
       </div>
     </div>
@@ -898,12 +1167,12 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
         <div class="hp-d">页面点 🗑 删除弹统一确认框防误触（分组内有条目需先移出或删）；对 AI 说删同样先确认——AI 落盘前留 <b>prompts.json.bak-时间戳</b> 备份，说 <b>「回退/恢复锦囊数据」</b> 选档回滚。</div>
       </div>
       <div class="hp-item">
-        <div class="hp-t">⑤ 打开方式</div>
-        <div class="hp-d">HTTP 访问读 data/prompts.json；file:// 直开则回退到本地缓存快照。</div>
+        <div class="hp-t">⑤ 打开方式与数据目录</div>
+        <div class="hp-d">HTTP 访问读 data/prompts.json；file:// 直开则回退到本地缓存快照。点 <b>「📂 数据目录」</b> 可临时授权任意文件夹（含其它锦囊/备份库）直读写其中的 prompts.json，切换后整页按新源加载；<b>「↩ 默认数据」</b> 一键切回 data/。</div>
       </div>
       <div class="hp-item">
         <div class="hp-t">⑥ 数据安全</div>
-        <div class="hp-d">收藏与排序存浏览器本地（IndexedDB）刷新不丢；每次变更 2 秒内自动备份到 backup/pouch-backup.json（滚动双备份），未授权时降级本地快照（保留 5 份）；<b>「📂 换目录」</b> 可随时重配，↩ 一键恢复。</div>
+        <div class="hp-d">收藏与排序存浏览器本地（IndexedDB）刷新不丢，且按数据源各自记忆、切换互不串扰；每次变更 2 秒内自动备份到 backup/pouch-backup.json（滚动保留近 5 次历史），未授权时降级本地快照（保留 5 份）；<b>「📂 换目录」</b> 可随时重配备份目录（与数据目录互不影响），↩ 一键恢复。</div>
       </div>
     </div>
   </div>
@@ -941,6 +1210,13 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
   var btnBkEnable = document.getElementById('btnBkEnable');
   var btnBkChange = document.getElementById('btnBkChange');
   var btnBkRestore = document.getElementById('btnBkRestore');
+  var btnBkEnableHd = document.getElementById('btnBkEnableHd'); /* @30 顶栏 ⋯ 菜单副本 */
+  var btnBkChangeHd = document.getElementById('btnBkChangeHd');
+  /* @36 数据源目录切换控件 */
+  var btnDataChange = document.getElementById('btnDataChange');
+  var btnDataReset = document.getElementById('btnDataReset');
+  var btnDataChangeHd = document.getElementById('btnDataChangeHd');
+  var dataStatus = document.getElementById('dataStatus');
   var cacheBadge = document.getElementById('cacheBadge');
 
   /* ---------- 底部帮助抽屉：点击开合，ESC 收起 ---------- */
@@ -1016,13 +1292,23 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
 
   /* ---------- 排序比较器（四种模式） ---------- */
   function createdAtOf(p){
-    if (p.createdAt){ var t = new Date(p.createdAt).getTime(); if (!isNaN(t)) return t; }
+    if (p.createdAt){
+      var t = new Date(p.createdAt).getTime();
+      if (!isNaN(t)) return t;
+      /* @34 历史坏格式兜底：YYYYMMDD-HHMMSS[-毫秒]（备份文件名格式误写入时间字段）也能参与排序 */
+      var m = String(p.createdAt).trim().match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-\d{1,3})?$/);
+      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6])).getTime();
+    }
     return 0;
   }
-  function fmtStamp(s){
+  function fmtStamp(s){ /* 显示专用（@34：同 IIFE 内备份函数 bkStamp 改名前同名遮蔽本函数，时间显示成 YYYYMMDD-HHMMSS-毫秒备份格式） */
     if (!s) return '';
     var str = String(s).trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+    var m = str.match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-\d{1,3})?$/);
+    if (m){ /* @34 历史坏格式兜底：YYYYMMDD-HHMMSS[-毫秒]（备份文件名格式误写入时间字段）解析回年月日时分秒 */
+      return m[1] + '-' + m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5] + ':' + m[6];
+    }
     var d = new Date(str.replace(' ', 'T'));
     if (isNaN(d.getTime())) return str;
     function p(n){ return (n < 10 ? '0' : '') + n; }
@@ -1063,6 +1349,34 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
   }
 
   /* ---------- 渲染 ---------- */
+  /* @23 侧栏吸顶偏移动态跟随顶栏实际高度（顶栏随窗口宽换行、高度不定）
+     @29 顶栏滚动隐藏时同步缩小吸顶偏移（顶栏滑出后侧栏吸到 16px 呼吸位） */
+  function syncAsideTop(){
+    var hd = document.querySelector('header');
+    var hidden = hd && hd.classList.contains('hd-hide');
+    document.documentElement.style.setProperty('--aside-top',
+      hidden ? '16px' : (hd ? hd.offsetHeight + 22 : 96) + 'px');
+  }
+  window.addEventListener('resize', syncAsideTop);
+  syncAsideTop();
+  /* @29 标题栏滚动隐藏/呼出：主内容区=右侧 main（窗口滚动）；下滑越过 80px 滑出、
+     上滑 6px 即呼出、回顶强制显示；rAF 节流；侧栏吸顶偏移随隐藏态联动 */
+  (function(){
+    var hd = document.querySelector('header');
+    if (!hd) return;
+    var lastY = 0, ticking = false;
+    function update(){
+      var y = window.scrollY || document.documentElement.scrollTop;
+      if (y <= 16){ hd.classList.remove('hd-hide'); syncAsideTop(); }
+      else if (y > lastY + 6 && y > 80){ hd.classList.add('hd-hide'); syncAsideTop(); }
+      else if (y < lastY - 6){ hd.classList.remove('hd-hide'); syncAsideTop(); }
+      lastY = y; ticking = false;
+    }
+    window.addEventListener('scroll', function(){
+      if (!ticking){ ticking = true; requestAnimationFrame(update); }
+    }, { passive:true });
+  })();
+  /* @33 滚动链式传导：分组区滚到头接棒整个侧栏，侧栏滚到头接棒整体页面——移除 @26/@31 的 wheel 拦截（「吞掉滚轮防穿透右侧」改「原生 scroll chaining 逐级传导：分组区→侧栏→页面 body」），鼠标在侧栏任意位置滚到头后整体页面继续滚（右侧卡片区随滚） */
   function renderNav(){
     var html = '';
     var all = state.data.prompts.length;
@@ -1630,7 +1944,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
       .then(function(r){ return r.canceled ? null : r.value; });
   }
   function ensureWriteDir(){
-    if (bkDirHandle) return Promise.resolve(true);
+    if (dataDirHandle || bkDirHandle) return Promise.resolve(true);
     return maybeAutoAuth().then(function(){ return !!bkDirHandle; });
   }
   /* op = { apply: function(最新数据) -> 新数据|null, cmd: 未授权时的 AI 指令 } */
@@ -1658,7 +1972,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
       }).then(function(latest){
         var next = op.apply(latest);
         if (next === null) return false;
-        return bkWrite('prompts.json', 'data', JSON.stringify(next, null, 2)).then(function(){
+        return writeDataFile(JSON.stringify(next, null, 2)).then(function(){
           state.data = next;
           syncMirror(next);
           applyUserState();
@@ -1675,7 +1989,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
   }
   /* 排序/移组直写：把内存 order/group 覆盖到最新文件（变更 2 秒后自动调用） */
   function flushData(){
-    if (!state.dirty || !bkDirHandle) return Promise.resolve();
+    if (!state.dirty || (!dataDirHandle && !bkDirHandle)) return Promise.resolve();
     return readPouch().then(function(text){
       if (text) return JSON.parse(text);
       return fetch('data/prompts.json', { cache: 'no-store' })
@@ -1695,7 +2009,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
           var m = byId[p.id];
           if (m){ p.order = m.order; p.group = m.group; }
         });
-        return bkWrite('prompts.json', 'data', JSON.stringify(latest, null, 2)).then(function(){
+        return writeDataFile(JSON.stringify(latest, null, 2)).then(function(){
           state.data = latest;
           syncMirror(latest);
           applyUserState();
@@ -1997,6 +2311,30 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
   groupMask.addEventListener('click', function(e){ if (e.target === this) closeGroupForm(); });
   var btnAddItem = document.getElementById('btnAddItem');
   if (btnAddItem) btnAddItem.addEventListener('click', function(){ openItemForm(null); });
+  // @18 Header 集成：顶栏高频入口（滚动后仍可操作）+ ⋯ 菜单开关（外部点击关闭）
+  var hdAddItem = document.getElementById('hdAddItem');
+  if (hdAddItem) hdAddItem.addEventListener('click', function(){ openItemForm(null); });
+  // ⋯ 菜单也带新建分组入口（复用侧栏「＋」的 openGroupForm；菜单 60ms 后自动收起）
+  var hdAddGroup = document.getElementById('btnHdAddGroup');
+  if (hdAddGroup) hdAddGroup.addEventListener('click', function(){ openGroupForm(null); });
+  var btnMore = document.getElementById('btnMore');
+  if (btnMore) btnMore.addEventListener('click', function(e){ e.stopPropagation(); document.getElementById('hdMenu').classList.toggle('open'); });
+  document.addEventListener('click', function(e){
+    var m = document.getElementById('hdMenu');
+    if (m && m.classList.contains('open') && !m.contains(e.target) && e.target.id !== 'btnMore') m.classList.remove('open');
+  });
+  // @19 回到顶部：滚动超过一屏淡入（与换肤坞堆叠在右下角），点击平滑回顶
+  // （btnTop 元素在 script 之后，需 DOMContentLoaded 后绑定）
+  function bindTop(){
+    var btnTop = document.getElementById('btnTop');
+    if (!btnTop) return;
+    function onScrollTop(){ btnTop.classList.toggle('show', window.scrollY > 600); }
+    window.addEventListener('scroll', onScrollTop, { passive: true });
+    onScrollTop();
+    btnTop.addEventListener('click', function(){ window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  }
+  if (document.readyState === 'loading'){ document.addEventListener('DOMContentLoaded', bindTop); }
+  else { bindTop(); }
 
   /* ---------- 导入 / 导出 ---------- */
   var btnBkExport = document.getElementById('btnBkExport');
@@ -2194,8 +2532,8 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
   function persistUserState(){
     if (!state.data) return;
     localState = snapshotUserState();
-    idbSet('userState', localState);
-    try{ var usJson = JSON.stringify(localState); localStorage.setItem(SF_NS + '-userstate', usJson); }catch(e){}
+    idbSet(stateKey('userState'), localState);
+    try{ var usJson = JSON.stringify(localState); localStorage.setItem(stateKey(SF_NS + '-userstate'), usJson); }catch(e){}
   }
   function applyUserStateFrom(us){
     if (!us || !state.data) return;
@@ -2220,18 +2558,44 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
   }
   function applyUserState(){ applyUserStateFrom(localState); }
   function loadLocalState(){
-    return idbGet('userState').then(function(us){
+    return idbGet(stateKey('userState')).then(function(us){
       if (us){ localState = us; return; }
       try{
-        var raw = localStorage.getItem(SF_NS + '-userstate');
+        var raw = localStorage.getItem(stateKey(SF_NS + '-userstate'));
         if (!raw) raw = localStorage.getItem('sf:' + location.pathname + '-userstate'); /* 迁移桥：旧版按路径键存的数据一次性迁入 ID 键 */
-        if (raw){ localState = JSON.parse(raw); idbSet('userState', localState); localStorage.setItem(SF_NS + '-userstate', raw); }
+        if (raw){ localState = JSON.parse(raw); idbSet(stateKey('userState'), localState); localStorage.setItem(stateKey(SF_NS + '-userstate'), raw); }
       }catch(e){}
     });
   }
 
   /* ---------- 同目录自动备份（File System Access API） ---------- */
   var bkDirHandle = null;
+  /* @36 数据源目录：独立于备份目录（bkDirHandle）——授权后页面直读写该目录 prompts.json，多套数据随切随用；本地状态（收藏/排序/统计）按源各自记忆 */
+  var dataDirHandle = null;
+  var dataSrcTag = 'default';
+  try{ dataSrcTag = localStorage.getItem(SF_NS + '-src') || 'default'; }catch(e){}
+  /* @36 状态键按源后缀：default 源不带后缀（兼容旧键），其他源拼「:源标识」——不同库的收藏/排序/统计互不串 */
+  function stateKey(base){ return dataSrcTag && dataSrcTag !== 'default' ? base + ':' + dataSrcTag : base; }
+  function makeSrcTag(name){
+    var t = String(name || 'dir').replace(/[^A-Za-z0-9\u4e00-\u9fa5_-]/g, '').slice(0, 24);
+    return t || 'dir';
+  }
+  /* @36 数据源直读：授权目录根下 prompts.json（读不到返回 null，交给旧链兜底） */
+  function readDataPrimary(){
+    if (!dataDirHandle) return Promise.resolve(null);
+    return dataDirHandle.getFileHandle('prompts.json', { create: false })
+      .then(function(fh){ return fh.getFile().then(function(f){ return f.text(); }); })
+      .catch(function(){ return null; });
+  }
+  /* @36 数据写盘：数据源目录直写优先，否则旧链写备份目录 data/ 子目录 */
+  function writeDataFile(json){
+    if (dataDirHandle){
+      return dataDirHandle.getFileHandle('prompts.json', { create: true }).then(function(fh){
+        return fh.createWritable().then(function(w){ return w.write(json).then(function(){ return w.close(); }); });
+      });
+    }
+    return bkWrite('prompts.json', 'data', json);
+  }
   var bkTimer = null;
   var lastBackupTs = 0;
   var pendingAuth = false;
@@ -2244,6 +2608,13 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
     function p(n){ return (n < 10 ? '0' : '') + n; }
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
       + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+  /* @27 备份文件名时间戳（YYYYMMDD-HHMMSS-毫秒3位，同秒多次备份不互相覆盖；字典序即时间序）；@34 改名 bkStamp 避免与显示用 fmtStamp 同名遮蔽 */
+  function bkStamp(ts){
+    var d = ts instanceof Date ? ts : new Date(ts);
+    function p(n){ return (n < 10 ? '0' : '') + n; }
+    function p3(n){ return (n < 100 ? '0' : '') + (n < 10 ? '0' : '') + n; }
+    return '' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '-' + p3(d.getMilliseconds());
   }
   function currentSnapshot(){
     return {
@@ -2262,23 +2633,26 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
       return h;
     });
   }
-  /* 数据文件读：data/prompts.json 优先，读不到回退旧默认 cache/，再回退根目录旧文件（结构兼容） */
+  /* 数据文件读：@36 数据源目录直读优先 → 备份目录 data/ → 旧默认 cache/ → 根目录旧文件（结构兼容） */
   function readPouch(){
-    return bkRead('prompts.json', 'data').then(function(text){
+    return readDataPrimary().then(function(text){
       if (text !== null) return text;
-      return bkRead('prompts.json', 'cache').then(function(text2){
+      return bkRead('prompts.json', 'data').then(function(text2){
         if (text2 !== null) return text2;
-        return bkRead('prompts.json');
+        return bkRead('prompts.json', 'cache').then(function(text3){
+          if (text3 !== null) return text3;
+          return bkRead('prompts.json');
+        });
       });
     });
   }
-  /* 数据镜像：localStorage 存全量数据快照（file:// 下 IndexedDB 偶发不可用时兜底恢复，键按 pouch-id 隔离） */
+  /* 数据镜像：localStorage 存全量数据快照（file:// 下 IndexedDB 偶发不可用时兜底恢复；@36 键按数据源隔离） */
   function syncMirror(data){
-    try{ localStorage.setItem(SF_NS + '-mirror', JSON.stringify(data)); }catch(e){}
+    try{ localStorage.setItem(stateKey(SF_NS + '-mirror'), JSON.stringify(data)); }catch(e){}
   }
   function readMirror(){
     try{
-      var raw = localStorage.getItem(SF_NS + '-mirror');
+      var raw = localStorage.getItem(stateKey(SF_NS + '-mirror'));
       if (!raw) return null;
       var d = JSON.parse(raw);
       if (d && d.groups && d.prompts) return d;
@@ -2315,10 +2689,10 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
     var snap = currentSnapshot();
     return readBk('pouch-backup.json').then(function(prev){
       var chain = Promise.resolve();
-      if (prev !== null) chain = bkWrite('pouch-backup.prev.json', 'backup', prev);
+      if (prev !== null) chain = bkWrite('pouch-backup.json.' + bkStamp(new Date()), 'backup', prev); /* @27 旧当前滚成带时间戳的历史备份 */
       return chain.then(function(){
         return bkWrite('pouch-backup.json', 'backup', JSON.stringify(snap, null, 2));
-      });
+      }).then(pruneBackups); /* @27 历史滚动留近 5 份 */
     }).then(function(){
       lastBackupTs = Date.now();
       try{ localStorage.setItem(SF_NS + '-last-backup', String(lastBackupTs)); }catch(e){}
@@ -2327,6 +2701,45 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
     }).catch(function(){
       updateBkUI();
       return false;
+    });
+  }
+  /* @27 历史备份修剪：backup/ 下 pouch-backup.json.{时间戳} 只留最新 5 份（.prev.json 旧遗留不参与修剪） */
+  function pruneBackups(){
+    return subDir('backup').then(function(h){
+      var names = [];
+      var it = h.values();
+      function collect(){
+        return it.next().then(function(r){
+          if (r.done) return Promise.resolve();
+          var n = r.value.name || '';
+          if (n.indexOf('pouch-backup.json.') === 0) names.push(n);
+          return collect();
+        });
+      }
+      return collect().then(function(){
+        names.sort();
+        var dels = names.slice(0, Math.max(0, names.length - 5));
+        return Promise.all(dels.map(function(n){ return h.removeEntry(n).catch(function(){}); }));
+      });
+    });
+  }
+  /* @27 历史备份清单：backup/ 下所有 pouch-backup.json.{时间戳} 与旧遗留 .prev.json，新的在前 */
+  function listBkHistory(){
+    return subDir('backup').then(function(h){
+      var files = [];
+      var it = h.values();
+      function collect(){
+        return it.next().then(function(r){
+          if (r.done) return Promise.resolve();
+          var n = r.value.name || '';
+          if (n === 'pouch-backup.prev.json' || n.indexOf('pouch-backup.json.') === 0) files.push(n);
+          return collect();
+        });
+      }
+      return collect().then(function(){
+        files.sort().reverse();
+        return files;
+      });
     });
   }
   function writeSnapNow(){
@@ -2389,29 +2802,38 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
       btnBkChange.style.display = 'none';
       btnBkRestore.style.display = '';
       bkStatus.textContent = '本地快照备份中（此浏览器不支持目录授权，建议 Chrome / Edge）';
-      return;
     }
-    if (pendingAuth){
+    else if (pendingAuth){
       btnBkEnable.style.display = '';
       btnBkEnable.textContent = '🔑 重新授权备份';
       btnBkChange.style.display = 'none';
       btnBkRestore.style.display = '';
       bkStatus.textContent = '备份已连接 · 需重新授权目录';
-      return;
     }
-    if (!bkDirHandle){
+    else if (!bkDirHandle){
       btnBkEnable.style.display = '';
       btnBkEnable.textContent = '💾 授权目录备份';
       btnBkChange.style.display = 'none';
       btnBkRestore.style.display = '';
       bkStatus.textContent = '本地快照备份中（保留最近 5 份）· 可授权目录写 backup/pouch-backup.json';
-      return;
     }
-    btnBkEnable.style.display = '';
-    btnBkEnable.textContent = '💾 立即备份';
-    btnBkChange.style.display = '';
-    btnBkRestore.style.display = '';
-    bkStatus.textContent = '备份已开启' + (lastBackupTs ? ' · 上次 ' + fmtTime(lastBackupTs) : '');
+    else {
+      btnBkEnable.style.display = '';
+      btnBkEnable.textContent = '💾 立即备份';
+      btnBkChange.style.display = '';
+      btnBkRestore.style.display = '';
+      bkStatus.textContent = '备份已开启' + (lastBackupTs ? ' · 上次 ' + fmtTime(lastBackupTs) : '');
+    }
+    syncBkMenu();
+  }
+  /* @30 顶栏 ⋯ 菜单备份按钮镜像：显隐/文案与 .bar 原位按钮同状态，点击转发回原位（逻辑单点） */
+  function syncBkMenu(){
+    if (!btnBkEnableHd || !btnBkChangeHd) return;
+    btnBkEnableHd.style.display = btnBkEnable.style.display;
+    btnBkEnableHd.textContent = btnBkEnable.textContent;
+    btnBkChangeHd.style.display = btnBkChange.style.display;
+    /* @36 数据目录按钮镜像同步 */
+    if (btnDataChangeHd && btnDataChange) btnDataChangeHd.style.display = btnDataChange.style.display;
   }
   function loadDirHandle(){
     return idbGet('bkHandle').then(function(h){
@@ -2425,9 +2847,84 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
       pendingAuth = false;
     }).catch(function(){});
   }
-  /* file:// 直开补洞：fetch 被浏览器拦截读不到数据文件时，授权目录后直读 data/prompts.json 替换示例/快照 */
+  /* @36 数据源目录句柄恢复：idb 读回上次切换的目录；srcTag 缺失时由句柄名补建 */
+  function loadDataHandle(){
+    return idbGet('dataHandle').then(function(h){
+      if (!h) return;
+      dataDirHandle = h;
+      if (!dataSrcTag || dataSrcTag === 'default'){
+        dataSrcTag = makeSrcTag(h.name);
+        try{ localStorage.setItem(SF_NS + '-src', dataSrcTag); }catch(e){}
+      }
+    }).catch(function(){});
+  }
+  /* @36 数据源状态栏：默认源灰字、已切换源金字高亮 + 落盘路径文案动态化 */
+  function updateDataSrcUI(){
+    if (!dataStatus || !btnDataChange) return;
+    if (!bkSupported()){
+      dataStatus.textContent = '';
+      btnDataChange.style.display = 'none';
+      btnDataReset.style.display = 'none';
+      syncBkMenu();
+      return;
+    }
+    btnDataChange.style.display = '';
+    if (dataDirHandle){
+      btnDataReset.style.display = '';
+      dataStatus.textContent = '数据源：' + dataDirHandle.name + '/';
+      dataStatus.classList.add('on');
+    } else {
+      btnDataReset.style.display = 'none';
+      dataStatus.textContent = '数据源：默认 data/';
+      dataStatus.classList.remove('on');
+    }
+    var disk = (dataDirHandle ? dataDirHandle.name + '/prompts.json' : 'data/prompts.json');
+    document.querySelectorAll('.fp-count').forEach(function(el){
+      if (el.textContent.indexOf('落盘') === 0) el.textContent = '落盘 ' + disk + ' · 刷新即见';
+    });
+    syncBkMenu();
+  }
+  /* @36 切换数据源目录：先保存未落盘变更，再选目录 → 重载页面按新源启动 */
+  function pickDataDir(){
+    if (!bkSupported()){
+      uiAlert('目录授权不可用', '当前浏览器不支持「选择目录」授权（Chrome / Edge 可用）。\n数据源将保持默认 data/prompts.json。');
+      return;
+    }
+    var go = function(){
+      uiConfirm('切换数据目录', '选择一个存放 prompts.json 的目录（不同项目 / 用途的数据可以分开管理，本地收藏与排序按目录各自记忆）。\n\n切换后本页直接读写该目录的 prompts.json；「↩ 默认数据」随时切回 data/prompts.json。', { okText: '选择目录' })
+        .then(function(ok){
+          if (!ok) return;
+          window.showDirectoryPicker({ id: 'pouch-data', mode: 'readwrite' })
+            .then(function(h){
+              persistUserState(); /* 当前源状态先落本源键 */
+              dataDirHandle = h;
+              dataSrcTag = makeSrcTag(h.name);
+              try{ localStorage.setItem(SF_NS + '-src', dataSrcTag); }catch(e){}
+              idbSet('dataHandle', h).then(function(){ location.reload(); });
+            })
+            .catch(function(){});
+        });
+    };
+    /* 未落盘变更处理：有句柄则先冲刷，仍脏且无句柄则确认丢弃 */
+    if (state.dirty && (dataDirHandle || bkDirHandle)){ flushData().then(go); return; }
+    if (state.dirty){
+      uiConfirm('未保存变更', '当前有未保存的变更（未授权目录，靠 AI 落盘）。切换数据目录后这些变更将不再显示。\n\n确定切换？', { okText: '切换', danger: true }).then(function(ok){ if (ok) go(); });
+      return;
+    }
+    go();
+  }
+  /* @36 切回默认数据源：清句柄与源标识，重载页面走默认读链 */
+  function resetDataDir(){
+    if (!dataDirHandle) return;
+    persistUserState();
+    dataDirHandle = null;
+    dataSrcTag = 'default';
+    try{ localStorage.setItem(SF_NS + '-src', 'default'); }catch(e){}
+    idbSet('dataHandle', null).then(function(){ location.reload(); });
+  }
+  /* file:// 直开补洞：fetch 被浏览器拦截读不到数据文件时，授权目录后直读 data/prompts.json（@36 数据源目录优先）替换示例/快照 */
   function reloadFromDirIfNeeded(){
-    if (!bkDirHandle || bootMode === 'live') return;
+    if ((!dataDirHandle && !bkDirHandle) || bootMode === 'live') return;
     readPouch().then(function(text){
       if (text === null) return;
       var data = JSON.parse(text);
@@ -2505,20 +3002,37 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
         .catch(function(){});
     });
   });
+  /* @36 数据目录切换事件：原位 + 顶栏镜像转发（逻辑单点） */
+  btnDataChange.addEventListener('click', pickDataDir);
+  btnDataReset.addEventListener('click', resetDataDir);
+  if (btnDataChangeHd) btnDataChangeHd.addEventListener('click', pickDataDir);
+  /* @30 顶栏 ⋯ 菜单副本点击转发（.bar 原位按钮逻辑单点；显隐/文案由 syncBkMenu 镜像） */
+  if (btnBkEnableHd) btnBkEnableHd.addEventListener('click', function(){ btnBkEnable.click(); });
+  if (btnBkChangeHd) btnBkChangeHd.addEventListener('click', function(){ btnBkChange.click(); });
   btnBkRestore.addEventListener('click', function(){
     document.getElementById('bkList').innerHTML = '<div class="bk-empty">读取备份清单…</div>';
     document.getElementById('bkMaskNote').textContent = bkDirHandle
-      ? 'backup/ 目录滚动备份（当前 pouch-backup.json + 上一版 .prev.json）'
+      ? 'backup/ 目录滚动备份（当前 + 近 5 次历史）'
       : '浏览器本地快照（保留最近 5 份，随浏览器数据走）';
     document.getElementById('bkMask').classList.add('open');
     if (bkDirHandle){
-      Promise.all([readBk('pouch-backup.json'), readBk('pouch-backup.prev.json')])
-        .then(function(arr){
-          renderBkList([
-            { name: 'backup/pouch-backup.json · 当前', content: arr[0] },
-            { name: 'backup/pouch-backup.prev.json · 上一版', content: arr[1] }
-          ]);
+      /* @27 目录备份分两组：当前备份 + 以往历史备份（时间戳文件新的在前） */
+      Promise.all([readBk('pouch-backup.json'), listBkHistory()]).then(function(arr){
+        var hists = arr[1];
+        return Promise.all(hists.map(function(fn){ return readBk(fn); })).then(function(contents){
+          var items = [
+            { group: '当前备份' },
+            { name: 'backup/pouch-backup.json · 当前', content: arr[0] }
+          ];
+          if (hists.length){
+            items.push({ group: '以往历史备份' });
+            hists.forEach(function(fn, i){
+              items.push({ name: 'backup/' + fn, content: contents[i] });
+            });
+          }
+          renderBkList(items);
         });
+      });
       return;
     }
     idbGet('snapRing').then(function(ring){
@@ -2532,6 +3046,10 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
   function renderBkList(list){
     var html = ''; var any = false;
     list.forEach(function(item, i){
+      if (item.group){ /* @27 分组标题行 */
+        html += '<div class="bk-group-title">' + item.group + '</div>';
+        return;
+      }
       if (!item || item.content === null) return;
       try{
         var snap = JSON.parse(item.content);
@@ -2544,7 +3062,7 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
           + '</div>';
       }catch(e){}
     });
-    if (!any) html = '<div class="bk-empty">暂无备份。数据一有变更会自动生成备份：已授权目录时写 pouch-backup.json（滚动保留上一版 .prev.json），未授权时写浏览器本地快照（保留最近 5 份）。</div>';
+    if (!any) html = '<div class="bk-empty">暂无备份。数据一有变更会自动生成备份：已授权目录时写 pouch-backup.json（滚动保留近 5 次历史），未授权时写浏览器本地快照（保留最近 5 份）。</div>';
     document.getElementById('bkList').innerHTML = html;
     document.querySelectorAll('.bk-restore').forEach(function(btn){
       btn.addEventListener('click', function(){
@@ -2562,7 +3080,7 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
       + '\n· 内容：' + snap.counts.groups + ' 分组 / ' + snap.counts.prompts + ' 条提示词\n\n'
       + '恢复前会先把当前数据自动另存一份新备份，可随时再恢复回来。\n\n确定恢复？', { danger: true, okText: '恢复' }).then(function(ok){
       if (!ok) return;
-      // 先把当前状态固化进备份（目录备份滚入 .prev.json / 快照环记一份），再应用所选备份
+      // 先把当前状态固化进备份（目录备份滚入时间戳历史 / 快照环记一份），再应用所选备份
       (bkDirHandle ? writeBackupNow() : writeSnapNow()).then(function(){
         state.data = snap.data;
         syncMirror(snap.data);
@@ -2607,15 +3125,23 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
       cacheBadge.style.display = '';
     }
   }
-  // 数据优先：fetch 主链不依赖本地存储，页面尽快可见
-  fetch('data/prompts.json', { cache: 'no-store' })
-    .then(function(r){ if (!r.ok) throw new Error('nf'); return r.json(); })
-    .catch(function(){
-      return fetch('cache/prompts.json', { cache: 'no-store' }).then(function(r2){ if (!r2.ok) throw new Error('nf'); return r2.json(); });
-    })
-    .catch(function(){
-      return fetch('prompts.json', { cache: 'no-store' }).then(function(r3){ return r3.json(); });
-    })
+  // 数据优先：@36 数据源目录直读优先 → fetch 主链（不依赖本地存储，页面尽快可见）
+  var dataHandleReady = idbOpen().then(function(){ return loadDataHandle(); }).catch(function(){});
+  dataHandleReady.then(function(){
+    return readDataPrimary();
+  }).then(function(text){
+    if (text !== null) return JSON.parse(text);
+    throw new Error('no-datadir');
+  }).catch(function(){
+    return fetch('data/prompts.json', { cache: 'no-store' })
+      .then(function(r){ if (!r.ok) throw new Error('nf'); return r.json(); })
+      .catch(function(){
+        return fetch('cache/prompts.json', { cache: 'no-store' }).then(function(r2){ if (!r2.ok) throw new Error('nf'); return r2.json(); });
+      })
+      .catch(function(){
+        return fetch('prompts.json', { cache: 'no-store' }).then(function(r3){ return r3.json(); });
+      });
+  })
     .then(function(data){
       state.data = data;
       idbSet('lastData', data);
@@ -2658,7 +3184,7 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
       });
     });
   // 本地态并行：可用则应用收藏与排序并刷新备份区（不阻塞数据展示）
-  var dirHandleReady = idbOpen().then(function(){ return loadDirHandle(); }).catch(function(){});
+  var dirHandleReady = idbOpen().then(function(){ return Promise.all([loadDirHandle(), loadDataHandle()]); }).catch(function(){});
   idbOpen()
     .then(loadLocalState)
     .then(function(){ return dirHandleReady; })
@@ -2669,6 +3195,7 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
       refreshDirtyUI();
       if (bootRendered){ renderNav(); render(); }
       updateBkUI();
+      updateDataSrcUI();
       updateBootBadge();
     });
 })();
@@ -2708,12 +3235,15 @@ var SF_NS = 'pouch:' + POUCH_ID;
 })();
 </script>
 
-  <div class="theme-dock" id="themeDock">
-    <button class="th-dot" type="button" data-theme="gold" title="gold 暖棕金"></button>
-    <button class="th-dot" type="button" data-theme="tech" title="tech 深蓝科技"></button>
-    <button class="th-dot" type="button" data-theme="mono" title="mono IDEA 黑亮"></button>
-    <button class="th-dot" type="button" data-theme="light" title="light IDEA 白亮"></button>
-    <button class="th-dot" type="button" data-theme="mint" title="mint 薄荷绿"></button>
+  <div class="corner-stack">
+    <button class="to-top" id="btnTop" title="回到顶部" aria-label="回到顶部"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
+    <div class="theme-dock" id="themeDock">
+      <button class="th-dot" type="button" data-theme="gold" title="gold 暖棕金"></button>
+      <button class="th-dot" type="button" data-theme="tech" title="tech 深蓝科技"></button>
+      <button class="th-dot" type="button" data-theme="mono" title="mono IDEA 黑亮"></button>
+      <button class="th-dot" type="button" data-theme="light" title="light IDEA 白亮"></button>
+      <button class="th-dot" type="button" data-theme="mint" title="mint 薄荷绿"></button>
+    </div>
   </div>
 </body>
 </html>
