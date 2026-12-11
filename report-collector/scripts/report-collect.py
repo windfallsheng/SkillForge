@@ -9,23 +9,33 @@
 三通道（按 DATA_SOURCES 清单每项 type 分流）：
   git    —— git log 聚合：提交数 / 增删行数 / 按日·周·月分布 / 里程碑（tag+merge），
             内置生成物剔除表（node_modules / dist / *.lock / .build 等），剔除项透明记录
-  file   —— 文件 Read 全文要点；目录递归扫文本文件（md/txt/csv/log/json/yaml，二进制跳过）
-  remote —— url 拉取（urllib，10s 超时，支持 token 鉴权 + POST body，飞书/钉钉/Jira/TAPD/禅道等 API 走这里），失败静默跳过不阻塞
+  file   —— 文件 Read 全文要点；目录递归扫 md/txt/csv/tsv/log/json/yaml 文本文件；
+            xlsx 表格 / csv·tsv 表格 / ics 日历为结构化直读（零依赖提取要点全文进 extract）
+  remote —— url 拉取（urllib，10s 超时），支持 headers 自定义请求头（token 鉴权，
+            只存 user-config.md 本地，不落记忆、不打印），失败静默跳过不阻塞
 
 增量缓存 report-state.json（默认 ~/.skillforge/report-state.json）：
   同一 git 源、同一时间窗口、上次成功 → 直接复用上次结果（from_cache: true）；
   --full 忽略缓存全量重扫（年报用）。
 
-输出：stdout 标准 JSON（schema_version: 1，五统计 skill 的统一输入）；
+输出：stdout 标准 JSON（schema_version: 2，五统计 skill 的统一输入）；
       stderr 人类可读采集摘要（--quiet 关闭）。
 零依赖：仅 Python 3.8+ 标准库；user-config.md 的 yaml 块解析优先 PyYAML，
-        缺失时内置 mini 解析器兜底（支持 SkillForge DATA_SOURCES 固定形状）。
+        缺失时内置 mini 解析器兜底（支持 SkillForge DATA_SOURCES 固定形状，
+        含 remote 项的 headers 子映射）。
+
+v2（REPORT_COLLECT_VERSION=2 / SCHEMA_VERSION=2）：
+  - file 通道结构化直读：xlsx（zipfile+ElementTree 零依赖）/ csv / tsv / ics 日历，
+    提取要点全文进 entries 的 extract 字段（AI 无需再 Read 二进制原文）
+  - remote 通道支持 headers 自定义请求头（token 只存 user-config.md，不落记忆不打印）
 """
 
-REPORT_COLLECT_VERSION = 1
-SCHEMA_VERSION = 1
+REPORT_COLLECT_VERSION = 2
+SCHEMA_VERSION = 2
 
 import argparse
+import csv
+import io
 import json
 import os
 import re
@@ -33,6 +43,8 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+import zipfile
+import xml.etree.ElementTree as ET
 
 from datetime import datetime
 
@@ -67,7 +79,11 @@ FILE_SKIP_DIRS = {".git", ".svn", ".hg", "node_modules", "dist", "build",
                   ".build", ".speccore"}
 
 # file 通道：文本文件扩展名白名单（白名单外不扫，保持要点提取聚焦）
-FILE_TEXT_EXTS = {".md", ".txt", ".csv", ".log", ".json", ".yaml", ".yml"}
+FILE_TEXT_EXTS = {".md", ".txt", ".csv", ".tsv", ".log", ".json", ".yaml", ".yml",
+                 ".xlsx", ".ics"}
+
+# file 通道：结构化直读格式（表格/日历导出文件，提取要点全文进 entry.extract）
+STRUCT_EXTS = {".csv", ".tsv", ".xlsx", ".ics"}
 
 # 上限
 MAX_FILE_ENTRIES = 200        # file 通道单源最大条目数
@@ -77,6 +93,9 @@ REMOTE_TIMEOUT = 10           # remote 超时（秒）
 MAX_MILESTONES = 50           # 每仓里程碑上限
 PREVIEW_CHARS = 200           # file/remote 预览字符数
 MAX_COMMITS_DEFAULT = 2000    # 每仓逐条提交输出上限
+MAX_TABLE_ROWS = 60           # csv/tsv/xlsx 表格提取行数上限
+MAX_ICS_EVENTS = 50           # ics 日历提取事件数上限
+MAX_STRUCT_CHARS = 8000       # 结构化提取文本字符上限（entry.extract）
 
 
 # ---------------------------------------------------------------------------
@@ -98,6 +117,7 @@ def unquote(value):
 def _mini_parse_sources(block):
     """针对 SkillForge DATA_SOURCES 固定形状的极简 YAML 解析：
     DATA_SOURCES: 后接缩进两格的 '- key: value' 条目与再缩进的键值行；
+    值为空的键（如 headers:）后续更深缩进的键值行挂为该键的子映射（remote 鉴权头）；
     注释行（# 开头）跳过。形状以外的情况返回空，由报错提示兜底。"""
     lines = block.splitlines()
     idx = None
@@ -107,22 +127,41 @@ def _mini_parse_sources(block):
             break
     if idx is None:
         return []
-    items, cur = [], None
+    items, cur, cur_key, item_indent = [], None, None, None
     for ln in lines[idx + 1:]:
         stripped = ln.strip()
         if not stripped or stripped.startswith("#"):
             continue
+        indent = len(ln) - len(ln.lstrip(" "))
         if stripped.startswith("- "):
             content = stripped[2:].strip()
             k, _, v = content.partition(":")
             k = k.strip()
             cur = {}
+            cur_key = None
+            item_indent = indent + 2
             if k:
-                cur[k] = unquote(strip_inline_comment(v))
+                val = unquote(strip_inline_comment(v))
+                cur[k] = val
+                if val == "":
+                    cur_key = k  # 空值键：等待更深缩进的子键值行
             items.append(cur)
-        elif cur is not None and re.match(r"^[\w-]+\s*:", stripped):
-            k, _, v = stripped.partition(":")
-            cur[k.strip()] = unquote(strip_inline_comment(v))
+            continue
+        if cur is None:
+            continue
+        m = re.match(r"^([\w-]+)\s*:\s*(.*)$", stripped)
+        if not m:
+            continue
+        k, v = m.group(1), unquote(strip_inline_comment(m.group(2)))
+        if cur_key is not None and item_indent is not None and indent > item_indent:
+            parent = cur.get(cur_key)  # 空值键（headers 等）的子映射行
+            if not isinstance(parent, dict):
+                parent = {}
+                cur[cur_key] = parent
+            parent[k] = v
+            continue
+        cur[k] = v
+        cur_key = k if v == "" else None
     return items
 
 
@@ -187,15 +226,12 @@ def parse_source_item(item):
         url = str(item.get("url", "")).strip()
         if not url:
             return None
-        token = str(item.get("token") or "").strip()
-        method = str(item.get("method") or "GET").strip().upper()
-        body = item.get("body")
-        if body is None:
-            body = ""
-        elif not isinstance(body, str):
-            body = json.dumps(body, ensure_ascii=False)
-        return (name, "remote", {"name": name, "url": url,
-                                 "token": token, "method": method, "body": body})
+        payload = {"name": name, "url": url}
+        headers = item.get("headers")  # v2：可选自定义请求头（token 鉴权，只存 user-config.md）
+        if isinstance(headers, dict):
+            payload["headers"] = {str(k): str(v) for k, v in headers.items()
+                                  if str(v).strip()}
+        return (name, "remote", payload)
     return None  # 未知 type：忽略
 
 
@@ -459,19 +495,120 @@ def _readable_text(path):
         return None
 
 
-def _entry_of(abs_path, base_dir):
-    text_size = _readable_text(abs_path)
-    if text_size is None:
+# ---------------------------------------------------------------------------
+# v2 结构化直读：各平台导出文件（xlsx/csv/tsv/ics）零依赖提取要点全文
+# ---------------------------------------------------------------------------
+def _extract_table(text, delim):
+    """csv/tsv：表头 + 前 MAX_TABLE_ROWS 行，列用「 | 」连接；解析失败返回 None。"""
+    try:
+        rows = list(csv.reader(io.StringIO(text), delimiter=delim))
+    except Exception:
         return None
-    text, size = text_size
-    flat = re.sub(r"\s+", " ", text).strip()
-    preview = flat[:PREVIEW_CHARS]
+    if not rows:
+        return None
+    return "\n".join(" | ".join(c.strip() for c in r) for r in rows[:MAX_TABLE_ROWS])
+
+
+def _extract_xlsx(path):
+    """xlsx 极简解析（zipfile + ElementTree，零依赖）：sharedStrings + 第一个 sheet，
+    逐行「 | 」连接单元格，最多 MAX_TABLE_ROWS 行；损坏/加密/无 sheet 返回 None。"""
+    try:
+        with zipfile.ZipFile(path) as z:
+            ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+            shared = []
+            if "xl/sharedStrings.xml" in z.namelist():
+                root = ET.fromstring(z.read("xl/sharedStrings.xml"))
+                for si in root.findall(ns + "si"):
+                    shared.append("".join(t.text or "" for t in si.iter(ns + "t")))
+            sheets = sorted(n for n in z.namelist()
+                            if re.match(r"^xl/worksheets/sheet\d+\.xml$", n))
+            if not sheets:
+                return None
+            root = ET.fromstring(z.read(sheets[0]))
+            out = []
+            for row in root.iter(ns + "row"):
+                cells = []
+                for c in row.findall(ns + "c"):
+                    is_v = c.find(ns + "is")  # 内联字符串
+                    if is_v is not None:
+                        cells.append("".join(t.text or "" for t in is_v.iter(ns + "t")))
+                        continue
+                    v = c.find(ns + "v")
+                    if v is None:
+                        cells.append("")
+                        continue
+                    val = v.text or ""
+                    if c.get("t") == "s":  # 共享字符串引用
+                        try:
+                            val = shared[int(val)]
+                        except (ValueError, IndexError):
+                            pass
+                    cells.append(val)
+                if any(cells):
+                    out.append(" | ".join(cells))
+                if len(out) >= MAX_TABLE_ROWS:
+                    break
+            return "\n".join(out) if out else None
+    except Exception:
+        return None
+
+
+def _extract_ics(text):
+    """ics 日历：逐 VEVENT 提取（SUMMARY/DTSTART/DTEND/LOCATION），最多 MAX_ICS_EVENTS 条；
+    每行「起止时间｜摘要」；无事件返回 None。"""
+    events, cur = [], {}
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("BEGIN:VEVENT"):
+            cur = {}
+        elif line.startswith("END:VEVENT"):
+            if cur.get("summary") or cur.get("dtstart"):
+                events.append(cur)
+            cur = {}
+        elif ":" in line:
+            k, _, v = line.partition(":")
+            k = k.split(";")[0].strip().upper()  # 兼容 DTSTART;VALUE=DATE: 参数形式
+            if k in ("SUMMARY", "DTSTART", "DTEND", "LOCATION"):
+                cur[k.lower()] = v.strip()
+    out = []
+    for e in events[:MAX_ICS_EVENTS]:
+        dt = (e.get("dtstart") or "").replace("T", " ")[:16].rstrip(" Zz")
+        out.append("%s｜%s" % (dt, e.get("summary", "<无标题事件>")))
+    return "\n".join(out) if out else None
+
+
+def _entry_of(abs_path, base_dir):
+    ext = os.path.splitext(abs_path)[1].lower()
     try:
         mtime = datetime.fromtimestamp(os.path.getmtime(abs_path)).strftime("%Y-%m-%d %H:%M")
     except OSError:
         mtime = ""
     rel = os.path.relpath(abs_path, base_dir) if base_dir else abs_path
-    return {"path": rel, "chars": len(text), "bytes": size, "mtime": mtime, "preview": preview}
+
+    # v2 结构化直读：表格/日历导出文件提取要点全文进 extract（AI 无需再 Read 二进制原文）
+    if ext in STRUCT_EXTS:
+        text_size = _readable_text(abs_path)
+        if ext in (".csv", ".tsv"):
+            extract = _extract_table(text_size[0], "," if ext == ".csv" else "\t") if text_size else None
+        elif ext == ".xlsx":
+            extract = _extract_xlsx(abs_path)
+        else:  # .ics
+            extract = _extract_ics(text_size[0]) if text_size else None
+        if not extract:
+            return None
+        extract = extract[:MAX_STRUCT_CHARS]
+        flat = re.sub(r"\s+", " ", extract).strip()
+        return {"path": rel, "chars": len(extract), "bytes": os.path.getsize(abs_path),
+                "mtime": mtime, "fmt": ext[1:], "extract": extract,
+                "preview": flat[:PREVIEW_CHARS]}
+
+    text_size = _readable_text(abs_path)
+    if text_size is None:
+        return None
+    text, size = text_size
+    flat = re.sub(r"\s+", " ", text).strip()
+    return {"path": rel, "chars": len(text), "bytes": size, "mtime": mtime,
+            "preview": flat[:PREVIEW_CHARS]}
 
 
 def collect_file(payload):
@@ -506,7 +643,7 @@ def collect_file(payload):
         if len(entries) >= MAX_FILE_ENTRIES:
             break
     if not entries:
-        base["skip_reason"] = "目录内无可读文本文件"
+        base["skip_reason"] = "目录内无可读文件"
         return base
     base.update({"status": "ok", "kind": "dir", "entries": entries})
     return base
@@ -517,24 +654,17 @@ def collect_file(payload):
 # ---------------------------------------------------------------------------
 def collect_remote(payload):
     name, url = payload["name"], payload["url"]
-    token = payload.get("token") or ""
-    method = payload.get("method") or "GET"
-    body = payload.get("body") or ""
     base = {"name": name, "url": url, "status": "skipped", "skip_reason": None,
             "chars": 0, "preview": None}
     try:
-        headers = {"User-Agent": "skillforge-report-collector/%d" % REPORT_COLLECT_VERSION}
-        if token:
-            headers["Authorization"] = "Bearer " + token
-        data = None
-        if method == "POST":
-            headers["Content-Type"] = "application/json; charset=utf-8"
-            data = body.encode("utf-8")
-        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        headers = {str(k): str(v) for k, v in (payload.get("headers") or {}).items()}
+        headers.setdefault("User-Agent",
+                           "skillforge-report-collector/%d" % REPORT_COLLECT_VERSION)
+        req = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(req, timeout=REMOTE_TIMEOUT) as resp:
-            raw = resp.read(MAX_REMOTE_BYTES + 1)
-        truncated = len(raw) > MAX_REMOTE_BYTES
-        text = raw[:MAX_REMOTE_BYTES].decode("utf-8", errors="replace")
+            data = resp.read(MAX_REMOTE_BYTES + 1)
+        truncated = len(data) > MAX_REMOTE_BYTES
+        text = data[:MAX_REMOTE_BYTES].decode("utf-8", errors="replace")
         flat = re.sub(r"\s+", " ", text).strip()
         base.update({"status": "ok", "chars": len(text),
                      "preview": flat[:PREVIEW_CHARS],

@@ -8,3 +8,6 @@ __pycache__/
 # launchpad 部署目录运行态（本机配置与备份不进包）
 launchpad/launchpad.local.json
 launchpad/backup/
+
+# 升级脚本/回炉留档备份不进包
+*.bak-*

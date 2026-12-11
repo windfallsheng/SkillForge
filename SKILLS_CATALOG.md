@@ -11,24 +11,24 @@
 ## 报表汇演 · Reporting
 
 ### daily-report 日报 / Daily Report
-一句话总结当天工作 → 结构化日报（任务进度 / 明日计划 / 风险阻塞点），适配 12 行业（内置职业词典），支持自然语言日期（今天/昨天/上周三）、多日批量、自定义模板；一段文字、文件、图片或口头补充皆可成稿。
-Turns a one-line summary into a structured daily report (progress / tomorrow's plan / risks & blockers) adapted to 12 industries via a built-in professional glossary. Natural-language dates, multi-day batch generation, custom templates; accepts text, files, images, or spoken notes.
+一句话总结当天工作 → 结构化日报（任务进度 / 明日计划 / 风险阻塞点），适配各行业（内置六维画像词典：12 岗位×10 行业×6 职位×5 企业性质×3 公司规模×3 团队规模），支持自然语言日期（今天/昨天/上周三）、多日批量、自定义模板；一段文字、文件、图片或口头补充皆可成稿。
+Turns a one-line summary into a structured daily report (progress / tomorrow's plan / risks & blockers) adapted to any industry via a built-in six-dimension profile glossary (12 roles × 10 industries × 6 positions × 5 company types × 3 company sizes × 3 team sizes). Natural-language dates, multi-day batch generation, custom templates; accepts text, files, images, or spoken notes.
 
 ### weekly-report 周报 / Weekly Report
-本周结论先行 + 任务进度 / 下周计划 / 风险阻塞点三节，1D=8H 工时口径；周结束日可配置（默认周五），自然语言周定位（本周/上周/10月第2周），12 行业词典与自定义模板。
-Conclusion-first weekly report with progress / next-week plan / risks sections. Configurable week end (default Friday), natural-language week selection, industry glossary and custom templates.
+本周结论先行 + 任务进度 / 下周计划 / 风险阻塞点三节，1D=8H 工时口径；周结束日可配置（默认周五），自然语言周定位（本周/上周/10月第2周），六维画像词典与自定义模板。
+Conclusion-first weekly report with progress / next-week plan / risks sections. Configurable week end (default Friday), natural-language week selection, six-dimension profile glossary and custom templates.
 
 ### monthly-report 月报 / Monthly Report
-四段式月报（月度概览 / 关键成果 / 问题与改进 / 下月计划），开发类用户可聚合当月 git 提交；12 行业词典、自定义模板、自然语言月份定位。
-Four-section monthly report (overview / key results / issues & improvements / next-month plan); aggregates the month's git commits for developers; industry glossary, custom templates.
+四段式月报（月度概览 / 关键成果 / 问题与改进 / 下月计划），开发类用户可聚合当月 git 提交；六维画像词典、自定义模板、自然语言月份定位。
+Four-section monthly report (overview / key results / issues & improvements / next-month plan); aggregates the month's git commits for developers; six-dimension profile glossary, custom templates.
 
 ### quarterly-report 季报 / Quarterly Report
-四段式季度总结，核心数据卡带环比 + 同比双基准，概览附 Q1-Q4 走势图，成果段按 M1/M2/M3 时间线；12 行业词典、自定义模板。
-Four-section quarterly summary with MoM + YoY data cards, Q1-Q4 trend chart, month-by-month timeline; industry glossary, custom templates.
+四段式季度总结，核心数据卡带环比 + 同比双基准，概览附 Q1-Q4 走势图，成果段按 M1/M2/M3 时间线；六维画像词典、自定义模板。
+Four-section quarterly summary with MoM + YoY data cards, Q1-Q4 trend chart, month-by-month timeline; six-dimension profile glossary, custom templates.
 
 ### annual-report 年报 / Annual Report
-五段式年度总结（年度概览 / 核心成果与里程碑 / 经验与成长 / 不足与反思 / 新年展望与规划），开发类用户可聚合 git 全年提交；12 行业词典、自定义模板。
-Five-section annual review (overview / milestones / growth / reflection / outlook); aggregates a full year of git commits; industry glossary, custom templates.
+五段式年度总结（年度概览 / 核心成果与里程碑 / 经验与成长 / 不足与反思 / 新年展望与规划），开发类用户可聚合 git 全年提交；六维画像词典、自定义模板。
+Five-section annual review (overview / milestones / growth / reflection / outlook); aggregates a full year of git commits; six-dimension profile glossary, custom templates.
 
 ### team-report-collector 团队日报收集台 / Team Report Collector
 团队成员日报收集台：口述 / 文件批量 / 页面导出三种方式收日报 → reports.json 数据真相源 + 单文件离线收集台 HTML（表单填写 + localStorage 草稿 + 导入导出 + 五主题换肤）+ 按日期分组汇总 md。
@@ -89,8 +89,8 @@ A universal data collector with three channels — git (commit aggregation, addi
 ## 沟通协作 · Communication & Collaboration
 
 ### meeting-minutes 会议纪要 / Meeting Minutes
-多源材料 → 会议纪要（五段式：会议信息 / 会议结论 / 议题讨论 / 决议与行动项 / 下次会议）：行动项带负责人与截止时间（汇报链源头，可被日报 / 周报 / 月报 / 季报引用）；内置 12 类会议类型词典，支持自定义模板。
-Generates five-section meeting minutes (info / conclusions / discussions / resolutions & action items / next meeting) with owners and deadlines on action items that feed into daily/weekly/monthly reports; 12 meeting-type glossaries, custom templates.
+多源材料 → 会议纪要（五段式：会议信息 / 会议结论 / 议题讨论 / 决议与行动项 / 下次会议）：行动项带负责人与截止时间（汇报链源头，可被日报 / 周报 / 月报 / 季报引用）；内置 12 类会议类型词典 + 六维画像推断，支持自定义模板。
+Generates five-section meeting minutes (info / conclusions / discussions / resolutions & action items / next meeting) with owners and deadlines on action items that feed into daily/weekly/monthly reports; 12 meeting-type glossaries, six-dimension profile inference, custom templates.
 
 ### prompt-pouch 锦囊 / Prompt Pouch
 提示词本地管理台：生成并维护本地 HTML 管理页面（分组侧栏 / 搜索 / 拖拽与按钮排序 / 收藏 / {变量}插值 / 一键复制 / 标签全交互 / 导入导出 JSON 备份），数据存 data/prompts.json、页面与数据分离，双笔协作（页面直写 + AI 代笔）。

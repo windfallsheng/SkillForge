@@ -4,6 +4,20 @@
 
 Version history of the SkillForge npm package `skill-forge-hub` (command name `skill-forge`).
 
+## 1.3.22（2026-12-11）
+
+**Seven reporting skills upgraded to six-dimension profile (role × position × industry × company type × company size × team size + company name) + quarterly half-year mode + upgrade-prompt wording standardization**
+
+- Seven reporting skills six-dimension profiles: daily/weekly/monthly/quarterly/annual-report (CONFIG_VERSION 6→7), meeting-minutes (4→5), team-report-collector (1→2) upgrade the profile from a single ROLE to six dimensions — ROLE (what to write) + POSITION (at what altitude) + INDUSTRY (how to phrase) + COMPANY_TYPE (what tone) + COMPANY_SIZE overall company size (what context) + TEAM_SIZE team size (how to collaborate), plus COMPANY_NAME (optional signature). Company size and team size are distinguished on two layers: company size = organizational context (one-person-many-roles flat decisions → cross-department processes), team size = management actions (hands-on → delegation → process)
+- Profile effect dual guarantee: step 0 assembles a profile summary injected into the generation context (input side) + step 4 six-table overlay glossary lookup (output side); the dictionary adds five new tables — industry (10 industries × 4 variables) / position (6 levels) / company type (5 types) / company size (3 tiers) / team size (3 tiers); on conflicts role metrics lead, industry phrasing refines; precedence chain "ad-hoc declaration > user-config six fields > glossary tables > on-the-spot fallback"
+- Spoken profile update triggers: "I am a XX manager / I work in XX industry / we are a state-owned enterprise / our company has XX people / our company is called XX" permanently update the corresponding field (old config auto-backed up before migration)
+- quarterly-report adds half-year mode: "H1 summary / first-half summary" → Q1+Q2 aggregated view (2026-H1), date parsing and trigger words synced
+- meeting-minutes meeting-type inference upgraded to six-dimension profile; team-report-collector adds company-size and company-name fields (collector title supports "{COMPANY_NAME}{TEAM} daily report collector")
+- Docs synced: README / SKILLS_CATALOG (CN+EN) / docs (architecture, designs×7, promo article) profile descriptions updated to six dimensions; usage-guide "built-in 12 industry entries" corrected to "built-in 12 role entries" (the list is roles)
+- Upgrade-prompt wording standardized (multiple skills): snapshot-type product reforge prompts unified with standard copy + copyable trigger in a code block ("upgrade all my old XX to the new style", whole dir by default, per-dir supported); tool-type product version self-check closing hints unified as "upgrade the XX page / upgrade all old XX pages / upgrade <dir> XX page" — article-to-html, mentor, workdock, prompt-pouch synced; meta-forge spec fixes the two copy templates; one-pager usage guide adds "prompt cheat sheet (copy & use)"
+- prompt-pouch logo animation & zoom preview (@43→@65): click the logo to open an enlarged lightbox preview (page-center, ESC/✕/backdrop close); animation randomization (swing amplitude & period randomized, ground shadow horizontal compensation); word cards fly in from outside the tile fully visible; rhythm rework — normally upright left-right swing, rotates 120° toward the prompt area on inhale/exhaust, word cards near-small far-large gradient (max scale 2.2), far-card enlargement (visible 1.28→2.05)
+- launchpad rocket orbit & dialog trail (@105→@123): the rocket exits the tile top and orbits around the title fully visible (clockwise + larger wave amplitude + slow landing gantry); the dialog mini-icon uses the same horizontal figure-8 trail (large-left small-right)
+
 ## 1.3.21（2026-12-09）
 
 **prompt-pouch ribbon-inhale animation redesign (longer ribbons + pulled-straight entry → slight bend mid-flight → straightened exit + text printed along the ribbon) + entry position aligned to the pouch mouth; prompt-pouch time-placeholder & manual-sort fixes; launchpad artifact-time placeholder & ESC-close fixes; skill template sync-back**

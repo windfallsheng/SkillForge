@@ -32,6 +32,8 @@ disable-model-invocation: false
 
 ### 任务② 打开
 
+0. **页面版本自检（静默前置）**：目标页面存在时（SERVER_DIR 默认 `~/starport/launch.html` 或 HTML_DIR 指定路径），读其 `<meta name="sf-template" content="launchpad@N">` 与技能包 `resources/launch.html` 当前版比对（两行 meta，零网络、不碰数据），结果只影响提示不影响执行；版本旧 → 打开前 AskUserQuestion（A 升级后打开（推荐）——备份旧页 .bak-时间戳（滚动留最近 3 份）+ 复制技能包新版 launch.html（**页面归用户所有，用户手动改过的页面也会被替换，备份可随时找回**）+ launchpad.local.json 配置一概不动；B 直接打开旧版——本次会话不再询问）；问题文案末尾附一句：选「直接打开旧版」也没关系，之后想升级随时复制「恢复星港默认页面」发给 AI 即可。安装/维护场景发现旧版 → 收尾轻提示——标准文案：「📦 星港页面还是旧版（@N，当前 @M）。想换新的话，复制下面这句话发给 AI 即可（原页面自动备份）：」，随后用代码块输出 `恢复星港默认页面` 供一键复制（默认恢复配置 HTML_DIR 那份页面；指定目录就说「恢复 <目录> 的星港默认页面」）；用户拒绝过升级则本次会话静默。
+
 1. 快速环境检测：`python3 --version` 失败 → 同任务①环境检测引导安装后再继续。
 2. 读配置 PORT/HOST/AUTO_OPEN/SERVER_DIR/HTML_DIR。
 3. 后台起服务：优先 `python3 <SERVER_DIR>/launchpad.py [PORT] [HOST] --open`（SERVER_DIR 默认 `~/starport/`；配环境变量 `LP_SKILL_DIR=<技能包目录>` 与 `LP_DEPLOY_DIR=<SERVER_DIR>`；部署目录缺代码时自愈从技能包复制，或回退 `python3 scripts/launchpad.py`。端口占用自动顺延；AUTO_OPEN: false 时不加 --open；HTML_DIR 非空时以环境变量 `LAUNCHPAD_HTML=<路径>` 传给服务，服务改从该文件读发射台页面）。
@@ -44,6 +46,7 @@ disable-model-invocation: false
 - **工程目录托管（递归扫描 + 入口页）**：目录内 html 递归扫描（多级子目录，限 4 级；跳过 node_modules/.git/backup/隐藏目录等噪声）——用户把整个前端工程目录（html + css/js/图片资源）加进来即可，相对路径资源正常加载；列表按目录分组展示（文件夹图标组头 + 缩进文件行，目录路径 `~` 缩写，悬停看完整路径）。「打开」默认用入口页：目录根有 index.html 自动用它，否则列表第一个；用户可在页面点「🎯 入口」（自定义目录）或「🎯 设置入口」（收藏架）从 html 下拉中指定任意页面为入口（含子目录内页面），存 `ext_entry`/`pages_entry`；AI 代笔时直接编辑这两个字段（值为目录内相对路径，空 = 恢复自动默认）。
 - **改技能目录**：技能部署目录迁移后，编辑部署目录 `launchpad.local.json` 的 `skills.<key>` 为新路径；改完重跑探测验证：`LP_SKILL_DIR=<技能包目录> LP_DEPLOY_DIR=<SERVER_DIR> python3 <SERVER_DIR>/launchpad.py --init-local`（探测结果中 ✅ 即生效）。
 - **改端口/主机**：改 user-config.md 的 PORT/HOST；启动器文件内手动改过参数的，提醒用户同步更新启动器。
+- **恢复默认页面**：用户说「恢复星港默认页面/恢复默认页面」（默认恢复配置 HTML_DIR 那份页面；指定目录就说「恢复 <目录> 的星港默认页面」）时 → 备份当前页面 launch.html（.bak-时间戳，滚动留最近 3 份）→ 从技能包复制 resources/launch.html 覆盖用户目录页面 → 刷新页面即生效（launchpad.local.json 配置与收藏架数据一概不动）；用户手动改过的页面按此备份后替换，旧版随时可从备份找回。
 - **改页面目录（锦囊式，页面与 API 解耦）**：页面默认落盘在 `~/starport/launch.html`（user-config.md 的 HTML_DIR；目录不存在时安装器/服务自动创建并从技能包复制，升级技能包不覆盖，页面归用户所有）。用户说「把星港页面放到 XX 目录」→ 复制 `resources/launch.html` 到目标路径 → 更新 user-config.md 的 `HTML_DIR`（留空恢复自带页面）→ 重启服务生效（桌面启动器每次启动自动读取该配置，无需重装安装器）。之后用户/AI 直接改用户目录里的 launch.html，刷新页面即生效；技能台/产物架/收藏架/自定义目录/委派启停等能力全在 `/api` 层，不受页面文件位置影响。**页面须经星港服务访问**（`http://127.0.0.1:<端口>/launch.html`，端口每次顺延启动日志有打印），勿 file:// 直开用户目录里的页面文件——页面内 `/api/*` 全为相对路径，直开会全部失效。多发射台共存不冲突：端口自动顺延、`.lp-running.json` 实例数组各记各的互不覆盖；技能卡数据按「技能包目录」隔离（两份发射台 = 两个技能包副本时各自独立），收藏架（pages_dir）默认共享 `~/forge-pages`，要隔离需为每份配置不同 pages_dir。
 - **鉴权**：环境变量 `DOCK_TOKEN=<令牌>` 开启（与船坞/谋定共用同一令牌，一次登录三处通）；启动器文件内 `export DOCK_TOKEN=…` 固化。未设令牌时发射台页面页脚显示局域网警告。
 

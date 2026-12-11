@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sf-template" content="monthly-report@5">
+<meta name="sf-template" content="monthly-report@7">
 <meta name="monthly-id" content="REF-MONTHLY-0000">
 <title>2026-11 研发月度总结</title>
 <style>
@@ -68,12 +68,18 @@
 [data-theme="biz"] .stars, [data-theme="light"] .stars, [data-theme="warm"] .stars{ opacity:.28; }
 /* mono 黑亮下星点换装：去彩改中性灰白（条纹留存不泛蓝） */
 [data-theme="mono"] .stars{ background:radial-gradient(1px 1px at 12% 22%,rgba(223,225,229,.32),transparent),radial-gradient(1px 1px at 28% 68%,rgba(223,225,229,.28),transparent),radial-gradient(1.5px 1.5px at 45% 15%,rgba(223,225,229,.24),transparent),radial-gradient(1px 1px at 62% 78%,rgba(223,225,229,.26),transparent),radial-gradient(1px 1px at 78% 32%,rgba(223,225,229,.3),transparent),radial-gradient(1.5px 1.5px at 88% 58%,rgba(223,225,229,.28),transparent),radial-gradient(1px 1px at 8% 85%,rgba(223,225,229,.26),transparent),radial-gradient(1px 1px at 55% 45%,rgba(223,225,229,.24),transparent)}
+[data-theme="mono"] body::before{ display:none; } /* 噪点层同退：mono 要纯正 #1e1f22，噪点颗粒留有色主题 */
 
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{background:var(--bg)}
 body{
   font-family:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;
   color:var(--text);-webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+/* 微噪点层：参考图式深蓝黑纯色底上的细颗粒质感（feTurbulence 灰度噪点，固定 4% 透明度） */
+body::before{
+  content:''; position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.04;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 /* 三层科技底纹 */
 .grid-pattern{position:fixed;inset:0;z-index:0;pointer-events:none;
@@ -89,7 +95,7 @@ body{
 @keyframes scanMove{from{top:-22%}to{top:112%}}
 .wrap{width:clamp(640px, 60%, 1200px); margin:0 auto; position:relative; z-index:1; padding:40px 0}
 /* 头部卡片 */
-.header-card{position:relative;overflow:hidden;background:var(--panel-solid);border:1px solid var(--border);border-radius:6px;
+.header-card{position:relative;overflow:hidden;background:var(--panel-solid);border-top:1px solid var(--border);border-bottom:1px solid var(--border);border-radius:6px;
   padding:34px 28px 26px;text-align:center;margin-bottom:18px;
   box-shadow:var(--card-shadow);
   background-image:repeating-linear-gradient(180deg, rgba(255,255,255,.012) 0 1px, transparent 1px 8px)}
@@ -114,12 +120,16 @@ body{
 @keyframes scanXRev{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
 @keyframes scanYRev{from{transform:translateY(100%)}to{transform:translateY(-100%)}}
 /* 分节卡片 */
-.section{position:relative;overflow:hidden;background:var(--panel-solid);border:1px solid var(--border);border-radius:6px;
+.section{position:relative;overflow:hidden;background:var(--panel-solid);border-top:1px solid var(--border);border-bottom:1px solid var(--border);border-radius:6px;
   padding:22px 24px 22px 32px;margin-bottom:18px;
   box-shadow:var(--card-shadow);
   background-image:repeating-linear-gradient(180deg, rgba(255,255,255,.012) 0 1px, transparent 1px 8px);
   transition:transform .18s ease,box-shadow .18s ease}
 .section:hover{transform:translateY(-2px);box-shadow:var(--card-shadow),inset 0 0 22px var(--glow-soft)}
+/* 参考图融合：毛玻璃支持时半透面板 + 背景模糊（实心底为回退） */
+@supports((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .header-card, .section{ backdrop-filter:blur(16px) saturate(1.35); background-color:var(--panel); }
+}
 .sec-bar{position:absolute;left:0;top:0;bottom:0;width:8px}
 .sec-ov .sec-bar{background:linear-gradient(180deg,var(--accent2),var(--accent));box-shadow:0 0 12px var(--glow)}
 .sec-ms .sec-bar{background:linear-gradient(180deg,#5eead4,#14b8a6);box-shadow:0 0 12px rgba(20,184,166,.3)}
@@ -218,7 +228,7 @@ footer{text-align:center;font-size:10px;color:var(--muted);letter-spacing:1px;pa
 @keyframes riseIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @keyframes popIn{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
 /* 卡片 3D 微倾斜（仅 hover 卡片） */
-.section:hover{transform:perspective(900px) translateY(-2px) rotateY(calc(var(--mx,0)*2.5deg)) rotateX(calc(var(--my,0)*-2.5deg))}
+.section:hover{transform:perspective(1400px) translateY(-2px) rotateY(calc(var(--mx,0)*0.8deg)) rotateX(calc(var(--my,0)*-0.8deg))}
 
 /* 主题换肤坞：右下角五色点随点随换，记忆上次选择；打印与截图模式隐藏 */
 .theme-dock{

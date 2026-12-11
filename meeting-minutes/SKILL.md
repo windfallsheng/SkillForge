@@ -11,7 +11,7 @@ disable-model-invocation: false
 
 ## 生成流程
 
-0. **读用户配置**（DISK/FORMATS/DIR/SERIES_GROUP/OPEN_HTML/TEMPLATE/ROLE/CONFIRM、自定义模板）→ 先 Read 同目录 `user-config.md`
+0. **读用户配置**（DISK/FORMATS/DIR/SERIES_GROUP/OPEN_HTML/TEMPLATE/ROLE/POSITION/INDUSTRY/COMPANY_TYPE/COMPANY_SIZE/COMPANY_NAME/TEAM_SIZE/CONFIRM、自定义模板）→ 先 Read 同目录 `user-config.md`；随后组装画像摘要（行业+岗位+职位+性质+规模）注入生成上下文，会议类型推断与术语按画像取词
 1. **提取会议要素**（会议主题/日期/类型/地点/主持人/参会人）→ 读 `resources/content-rules.md` 的「会议要素提取」节
 2. **收集会议内容**（会话口述 + 文字/文件/图片/录音材料，合并去重）→ 读 `resources/content-rules.md` 的「素材来源」节
 3. **内容归类与润色**（五段式结构 / 行动项三要素 / 纯文字模式 / 输出格式 / 写作风格）→ 读 `resources/content-rules.md`
@@ -21,11 +21,11 @@ disable-model-invocation: false
 
 ## ⚙️ 配置与自定义模板
 
-**执行本 skill 前必须先 Read 同目录 `user-config.md`**：默认配置（DISK/FORMATS/DIR/SERIES_GROUP/OPEN_HTML/TEMPLATE/ROLE/CONFIRM）与自定义模板都在该文件中，以它为准。升级技能时 user-config.md 不会被覆盖，你的修改永久保留。**「📝 自定义模板」节是升级保护区**：改这里的内容升级永不覆盖；官方 default 内置模板有更新时另存 `user-config.upstream.md` 对照，不会动你的模板。resources/ 下的内置规则随升级覆盖，模板请只写在「📝 自定义模板」节。
+**执行本 skill 前必须先 Read 同目录 `user-config.md`**：默认配置（DISK/FORMATS/DIR/SERIES_GROUP/OPEN_HTML/TEMPLATE/ROLE/POSITION/INDUSTRY/COMPANY_TYPE/TEAM_SIZE/CONFIRM）与自定义模板都在该文件中，以它为准。升级技能时 user-config.md 不会被覆盖，你的修改永久保留。**「📝 自定义模板」节是升级保护区**：改这里的内容升级永不覆盖；官方 default 内置模板有更新时另存 `user-config.upstream.md` 对照，不会动你的模板。resources/ 下的内置规则随升级覆盖，模板请只写在「📝 自定义模板」节。
 
 ## 配置版本机制（升级保护）
 
-本 skill 当前配置版本为 `4`（对应 user-config.md 中的 `CONFIG_VERSION`）。执行时若发现 user-config.md 的 CONFIG_VERSION 与本节声明不一致：
+本 skill 当前配置版本为 `5`（对应 user-config.md 中的 `CONFIG_VERSION`）。执行时若发现 user-config.md 的 CONFIG_VERSION 与本节声明不一致：
 
 1. 先将旧 user-config.md 备份为 `user-config.bak-<时间戳>.md`（同目录，绝不删除旧值）
 2. 按本节「配置升级规则」迁移字段：新增字段补默认值、改名字段按映射改写、删除字段的值保留在备份中并在对话提示用户手动确认
@@ -35,6 +35,8 @@ disable-model-invocation: false
 配置升级规则（v1→v2）：新增 `SERIES_GROUP: auto`（纪要系列分组，见 user-config.md 注释）；其余字段不变。
 
 配置升级规则（v2→v3）：DATA_SOURCES 数据收集配置归位——清单结构与已填值不变，仅澄清唯一配置落点（数据源一律只写 user-config.md「默认配置」的 DATA_SOURCES，升级保护区永不覆盖；收集机制说明见 resources/content-rules.md「素材来源」节，随升级覆盖）；DATA_SOURCES 示例注释按实际支持类型（file）修正。迁移动作：备份 user-config.md → CONFIG_VERSION 更新为 3，DATA_SOURCES 原样保留；若此前误把数据源写在 resources 文档里（升级后已被新版覆盖），请手动搬回 user-config.md。
+
+配置升级规则（v4→v5）：画像六维化——ROLE 定位为岗位（职业方向），新增 POSITION（职位/职级）、INDUSTRY（所在行业）、COMPANY_TYPE（企业性质）、COMPANY_SIZE（公司总体规模）、TEAM_SIZE（团队规模）五字段与 COMPANY_NAME（公司名称，可选署名）（会议类型推断/术语/行动项模板按六维画像叠加）；迁移动作：备份 user-config.md → ROLE 原值「职业名（工作内容）」保留职业名部分、括号内工作内容删除 → 补 POSITION: 工程师、INDUSTRY: 互联网、COMPANY_TYPE: 民企、COMPANY_SIZE: 中型、TEAM_SIZE: 小型、COMPANY_NAME: ''（空）默认值 → CONFIG_VERSION 更新为 5；用户有明确画像时按用户口述填实际值。
 
 配置升级规则（v3→v4）：DIR 单字段化（跨系统写法统一）——DIR: auto + DIR_MAC/DIR_WIN 双字段合并为单字段 DIR：不再支持 auto，直接写 ~/xxx（macOS/Linux，$HOME 亦可）或 %USERPROFILE%\xxx（Windows，~ 亦可）或绝对路径，~ 展开由 AI 执行时按当前系统完成。迁移动作：备份 user-config.md → DIR_MAC 的值移入 DIR（用户未改过则为 ~/reports），删除 DIR_MAC/DIR_WIN → CONFIG_VERSION 更新为 4；其余字段不变。
 
@@ -53,7 +55,7 @@ disable-model-invocation: false
 - 中文顿号序号（1、2、3）；段内无内容写「暂无」；去口语化，保留事实与数字
 - **系列分组落盘**：SERIES_GROUP=auto 时从会议主题提取稳定系列名（去日期词/序号词，如「11月12日产品周例会」→「产品周例会」），落盘确认时报系列名给用户可改口；提取到 → `meetings/{系列名}/`（系列名目录名清洗：非法字符 / \ : * ? " < > | 替换为 -）；未提取到 → 回退月份平铺 `meetings/YYYY-MM/`。说「把我旧纪要按系列整理」→ 扫 meetings/ 下全部 meeting-minutes-* 文件，从文件名 slug 或 md 头部主题提取系列名建目录归置（md/txt/html/png 全套移动），报告三段式：✅ 已整理清单 / ⚠️ 无法归类留在原地的清单 / 🟡 失败项原因；整理前先列移动计划让用户确认，移动后不删空月份目录（留给用户自行处置）
 - **THEME**：html 页面主题，tech 深蓝科技（默认）/ biz 浅色商务 / mono IDEA 黑亮 / light IDEA 白亮 / warm 温暖渐变；生成时写 `<html data-theme="THEME值">` 定默认，页面右下角换肤坞随点随换（localStorage 记忆（键按页内嵌唯一 ID 隔离、多份产物互不串台、改名/移动目录记忆不丢（生成时头部写 `<meta name="minutes-id" content="<UUID>">`，每次 crypto.randomUUID() 生成标准 UUID v4（8-4-4-4-12 十六进制，禁止手写变体、禁止沿用占位与旧值）；落盘写文件前顺扫落盘目录下本技能命名的 html，读各文件 id meta 查重，撞号重掷至不重复））、?shot 截图模式与打印隐藏）
-- 会议类型按 `resources/meeting-type-dictionary.md` 词典取要素侧重与行动项模板（未提类型按 ROLE 画像推断，推断不出用通用模板）
+- 会议类型按 `resources/meeting-type-dictionary.md` 词典取要素侧重与行动项模板（未提类型按六维画像推断，推断不出用通用模板）
 - 完整规则（要素提取 / 素材来源 / 写作风格约束 / 使用提示）见 `resources/content-rules.md`
 
 

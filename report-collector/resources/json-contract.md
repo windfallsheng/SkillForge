@@ -9,8 +9,8 @@
 | 字段 | 类型 | 说明 |
 |:---|:---|:---|
 | collector | string | 固定 `report-collect` |
-| collector_version | int | 采集器版本（当前 1），升级时递增 |
-| schema_version | int | JSON 契约版本（当前 1），字段结构变化时递增 |
+| collector_version | int | 采集器版本（当前 2），升级时递增 |
+| schema_version | int | JSON 契约版本（当前 2），字段结构变化时递增 |
 | generated_at | string | 采集时刻 ISO 时间戳 |
 | window | object | `{since, until}` 采集窗口（YYYY-MM-DD，含端点） |
 | summary | object | 全源汇总（采集摘要反馈的数据来源） |
@@ -56,9 +56,22 @@
 |:---|:---|:---|
 | name / path | string | 数据源名与路径 |
 | status | string | `ok` / `skipped` |
-| skip_reason | string\|null | 跳过原因（`路径不存在` / `二进制或不可读文件` / `目录内无可读文本文件` 等） |
+| skip_reason | string\|null | 跳过原因（`路径不存在` / `二进制或不可读文件` / `目录内无可读文件` 等） |
 | kind | string\|null | `file` 单文件 / `dir` 目录 |
-| entries[] | array | 文本文件条目（目录递归时按路径排序，上限 200）：`{path, chars, bytes, mtime, preview}`；preview 为前 200 字符（换行压空格），AI 按 preview 挑相关文件再 Read 全文 |
+| entries[] | array | 文件条目（目录递归时按路径排序，上限 200）：`{path, chars, bytes, mtime, preview, fmt?, extract?}`；preview 为前 200 字符（换行压空格） |
+
+entries[] 字段详解（v2 起新增 fmt / extract，仅结构化格式出现）：
+
+| 字段 | 类型 | 说明 |
+|:---|:---|:---|
+| path | string | 相对数据源目录的路径（单文件源为文件名） |
+| chars / bytes | int | 提取文本字符数 / 原文件字节数 |
+| mtime | string | 文件修改时间 `YYYY-MM-DD HH:MM` |
+| preview | string | 前 200 字符预览（换行压空格） |
+| fmt | string | **仅 csv/tsv/xlsx/ics 条目出现**：`csv` / `tsv` / `xlsx` / `ics`；文本格式条目无此字段 |
+| extract | string | **仅结构化格式条目出现**：表格/日历提取要点全文（xlsx 第一个工作表 / csv·tsv 表头+行 / ics 事件行，上限 8000 字符）；AI 直接读 extract，无需 Read 二进制 xlsx 原文。文本格式条目无此字段（AI 按 preview 挑相关文件 Read 全文） |
+
+> 兼容性：v1 消费者（五统计技能）只认 path/chars/bytes/mtime/preview，多出的 fmt/extract 仅在结构化条目出现，不破坏旧字段读取。
 
 ## remote[]（每源一项）
 
@@ -66,12 +79,12 @@
 |:---|:---|:---|
 | name / url | string | 数据源名与 url |
 | status | string | `ok` / `skipped` |
-| skip_reason | string\|null | 跳过原因（`拉取失败：<异常类名>` 等） |
+| skip_reason | string\|null | 跳过原因（`拉取失败：<异常类名>` 等，**不含任何 header/token 内容**） |
 | chars | int | 正文字符数（仅 ok） |
 | preview | string\|null | 前 200 字符预览 |
 | truncated | bool | 是否被 512KB 上限截断（仅 ok） |
 
-> `token` / `method` / `body` 是采集配置项（不进入输出 JSON；token 不落盘、不回显）。
+> v2 起 remote 源支持 DATA_SOURCES 中配置 `headers` 子映射（自定义请求头/ token 鉴权）；headers 只存本地 user-config.md，脚本不打印、JSON 不输出 header 内容。
 
 ## 消费方解读要点（五统计技能必读）
 
@@ -81,4 +94,4 @@
 4. **里程碑用于成果段**：type=tag 是版本发布（name 即版本号）、type=merge 是重要合并（subject 是合并说明）
 5. **分布数组用于图表**：daily 喂日报节奏条/周报热力图、monthly 喂月报日历、年报用 monthly 画 12 月柱图、季报用 weekly 聚合季度走势
 6. **excluded 用于口径自证**：用户质疑行数时展示「剔除生成物 +X/-Y」说明口径
-7. **file/remote 的 preview 是挑文件线索**：要点提取仍需 Read 全文，preview 只是相关性别断
+7. **file/remote 的 preview 是挑文件线索**：要点提取仍需 Read 全文（结构化条目 fmt/extract 除外——extract 即提取全文，直接使用），preview 只是相关性别断

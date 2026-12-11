@@ -28,11 +28,25 @@ python3 "<本 skill 目录>/scripts/report-collect.py" \
 | type | 采集什么 | 输出什么 | 跳过条件（静默，记 status=skipped + skip_reason） |
 |:---|:---|:---|:---|
 | git | 代码仓库窗口内提交 | commits 逐条（hash/date/subject/files/additions/deletions）+ 聚合指标（commits_total/additions/deletions/files_touched）+ daily/weekly/monthly 三分布 + top_files 高频文件 + milestones（窗口内 tag + merge）+ excluded 剔除统计 | 路径不存在 / 非 git 仓库 / 当前系统字段为「-」 |
-| file | 文件 Read 全文要点；目录递归扫文本文件 | entries 逐条（path/chars/mtime/preview 前 200 字符），AI 按 preview 挑相关文件 Read 全文 | 路径无效 / 二进制（utf-8、gbk 解码均失败）/ 单文件超 1MB / 目录内无文本文件 |
-| remote | url 拉取（10s 超时，最多 512KB；可选 token 鉴权 + POST body，飞书/钉钉/Jira/TAPD/禅道等 API 走这里） | chars 字符数 + preview 前 200 字符 | 拉取失败 / 超时 |
+| file | 文件 Read 全文要点；目录递归扫文本与导出文件（md/txt/csv/tsv/log/json/yaml/xlsx/ics） | entries 逐条（path/chars/bytes/mtime/preview 前 200 字符）；csv/tsv/xlsx/ics 结构化直读另附 fmt + extract（提取要点全文，见下节），AI 按 preview 挑相关文件 Read 全文（结构化格式直接读 extract 即可） | 路径无效 / 二进制（utf-8、gbk 解码均失败）/ 损坏表格（xlsx 非合法 zip 等）/ 单文件超 1MB / 目录内无可读文件 |
+| remote | url 拉取（10s 超时，最多 512KB）；v2 支持 headers 自定义请求头（token 鉴权） | chars 字符数 + preview 前 200 字符 | 拉取失败 / 超时 / 无 headers 时鉴权接口返回 401 |
 
 - 未知 type（拼写错误）→ 忽略该项，采集摘要中一句话提示（不猜、不中断）
 - 多来源合并：同件事去重合并——量化数字以 git 提交统计为准、定性描述以口述/文件要点为准；file/remote 提取要点与口述同等对待
+- **remote 鉴权**：DATA_SOURCES 的 remote 项可加 `headers` 子映射（如 `Authorization: Bearer xxx`）；token 只存本地 user-config.md，脚本不打印 header 内容、skip_reason 不含 token；remote 只回 preview 前 200 字符，AI 按 preview 判断相关性后需自行拉取全文（token 在 user-config.md 中可见）
+
+### 2.5 结构化直读（v2）：各平台导出文件
+
+csv / tsv / xlsx / ics 四种格式不走「Read 原文」，由脚本零依赖提取要点全文进 entries 的 `extract` 字段（上限 8000 字符），AI 直接读 extract 即可（无需再 Read 二进制 xlsx 原文）：
+
+| 格式 | 提取内容 | 典型来源 |
+|:---|:---|:---|
+| xlsx | 第一个工作表逐行「 | 」连接（sharedStrings + 内联字符串，最多 60 行） | 飞书多维表格导出、钉钉日志导出、Jira/TAPD 导出 Excel |
+| csv / tsv | 表头 + 前 60 行，列「 | 」连接 | 各平台导出 CSV、数据台账 |
+| ics | 逐 VEVENT 一条一行「起止时间｜摘要」（最多 50 条，兼容 VALUE=DATE 参数） | 飞书/钉钉/Outlook/Google Calendar 日历导出 |
+
+- 提取失败（损坏文件/空表格）→ 该项静默跳过，同二进制文件处理
+- 企业平台数据采集路径（导出文件 → file 通道 / MCP 桥接 / remote+headers）见 SKILL.md「企业渠道采集指引」
 
 ## 3. 生成物剔除口径
 

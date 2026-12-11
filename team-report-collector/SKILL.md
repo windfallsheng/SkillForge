@@ -11,7 +11,7 @@ disable-model-invocation: false
 
 ## 生成流程
 
-0. **读用户配置**（TEAM/TITLE/DIR/OPEN_HTML/THEME/REPORT_DATE）→ 先 Read 同目录 `user-config.md`
+0. **读用户配置**（TEAM/TITLE/DIR/OPEN_HTML/THEME/REPORT_DATE/INDUSTRY/COMPANY_TYPE/COMPANY_SIZE/COMPANY_NAME/TEAM_SIZE）→ 先 Read 同目录 `user-config.md`
 1. **收集数据**（成员日报口述 + 文件批量 + 页面导出 json 导入，合并去重）→ 读 `resources/collect.md`
 2. **生成产物**（reports.json + 收集台 HTML + 汇总 md，先 Read reference.html 骨架替换数据）→ 读 `resources/generate.md` 与 `resources/html-rules.md` 两份
 2.5 **交付前自检**（硬门禁不可跳过）：HTML 文件写好后——
@@ -21,18 +21,20 @@ disable-model-invocation: false
 
 ## ⚙️ 配置与自定义
 
-**执行本 skill 前必须先 Read 同目录 `user-config.md`**：默认配置（TEAM/TITLE/DIR/OPEN_HTML/THEME/REPORT_DATE）都在该文件中，以它为准。升级技能时 user-config.md 不会被覆盖，你的修改永久保留；官方更新配置时另存 `user-config.upstream.md` 对照文件，可按需手动合并新配置点。
+**执行本 skill 前必须先 Read 同目录 `user-config.md`**：默认配置（TEAM/TITLE/DIR/OPEN_HTML/THEME/REPORT_DATE/INDUSTRY/COMPANY_TYPE/COMPANY_SIZE/COMPANY_NAME/TEAM_SIZE）都在该文件中，以它为准。升级技能时 user-config.md 不会被覆盖，你的修改永久保留；官方更新配置时另存 `user-config.upstream.md` 对照文件，可按需手动合并新配置点。
 
 - **THEME**：收集台页面主题，tech 深蓝科技（默认）/ biz 浅色商务 / mono IDEA 黑亮 / light IDEA 白亮 / warm 温暖渐变；生成时写 `<html data-theme="THEME值">` 定默认，页面右下角换肤坞五色点随点随换（localStorage 记忆，键按页内嵌唯一 ID 隔离、多份产物互不串台、改名/移动目录记忆不丢；生成时头部写 `<meta name="trc-id" content="<UUID>">`，每次 crypto.randomUUID() 生成标准 UUID v4（8-4-4-4-12 十六进制，禁止手写变体、禁止沿用占位与旧值）；落盘写文件前顺扫落盘目录下本技能命名的 html，读各文件 id meta 查重，撞号重掷至不重复）
 
 ## 配置版本机制（升级保护）
 
-本 skill 当前配置版本为 `1`（对应 user-config.md 中的 `CONFIG_VERSION`）。执行时若发现 user-config.md 的 CONFIG_VERSION 与本节声明不一致：
+本 skill 当前配置版本为 `2`（对应 user-config.md 中的 `CONFIG_VERSION`）。执行时若发现 user-config.md 的 CONFIG_VERSION 与本节声明不一致：
 
 1. 先将旧 user-config.md 备份为 `user-config.bak-<时间戳>.md`（同目录，绝不删除旧值）
 2. 按本节「配置升级规则」迁移字段：新增字段补默认值、改名字段按映射改写、删除字段的值保留在备份中并在对话提示用户手动确认
 3. 更新 CONFIG_VERSION 为当前版本
 4. 对话中明确告知用户「检测到配置版本从 X 升级到 Y，旧配置已备份至 <路径>」
+
+配置升级规则（v1→v2）：新增 INDUSTRY（团队所在行业）、COMPANY_TYPE（企业性质）、COMPANY_SIZE（公司总体规模）、COMPANY_NAME（公司名称，可选）、TEAM_SIZE（团队规模）五字段团队画像——汇总 md 的术语口径/话术风格/管理动作按三词条叠加取词（行业词条 10 行业 + 性质词条 5 类 + 规模词条 3 档，见 resources/collect.md 附录）；迁移动作：备份 user-config.md → 补 INDUSTRY: 互联网、COMPANY_TYPE: 民企、COMPANY_SIZE: 中型、COMPANY_NAME: ''（空）、TEAM_SIZE: 小型 默认值 → CONFIG_VERSION 更新为 2；用户有明确画像时按用户口述填实际值。
 
 升级本 skill 时，配置结构如有变化必须同步更新本节的当前版本号与迁移说明；禁止在未声明版本变更的情况下静默修改配置语义。
 ## 文档同步自检纪律（维护者必读）

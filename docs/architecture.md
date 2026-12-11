@@ -33,7 +33,7 @@
 │       ├── date-parsing.md      # 🗓 日期解析（自然语言优先）
 │       ├── data-collection.md   # 📥 数据收集（多源聚合：口述 / 文字 / 文件 / 图片）
 │       ├── content-rules.md     # ✍️ 内容规则（聚合来源 / 纯文字模式 / 输出格式 / 写作风格）
-│       ├── industry-dictionary.md # 🏭 行业适配（12 行业职业词典）
+│       ├── industry-dictionary.md # 🏭 画像适配（六维画像词典）
 │       └── disk-and-html.md     # 💾 本地落盘 / HTML 样式 / content-png 截图规范
 ├── magic-deck/
 │   ├── SKILL.md                 # 薄入口：魔法幻灯生成流程 + 规则速览
