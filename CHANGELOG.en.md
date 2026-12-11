@@ -4,6 +4,16 @@
 
 Version history of the SkillForge npm package `skill-forge-hub` (command name `skill-forge`).
 
+## 1.3.23（2026-12-11）
+
+**Prompt-pouch save-chain completion (@65→@67) + StarPort large-preview orbital track redesign (@123→@132)**
+
+- Prompt-pouch save-chain completion (@67): idbSet added at all three write-success points (save / restore / import keep the IDB cache in sync); boot fallback chain now prefers mirror over lastData — file:// shows the freshest mirror instead of a stale IDB cache (previously writes only syncMirror'd without idbSet, and reads preferred lastData, so a saved page reverted to old data after refresh); all four copies fixed (SkillForge template / user skills dir / StarPort deploy page / data backups)
+- StarPort (launchpad) large-preview orbital track redesign (@123→@132): removed @130 phase sync — the cloned tree replays from 0% so the big and small animations each run on their own; pad resting position centered at x=0 (ship no longer sits off-center); the orbital loop keeps the page-version shape with x compressed to 0.25× but now clearly overflows the rounded overlay (right +82 / top -31 / bottom +33 / left -18 user units, staying inside the viewport); 8 lp- prefixed translation animations drop the @121 ×7.11 inflated values and return to page-version originals (inside SVG, CSS px = user units; the overlay only enlarges display, inner translation is not magnified)
+- StarPort big-view star streaks thinned: 9 streaks reduced to 3 staggered ones (at most 1 visible at a time), the rest hidden; fixed the trap where the `!important` animation shorthand locks animation-delay to 0s (delays now explicitly carry `!important`), eliminating the 9 simultaneous parallel streaks; smoke-2 / space-star delays fixed for the same root cause
+- Template sync: prompt-pouch SKILL.md / designs doc stamp @67; StarPort deploy page ~/starport @132; Playwright verification green for both skills (pouch HTTP save-refresh + file:// fallback assertions ALL OK; launchpad decoupling / centering / overflow / in-viewport / zero-error all green)
+
+
 ## 1.3.22（2026-12-11）
 
 **Seven reporting skills upgraded to six-dimension profile (role × position × industry × company type × company size × team size + company name) + quarterly half-year mode + upgrade-prompt wording standardization**

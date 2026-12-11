@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="prompt-pouch@65">
+<meta name="sf-template" content="prompt-pouch@67">
 <meta name="pouch-id" content="abeae3a1-b11c-4442-95cb-ec8a5bac31cb">
 <title>锦囊 Prompt Pouch — 提示词管理台</title>
 <style>
@@ -1754,7 +1754,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
     <div class="fp-fields">
       <div class="fp-field"><label for="itemName">标题</label><input id="itemName" placeholder="如：日报速写" /></div>
       <div class="fp-field"><label for="itemGroup">分组</label><select id="itemGroup"></select></div>
-      <div class="fp-field"><label for="itemTags">标签（逗号分隔，最多 3 个、每标签 ≤12 字）</label><input id="itemTags" placeholder="如：日报,工作" /></div>
+      <div class="fp-field"><label for="itemTags">标签（可选，逗号分隔，最多 3 个、每标签 ≤8 字）</label><input id="itemTags" placeholder="如：日报,工作" /></div>
       <div class="fp-field"><label for="itemContent">内容（支持 {变量} 插值）</label><textarea id="itemContent" placeholder="提示词正文……"></textarea></div>
     </div>
     <div class="fp-ops">
@@ -2661,6 +2661,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
         return writeDataFile(JSON.stringify(next, null, 2)).then(function(){
           state.data = next;
           syncMirror(next);
+          idbSet('lastData', next); /* @67 写盘成功同步 IDB 缓存 */
           applyUserState();
           state.dirty = false; state.moves = [];
           persistUserState(); refreshDirtyUI();
@@ -2698,6 +2699,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
         return writeDataFile(JSON.stringify(latest, null, 2)).then(function(){
           state.data = latest;
           syncMirror(latest);
+          idbSet('lastData', latest); /* @67 写盘成功同步 IDB 缓存 */
           applyUserState();
           state.dirty = false; state.moves = [];
           persistUserState(); refreshDirtyUI();
@@ -2811,7 +2813,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
     setTimeout(function(){ itemName.focus(); }, 60);
   }
   function closeItemForm(){ resetFull(itemMask.querySelector('.fill-panel')); itemMask.classList.remove('open'); }
-  var TAG_MAX = 12; /* @64 单标签最长 12 字：超长截断（显示层 140px 省略号仅兜底历史数据） */
+  var TAG_MAX = 8; /* @66 单标签最长 8 字：超长截断（显示层 140px 省略号仅兜底历史数据） */
   function saveItem(){
     var name = itemName.value.trim();
     if (!name){ toast('标题不能为空', true); return; }
@@ -2882,7 +2884,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
   }
   function quickAddTag(p){
     var cur = (p.tags || []).slice(0, 3);
-    uiPrompt('添加标签', '为「' + p.title + '」添加标签（多个用逗号分隔，最多 3 个、每标签 ≤12 字）：', cur.join(', '), '如：日报,工作').then(function(input){
+    uiPrompt('添加标签', '为「' + p.title + '」添加标签（多个用逗号分隔，最多 3 个、每标签 ≤8 字）：', cur.join(', '), '如：日报,工作').then(function(input){
       if (input === null) return;
       var adds = input.split(/[,，]/).map(function(s){ return s.trim(); }).filter(Boolean);
       if (!adds.length) return;
@@ -3780,6 +3782,7 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
       (bkDirHandle ? writeBackupNow() : writeSnapNow()).then(function(){
         state.data = snap.data;
         syncMirror(snap.data);
+        idbSet('lastData', snap.data); /* @67 恢复后同步 IDB 缓存 */
         applyUserStateFrom(snap.userState || {});
         state.dirty = false; state.moves = [];
         persistUserState();
@@ -3859,15 +3862,16 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
         bootMode = 'live';
         firstRender();
       }).catch(function(){
-        idbGet('lastData').then(function(cached){
-          if (cached){
-            state.data = cached;
-            bootMode = 'cache';
-            firstRender();
-          } else {
-            var mirror = readMirror();
-            if (mirror){
-              state.data = mirror;
+        /* @67 回退链调序：mirror（写盘必同步的 localStorage 快照）优先于 IDB lastData（旧缓存可能滞后一拍），避免刷新后最新条目被旧缓存遮蔽 */
+        var mirror = readMirror();
+        if (mirror){
+          state.data = mirror;
+          bootMode = 'cache';
+          firstRender();
+        } else {
+          idbGet('lastData').then(function(cached){
+            if (cached){
+              state.data = cached;
               bootMode = 'cache';
               firstRender();
             } else {
@@ -3875,8 +3879,8 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
               bootMode = 'demo';
               firstRender();
             }
-          }
-        });
+          });
+        }
       });
     });
   // 本地态并行：可用则应用收藏与排序并刷新备份区（不阻塞数据展示）

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="launchpad@123">
+<meta name="sf-template" content="launchpad@132">
 <title>星港发射台 · StarPort 本地服务统一入口</title>
 <style>
 :root, [data-theme="tech"]{ /* 深蓝科技（默认） */
@@ -260,7 +260,7 @@ header .searchbox { margin-left: auto; width: 300px; max-width: 100%; }
   border: 1px solid var(--border);
   display: flex; align-items: center; justify-content: center;
   box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent);
-  /* @109 移除 overflow:hidden：火箭冲出框顶后沿标题外围绕飞一圈全程可见（@111 顺时针：冲出右拐、标题顶部右飞、右端下绕、副标题下方波浪左飞、图标左侧上绕；@113 波浪幅度大幅加大（谷底探出标题栏、峰顶至标题上方）、框顶悬停调姿竖直、慢降落架） */
+  /* @109 移除 overflow:hidden：火箭冲出框顶后沿标题外围绕飞一圈全程可见（@128 单环顺时针：升空到顶后丝滑弧线右转、绕行两步放慢（转向 0.35s/绕飞 3.1s）、标题顶部右飞带凹谷、右端高拱下绕（右极右伸至 400）、副标题下方收腰弧左飞（凸峰抬高、双下探点更低）、图标左侧窄弧上绕；回顶已竖直（顶点零旋转）、降落全程零反转（角度 360 数值恒定）） */
   animation: logo-ignite 11s linear infinite; /* 外部光晕慢呼吸 + 点火闪光随发射周期爆发（@97 内部背景恒定，仅 box-shadow 呼吸） */ }
 
 /* @45 点击 logo 放大预览（页面中心 lightbox）：弹层居中放大展示（动画继续播放），点背景 / ESC / ✕ 关闭 */
@@ -269,14 +269,15 @@ header .searchbox { margin-left: auto; width: 300px; max-width: 100%; }
   cursor:zoom-out; animation:lp-in .22s ease; }
 .lp-mask .lp-logo{ position:relative; width:min(66vw,400px); height:min(66vw,400px);
   border-radius:27%; cursor:zoom-out; }
-.lp-mask .lp-logo svg{ width:calc(100% - 16px); height:calc(100% - 16px); }
+.lp-mask .lp-logo svg{ width:calc(100% - 16px); height:calc(100% - 16px); overflow:visible; /* @132 弹层轨迹独立：overflow 可见让火箭贴顶边/极值时不被 svg 视口裁剪 */ }
 .lp-mask .lp-x{ position:absolute; top:-36px; right:4px; color:#fff; opacity:.6;
   font-size:14px; letter-spacing:1px; cursor:pointer; }
 .lp-mask .lp-x:hover{ opacity:1; }
 
 /* @46 放大预览专属光晕：随弹层尺寸等比放大（呼吸谷 64px / 峰 110px / 点火爆发 170px），覆盖小图标的 logo-ignite */
 .lp-mask .lp-logo{ animation:lp-ignite 11s linear infinite; }
-/* @123 弹层轨迹修正（横向 8 字左大右小，与页面小图标同款效果）：craft 用 lp-craft-launch（页面版 @123 轨迹的弹层适配版）；位移类动画用 lp- 前缀放大版（×7.11=384/54），角度/透明度类复用页面版 keyframes；天空/太空背景层（纯 opacity）直接继承页面版 */
+/* @132 弹层独立轨迹（与大小图动效彻底解耦：删相位同步、克隆树从 0% 自播；坐台归中 x=0 贴台 y=13，绕飞环沿用页面版形状、x 按 0.25 收窄但明显超出弹层圆角框（右伸 82/上伸 -31/下探 +33/左伸 -18 用户，全程留在视口内））；位移类背景动画（云/星/烟/星线）用 lp- 前缀 keyframes，位移值与页面版完全一致（SVG 内 CSS px=用户单位，弹层仅显示放大、内部位移不放大，废弃 @121 的 ×7.11 放大版）；角度/透明度类复用页面版 keyframes；天空/太空背景层（纯 opacity）直接继承页面版
+   ⚠️ @132 延迟陷阱：animation 简写带 !important 时简写内的 animation-delay:0s 同为 !important，会压死后续单独写的 animation-delay——所有错峰 delay 必须显式加 !important，否则 9 条星线同相位齐发 */
 .lp-mask .logo-rocket .craft { animation: lp-craft-launch 11s linear infinite !important; }
 .lp-mask .logo-rocket .ship { animation: lp-ship-hover 11s linear infinite !important; }
 .lp-mask .logo-rocket .flame-outer { animation: flame-pulse 1.5s ease-in-out infinite, flame-gate 11s linear infinite !important; }
@@ -286,121 +287,117 @@ header .searchbox { margin-left: auto; width: 300px; max-width: 100%; }
 .lp-mask .logo-rocket .arm-top, .lp-mask .logo-rocket .arm-bot { animation: arm-grab 11s linear infinite !important; }
 .lp-mask .logo-rocket .pad { animation: lp-pad-fall 11s linear infinite !important; }
 .lp-mask .logo-rocket .smoke-1 { animation: lp-smoke-burst 11s linear infinite !important; }
-.lp-mask .logo-rocket .smoke-2 { animation: lp-smoke-burst 11s linear infinite !important; animation-delay: .18s; }
+.lp-mask .logo-rocket .smoke-2 { animation: lp-smoke-burst 11s linear infinite !important; animation-delay: .18s !important; }
 .lp-mask .logo-rocket .cloud { animation: lp-cloud-fall 11s linear infinite !important; }
 .lp-mask .logo-rocket .cloud-2 { animation: lp-cloud-fall2 11s linear infinite !important; }
 .lp-mask .logo-rocket .stars-grp { animation: lp-stars-fall 11s linear infinite !important; }
 .lp-mask .logo-rocket .space-star { opacity: 0; animation: lp-space-star-rise 11s linear infinite !important; }
-.lp-mask .logo-rocket .space-star.ss-2 { animation-delay: .5s; }
-.lp-mask .logo-rocket .space-star.ss-4 { animation-delay: .9s; }
+.lp-mask .logo-rocket .space-star.ss-2 { animation-delay: .5s !important; }
+.lp-mask .logo-rocket .space-star.ss-4 { animation-delay: .9s !important; }
 .lp-mask .logo-rocket .streak { opacity: 0; }
+/* @132 大图星线稀释：9 条只留 3 条错峰（delay 0/3.5/7s，同屏最多 1 条划过），其余 display:none；delay 必须 !important（见上方延迟陷阱注释） */
 .lp-mask .logo-rocket .streak-1 { animation: lp-streak-fall 11s linear infinite !important; }
-.lp-mask .logo-rocket .streak-2 { animation: lp-streak-fall 11s linear infinite !important; animation-delay: 1.1s; }
-.lp-mask .logo-rocket .streak-3 { animation: lp-streak-fall 11s linear infinite !important; animation-delay: 2s; }
-.lp-mask .logo-rocket .streak-4 { animation: lp-streak-fall 11s linear infinite !important; animation-delay: 2.8s; }
-.lp-mask .logo-rocket .streak-5 { animation: lp-streak-fall 11s linear infinite !important; animation-delay: 3.5s; }
-.lp-mask .logo-rocket .streak-6 { animation: lp-streak-fall 11s linear infinite !important; animation-delay: 4.1s; }
-.lp-mask .logo-rocket .streak-7 { animation: lp-streak-fall 11s linear infinite !important; animation-delay: 4.7s; }
-.lp-mask .logo-rocket .streak-8 { animation: lp-streak-fall 11s linear infinite !important; animation-delay: 5.3s; }
-.lp-mask .logo-rocket .streak-9 { animation: lp-streak-fall 11s linear infinite !important; animation-delay: 5.9s; }
+.lp-mask .logo-rocket .streak-4 { animation: lp-streak-fall 11s linear infinite !important; animation-delay: 3.5s !important; }
+.lp-mask .logo-rocket .streak-7 { animation: lp-streak-fall 11s linear infinite !important; animation-delay: 7s !important; }
+.lp-mask .logo-rocket .streak-2, .lp-mask .logo-rocket .streak-3, .lp-mask .logo-rocket .streak-5,
+.lp-mask .logo-rocket .streak-6, .lp-mask .logo-rocket .streak-8, .lp-mask .logo-rocket .streak-9 { display: none; }
 @keyframes lp-craft-launch {
-  /* @123 横向 8 字左大右小（红线图结构，与页面小图标同款叙事）：进右鼓包顶 → 右鼓包顺时针 3/4 圈（小环）→ 腰部横移（头恒朝上、无旋转）→ 左鼓包逆时针整圈（大环）→ 弧线离开（转弯融入弧线路径）→ 两环腰部间隙通道减速降落触台；全程 scale(1) 恒大小、角度序列全程单调无 wrap（无原地旋转、无连续自转）、相邻帧角差 ≤35°（角度序列与页面版 craft-launch 逐帧一致，坐标适配弹层框） */
-  0%, 21.3% { transform: translate(0.0px,13.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 坐台待命（未点火；18~21.3% 塔展开中火箭不动） */
-  22.2%     { transform: translate(0.0px,11.5px) rotate(0.0deg) scale(1); opacity: 1; } /* 点火震动 */
-  23.2%     { transform: translate(0.0px,13.0px) rotate(0.0deg) scale(1); opacity: 1; }
-  24.5%     { transform: translate(0.0px,-3.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 点火升空：跃至巡航位（镜头跟上） */
-  32.7%, 44.2% { transform: translate(0.0px,-2.2px) rotate(0.0deg) scale(1); opacity: 1; } /* 高空微飘 */
-  44.2%, 62% { transform: translate(0.0px,-2.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 太空巡航（@111 缩短，为绕飞让时） */
-  62%       { transform: translate(0.0px,-8.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 冲出起步（慢） */
-  63.2%     { transform: translate(0.0px,-30.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 加速冲出 */
-   63.90%   { transform: translate(   0.0px, -40.0px) rotate(  32.9deg) scale(1); opacity: 1; } /* 右转起步 */
-   64.60%   { transform: translate(   0.0px, -50.0px) rotate(  51.7deg) scale(1); opacity: 1; } /* 冲顶末·右转中 */
-   64.90%   { transform: translate(   0.0px, -50.0px) rotate(  70.6deg) scale(1); opacity: 1; }
-   65.20%   { transform: translate(   0.8px, -49.9px) rotate(  94.1deg) scale(1); opacity: 1; } /* 右转完成，切入绕飞 */
-   66.20%   { transform: translate(   1.5px, -59.8px) rotate(  93.0deg) scale(1); opacity: 1; } /* 进右鼓包顶（@123 弹层适配） */
-   66.40%   { transform: translate(   5.0px, -48.0px) rotate(  92.0deg) scale(1); opacity: 1; }
-   66.60%   { transform: translate(   8.5px, -41.5px) rotate(  91.0deg) scale(1); opacity: 1; }
-   66.80%   { transform: translate(  12.0px, -36.0px) rotate(  90.0deg) scale(1); opacity: 1; } /* 右鼓包 */
-   67.31%   { transform: translate(  14.6px, -35.5px) rotate( 105.0deg) scale(1); opacity: 1; }
-   67.82%   { transform: translate(  17.0px, -33.9px) rotate( 120.0deg) scale(1); opacity: 1; }
-   68.33%   { transform: translate(  19.1px, -31.3px) rotate( 135.0deg) scale(1); opacity: 1; }
-   68.84%   { transform: translate(  20.7px, -28.0px) rotate( 150.0deg) scale(1); opacity: 1; }
-   69.36%   { transform: translate(  21.7px, -24.1px) rotate( 165.0deg) scale(1); opacity: 1; }
-   69.87%   { transform: translate(  22.0px, -20.0px) rotate( 180.0deg) scale(1); opacity: 1; }
-   70.38%   { transform: translate(  21.7px, -15.9px) rotate( 195.0deg) scale(1); opacity: 1; }
-   70.89%   { transform: translate(  20.7px, -12.0px) rotate( 210.0deg) scale(1); opacity: 1; }
-   71.40%   { transform: translate(  19.1px,  -8.7px) rotate( 225.0deg) scale(1); opacity: 1; } /* 右鼓包 */
-   71.91%   { transform: translate(  17.0px,  -6.1px) rotate( 240.0deg) scale(1); opacity: 1; }
-   72.42%   { transform: translate(  14.6px,  -4.5px) rotate( 255.0deg) scale(1); opacity: 1; }
-   72.93%   { transform: translate(  12.0px,  -4.0px) rotate( 270.0deg) scale(1); opacity: 1; }
-   73.44%   { transform: translate(   9.4px,  -4.5px) rotate( 285.0deg) scale(1); opacity: 1; }
-   73.96%   { transform: translate(   7.0px,  -6.1px) rotate( 300.0deg) scale(1); opacity: 1; }
-   74.47%   { transform: translate(   4.9px,  -8.7px) rotate( 315.0deg) scale(1); opacity: 1; }
-   74.98%   { transform: translate(   3.3px, -12.0px) rotate( 330.0deg) scale(1); opacity: 1; }
-   75.49%   { transform: translate(   2.3px, -15.9px) rotate( 345.0deg) scale(1); opacity: 1; }
-   76.00%   { transform: translate(   2.0px, -20.0px) rotate( 360.0deg) scale(1); opacity: 1; } /* 右鼓包 */
-   76.40%   { transform: translate(   0.5px, -20.0px) rotate( 360.0deg) scale(1); opacity: 1; }
-   76.80%   { transform: translate(  -1.0px, -20.0px) rotate( 360.0deg) scale(1); opacity: 1; } /* 左鼓包 */
-   77.17%   { transform: translate(  -1.5px, -25.4px) rotate( 345.0deg) scale(1); opacity: 1; }
-   77.53%   { transform: translate(  -3.1px, -30.5px) rotate( 330.0deg) scale(1); opacity: 1; }
-   77.90%   { transform: translate(  -5.7px, -34.8px) rotate( 315.0deg) scale(1); opacity: 1; }
-   78.27%   { transform: translate(  -9.0px, -38.2px) rotate( 300.0deg) scale(1); opacity: 1; }
-   78.63%   { transform: translate( -12.9px, -40.3px) rotate( 285.0deg) scale(1); opacity: 1; }
-   79.00%   { transform: translate( -17.0px, -41.0px) rotate( 270.0deg) scale(1); opacity: 1; } /* 左鼓包 */
-   79.37%   { transform: translate( -21.1px, -40.3px) rotate( 255.0deg) scale(1); opacity: 1; }
-   79.73%   { transform: translate( -25.0px, -38.2px) rotate( 240.0deg) scale(1); opacity: 1; }
-   80.10%   { transform: translate( -28.3px, -34.8px) rotate( 225.0deg) scale(1); opacity: 1; }
-   80.47%   { transform: translate( -30.9px, -30.5px) rotate( 210.0deg) scale(1); opacity: 1; }
-   80.83%   { transform: translate( -32.5px, -25.4px) rotate( 195.0deg) scale(1); opacity: 1; }
-   81.20%   { transform: translate( -33.0px, -20.0px) rotate( 180.0deg) scale(1); opacity: 1; } /* 左鼓包 */
-   81.57%   { transform: translate( -32.5px, -14.6px) rotate( 165.0deg) scale(1); opacity: 1; }
-   81.93%   { transform: translate( -30.9px,  -9.5px) rotate( 150.0deg) scale(1); opacity: 1; }
-   82.30%   { transform: translate( -28.3px,  -5.2px) rotate( 135.0deg) scale(1); opacity: 1; }
-   82.67%   { transform: translate( -25.0px,  -1.8px) rotate( 120.0deg) scale(1); opacity: 1; }
-   83.03%   { transform: translate( -21.1px,   0.3px) rotate( 105.0deg) scale(1); opacity: 1; }
-   83.40%   { transform: translate( -17.0px,   1.0px) rotate(  90.0deg) scale(1); opacity: 1; } /* 左鼓包 */
-   83.77%   { transform: translate( -12.9px,   0.3px) rotate(  75.0deg) scale(1); opacity: 1; }
-   84.13%   { transform: translate(  -9.0px,  -1.8px) rotate(  60.0deg) scale(1); opacity: 1; }
-   84.50%   { transform: translate(  -5.7px,  -5.2px) rotate(  45.0deg) scale(1); opacity: 1; }
-   84.87%   { transform: translate(  -3.1px,  -9.5px) rotate(  30.0deg) scale(1); opacity: 1; }
-   85.23%   { transform: translate(  -1.5px, -14.6px) rotate(  15.0deg) scale(1); opacity: 1; }
-   85.60%   { transform: translate(  -1.0px, -20.0px) rotate(   0.0deg) scale(1); opacity: 1; } /* 左鼓包 */
-   86.00%   { transform: translate(  -0.7px, -28.0px) rotate(  -6.0deg) scale(1); opacity: 1; }
-   86.40%   { transform: translate(  -0.3px, -36.0px) rotate( -10.0deg) scale(1); opacity: 1; }
-   86.80%   { transform: translate(   0.0px, -44.0px) rotate(  -6.0deg) scale(1); opacity: 1; }
-   87.00%   { transform: translate(   0.0px, -49.0px) rotate(  -3.0deg) scale(1); opacity: 1; }
-   87.20%   { transform: translate(   0.0px, -52.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   87.60%   { transform: translate(   0.0px, -51.4px) rotate(   0.0deg) scale(1); opacity: 1; }
-   88.00%   { transform: translate(   0.0px, -50.8px) rotate(   0.0deg) scale(1); opacity: 1; }
-   88.40%   { transform: translate(   0.0px, -50.4px) rotate(   0.0deg) scale(1); opacity: 1; }
-   88.80%   { transform: translate(   0.0px, -50.2px) rotate(   0.0deg) scale(1); opacity: 1; }
-   89.20%   { transform: translate(   0.0px, -50.1px) rotate(   0.0deg) scale(1); opacity: 1; }
-   89.60%   { transform: translate(   0.0px, -50.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   89.80%   { transform: translate(   0.0px, -45.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   90.00%   { transform: translate(   0.0px, -40.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   90.20%   { transform: translate(   0.0px, -35.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   90.40%   { transform: translate(   0.0px, -30.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   90.60%   { transform: translate(   0.0px, -25.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   90.80%   { transform: translate(   0.0px, -20.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   91.00%   { transform: translate(   0.0px, -15.5px) rotate(   0.0deg) scale(1); opacity: 1; }
-   91.20%   { transform: translate(   0.0px, -11.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   91.40%   { transform: translate(   0.0px,  -7.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   91.70%   { transform: translate(   0.0px,  -3.5px) rotate(   0.0deg) scale(1); opacity: 1; }
-   92.00%   { transform: translate(   0.0px,  -0.3px) rotate(   0.0deg) scale(1); opacity: 1; }
-   92.30%   { transform: translate(   0.0px,   2.8px) rotate(   0.0deg) scale(1); opacity: 1; }
-   92.60%   { transform: translate(   0.0px,   6.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   92.90%   { transform: translate(   0.0px,   8.5px) rotate(   0.0deg) scale(1); opacity: 1; }
-   93.09%   { transform: translate(   0.0px,  10.3px) rotate( 0.0deg) scale(1); opacity: 1; }
-   93.50%   { transform: translate(   0.0px,  13.0px) rotate( 0.0deg) scale(1); opacity: 1; }
-   93.90%   { transform: translate(   0.0px,  13.0px) rotate( 0.0deg) scale(1); opacity: 1; }
-   94.30%   { transform: translate(   0.0px,  13.0px) rotate( 0.0deg) scale(1); opacity: 1; }
-   94.70%   { transform: translate(   0.0px,  13.0px) rotate( 0.0deg) scale(1); opacity: 1; }
-   95.10%   { transform: translate(   0.0px,  13.0px) rotate( 0.0deg) scale(1); opacity: 1; }
-   95.50%   { transform: translate(   0.0px,  13.0px) rotate( 0.0deg) scale(1); opacity: 1; }
-   95.90%   { transform: translate(   0.0px,  13.0px) rotate( 0.0deg) scale(1); opacity: 1; }
-  100.00%   { transform: translate(   0.0px,  13.0px) rotate( 0.0deg) scale(1); opacity: 1; } /* 坐台稳定（+360°=0 无缝衔接下轮） */
-}
-@keyframes lp-ignite {
+  /* @132 弹层独立轨迹重设计 v2（大图与大小图动效彻底解耦：删 @130 相位同步，克隆树从 0% 自播）：
+     ①坐台归中 x=0、贴台对齐 y=13（与页面版坐台位一致）；
+     ②形状沿用页面版绕飞环（升空→弧线右转→顶部凹谷→顶部峰→右极→右下探点→底部凸峰→左下探点→左弧→顶点悬停→竖直慢降→触台），
+       x 按 0.25 收窄（右极 400→82、顶部峰 255→60），y 按窗口约束压缩（顶 -31、峰 -37、双探点 +33/+30）；
+     ③轨迹明显超出弹层圆角框（右伸 82 用户、左伸 -18 用户、上伸 -31、下探 +33，圆角框仅 ±32），全程留在视口内不飞出窗口；
+     rot 沿用页面版节奏（相邻帧角差 ≤29°、降落段 360 数值恒定零反转）、全程 scale(1) 恒大小、无 wrap；火焰门控/背景动画不随轨迹改 */
+  0%, 21.3% { transform: translate(    0.0px,   13.0px) rotate(   0.0deg) scale(1); opacity: 1; } /* 坐台待命（@132 归中 x=0、贴台 y=13；18~21.3% 塔展开中火箭不动） */
+  22.2% { transform: translate(    0.0px,   11.5px) rotate(   0.0deg) scale(1); opacity: 1; } /* 点火震动 */
+  23.2% { transform: translate(    0.0px,   13.0px) rotate(   0.0deg) scale(1); opacity: 1; }
+  24.5% { transform: translate(    0.0px,   -3.0px) rotate(   0.0deg) scale(1); opacity: 1; } /* 点火升空：跃至巡航位（镜头跟上） */
+  32.7%, 44.2% { transform: translate(    0.0px,   -2.2px) rotate(   0.0deg) scale(1); opacity: 1; } /* 高空微飘 */
+  44.2%, 49.8% { transform: translate(    0.0px,   -2.0px) rotate(   0.0deg) scale(1); opacity: 1; } /* 太空巡航 */
+  50.0% { transform: translate(    0.0px,   -8.0px) rotate(   0.0deg) scale(1); opacity: 1; } /* 冲出起步（慢） */
+  51.8% { transform: translate(    0.0px,  -22.0px) rotate(   0.0deg) scale(1); opacity: 1; } /* 加速冲出 */
+  54.2% { transform: translate(    0.0px,  -30.0px) rotate(   0.0deg) scale(1); opacity: 1; } /* 竖直冲顶 */
+  55.0% { transform: translate(    0.0px,  -31.0px) rotate(   0.0deg) scale(1); opacity: 1; } /* 到顶最高（@132 全程留在弹层内，不再冲出窗口） */
+  55.4% { transform: translate(    0.0px,  -31.0px) rotate(  12.0deg) scale(1); opacity: 1; }
+  55.8% { transform: translate(    0.8px,  -31.0px) rotate(  28.0deg) scale(1); opacity: 1; }
+  56.2% { transform: translate(    2.5px,  -31.0px) rotate(  48.0deg) scale(1); opacity: 1; }
+  56.6% { transform: translate(    5.0px,  -31.0px) rotate(  66.0deg) scale(1); opacity: 1; } /* 弧线转向 */
+  57.0% { transform: translate(    7.5px,  -31.5px) rotate(  80.0deg) scale(1); opacity: 1; }
+  57.4% { transform: translate(   10.0px,  -31.5px) rotate(  88.0deg) scale(1); opacity: 1; } /* 转入水平 */
+  57.80% { transform: translate(   12.5px,  -31.5px) rotate(  90.0deg) scale(1); opacity: 1; }
+  58.58% { transform: translate(   24.0px,  -31.5px) rotate(  97.0deg) scale(1); opacity: 1; }
+  59.22% { transform: translate(   29.5px,  -29.0px) rotate( 102.0deg) scale(1); opacity: 1; }
+  59.79% { transform: translate(   32.5px,  -27.0px) rotate(  96.0deg) scale(1); opacity: 1; } /* 顶部凹谷（姿态贴合切线，无瞬间调头） */
+  60.01% { transform: translate(   33.5px,  -27.5px) rotate(  85.0deg) scale(1); opacity: 1; }
+  60.22% { transform: translate(   34.5px,  -29.0px) rotate(  76.0deg) scale(1); opacity: 1; }
+  60.36% { transform: translate(   35.8px,  -31.0px) rotate(  68.0deg) scale(1); opacity: 1; }
+  61.08% { transform: translate(   45.0px,  -33.0px) rotate(  72.0deg) scale(1); opacity: 1; }
+  61.79% { transform: translate(   53.0px,  -37.0px) rotate(  78.0deg) scale(1); opacity: 1; }
+  62.50% { transform: translate(   60.0px,  -37.0px) rotate(  86.0deg) scale(1); opacity: 1; } /* 顶部峰（@132 峰高控制：箭鼻贴弹层顶边内沿） */
+  63.21% { transform: translate(   70.0px,  -37.5px) rotate(  99.0deg) scale(1); opacity: 1; }
+  63.92% { transform: translate(   78.0px,  -29.5px) rotate( 112.0deg) scale(1); opacity: 1; }
+  64.64% { transform: translate(   82.0px,  -18.0px) rotate( 125.0deg) scale(1); opacity: 1; }
+  65.35% { transform: translate(   82.0px,   -3.6px) rotate( 143.0deg) scale(1); opacity: 1; }
+  66.06% { transform: translate(   82.0px,   10.0px) rotate( 160.0deg) scale(1); opacity: 1; } /* 右极（@132 收紧：视觉主体不越出弹层） */
+  66.42% { transform: translate(   81.5px,   16.5px) rotate( 187.0deg) scale(1); opacity: 1; }
+  66.77% { transform: translate(   80.0px,   21.5px) rotate( 216.0deg) scale(1); opacity: 1; }
+  67.13% { transform: translate(   78.0px,   26.5px) rotate( 238.0deg) scale(1); opacity: 1; }
+  67.48% { transform: translate(   74.0px,   31.5px) rotate( 250.0deg) scale(1); opacity: 1; }
+  68.20% { transform: translate(   66.0px,   33.0px) rotate( 262.0deg) scale(1); opacity: 1; } /* 右下探点（双探点错开，右圈更深） */
+  68.91% { transform: translate(   60.0px,   32.0px) rotate( 274.0deg) scale(1); opacity: 1; }
+  69.62% { transform: translate(   52.0px,   29.0px) rotate( 279.0deg) scale(1); opacity: 1; }
+  70.33% { transform: translate(   44.0px,   21.0px) rotate( 289.0deg) scale(1); opacity: 1; }
+  71.04% { transform: translate(   37.0px,   13.0px) rotate( 294.0deg) scale(1); opacity: 1; }
+  71.76% { transform: translate(   32.0px,    6.0px) rotate( 283.0deg) scale(1); opacity: 1; } /* 底部凸峰（顶点圆润过渡） */
+  72.47% { transform: translate(   27.0px,    9.0px) rotate( 268.0deg) scale(1); opacity: 1; }
+  73.18% { transform: translate(   19.0px,   18.0px) rotate( 253.0deg) scale(1); opacity: 1; }
+  73.89% { transform: translate(    9.4px,   28.0px) rotate( 250.0deg) scale(1); opacity: 1; }
+  74.60% { transform: translate(   -0.4px,   32.0px) rotate( 253.0deg) scale(1); opacity: 1; }
+  75.32% { transform: translate(  -10.0px,   30.0px) rotate( 262.0deg) scale(1); opacity: 1; } /* 左下探点（左圈更深，与右下探点对称错开） */
+  76.03% { transform: translate(  -12.0px,   24.0px) rotate( 282.0deg) scale(1); opacity: 1; }
+  76.74% { transform: translate(  -14.0px,   20.0px) rotate( 302.0deg) scale(1); opacity: 1; }
+  77.45% { transform: translate(  -15.5px,   14.0px) rotate( 318.0deg) scale(1); opacity: 1; }
+  78.16% { transform: translate(  -16.5px,    7.0px) rotate( 328.0deg) scale(1); opacity: 1; }
+  78.88% { transform: translate(  -18.0px,   -0.5px) rotate( 340.0deg) scale(1); opacity: 1; } /* 左弧最外 */
+  79.59% { transform: translate(  -16.0px,  -13.5px) rotate( 350.0deg) scale(1); opacity: 1; }
+  80.30% { transform: translate(  -12.0px,  -25.5px) rotate( 358.0deg) scale(1); opacity: 1; } /* 渐抬收束 */
+  81.01% { transform: translate(   -7.0px,  -29.5px) rotate( 360.0deg) scale(1); opacity: 1; } /* 已竖直（顶点前零旋转） */
+  81.72% { transform: translate(   -3.0px,  -31.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  82.44% { transform: translate(    0.0px,  -31.0px) rotate( 360.0deg) scale(1); opacity: 1; } /* 顶点竖直 */
+  83.15% { transform: translate(    0.0px,  -31.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  84.57% { transform: translate(    0.0px,  -31.0px) rotate( 360.0deg) scale(1); opacity: 1; } /* 悬停竖直 */
+  86.00% { transform: translate(    0.0px,  -31.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  87.60% { transform: translate(    0.0px,  -31.0px) rotate( 360.0deg) scale(1); opacity: 1; } /* 降落全程 360 数值恒定（360→0 插值=反转一圈，已根治） */
+  88.00% { transform: translate(    0.0px,  -30.5px) rotate( 360.0deg) scale(1); opacity: 1; }
+  88.40% { transform: translate(    0.0px,  -30.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  88.80% { transform: translate(    0.0px,  -29.5px) rotate( 360.0deg) scale(1); opacity: 1; }
+  89.20% { transform: translate(    0.0px,  -29.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  89.60% { transform: translate(    0.0px,  -29.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  89.80% { transform: translate(    0.0px,  -27.5px) rotate( 360.0deg) scale(1); opacity: 1; }
+  90.00% { transform: translate(    0.0px,  -26.5px) rotate( 360.0deg) scale(1); opacity: 1; }
+  90.20% { transform: translate(    0.0px,  -23.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  90.40% { transform: translate(    0.0px,  -20.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  90.60% { transform: translate(    0.0px,  -16.5px) rotate( 360.0deg) scale(1); opacity: 1; }
+  90.80% { transform: translate(    0.0px,  -13.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  91.00% { transform: translate(    0.0px,   -9.5px) rotate( 360.0deg) scale(1); opacity: 1; }
+  91.20% { transform: translate(    0.0px,   -6.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  91.40% { transform: translate(    0.0px,   -3.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  91.70% { transform: translate(    0.0px,    0.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  92.00% { transform: translate(    0.0px,    2.5px) rotate( 360.0deg) scale(1); opacity: 1; }
+  92.30% { transform: translate(    0.0px,    5.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  92.60% { transform: translate(    0.0px,    8.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  92.90% { transform: translate(    0.0px,   10.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  93.09% { transform: translate(    0.0px,   11.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  93.50% { transform: translate(    0.0px,   13.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  93.90% { transform: translate(    0.0px,   13.0px) rotate( 360.0deg) scale(1); opacity: 1; } /* 稳定 */
+  94.30% { transform: translate(    0.0px,   13.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  94.70% { transform: translate(    0.0px,   13.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  95.10% { transform: translate(    0.0px,   13.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  95.50% { transform: translate(    0.0px,   13.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+  95.90% { transform: translate(    0.0px,   13.0px) rotate( 360.0deg) scale(1); opacity: 1; } /* 落定稳定（触台即竖直，免转正） */
+  100.00% { transform: translate(    0.0px,   13.0px) rotate( 360.0deg) scale(1); opacity: 1; } /* 坐台稳定（循环衔接 100%360→0%0 瞬时跳变同姿态，无旋转动画） */
+
+}@keyframes lp-ignite {
   0%, 3.2%  { box-shadow: 0 0 64px color-mix(in srgb, var(--accent) 40%, transparent); }
   12.5%     { box-shadow: 0 0 110px color-mix(in srgb, var(--accent) 55%, transparent); }
   22%       { box-shadow: 0 0 64px color-mix(in srgb, var(--accent) 40%, transparent); }
@@ -414,66 +411,66 @@ header .searchbox { margin-left: auto; width: 300px; max-width: 100%; }
   100%      { box-shadow: 0 0 64px color-mix(in srgb, var(--accent) 40%, transparent); }
 }
 @keyframes lp-in{ from{ opacity:0; transform:scale(.9); } to{ opacity:1; transform:scale(1); } }
-/* @121 弹层专用放大版 keyframes（位移 ×7.11=384/54，角度/透明度与页面版同款） */
+/* @132 弹层背景 keyframes（位移值与页面版同款：SVG 内 CSS px=用户单位，弹层仅显示放大、内部位移不放大，废弃 @121 的 ×7.11 放大版） */
 @keyframes lp-pad-fall {
   0%, 19.6%    { transform: translateY(0); opacity: 1; }
-  24.5%        { transform: translateY(50px); opacity: 1; }
-  29.5%        { transform: translateY(156px); opacity: 1; }
-  34.4%        { transform: translateY(327px); opacity: 1; }
-  37.6%        { transform: translateY(555px); opacity: 0; }
-  37.7%, 92.4% { transform: translateY(555px); opacity: 0; }
-  93%          { transform: translateY(284px); opacity: .85; }
+  24.5%        { transform: translateY(7px); opacity: 1; }
+  29.5%        { transform: translateY(22px); opacity: 1; }
+  34.4%        { transform: translateY(46px); opacity: 1; }
+  37.6%        { transform: translateY(78px); opacity: 0; }
+  37.7%, 92.4% { transform: translateY(78px); opacity: 0; }
+  93%          { transform: translateY(40px); opacity: .85; }
   95.5%, 100%  { transform: translateY(0); opacity: 1; }
 }
 @keyframes lp-cloud-fall {
   0%, 21.3%  { transform: translateY(0); opacity: 1; }
-  27%        { transform: translateY(64px); opacity: 1; }
-  33.5%      { transform: translateY(192px); opacity: .7; }
-  40.9%      { transform: translateY(398px); opacity: 0; }
-  41%, 88%   { transform: translateY(398px); opacity: 0; }
+  27%        { transform: translateY(9px); opacity: 1; }
+  33.5%      { transform: translateY(27px); opacity: .7; }
+  40.9%      { transform: translateY(56px); opacity: 0; }
+  41%, 88%   { transform: translateY(56px); opacity: 0; }
   100%       { transform: translateY(0); opacity: 1; }
 }
 @keyframes lp-cloud-fall2 {
   0%, 21.3%  { transform: translateY(0); opacity: 1; }
-  27%        { transform: translateY(50px); opacity: 1; }
-  33.5%      { transform: translateY(149px); opacity: .7; }
-  40.9%      { transform: translateY(313px); opacity: 0; }
-  41%, 88%   { transform: translateY(313px); opacity: 0; }
+  27%        { transform: translateY(7px); opacity: 1; }
+  33.5%      { transform: translateY(21px); opacity: .7; }
+  40.9%      { transform: translateY(44px); opacity: 0; }
+  41%, 88%   { transform: translateY(44px); opacity: 0; }
   100%       { transform: translateY(0); opacity: 1; }
 }
 @keyframes lp-stars-fall {
   0%, 21.3%  { transform: translateY(0); opacity: 1; }
-  28.6%      { transform: translateY(28px); opacity: .85; }
-  35.2%      { transform: translateY(78px); opacity: .4; }
-  39.3%      { transform: translateY(128px); opacity: 0; }
-  39.4%, 88%   { transform: translateY(128px); opacity: 0; }
+  28.6%      { transform: translateY(4px); opacity: .85; }
+  35.2%      { transform: translateY(11px); opacity: .4; }
+  39.3%      { transform: translateY(18px); opacity: 0; }
+  39.4%, 88%   { transform: translateY(18px); opacity: 0; }
   100%       { transform: translateY(0); opacity: 1; }
 }
 @keyframes lp-space-star-rise {
-  0%, 37%  { transform: translateY(43px); opacity: 0; }
+  0%, 37%  { transform: translateY(6px); opacity: 0; }
   46%      { transform: translateY(0); opacity: 1; }
-  60%      { transform: translateY(-28px); opacity: 1; }
-  63.5%    { transform: translateY(-100px); opacity: .8; }
-  65.5%    { transform: translateY(-199px); opacity: .35; }
-  67%      { transform: translateY(-242px); opacity: 0; }
-  88%, 100%   { transform: translateY(43px); opacity: 0; }
+  50.5%    { transform: translateY(-4px); opacity: 1; }
+  53.0%    { transform: translateY(-14px); opacity: .8; }
+  55.0%    { transform: translateY(-28px); opacity: .35; }
+  56.5%    { transform: translateY(-34px); opacity: 0; }
+  88%, 100%   { transform: translateY(6px); opacity: 0; }
 }
 @keyframes lp-streak-fall {
-  0%, 20%  { transform: translateY(-171px); opacity: 0; }
+  0%, 20%  { transform: translateY(-24px); opacity: 0; }
   22%      { opacity: .7; }
-  32%      { transform: translateY(626px); opacity: 0; }
-  100%     { transform: translateY(626px); opacity: 0; }
+  32%      { transform: translateY(88px); opacity: 0; }
+  100%     { transform: translateY(88px); opacity: 0; }
 }
 @keyframes lp-ship-hover {
   0%, 11.5% { transform: translateY(0); }
-  4.1%      { transform: translateY(-15.6px); }
+  4.1%      { transform: translateY(-2.2px); }
   16.4%, 100% { transform: translateY(0); }
 }
 @keyframes lp-smoke-burst {
   0%, 21.3% { transform: translateY(0) scale(0); opacity: 0; }
-  23.6%     { transform: translateY(21px) scale(1); opacity: .55; }
-  28.6%     { transform: translateY(107px) scale(2); opacity: 0; }
-  100%      { transform: translateY(107px) scale(2); opacity: 0; }
+  23.6%     { transform: translateY(3px) scale(1); opacity: .55; }
+  28.6%     { transform: translateY(15px) scale(2); opacity: 0; }
+  100%      { transform: translateY(15px) scale(2); opacity: 0; }
 }
 
 
@@ -483,7 +480,7 @@ header .searchbox { margin-left: auto; width: 300px; max-width: 100%; }
 [data-theme="light"] .logo .body { fill: url(#rg-body-l); }
 [data-theme="light"] .logo .body-hi { fill: #ffffff; }
 [data-theme="light"] .logo .sky-bg { fill: url(#rg-sky-l); }
-/* 火箭组（箭体 + 尾焰整体）：@31 镜头跟随 11s——坐台待命（未点火）→ 塔架展开 → 点火升空 → 高空微飘 → 冲出框顶沿「标题顶右飞 → 右端下绕 → 副标题下方波浪左飞 → 图标左侧上绕 → 框顶悬停调姿竖直 → 竖直慢降」顺时针环绕飞一圈（@111 方向反转重构：全程恒大小、头朝切线、慢→快→慢、底边曲线起伏探出框缘；@113 波浪幅度大幅加大 + 触台即竖直免转正）→ 落回坐台稳定不动 → 收架停火（@52 重排叙事：先展架后点火，未点火状态火箭下移坐台） */
+/* 火箭组（箭体 + 尾焰整体）：@31 镜头跟随 11s——坐台待命（未点火）→ 塔架展开 → 点火升空 → 高空微飘 → 冲出框顶到最高点后丝滑弧线右转（@128 转向放慢拉长不甩头）→ 沿「标题顶右飞（中部凹谷）→ 右端高拱下绕（右极右伸至 400）→ 副标题下方收腰弧左飞（凸峰、双下探点）→ 图标左侧窄弧上绕（渐抬单调收敛）→ 回顶已竖直 → 竖直慢降」单环顺时针环绕飞一圈（@128 绕飞放慢至 3.1s；降落段全程 360 数值恒定，根治 360→0 插值反转一圈；循环衔接 100%360→0%0 瞬时跳变同姿态）→ 落回坐台稳定不动 → 收架停火（@52 重排叙事：先展架后点火，未点火状态火箭下移坐台） */
 .logo-rocket .craft { animation: craft-launch 11s linear infinite; transform-box: fill-box; transform-origin: 50% 50%; /* @109 绕飞转体轴心定在箭体包围盒中心 */ }
 .logo-rocket .ship { animation: ship-hover 11s linear infinite; } /* 仅在台上待命阶段轻微悬浮呼吸 */
 .logo-rocket .flame-outer { animation: flame-pulse 1.5s ease-in-out infinite, flame-gate 11s linear infinite; transform-box: fill-box; transform-origin: 50% 0%; }
@@ -491,103 +488,100 @@ header .searchbox { margin-left: auto; width: 300px; max-width: 100%; }
 /* 星点闪烁（scale 不覆盖 attribute opacity；太空星 @33 走自己的出场动画，排除在外） */
 .logo-rocket circle:not(.space-star) { animation: twinkle 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .logo-rocket circle:not(.space-star):nth-of-type(2n) { animation-delay: 1.5s; }
-/* 镜头跟随式发射（@31→@33→@35，@49 飞行加长，@52 先展架后点火，@111 顺时针绕飞重构，@113 波浪幅度大幅加大 + 框顶悬停调姿竖直慢降）：方框即追踪镜头——未点火坐台（下移坐台）→ 塔架展开让行 → 点火跃起 → 升空段背景加速下坠 → 太空段镜头停住、火箭加速冲出框顶 → 冲出后按样条平滑顺时针环绕飞一圈（冲顶右拐 → 标题顶部右飞 → 标题右端下绕 → 副标题下方波浪左飞（@115 波长加长 1谷2峰、谷底收敛至标题栏内、峰顶至标题上方）→ 图标左侧上绕 → 收敛框顶正上方 → 悬停调姿竖直 → 竖直慢降触台（触台即竖直、免转正）；全程 scale(1) 恒大小、头朝运动切线、慢→快→慢节奏、转角样条平滑）→ 场景先行回场、火箭落回坐台稳定不动 → 发射架收起、触台停火待命，11s 一轮（巡航段缩短为绕飞让时） */
+/* 镜头跟随式发射（@31→@33→@35，@49 飞行加长，@52 先展架后点火，@111 顺时针绕飞重构，@128 放慢+右伸定稿）：方框即追踪镜头——未点火坐台（下移坐台）→ 塔架展开让行 → 点火跃起 → 升空段背景加速下坠 → 太空段镜头停住、火箭加速冲出框顶 → 到顶后丝滑弧线右转 → 按样条平滑顺时针环绕飞一圈（标题顶部右飞 → 标题右端下绕 → 副标题下方收腰弧左飞 → 图标左侧上绕 → 收敛框顶正上方 → 回顶已竖直 → 竖直慢降触台（触台即竖直、免转正；降落段角度数值恒定零反转）；全程 scale(1) 恒大小、头朝运动切线、慢→快→慢节奏、转角样条平滑）→ 场景先行回场、火箭落回坐台稳定不动 → 发射架收起、触台停火待命，11s 一轮（巡航段再缩短为绕飞放慢让时） */
 @keyframes craft-launch {
-  /* @123 轨迹修正（红线图横向 8 字结构：左鼓包大/右鼓包小、两环腰部间隙分离不交叉）：冲出右拐 → 进右鼓包顶 → 右鼓包顺时针 3/4 圈（小环，覆盖标题右半）→ 腰部横移（头恒朝上、无旋转）→ 左鼓包逆时针整圈（大环，覆盖标题左半）→ 弧线离开（转弯伴随弧线路径）→ 两环腰部间隙通道头部朝上减速降落触台 → 稳定 → 收架停火；全程 scale(1) 大小恒定、角度序列全程单调无 wrap（无原地旋转、无连续自转）、相邻帧角差 ≤35° */
+  /* @129 轨迹修复（姿态平滑+凸峰右移+双探点加深错开：①顶部凹谷 59.79% 帧 rot 112→96 并重写 58.58%~63.21% 角度流贴合飞行切线（原 112→79→68→51→73 Z 字抖动即「瞬间调头」根因，现帧间 ≤13°）；②底部凸峰 88→150 右移 62、凸峰段 68.2%~75.3% 位置角度全重铺（顶点 rot 283 居中过渡，帧间 ≤15°）；③右下探点 y 52→60、左下探点 y 56→70（再低且错开 10，左圈更深）；降落段 87.6%~100% 角度全程 360 数值恒定（根治 360→0 插值反转一圈）；全程 scale(1) 大小恒定、无 wrap（无原地旋转、无连续自转） */
   0%, 21.3% { transform: translate(0.0px,13.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 坐台待命（未点火；18~21.3% 塔展开中火箭不动） */
   22.2%     { transform: translate(0.0px,11.5px) rotate(0.0deg) scale(1); opacity: 1; } /* 点火震动 */
   23.2%     { transform: translate(0.0px,13.0px) rotate(0.0deg) scale(1); opacity: 1; }
   24.5%     { transform: translate(0.0px,-3.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 点火升空：跃至巡航位（镜头跟上） */
   32.7%, 44.2% { transform: translate(0.0px,-2.2px) rotate(0.0deg) scale(1); opacity: 1; } /* 高空微飘 */
-  44.2%, 62% { transform: translate(0.0px,-2.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 太空巡航（@111 缩短，为绕飞让时） */
-  62%       { transform: translate(0.0px,-8.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 冲出起步（慢） */
-  63.2%     { transform: translate(0.0px,-30.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 加速冲出 */
-  63.9%     { transform: translate(0.0px,-40.0px) rotate(32.9deg) scale(1); opacity: 1; } /* 右转起步 */
-  64.6%     { transform: translate(0.0px,-50.0px) rotate(51.7deg) scale(1); opacity: 1; } /* 冲顶末·右转中（头朝右上，开始绕环） */
-  64.9%     { transform: translate(0.0px,-50.0px) rotate(70.6deg) scale(1); opacity: 1; }
-  65.2%     { transform: translate(0.8px,-49.9px) rotate(94.1deg) scale(1); opacity: 1; } /* 右转完成，切入绕飞（头朝样条切线） */
-    66.20%   { transform: translate(   8.0px, -49.4px) rotate(  93.0deg) scale(1); opacity: 1; } /* 进右鼓包顶（@123 横向 8 字左大右小） */
-   66.40%   { transform: translate(  40.0px, -48.2px) rotate(  91.5deg) scale(1); opacity: 1; }
-   66.60%   { transform: translate(  65.0px, -47.0px) rotate(  90.5deg) scale(1); opacity: 1; }
-   66.80%   { transform: translate(  90.0px, -46.0px) rotate(  90.0deg) scale(1); opacity: 1; } /* 右鼓包 */
-   67.31%   { transform: translate( 106.8px, -44.7px) rotate( 105.0deg) scale(1); opacity: 1; }
-   67.82%   { transform: translate( 122.5px, -40.9px) rotate( 120.0deg) scale(1); opacity: 1; }
-   68.33%   { transform: translate( 136.0px, -34.9px) rotate( 135.0deg) scale(1); opacity: 1; }
-   68.84%   { transform: translate( 146.3px, -27.0px) rotate( 150.0deg) scale(1); opacity: 1; }
-   69.36%   { transform: translate( 152.8px, -17.8px) rotate( 165.0deg) scale(1); opacity: 1; }
-   69.87%   { transform: translate( 155.0px,  -8.0px) rotate( 180.0deg) scale(1); opacity: 1; }
-   70.38%   { transform: translate( 152.8px,   1.8px) rotate( 195.0deg) scale(1); opacity: 1; }
-   70.89%   { transform: translate( 146.3px,  11.0px) rotate( 210.0deg) scale(1); opacity: 1; }
-   71.40%   { transform: translate( 136.0px,  18.9px) rotate( 225.0deg) scale(1); opacity: 1; } /* 右鼓包 */
-   71.91%   { transform: translate( 122.5px,  24.9px) rotate( 240.0deg) scale(1); opacity: 1; }
-   72.42%   { transform: translate( 106.8px,  28.7px) rotate( 255.0deg) scale(1); opacity: 1; }
-   72.93%   { transform: translate(  90.0px,  30.0px) rotate( 270.0deg) scale(1); opacity: 1; }
-   73.44%   { transform: translate(  73.2px,  28.7px) rotate( 285.0deg) scale(1); opacity: 1; }
-   73.96%   { transform: translate(  57.5px,  24.9px) rotate( 300.0deg) scale(1); opacity: 1; }
-   74.47%   { transform: translate(  44.0px,  18.9px) rotate( 315.0deg) scale(1); opacity: 1; }
-   74.98%   { transform: translate(  33.7px,  11.0px) rotate( 330.0deg) scale(1); opacity: 1; }
-   75.49%   { transform: translate(  27.2px,   1.8px) rotate( 345.0deg) scale(1); opacity: 1; }
-   76.00%   { transform: translate(  25.0px,  -8.0px) rotate( 360.0deg) scale(1); opacity: 1; } /* 右鼓包 */
-   76.40%   { transform: translate(  10.0px,  -7.0px) rotate( 360.0deg) scale(1); opacity: 1; }
-   76.80%   { transform: translate(  -5.0px,  -6.0px) rotate( 360.0deg) scale(1); opacity: 1; } /* 左鼓包 */
-   77.17%   { transform: translate(  -8.7px, -18.9px) rotate( 345.0deg) scale(1); opacity: 1; }
-   77.53%   { transform: translate( -19.7px, -31.0px) rotate( 330.0deg) scale(1); opacity: 1; }
-   77.90%   { transform: translate( -37.2px, -41.4px) rotate( 315.0deg) scale(1); opacity: 1; }
-   78.27%   { transform: translate( -60.0px, -49.3px) rotate( 300.0deg) scale(1); opacity: 1; }
-   78.63%   { transform: translate( -86.5px, -54.3px) rotate( 285.0deg) scale(1); opacity: 1; }
-   79.00%   { transform: translate(-115.0px, -56.0px) rotate( 270.0deg) scale(1); opacity: 1; } /* 左鼓包 */
-   79.37%   { transform: translate(-143.5px, -54.3px) rotate( 255.0deg) scale(1); opacity: 1; }
-   79.73%   { transform: translate(-170.0px, -49.3px) rotate( 240.0deg) scale(1); opacity: 1; }
-   80.10%   { transform: translate(-192.8px, -41.4px) rotate( 225.0deg) scale(1); opacity: 1; }
-   80.47%   { transform: translate(-210.3px, -31.0px) rotate( 210.0deg) scale(1); opacity: 1; }
-   80.83%   { transform: translate(-221.3px, -18.9px) rotate( 195.0deg) scale(1); opacity: 1; }
-   81.20%   { transform: translate(-225.0px,  -6.0px) rotate( 180.0deg) scale(1); opacity: 1; } /* 左鼓包 */
-   81.57%   { transform: translate(-221.3px,   6.9px) rotate( 165.0deg) scale(1); opacity: 1; }
-   81.93%   { transform: translate(-210.3px,  19.0px) rotate( 150.0deg) scale(1); opacity: 1; }
-   82.30%   { transform: translate(-192.8px,  29.4px) rotate( 135.0deg) scale(1); opacity: 1; }
-   82.67%   { transform: translate(-170.0px,  37.3px) rotate( 120.0deg) scale(1); opacity: 1; }
-   83.03%   { transform: translate(-143.5px,  42.3px) rotate( 105.0deg) scale(1); opacity: 1; }
-   83.40%   { transform: translate(-115.0px,  44.0px) rotate(  90.0deg) scale(1); opacity: 1; } /* 左鼓包 */
-   83.77%   { transform: translate( -86.5px,  42.3px) rotate(  75.0deg) scale(1); opacity: 1; }
-   84.13%   { transform: translate( -60.0px,  37.3px) rotate(  60.0deg) scale(1); opacity: 1; }
-   84.50%   { transform: translate( -37.2px,  29.4px) rotate(  45.0deg) scale(1); opacity: 1; }
-   84.87%   { transform: translate( -19.7px,  19.0px) rotate(  30.0deg) scale(1); opacity: 1; }
-   85.23%   { transform: translate(  -8.7px,   6.9px) rotate(  15.0deg) scale(1); opacity: 1; }
-   85.60%   { transform: translate(  -5.0px,  -6.0px) rotate(   0.0deg) scale(1); opacity: 1; } /* 左鼓包 */
-   86.00%   { transform: translate(  -3.0px, -18.0px) rotate(  -6.0deg) scale(1); opacity: 1; }
-   86.40%   { transform: translate(  -1.0px, -30.0px) rotate( -10.0deg) scale(1); opacity: 1; }
-   86.80%   { transform: translate(   0.0px, -41.0px) rotate(  -6.0deg) scale(1); opacity: 1; }
-   87.00%   { transform: translate(   0.0px, -47.0px) rotate(  -3.0deg) scale(1); opacity: 1; }
-   87.20%   { transform: translate(   0.0px, -52.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   87.60%   { transform: translate(   0.0px, -51.2px) rotate(   0.0deg) scale(1); opacity: 1; }
-   88.00%   { transform: translate(   0.0px, -50.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   88.40%   { transform: translate(   0.0px, -48.8px) rotate(   0.0deg) scale(1); opacity: 1; }
-   88.80%   { transform: translate(   0.0px, -48.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   89.20%   { transform: translate(   0.0px, -47.6px) rotate(   0.0deg) scale(1); opacity: 1; }
-   89.60%   { transform: translate(   0.0px, -47.5px) rotate(   0.0deg) scale(1); opacity: 1; }
-   89.80%   { transform: translate(   0.0px, -43.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   90.00%   { transform: translate(   0.0px, -38.5px) rotate(   0.0deg) scale(1); opacity: 1; }
-   90.20%   { transform: translate(   0.0px, -34.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   90.40%   { transform: translate(   0.0px, -29.5px) rotate(   0.0deg) scale(1); opacity: 1; }
-   90.60%   { transform: translate(   0.0px, -25.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   90.80%   { transform: translate(   0.0px, -20.5px) rotate(   0.0deg) scale(1); opacity: 1; }
-   91.00%   { transform: translate(   0.0px, -16.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   91.20%   { transform: translate(   0.0px, -11.5px) rotate(   0.0deg) scale(1); opacity: 1; }
-   91.40%   { transform: translate(   0.0px,  -7.5px) rotate(   0.0deg) scale(1); opacity: 1; }
-   91.70%   { transform: translate(   0.0px,  -4.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   92.00%   { transform: translate(   0.0px,  -0.5px) rotate(   0.0deg) scale(1); opacity: 1; }
-   92.30%   { transform: translate(   0.0px,   3.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-   92.60%   { transform: translate(   0.0px,   6.5px) rotate(   0.0deg) scale(1); opacity: 1; }
-   92.90%   { transform: translate(   0.0px,   9.0px) rotate(   0.0deg) scale(1); opacity: 1; }
-  93.09%   { transform: translate(0.0px, 10.3px) rotate(0.0deg) scale(1); opacity: 1; }
-  93.50%   { transform: translate(0.0px, 13.0px) rotate(0.0deg) scale(1); opacity: 1; }
-  93.9%     { transform: translate(0.0px,13.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 稳定 */
-  94.3%     { transform: translate(0.0px,13.0px) rotate(0.0deg) scale(1); opacity: 1; }
-  94.7%     { transform: translate(0.0px,13.0px) rotate(0.0deg) scale(1); opacity: 1; }
-  95.1%     { transform: translate(0.0px,13.0px) rotate(0.0deg) scale(1); opacity: 1; }
-  95.5%     { transform: translate(0.0px,13.0px) rotate(0.0deg) scale(1); opacity: 1; }
-  95.9%     { transform: translate(0.0px,13.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 落定稳定（@112 触台即竖直，免转正） */
-  100%      { transform: translate(0.0px,13.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 坐台稳定（+360°=0 无缝衔接下轮；96.2~98.2% 发射架收起、触台即停火） */
+  44.2%, 49.8% { transform: translate(0.0px,-2.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 太空巡航（@128 再缩短，为绕飞放慢让时） */
+  50.0%     { transform: translate(0.0px,-8.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 冲出起步（慢，@128 提前） */
+  51.8%     { transform: translate(0.0px,-30.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 加速冲出（@128 提前） */
+  54.2%     { transform: translate(0.0px,-42.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 竖直冲顶 */
+  55.0%     { transform: translate(0.0px,-52.0px) rotate(0.0deg) scale(1); opacity: 1; } /* 到顶最高（@128 顶后丝滑右转） */
+  55.4%     { transform: translate(0.0px,-53.0px) rotate(12.0deg) scale(1); opacity: 1; }
+  55.8%     { transform: translate(3.0px,-53.0px) rotate(28.0deg) scale(1); opacity: 1; }
+  56.2%     { transform: translate(10.0px,-53.0px) rotate(48.0deg) scale(1); opacity: 1; }
+  56.6%     { transform: translate(20.0px,-52.5px) rotate(66.0deg) scale(1); opacity: 1; } /* 弧线转向（@128 拉长放慢） */
+  57.0%     { transform: translate(30.0px,-51.5px) rotate(80.0deg) scale(1); opacity: 1; }
+  57.4%     { transform: translate(40.0px,-50.5px) rotate(88.0deg) scale(1); opacity: 1; } /* 转入水平 */
+
+    57.80%   { transform: translate(  50.0px,  -50.0px) rotate(  90.0deg) scale(1); opacity: 1; }
+    58.58%   { transform: translate(  95.0px,  -47.0px) rotate(  97.0deg) scale(1); opacity: 1; }
+    59.22%   { transform: translate( 118.0px,  -40.0px) rotate( 102.0deg) scale(1); opacity: 1; }
+    59.79%   { transform: translate( 130.0px,  -37.0px) rotate(  96.0deg) scale(1); opacity: 1; } /* 顶部凹谷（@129 姿态贴合切线，消除瞬间调头） */
+    60.01%   { transform: translate( 134.0px,  -38.0px) rotate(  85.0deg) scale(1); opacity: 1; }
+    60.22%   { transform: translate( 138.0px,  -40.0px) rotate(  76.0deg) scale(1); opacity: 1; }
+    60.36%   { transform: translate( 143.0px,  -43.0px) rotate(  68.0deg) scale(1); opacity: 1; }
+    61.08%   { transform: translate( 180.0px,  -52.0px) rotate(  72.0deg) scale(1); opacity: 1; }
+    61.79%   { transform: translate( 212.0px,  -57.0px) rotate(  78.0deg) scale(1); opacity: 1; }
+    62.50%   { transform: translate( 255.0px,  -58.5px) rotate(  86.0deg) scale(1); opacity: 1; } /* 顶部峰（@128 略右移） */
+    63.21%   { transform: translate( 296.0px,  -52.0px) rotate(  99.0deg) scale(1); opacity: 1; }
+    63.92%   { transform: translate( 332.0px,  -41.0px) rotate( 112.0deg) scale(1); opacity: 1; }
+    64.64%   { transform: translate( 360.0px,  -25.0px) rotate( 125.0deg) scale(1); opacity: 1; }
+    65.35%   { transform: translate( 382.0px,   -5.0px) rotate( 143.0deg) scale(1); opacity: 1; }
+    66.06%   { transform: translate( 400.0px,   14.0px) rotate( 160.0deg) scale(1); opacity: 1; } /* 右极（@128 再右伸至 400） */
+    66.42%   { transform: translate( 398.0px,   23.0px) rotate( 187.0deg) scale(1); opacity: 1; }
+    66.77%   { transform: translate( 392.0px,   30.0px) rotate( 216.0deg) scale(1); opacity: 1; }
+    67.13%   { transform: translate( 380.0px,   37.0px) rotate( 238.0deg) scale(1); opacity: 1; }
+    67.48%   { transform: translate( 362.0px,   44.0px) rotate( 250.0deg) scale(1); opacity: 1; }
+    68.20%   { transform: translate( 312.0px,   60.0px) rotate( 262.0deg) scale(1); opacity: 1; } /* 右下探点（@129 再低至 60，双探点错开） */
+    68.91%   { transform: translate( 286.0px,   58.0px) rotate( 274.0deg) scale(1); opacity: 1; }
+    69.62%   { transform: translate( 248.0px,   52.0px) rotate( 279.0deg) scale(1); opacity: 1; }
+    70.33%   { transform: translate( 208.0px,   38.0px) rotate( 289.0deg) scale(1); opacity: 1; }
+    71.04%   { transform: translate( 176.0px,   24.0px) rotate( 294.0deg) scale(1); opacity: 1; }
+    71.76%   { transform: translate(  150.0px,    10.0px) rotate( 283.0deg) scale(1); opacity: 1; } /* 底部凸峰（@129 右移 88→150，顶点圆润过渡） */
+    72.47%   { transform: translate(  126.0px,   16.0px) rotate( 268.0deg) scale(1); opacity: 1; }
+    73.18%   { transform: translate(  88.0px,   32.0px) rotate( 253.0deg) scale(1); opacity: 1; }
+    73.89%   { transform: translate(  44.0px,   50.0px) rotate( 250.0deg) scale(1); opacity: 1; }
+    74.60%   { transform: translate(  -2.0px,   66.0px) rotate( 253.0deg) scale(1); opacity: 1; }
+    75.32%   { transform: translate( -24.0px,   70.0px) rotate( 262.0deg) scale(1); opacity: 1; } /* 左下探点（@129 再低至 70，左圈更深） */
+    76.03%   { transform: translate( -33.0px,   52.0px) rotate( 282.0deg) scale(1); opacity: 1; }
+    76.74%   { transform: translate( -38.0px,   44.0px) rotate( 302.0deg) scale(1); opacity: 1; }
+    77.45%   { transform: translate( -39.0px,   30.0px) rotate( 318.0deg) scale(1); opacity: 1; }
+    78.16%   { transform: translate( -37.0px,   15.0px) rotate( 328.0deg) scale(1); opacity: 1; }
+    78.88%   { transform: translate( -35.0px,   -1.0px) rotate( 340.0deg) scale(1); opacity: 1; } /* 左弧最外 */
+    79.59%   { transform: translate( -30.0px,  -19.0px) rotate( 350.0deg) scale(1); opacity: 1; }
+    80.30%   { transform: translate( -22.0px,  -36.0px) rotate( 358.0deg) scale(1); opacity: 1; } /* 渐抬收束 */
+    81.01%   { transform: translate( -12.0px,  -45.0px) rotate( 360.0deg) scale(1); opacity: 1; } /* 已竖直（顶点前零旋转） */
+    81.72%   { transform: translate(  -5.0px,  -50.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+    82.44%   { transform: translate(   0.0px,  -53.0px) rotate( 360.0deg) scale(1); opacity: 1; } /* 顶点竖直 */
+    83.15%   { transform: translate(   0.0px,  -53.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+    84.57%   { transform: translate(   0.0px,  -53.0px) rotate( 360.0deg) scale(1); opacity: 1; } /* 悬停竖直 */
+    86.00%   { transform: translate(   0.0px,  -53.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+
+   87.60%   { transform: translate(   0.0px,  -51.2px) rotate( 360.0deg) scale(1); opacity: 1; } /* @128 降落全程 360 数值恒定（360→0 插值=反转一圈，已根治） */
+   88.00%   { transform: translate(   0.0px, -50.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+   88.40%   { transform: translate(   0.0px, -48.8px) rotate( 360.0deg) scale(1); opacity: 1; }
+   88.80%   { transform: translate(   0.0px, -48.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+   89.20%   { transform: translate(   0.0px, -47.6px) rotate( 360.0deg) scale(1); opacity: 1; }
+   89.60%   { transform: translate(   0.0px, -47.5px) rotate( 360.0deg) scale(1); opacity: 1; }
+   89.80%   { transform: translate(   0.0px, -43.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+   90.00%   { transform: translate(   0.0px, -38.5px) rotate( 360.0deg) scale(1); opacity: 1; }
+   90.20%   { transform: translate(   0.0px, -34.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+   90.40%   { transform: translate(   0.0px, -29.5px) rotate( 360.0deg) scale(1); opacity: 1; }
+   90.60%   { transform: translate(   0.0px, -25.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+   90.80%   { transform: translate(   0.0px, -20.5px) rotate( 360.0deg) scale(1); opacity: 1; }
+   91.00%   { transform: translate(   0.0px, -16.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+   91.20%   { transform: translate(   0.0px, -11.5px) rotate( 360.0deg) scale(1); opacity: 1; }
+   91.40%   { transform: translate(   0.0px,  -7.5px) rotate( 360.0deg) scale(1); opacity: 1; }
+   91.70%   { transform: translate(   0.0px,  -4.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+   92.00%   { transform: translate(   0.0px,  -0.5px) rotate( 360.0deg) scale(1); opacity: 1; }
+   92.30%   { transform: translate(   0.0px,   3.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+   92.60%   { transform: translate(   0.0px,   6.5px) rotate( 360.0deg) scale(1); opacity: 1; }
+   92.90%   { transform: translate(   0.0px,   9.0px) rotate( 360.0deg) scale(1); opacity: 1; }
+   93.09%   { transform: translate(0.0px, 10.3px) rotate(360.0deg) scale(1); opacity: 1; }
+   93.50%   { transform: translate(0.0px, 13.0px) rotate(360.0deg) scale(1); opacity: 1; }
+   93.9%     { transform: translate(0.0px,13.0px) rotate(360.0deg) scale(1); opacity: 1; } /* 稳定 */
+   94.3%     { transform: translate(0.0px,13.0px) rotate(360.0deg) scale(1); opacity: 1; }
+   94.7%     { transform: translate(0.0px,13.0px) rotate(360.0deg) scale(1); opacity: 1; }
+   95.1%     { transform: translate(0.0px,13.0px) rotate(360.0deg) scale(1); opacity: 1; }
+   95.5%     { transform: translate(0.0px,13.0px) rotate(360.0deg) scale(1); opacity: 1; }
+   95.9%     { transform: translate(0.0px,13.0px) rotate(360.0deg) scale(1); opacity: 1; } /* 落定稳定（@112 触台即竖直，免转正） */
+  100%      { transform: translate(0.0px,13.0px) rotate(360.0deg) scale(1); opacity: 1; } /* 坐台稳定（@128 循环衔接 100%360→0%0 瞬时跳变同姿态，无旋转动画；96.2~98.2% 发射架收起、触台即停火） */
+
 }
 /* 外部光晕慢呼吸 + 点火闪光（@97 恢复外部呼吸、内部背景恒定）：光晕 2.75s 一轮慢呼吸（11s 周期内 4 轮，谷 16px↔峰 28px），升空瞬间 22.1% 爆发闪亮后快速回落；只动 box-shadow，不碰渐变背景 */
 @keyframes logo-ignite {
@@ -658,10 +652,10 @@ header .searchbox { margin-left: auto; width: 300px; max-width: 100%; }
 @keyframes space-star-rise {
   0%, 37%  { transform: translateY(6px); opacity: 0; }
   46%      { transform: translateY(0); opacity: 1; }
-  60%      { transform: translateY(-4px); opacity: 1; }
-  63.5%    { transform: translateY(-14px); opacity: .8; }
-  65.5%    { transform: translateY(-28px); opacity: .35; }  /* 火箭冲出，星点加速下掠 */
-  67%      { transform: translateY(-34px); opacity: 0; }
+  50.5%    { transform: translateY(-4px); opacity: 1; }
+  53.0%    { transform: translateY(-14px); opacity: .8; }
+  55.0%    { transform: translateY(-28px); opacity: .35; }  /* @128 火箭冲出提前，星点加速下掠 */
+  56.5%    { transform: translateY(-34px); opacity: 0; }
   88%, 100%   { transform: translateY(6px); opacity: 0; }
 }
 /* 镜头场景层（@31，@32 发射架，@35 变速）：发射架展开发射 + 台面加速远去（位移增量递增）+ 点火云烟 + 高空星线下掠，全部 11s 与火箭同相位 */
@@ -740,8 +734,8 @@ header .searchbox { margin-left: auto; width: 300px; max-width: 100%; }
 @keyframes flame-gate {
   0%, 21.3% { opacity: 0; }
   22.1%     { opacity: 1; }
-  63.5%     { opacity: 1; }
-  64.6%     { opacity: 0; }  /* @110 冲出后熄火，滑行绕飞 */
+  54.0%     { opacity: 1; }
+  55.2%     { opacity: 0; }  /* @128 冲出后熄火（随冲出提前），滑行绕飞 */
   92.8%     { opacity: .9; }  /* @111 落架前短点减速 */
   93.6%     { opacity: 0; }  /* 触台停火 */
   100%      { opacity: 0; }
@@ -3150,7 +3144,7 @@ load();
 </script>
 <script>
 
-/* @45 点击 logo 放大预览：中心弹层展示放大动画（克隆 logo，动画继续播放），点背景 / ESC / ✕ 关闭 */
+/* @45 点击 logo 放大预览：中心弹层展示放大动画（克隆 logo，@132 起动画独立从 0% 自播、与小图互不同步），点背景 / ESC / ✕ 关闭 */
 (function(){
   var logo = document.querySelector('header .logo');
   if (!logo) return;
@@ -3178,6 +3172,7 @@ load();
     clone.appendChild(x);
     mask.appendChild(clone);
     document.body.appendChild(mask);
+    /* @132 动效解耦：克隆动画独立从 0% 自播，不与小图相位同步（各播各的） */
     mask.addEventListener('click', function(e){ if (e.target === mask) close(); });
     document.addEventListener('keydown', onKey);
   });

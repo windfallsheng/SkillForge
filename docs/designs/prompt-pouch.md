@@ -26,7 +26,7 @@ prompt-pouch/
     └── usage-guide.md    # 咨询应答原样输出源
 ```
 
-**产物契约**：`<DIR>/prompt-pouch.html`（原样复制 reference.html，仅改 data-theme 与 pouch-id 两处）+ `<DIR>/<DATA_DIR>/prompts.json`（默认 data/，v4 语义正名）+ `<DIR>/<BACKUP_DIR>/`（默认 backup/，滚动备份）；pouch-id 为 UUID v4（查重），换 ID = IndexedDB 数据失联；`<meta name="sf-template" content="prompt-pouch@38">`。
+**产物契约**：`<DIR>/prompt-pouch.html`（原样复制 reference.html，仅改 data-theme 与 pouch-id 两处）+ `<DIR>/<DATA_DIR>/prompts.json`（默认 data/，v4 语义正名）+ `<DIR>/<BACKUP_DIR>/`（默认 backup/，滚动备份）；pouch-id 为 UUID v4（查重），换 ID = IndexedDB 数据失联；`<meta name="sf-template" content="prompt-pouch@67">`。
 
 **五套主题**：gold 暖棕金（默认）/ tech 深蓝科技 / mono IDEA 黑亮 / light IDEA 白亮 / mint 薄荷绿；四层科技氛围（网格/星点/扫描线/光带）与日报/周报/年报同源、卡片带细纹。
 
