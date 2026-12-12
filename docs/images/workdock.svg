@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="280" height="160" viewBox="0 0 280 160">
+  <rect width="280" height="160" fill="#0a1929" rx="8"/>
+  <!-- 顶部栏 -->
+  <rect x="0" y="0" width="280" height="28" fill="#0b1e37"/>
+  <circle cx="14" cy="14" r="4" fill="#14b8a6"/>
+  <text x="26" y="18" fill="#bae6fd" font-family="-apple-system, sans-serif" font-size="11" font-weight="600">船坞 · 个人工作台</text>
+  <circle cx="252" cy="14" r="3" fill="#5b7fa5"/>
+  <circle cx="264" cy="14" r="3" fill="#5b7fa5"/>
+  <!-- 内容块 -->
+  
+  <rect x="16" y="40" width="70" height="50" fill="rgba(20,184,166,.2)" rx="4"/>
+  <rect x="22" y="46" width="40" height="6" fill="rgba(45,212,191,.5)" rx="2"/>
+  <rect x="22" y="58" width="50" height="4" fill="rgba(45,212,191,.3)" rx="2"/>
+  <rect x="22" y="66" width="35" height="4" fill="rgba(45,212,191,.2)" rx="2"/>
+  <rect x="94" y="40" width="70" height="50" fill="rgba(20,184,166,.15)" rx="4"/>
+  <rect x="100" y="46" width="40" height="6" fill="rgba(45,212,191,.4)" rx="2"/>
+  <rect x="100" y="58" width="50" height="4" fill="rgba(45,212,191,.25)" rx="2"/>
+  <rect x="172" y="40" width="90" height="50" fill="rgba(20,184,166,.1)" rx="4"/>
+  <rect x="178" y="46" width="50" height="6" fill="rgba(45,212,191,.35)" rx="2"/>
+  <rect x="178" y="58" width="60" height="4" fill="rgba(45,212,191,.2)" rx="2"/>
+  <rect x="178" y="66" width="40" height="4" fill="rgba(45,212,191,.15)" rx="2"/>
+  <rect x="16" y="98" width="246" height="30" fill="rgba(20,184,166,.08)" rx="4"/>
+</svg>
