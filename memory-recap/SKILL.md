@@ -34,17 +34,31 @@ disable-model-invocation: false
 
 **只存：做了什么事 + 结果 + 坑 + 下一步。**
 
-## 数据架构（单一真相快照）
+## 数据架构（每次执行一个独立目录）
 
 数据目录 `DIR`（见 user-config.md，默认 `~/.skill-forge/recap`）：
 
 ```
 recap/
-├── HANDOFF.md              # 当前交接快照（AI 读写，下会话必读）
-├── HANDOFF.html            # 观感版（用户浏览器查看 / 直接编辑，可选）
-└── history/                # 历史归档（默认不读）
-    └── YYYY-MM-DD-<slug>.md  # 每次新交接前，旧 HANDOFF.md 先归档进来
+├── <slug>-<YYYY-MM-DD>-v<N>/     # 每次执行一个独立目录
+│   ├── HANDOFF.md                # 快照（AI 读写）
+│   └── HANDOFF.html              # 观感版（用户浏览器查看 / 编辑）
+└── ...                           # 多次执行 = 多个目录
 ```
+
+**目录命名规则**：`<slug>-<YYYY-MM-DD>-v<N>/`
+
+| 部分 | 说明 |
+|---|---|
+| **slug** | 会话主题（AI 提 2-3 个候选 → 用户确认，英文短横线，不拼音） |
+| **日期** | 执行日期 `YYYY-MM-DD` |
+| **版本号** | 同主题同日期下递增：v1 → v2 → v3 |
+
+**场景**：
+- 不同主题 → 不同目录（如 `memory-recap-redesign-2026-12-12-v1` 和 `launchpad-check-2026-12-12-v1`）
+- 同主题反复执行 → `memory-recap-redesign-2026-12-12-v2`、`v3`...
+- 跨天 → 日期变化，版本号重置
+- **没有根目录 HANDOFF.md、没有 history/ 归档、没有软链接**——所有产物都在各自目录里
 
 ## HANDOFF.md 结构（3 层渐进披露）
 
@@ -247,43 +261,47 @@ AI 提炼初稿时，自动识别「偏好类发言」——用户说的、跨�
 - [ ] <待做的事 2>
 ```
 
-## slug 命名规则（归档文件名用）
+## slug 命名规则（目录名用）
 
-中文主题 → 转拼音或英文，小写、词间短横线、去虚词（的/和/与/是），≤ 4 词；无法转译时用 `session-YYYYMMDD`。例：`星港发布` → `xingang-publish`、`锦囊备份修复` → `pouch-backup-fix`。
+AI 提炼初稿时，根据会话内容提出 2-3 个候选 slug（英文短横线，不拼音，≤ 4 词），用户选定或自己起。例：
+- 「memory-recap 技能重设计」→ `memory-recap-redesign`
+- 「星港启动自检修复」→ `launchpad-startup-check`
+- 「HANDOFF.html UI 打磨」→ `handoff-html-polish`
+
+无法提炼主题时用 `session-YYYYMMDD`。
 
 ## 工作流
 
 ### 写（会话收尾，三段式：预览 → 确认 → 落盘）
 
-1. **触发**：用户说「记忆回顾：交接」「记忆回顾：总结」或 SessionEnd 钩子触发。
-2. **判断是否合并**（@1.3.26 新增）：
-   - 读当前 `HANDOFF.md`：如果 `created` 日期是今天、`project` 相同 → **合并到现有快照**（不新建文件，不归档旧快照）
-   - 否则 → 走「归档旧快照 → 写新快照」流程
-3. **提炼初稿**：AI 按 3 层结构提炼当前会话，**先不落盘**，直接在对话里输出初稿给用户看。
-4. **用户确认**：
-   - 用户说「OK / 可以 / 落盘」→ 进入步骤 5
+1. **触发**：用户说「记忆回顾：交接」「记忆回顾：总结」。
+2. **提炼初稿 + 提 slug 候选**：AI 按 3 层结构提炼当前会话，**先不落盘**，同时提 2-3 个 slug 候选给用户选。
+3. **用户确认**：
+   - 用户说「OK / 可以 / 落盘」→ 进入步骤 4
    - 用户说「改一下：xxx」→ AI 按反馈修改后再给用户看
-   - 用户说「重新来」→ AI 重新提炼
-5. **落盘**：
-   - **合并模式**（同一天同项目）：把新内容追加到现有 `HANDOFF.md` 的对应桶（发布/修复/决策/坑），更新 `updated` 时间戳，不归档
-   - **新建模式**（新一天或新项目）：旧 `HANDOFF.md` 先归档到 `history/YYYY-MM-DD-<slug>.md`（slug 见上「slug 命名规则」），再写新 `HANDOFF.md`
-   - frontmatter 含 `recap-version: 2`、`created`/`updated` 时间戳、`unread: true`、`project` 项目名、`workspace` 工作目录、`expires: created + 7天`
-6. **生成 HANDOFF.html**：从技能包 `resources/handoff-template.html` 复制模板，把 HANDOFF.md 内容填充到对应位置，落盘为 `HANDOFF.html`（与 HANDOFF.md 同目录），用户浏览器打开即可查看。
-7. **判断分发**：可复用提示词 → 问用户是否进 prompt-pouch；关键决策 → 引用进 decision-log；偏好类发言 → 问用户是否进 preferences.md。
+   - 用户说「slug 用 xxx」→ AI 按用户指定的 slug
+4. **落盘**：
+   - 计算版本号：查 `DIR/` 下是否已有 `<slug>-<今天日期>-vN/`，有则 N+1，无则 v1
+   - 创建目录 `DIR/<slug>-<YYYY-MM-DD>-v<N>/`
+   - 写 `HANDOFF.md`（frontmatter 含 `recap-version: 2`、`created`/`updated`、`unread: true`、`project`、`workspace`、`expires: created + 7天`）
+   - 从技能包 `resources/handoff-template.html` 复制模板，填充内容，写 `HANDOFF.html`（同目录）
+5. **判断分发**：可复用提示词 → 问用户是否进 prompt-pouch；关键决策 → 引用进 decision-log。
 
 ### 手动编辑（用户随时可改）
 
-用户可随时说「记忆回顾：加一条到快照：xxx」「记忆回顾：把第 2 层删掉」「记忆回顾：改一下一句话」——AI 直接改 HANDOFF.md，然后同步更新 HANDOFF.html。
+用户可随时说「记忆回顾：加一条到快照：xxx」「记忆回顾：把第 2 层删掉」「记忆回顾：改一下一句话」——AI 直接改对应目录的 HANDOFF.md，然后同步更新 HANDOFF.html。
 
 ### 读（会话开始）
 
-1. 用户说「记忆回顾：接着上次的」「记忆回顾：上次聊到哪了」或 SessionStart 触发。
-2. 读 `HANDOFF.md` **第 1 层**（极简摘要）注入上下文继续工作；`history/` 默认不读，第 2/3 层按需下钻。
+1. 用户说「记忆回顾：接着上次的」「记忆回顾：上次聊到哪了」。
+2. 列 `DIR/` 下所有 `<slug>-<YYYY-MM-DD>-v<N>/` 目录：
+   - 只有 1 个 → 直接读其 `HANDOFF.md` 第 1 层（极简摘要）注入上下文
+   - ≥2 个 → 先列清单让用户选（见下「多份快照的选择逻辑」）
 3. **读过后标记已读**：把 frontmatter 的 `unread` 改成 `false`，避免兜底提示重复出现。
 
 ### 兜底
 
-会话开始若发现 `HANDOFF.md` 存在但用户没提「记忆回顾」，轻提示一句「上次有未交接的内容，说『记忆回顾：接着上次的』继续」，不打断、不追问。
+会话开始若 `DIR/` 下有 `unread: true` 的快照但用户没提「记忆回顾」，轻提示一句「有未交接的快照，说『记忆回顾：接着上次的』继续」，不打断、不追问。
 
 ## 触发时机（专属前缀，不和日报/锦囊/整理代码混淆）
 
@@ -450,10 +468,10 @@ AI 会自动：读 HANDOFF.md 第 1 层（极简摘要）→ 一句话告诉你�
 
 ### 产物位置
 
-- 当前快照（AI 读）：`~/.skill-forge/recap/HANDOFF.md`
-- 观感版（用户看）：`~/.skill-forge/recap/HANDOFF.html`
-- 长期偏好：`~/.skill-forge/recap/preferences.md`
-- 历史归档：`~/.skill-forge/recap/history/YYYY-MM-DD-<slug>.md`
+- 落盘目录：`DIR/<slug>-<YYYY-MM-DD>-v<N>/`（见 user-config.md 的 DIR）
+- 快照（AI 读）：`DIR/<slug>-<YYYY-MM-DD>-v<N>/HANDOFF.md`
+- 观感版（用户看）：`DIR/<slug>-<YYYY-MM-DD>-v<N>/HANDOFF.html`
+- 多次执行 = 多个目录，AI 列目录清单让用户选
 
 ## 与兄弟 skill 联动
 
