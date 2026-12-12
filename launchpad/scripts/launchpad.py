@@ -102,6 +102,59 @@ _OUTPUT_TYPE_META = {
     "other":     ("其他产物",   "📦"),
 }
 
+# ── 推荐 skill 市场（@1.3.29）：未安装的好 skill 推荐给用户 ──
+# (key, 名称, 一句话说明, 安装命令, 使用指南, 截图路径相对 SKILL_DIR/docs/images/)
+RECOMMENDED_SKILLS = [
+    ("daily-report", "日报报告", "每日工作日报，玻璃拟态 UI，自动按日期建子目录",
+     "skill-forge install daily-report",
+     "说「日报」→ AI 按模板提炼当天工作 → 自动落盘 ~/reports/daily-YYYY-MM-DD/",
+     "daily-report.png"),
+    ("weekly-report", "周报报告", "每周工作总结，自动按周数建子目录",
+     "skill-forge install weekly-report",
+     "说「周报」→ 提炼本周工作 → 落盘 ~/reports/weekly-YYYY-MM-WN/",
+     None),
+    ("monthly-report", "月报报告", "每月汇总报告，自动按月份建子目录",
+     "skill-forge install monthly-report",
+     "说「月报」→ 汇总本月工作 → 落盘 ~/reports/monthly-YYYY-MM/",
+     None),
+    ("quarterly-report", "季报报告", "每季度业务报告，自动按季度建子目录",
+     "skill-forge install quarterly-report",
+     "说「季报」→ 提炼季度业务 → 落盘 ~/reports/quarterly-YYYY-QN/",
+     None),
+    ("annual-report", "年报报告", "年度总结报告，自动按年度建子目录",
+     "skill-forge install annual-report",
+     "说「年报」→ 总结全年工作 → 落盘 ~/reports/annual-YYYY/",
+     None),
+    ("article-to-html", "文章装裱", "Word/Markdown 转精美 HTML 文章页",
+     "skill-forge install article-to-html",
+     "把文档丢给 AI → 自动装裱成网页 → 落盘 ~/articles/文章名-日期/",
+     "article-to-html.png"),
+    ("magic-deck", "魔法幻灯", "一键生成演示文稿 HTML，玻璃拟态 + 动效",
+     "skill-forge install magic-deck",
+     "说「做幻灯」→ AI 生成 deck → 落盘 ~/Desktop/幻灯名-日期/",
+     "magic-deck.png"),
+    ("one-pager", "一页纸海报", "把复杂信息浓缩成一张漂亮的海报",
+     "skill-forge install one-pager",
+     "说「做一页纸」→ AI 生成海报 → 落盘 posters/ 目录",
+     None),
+    ("meeting-minutes", "会议纪要", "自动提炼会议要点、行动项、责任人",
+     "skill-forge install meeting-minutes",
+     "把会议录音转文字丢给 AI → 自动生成纪要",
+     "meeting-minutes.png"),
+    ("memory-recap", "记忆回顾", "会话交接快照，跨会话不丢失上下文",
+     "skill-forge install memory-recap",
+     "说「记忆回顾：交接」→ AI 提炼快照 → 落盘 ~/MyWork/memory-recap/",
+     None),
+    ("decision-log", "决策日志", "记录关键决策的「为什么」，不流水账",
+     "skill-forge install decision-log",
+     "说「记一下这个决策」→ AI 按四元组记录",
+     None),
+    ("commit-heatmap", "提交热力图", "可视化 Git 提交活跃度",
+     "skill-forge install commit-heatmap",
+     "进入项目目录说「生成热力图」→ 自动生成 HTML",
+     None),
+]
+
 # ── 技能目录来源：key → 源 skill 目录名（已安装技能的 user-config.md 里的 DIR 字段）
 SKILL_SRC = {
     "pouch": ["prompt-pouch"],
@@ -328,6 +381,30 @@ def _scan_artifact_skills():
         if dir_p:
             seen_types[ot]["dirs"].append(dir_p)
     return list(seen_types.values())
+
+
+def _installed_skill_keys():
+    """返回所有已安装 skill 的目录名集合（按 _scan_all_skills 去重后的）"""
+    return {item["key"] for item in _scan_all_skills()}
+
+
+def _recommended_uninstalled():
+    """对比 RECOMMENDED_SKILLS 与已安装集合，返回未安装的推荐列表。
+    截图路径转成星港可访问的 URL（/screenshot/<key>.png）。"""
+    installed = _installed_skill_keys()
+    out = []
+    for key, name, desc, install_cmd, usage, shot in RECOMMENDED_SKILLS:
+        if key in installed:
+            continue   # 已装的不推荐
+        out.append({
+            "key": key,
+            "name": name,
+            "desc": desc,
+            "install_cmd": install_cmd,
+            "usage": usage,
+            "screenshot": f"/screenshot/{shot}" if shot else None,
+        })
+    return out
 
 
 def _artifact_dirs_by_key(key: str):
@@ -1187,6 +1264,19 @@ class Handler(BaseHTTPRequestHandler):
             return
         if rel == "api/services":
             self._send_json(200, _services())
+            return
+        if rel == "api/recommended":
+            # @1.3.29：推荐未安装的 skill
+            self._send_json(200, {"recommended": _recommended_uninstalled()})
+            return
+        if rel.startswith("screenshot/"):
+            # @1.3.29：skill 截图静态服务（从 SKILL_DIR/docs/images/ 读）
+            fname = rel.split("/", 1)[1]
+            shot = SKILL_DIR / "docs" / "images" / fname
+            if shot.is_file():
+                self._serve_file(shot.parent, shot.name)
+                return
+            self._err(404, f"截图不存在：{fname}")
             return
         if rel == "api/backup":
             # 配置导出：launchpad.local.json 快照下载（多实例/换机器迁移用）
