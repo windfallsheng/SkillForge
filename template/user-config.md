@@ -8,7 +8,9 @@
 ## ⚙️ 默认配置（用户可手动修改；临时口头要求永远优先）
 
 ```yaml
-CONFIG_VERSION: 1              # 配置结构版本：skill 升级时若配置结构变化会递增；AI 每次执行前对比 SKILL.md「配置版本机制」节声明的当前版本，不一致时按迁移规则处理（先备份本文件为带时间戳 .bak，再迁移，最后对话告知用户）
+CONFIG_VERSION: 2              # 配置结构版本：skill 升级时若配置结构变化会递增；AI 每次执行前对比 SKILL.md「配置版本机制」节声明的当前版本，不一致时按迁移规则处理（先备份本文件为带时间戳 .bak，再迁移，最后对话告知用户）
+LAUNCH: none                   # 星港挂载方式：skill（技能区，本身是 UI 工具）/ artifact（产物架，生成 HTML 产物）/ none（不挂）
+OUTPUT_TYPE: other             # 产物类型（仅 LAUNCH=artifact 时有效）：daily/weekly/monthly/quarterly/annual/article/slides/handoff/onepager/other
 DISK: true                     # 示例配置项：是否落盘写文件；false = 默认只在对话输出
 DIR: auto                      # 示例配置项：落盘根目录
 TEMPLATE: default              # 示例配置项：模板开关（default 默认模板 / custom 自定义模板）
