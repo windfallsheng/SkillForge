@@ -19,6 +19,13 @@ skill-forge update    # 升级已安装技能（配置版本感知，见下）
 非交互 / 指定目录场景：
 
 ```bash
+# 单个安装（install = init 别名，更直觉）
+skill-forge install magic-deck
+
+# 多个安装（逗号分隔，无空格）
+skill-forge install magic-deck,meeting-minutes,one-pager
+
+# 指定目录 + 指定技能
 skill-forge init --target ~/.claude/skills --skills daily-report,weekly-report
 ```
 
@@ -42,6 +49,8 @@ cp -R spec-doc2spec spec-spec2doc <你的 AI 助手技能目录>/
 |:---|:---|
 | `skill-forge ls` | 列出全部技能（分类 + 名称 + 说明），只读 |
 | `skill-forge init` | 列清单交互挑选：a=全部安装 / 编号挑选（已装标 ★，确认时可 s 跳过已装只装新） |
+| `skill-forge install <名>` | 安装单个技能（`install` 是 `init` 的别名，更直觉） |
+| `skill-forge install <名1>,<名2>,...` | 安装多个技能（逗号分隔，**无空格**） |
 | `skill-forge update` | 升级全部已安装技能（配置版本感知） |
 | `skill-forge update --skills a,b` | 只升级指定技能（未安装的提示跳过） |
 | `skill-forge --version` | 显示版本号 |

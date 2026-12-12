@@ -617,7 +617,9 @@ function printHelp() {
 
 示例：
   skill-forge ls
-  skill-forge init
+  skill-forge init                          # 交互挑选安装
+  skill-forge install magic-deck            # 单个安装（install = init 别名）
+  skill-forge install magic-deck,meeting-minutes,one-pager   # 多个安装（逗号分隔，无空格）
   skill-forge init --target ~/.claude/skills --skills daily-report,weekly-report`);
 }
 
