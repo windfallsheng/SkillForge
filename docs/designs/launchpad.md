@@ -11,7 +11,7 @@ SkillForge 的「本地服务统一入口」技能：把「用户必须靠 AI �
 1. **入口不是容器**：星港发射台只做统一入口与转发，不复制、不搬家任何技能数据；各技能数据留在自己的部署目录，谁也不碰谁。
 2. **零依赖**：launchpad.py 仅用 Python 标准库、无 pip 依赖，只需 Python 3.8+。macOS 经 Xcode 命令行工具提供（`xcode-select --install` 装一次），Windows 到 python.org 装一次；main() 内置版本门禁，版本过低直接报出升级指引，不报莫名语法错误。
 3. **三态挂载，各得其所**：
-   - 静态类（锦囊）：直接挂载 `/s/<key>/`，PUT 写回 `data/*.json` 写前自动备份；
+   - 静态类（锦囊）：直接挂载 `/static/<key>/`，PUT 写回 `data/*.json` 写前自动备份；
    - 带后端类（船坞/谋定）：发射台页面一键子进程拉起各自 serve.py（不吞并、不改写它们的能力）；
    - 产物类（文章/报告/幻灯）：扫描目录自动列出，收录统一入口。
 4. **收藏架兜底「跟咱们无关的 HTML」**：`~/forge-pages/` 托管目录，用户丢任意 HTML 进去自动列出，一个「打开托管目录」按钮让非技术用户用文件管理器就能操作。
@@ -137,7 +137,7 @@ launchpad/
 
 @91 备份池扩容 + 恢复弹框锦囊化（用户「这个备份恢复的列表中的信息展示很好，星港也可以借鉴一下，让用户大概知道不同版本有什么区别，以小卡片的展示形态也可以借鉴一下，另外我们默认历史备份的总数是不是可以更多了，你认为合适多少就做多少限制」）：①备份份数 3→10（BK_KEEP=10，当前 + 近 9 次历史——配置每次写回都自动备份、频次高，10 份≈一周回滚窗口；单份几 KB 不占空间）；②时间戳加毫秒 3 位（秒级同秒多次备份互相覆盖，锦囊 @27 同坑），backup/list 解析剥离毫秒后缀，data/*.json 写回备份同步；③弹框锦囊化：分组展示（「当前备份」组最新一份 bk-cur accent 高亮边框+光晕+「· 当前」标记，其余进「以往历史备份」组）、小卡片三行信息（文件名/备份时间/数据摘要「技能 N · 自定义实例 M · 自定义目录 K」让用户感知版本差异）、.bk-group-title 分组标题；④全部文案同步「当前 + 近 9 次历史」；⑤serve-spec.md 五处契约同步；验证 16/16：12 次连点文件名全唯一、池滚动留 10、current 标记、弹框分组三行、无 JS 报错；版本戳 @89→@91（@90 未动页面）。
 
-@90 静态文件响应带 no-cache 防旧版缓存（锦囊用户反馈「滚动还是没改好」——页面代码实际已正确（@26 单层滚动 headless 实测通过），根因是星港托管页响应无任何缓存验证头（无 Last-Modified/ETag/Cache-Control），浏览器启发式缓存+未刷新的旧标签页一直显示旧版页面）：①Handler._send_bytes 加 `extra: dict | None` 可选响应头参数（循环 send_header）；②_serve_file 对静态文件（launch.html 主页 + /s//a//pages//ext-N 托管页）统一附加 `Cache-Control: no-cache`（每次条件验证，文件变即换新）；③API 的 JSON 响应不受影响（不加 no-cache）；④顺带同步了用户级技能目录里落后 10 个版本的 reference.html（prompt-pouch@17→@27）。版本戳：launch.html 页面无改动不 bump，服务端 launchpad.py 记 @90。
+@90 静态文件响应带 no-cache 防旧版缓存（锦囊用户反馈「滚动还是没改好」——页面代码实际已正确（@26 单层滚动 headless 实测通过），根因是星港托管页响应无任何缓存验证头（无 Last-Modified/ETag/Cache-Control），浏览器启发式缓存+未刷新的旧标签页一直显示旧版页面）：①Handler._send_bytes 加 `extra: dict | None` 可选响应头参数（循环 send_header）；②_serve_file 对静态文件（launch.html 主页 + /static//artifact//pages//external-N 托管页）统一附加 `Cache-Control: no-cache`（每次条件验证，文件变即换新）；③API 的 JSON 响应不受影响（不加 no-cache）；④顺带同步了用户级技能目录里落后 10 个版本的 reference.html（prompt-pouch@17→@27）。版本戳：launch.html 页面无改动不 bump，服务端 launchpad.py 记 @90。
 
 @89 收藏架「设置入口」移除 + 「更换目录」按钮移右上角（用户「更换目录是不是可以放在右上角了，和托管目录在一行；这个设置入口有多大作用呢，这里不是可以放置多个且有多级目录的，还需要它吗」）：先侦察确认 pages_entry 实为鸡肋——「📂 打开托管目录」实际调 /api/open-pages 在 Finder 打开目录（非打开入口页）；/pages 根路径无入口重定向；pages_entry 只在收藏架列表给页面显示「入口」徽章（etag），无任何打开行为，而收藏架多页面+多级目录本来就是点开即用。改动：①前端 sec-head 右上角加「✎ 更换目录」ghost 按钮（🌐 浏览器前，与「📂 打开托管目录」同行），删 row2 整行与 pagesEntryRow（下拉选入口+保存/取消）；②删 setPagesEntry/togglePagesEntry 函数与「入口」徽章渲染（pageList entry 传 ''）；③服务端 _entry_for 签名简化（删 cfg_key 参数与 pages_entry 分支，只读 ext_entry）、删 pages_entry 配置校验、_services 删 pd_entry/pages_dir 的 entry 字段（ext 改 _entry_for(p.resolve())）、do_POST 删整个 /api/pages-entry 分支（现走「未知端点」405）；④自定义目录的 ext_entry 机制完整保留（「🎯 入口」按钮 + 「打开 ↗」真实依赖 entry）；⑤serve-spec.md 契约同步三处；版本戳 @88→@89。
 
@@ -156,7 +156,7 @@ launchpad/
 
 ### 卡片增删改（多实例）
 
-内置清单（锦囊/船坞/谋定/文章/报告/幻灯）只是初始化默认值——用户可能有多个锦囊目录、多个产物目录，星港发射台全部欢迎。**添加入口只有一个**：内容区顶部工具栏左侧「＋ 添加」按钮（primary）弹出居中弹框「＋ 添加服务」（同锦囊 modal-mask 毛玻璃遮罩，560px 宽），先选组（技能台/产物架 segmented 按钮，模板下拉随组联动）→ 选模板 → 目录（必填）→ 名称（可选，≤30 字）→ 描述（可选，≤80 字，留空用模板默认描述）；Esc/点遮罩/✕ 关闭，目录非法时弹框保持打开并 toast 报错；每张卡片「✎ 目录」改目录、「✎ 名称」改名、「✕ 移除」移除（卡片尾部操作组默认隐藏，hover 淡入 0.18s，`margin-top:auto` 吸底固定不随内容高度上下漂、同行卡片底部对齐；展开改名/改目录输入行时 focus-within 保持可见，触屏无 hover 常显）。**添加即生效**：`/s/` `/a/` 路由每请求动态读 local.json，写回后无需重启服务即可打开新卡片（委派类按需点「▶ 启动服务」拉起）。数据模型：`launchpad.local.json` 的 `custom` 数组存自定义实例 `{key, base, name?, desc?, dir}`（key 服务端生成 `<base>-N` 递增防撞，base 继承模板的 type/入口文件/端口/描述/图标，desc 覆盖模板默认描述），`hidden` 数组存被移除的内置项 key（软删除——移除内置默认项只是隐藏，「恢复移除项」一键找回；移除自定义实例才是真删）。自定义实例与内置项完全同权：静态类独立挂载 `/s/<key>/`、产物类独立挂载 `/a/<key>/`、委派类独立端口拉起（`_free_port` 自动顺延）、改目录同走 `/api/items/dir`（内置写 skills 固化、自定义改 custom[].dir）。
+内置清单（锦囊/船坞/谋定/文章/报告/幻灯）只是初始化默认值——用户可能有多个锦囊目录、多个产物目录，星港发射台全部欢迎。**添加入口只有一个**：内容区顶部工具栏左侧「＋ 添加」按钮（primary）弹出居中弹框「＋ 添加服务」（同锦囊 modal-mask 毛玻璃遮罩，560px 宽），先选组（技能台/产物架 segmented 按钮，模板下拉随组联动）→ 选模板 → 目录（必填）→ 名称（可选，≤30 字）→ 描述（可选，≤80 字，留空用模板默认描述）；Esc/点遮罩/✕ 关闭，目录非法时弹框保持打开并 toast 报错；每张卡片「✎ 目录」改目录、「✎ 名称」改名、「✕ 移除」移除（卡片尾部操作组默认隐藏，hover 淡入 0.18s，`margin-top:auto` 吸底固定不随内容高度上下漂、同行卡片底部对齐；展开改名/改目录输入行时 focus-within 保持可见，触屏无 hover 常显）。**添加即生效**：`/static/` `/artifact/` 路由每请求动态读 local.json，写回后无需重启服务即可打开新卡片（委派类按需点「▶ 启动服务」拉起）。数据模型：`launchpad.local.json` 的 `custom` 数组存自定义实例 `{key, base, name?, desc?, dir}`（key 服务端生成 `<base>-N` 递增防撞，base 继承模板的 type/入口文件/端口/描述/图标，desc 覆盖模板默认描述），`hidden` 数组存被移除的内置项 key（软删除——移除内置默认项只是隐藏，「恢复移除项」一键找回；移除自定义实例才是真删）。自定义实例与内置项完全同权：静态类独立挂载 `/static/<key>/`、产物类独立挂载 `/artifact/<key>/`、委派类独立端口拉起（`_free_port` 自动顺延）、改目录同走 `/api/items/dir`（内置写 skills 固化、自定义改 custom[].dir）。
 
 ### 唯一 ID 与改名（名字只是展示用）
 
@@ -206,10 +206,10 @@ macOS 桌面启动器从「启动星港.command」（终端窗口挂机）升级
 
 解决用户「把整个前端工程（html + css/js/图片资源）放进统一目录托管」的场景：
 
-- **递归扫描**：`_scan_html` 从「根 + 一级子目录」升级为递归（限 4 级），跳过噪声目录（node_modules/.git/backup/venv/__pycache__ 及一切 `.` 开头隐藏目录）；排序文件在前、目录名 ASCII 序；同时支持 .htm。整个工程目录加进来即可，挂载 `/ext-N/` 下相对路径资源自然可加载。
+- **递归扫描**：`_scan_html` 从「根 + 一级子目录」升级为递归（限 4 级），跳过噪声目录（node_modules/.git/backup/venv/__pycache__ 及一切 `.` 开头隐藏目录）；排序文件在前、目录名 ASCII 序；同时支持 .htm。整个工程目录加进来即可，挂载 `/external-N/` 下相对路径资源自然可加载。
 - **入口页三级解析**（`_entry_for`）：用户配置（local.json `ext_entry`{目录绝对路径→相对路径} / `pages_entry`，值允许带子目录、拒绝 `/`、`.`、`..` 开头与穿越）→ 根 index.html/index.htm 自动默认 → 空（前端回退列表第一个）。「打开 ↗」与整行点击都走入口。
 - **页面 UI**：入口页带 `.etag`「入口」小徽章；自定义目录条目 `pages > 1` 时显示「🎯 入口」按钮（收藏架「🎯 设置入口」，多页面时显示），点击展开 inline 下拉（`entryrow`）从该目录全部 html 中选入口 → POST `/api/ext-entry`、`/api/pages-entry`；配置随 `_save_local` 自动备份。
-- **边界说明**：html 内资源必须用相对路径（`assets/x.js`）——挂载前缀 `/ext-N/` 下绝对路径（`/assets/x.js`）会指向星港根而非工程目录；HTML 间相对跳转正常，绝对跳转需自行改造。
+- **边界说明**：html 内资源必须用相对路径（`assets/x.js`）——挂载前缀 `/external-N/` 下绝对路径（`/assets/x.js`）会指向星港根而非工程目录；HTML 间相对跳转正常，绝对跳转需自行改造。
 
 ### 列表分组展示（@25→@26）：文件树层级 + 组块容器 + 路径缩写
 

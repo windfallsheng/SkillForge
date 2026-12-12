@@ -58,7 +58,7 @@ disable-model-invocation: false
 
 - **星港发射台优先检测协议（其他技能接入本协议，此处为唯一真相源）**：宿主 AI 在任何技能「打开页面」时先探测星港发射台——① 读 `<pages_dir>/.lp-running.json`（默认 ~/forge-pages）→ 存在且 `http://127.0.0.1:<port>/api/services` 200 → 星港发射台在运行，从返回 JSON 找目标技能 entry 直接 open；② 状态文件失效 → 探测已安装（存在 launchpad/SKILL.md）→ `python3 launchpad.py --open` 起之再 open entry；③ 未安装 → 各技能原有降级路径（自己起服务），收尾轻提示一次「说『装星港发射台』即可统一入口，双击桌面图标自己开」。轻提示纪律：同一会话内同一技能最多提示一次，用户说「不用/别提醒」后本会话静默。
 - **零依赖（仅 Python 实现）**：launchpad.py 仅用 Python 标准库、无 pip 依赖，**无 Node 版本**（2026-12 决策：避免双实现维护成本与行为漂移，只推荐 Python；安装器对「只有 Node 无 Python」的用户明示引导装 Python）；用户机器有 Python 3.8+ 即可——macOS 通常经 Xcode 命令行工具提供（终端运行 `xcode-select --install` 装一次），Windows 到 python.org 装一次；launchpad.py 内置版本门禁，版本过低直接报出升级指引，不报莫名语法错误。
-- **挂载三态**：静态类（锦囊）直接挂载 `/s/<key>/`；委派类（船坞/谋定）发射台页面一键拉起各自 serve.py（子进程，星港发射台退出时自动停靠）；产物目录扫描挂载 `/a/<key>/`。
+- **挂载三态**：静态类（锦囊）直接挂载 `/static/<key>/`；委派类（船坞/谋定）发射台页面一键拉起各自 serve.py（子进程，星港发射台退出时自动停靠）；产物目录扫描挂载 `/artifact/<key>/`。
 - **收藏架**：`~/forge-pages/` 任意 HTML 丢进去页面自动列出，挂载 `/pages/`；PUT 写回 `data/*.json` 写前自动备份 `backup/`（滚动留 3 份）。
 - **鉴权统一**：DOCK_TOKEN 与船坞/谋定同令牌；发射台页面内输令牌登录（cookie），委派服务首次访问用 login_hint 链接各登录一次。
 - **数据不混淆**：各技能数据仍在自己部署目录，星港发射台只做入口与转发，不复制不搬家。

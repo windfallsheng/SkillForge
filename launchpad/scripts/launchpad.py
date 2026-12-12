@@ -10,10 +10,12 @@
   鉴权：环境变量 DOCK_TOKEN=<令牌>（dashboard 内输入登录，与船坞/谋定共用同一令牌）
   --open         起服务后自动打开浏览器
   --init-local   探测技能部署目录并生成 launchpad.local.json（安装器调用）"""
+from __future__ import annotations  # 类型注解惰性求值，兼容 Python 3.8+（macOS 自带 python3 3.9 也能跑）
 import base64
 import io
 import json
 import os
+import hashlib
 import shutil
 import socket
 import subprocess
@@ -69,36 +71,65 @@ def _dashboard() -> Path:
             pass
     return SKILL_DIR / "resources" / "launch.html"
 
-# ── 技能清单（目录解析顺序：launchpad.local.json 固化 → 内置候选路径探测 → 缺失） ──
-# 静态类：(key, 名称, 候选路径, 入口文件, 描述, 图标)
+# ── 技能清单（目录解析顺序：launchpad.local.json 固化 → 已安装技能 user-config.md 的 DIR → 不显示） ──
+# 设计原则：内置卡片 = 已安装技能的「镜像」。星港不硬编码猜目录，不做候选路径探测；
+# 技能没装或 user-config.md 没配 DIR → 卡片显示「未安装」，用户想看别的目录用「自定义目录」添加。
+# 静态类：(key, 名称, 入口文件, 描述, 图标)
 STATIC = [
-    ("pouch", "锦囊 · 提示词管理台", ["~/prompt-pouch", "~/MyWork/prompt-pouch", "~/paddle"],
+    ("pouch", "锦囊 · 提示词管理台",
      "prompt-pouch.html", "分组管理提示词、搜索、插值复用、一键复制", "🎒"),
 ]
-# 委派类：(key, 名称, 候选路径, serve 脚本相对路径, 默认端口, 打开路径, 描述, 图标)
+# 委派类：(key, 名称, serve 脚本相对路径, 默认端口, 打开路径, 描述, 图标)
 DELEGATES = [
-    ("dock", "船坞 · 个人工作台", ["~/dock", "~/paddle"],
+    ("dock", "船坞 · 个人工作台",
      "scripts/serve.py", 8777, "dock.html", "多工作台标签页 + 模块市场 + 数据备份", "⚓"),
-    ("mentor", "谋定 · 投资罗盘", ["~/mentor"],
+    ("mentor", "谋定 · 投资罗盘",
      "scripts/serve.py", 8933, "mentor.html", "网格信号、持仓回填、回测报告", "🧭"),
 ]
-# 产物目录：(key, 名称, 候选路径, 描述, 图标) —— 扫描目录下全部 html 列出
+# 产物目录：(key, 名称, 描述, 图标) —— 目录读技能 user-config.md 的 DIR
+# 报告类按技能拆分独立卡片（用户偏好：日报/周报/月报/季报/年报各看各的）
 ARTIFACTS = [
-    ("articles", "文章装裱产物", ["~/articles"], "Word/文档转的精美文章页", "📄"),
-    ("reports", "报告产物", ["~/reports"], "日报/周报/年报等落盘的 HTML 报告", "📊"),
-    ("slides", "幻灯与海报", ["~/slides"], "魔法幻灯与一页纸海报", "🎬"),
+    ("articles", "文章装裱产物", "Word/文档转的精美文章页", "📄"),
+    ("daily-reports", "日报报告", "每日工作日报 HTML 页面", "📅"),
+    ("weekly-reports", "周报报告", "每周工作总结 HTML 页面", "📆"),
+    ("monthly-reports", "月报报告", "每月汇总报告 HTML 页面", "🌙"),
+    ("quarterly-reports", "季报报告", "每季度业务报告 HTML 页面", "📊"),
+    ("annual-reports", "年报报告", "年度总结报告 HTML 页面", "🎯"),
+    ("slides", "幻灯与海报", "魔法幻灯与一页纸海报", "🎬"),
+]
+
+# ── 技能目录来源：key → 源 skill 目录名（已安装技能的 user-config.md 里的 DIR 字段）
+SKILL_SRC = {
+    "pouch": ["prompt-pouch"],
+    "dock": ["workdock", "dock"],
+    "mentor": ["mentor"],
+    "articles": ["article-to-html"],
+    "daily-reports": ["daily-report"],
+    "weekly-reports": ["weekly-report"],
+    "monthly-reports": ["monthly-report"],
+    "quarterly-reports": ["quarterly-report"],
+    "annual-reports": ["annual-report"],
+    "slides": ["magic-deck", "one-pager"],
+}
+# 已安装技能的宿主目录（按常见助手扫描；星港只读 user-config.md，不写不碰）
+_SKILL_ROOT_CANDS = [
+    Path.home() / ".trae-cn" / "skills",
+    Path.home() / ".qoder-cn" / "skills",
+    Path.home() / ".claude" / "skills",
+    Path.home() / ".trae" / "skills",
+    Path.home() / ".config" / "skills",
 ]
 
 # ── 模板统一视图（内置项元数据；用户可在 dashboard 基于模板添加同款实例，如第二个锦囊目录） ──
 _TEMPLATES = {}
-for _k, _n, _c, _e, _d, _i in STATIC:
-    _TEMPLATES[_k] = {"type": "static", "name": _n, "cands": _c, "entry": _e,
+for _k, _n, _e, _d, _i in STATIC:
+    _TEMPLATES[_k] = {"type": "static", "name": _n, "entry": _e,
                       "port": None, "desc": _d, "icon": _i}
-for _k, _n, _c, _s, _p, _e, _d, _i in DELEGATES:
-    _TEMPLATES[_k] = {"type": "delegate", "name": _n, "cands": _c, "entry": _e,
+for _k, _n, _s, _p, _e, _d, _i in DELEGATES:
+    _TEMPLATES[_k] = {"type": "delegate", "name": _n, "entry": _e,
                       "port": _p, "script": _s, "desc": _d, "icon": _i}
-for _k, _n, _c, _d, _i in ARTIFACTS:
-    _TEMPLATES[_k] = {"type": "artifact", "name": _n, "cands": _c, "entry": None,
+for _k, _n, _d, _i in ARTIFACTS:
+    _TEMPLATES[_k] = {"type": "artifact", "name": _n, "entry": None,
                       "port": None, "desc": _d, "icon": _i}
 
 def _hidden_set() -> set:
@@ -186,11 +217,19 @@ BK_KEEP = 10  # @91 备份池滚动保留份数（当前 + 近 9 次历史）：
 def _backup_now() -> tuple:
     """立即备份：当前 launchpad.local.json 存档到 backup/（滚动留最近 BK_KEEP 份，与写回自动备份同池）。
     返回 (备份文件名, 池内现有份数)；配置文件不存在时返回 ("", 0)。@88 手动「立即备份」复用
-    @91 时间戳加毫秒 3 位（秒级时间戳同秒多次备份互相覆盖，锦囊同坑）"""
+    @91 时间戳加毫秒 3 位（秒级时间戳同秒多次备份互相覆盖，锦囊同坑）
+    @跳过优化：当前配置与最新备份内容相同 → 不重复写入，返回 ("skipped", 现有份数)"""
     if not LOCAL_JSON.is_file():
         return "", 0
     backup = DEPLOY_DIR / "backup"
     backup.mkdir(parents=True, exist_ok=True)
+    # 跳过逻辑：比较当前配置哈希与最新备份哈希
+    cur_hash = hashlib.sha256(LOCAL_JSON.read_bytes()).hexdigest()
+    olds = sorted(backup.glob(f"{LOCAL_JSON.name}.*"), key=lambda x: x.stat().st_mtime)
+    if olds:
+        latest_hash = hashlib.sha256(olds[-1].read_bytes()).hexdigest()
+        if cur_hash == latest_hash:
+            return "skipped", len(olds)
     ts = time.strftime("%Y%m%d-%H%M%S") + "-%03d" % (time.time() * 1000 % 1000)
     shutil.copy2(LOCAL_JSON, backup / f"{LOCAL_JSON.name}.{ts}")
     olds = sorted(backup.glob(f"{LOCAL_JSON.name}.*"), key=lambda x: x.stat().st_mtime)
@@ -206,16 +245,37 @@ def _save_local(data: dict) -> None:
     LOCAL_JSON.write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
 
 
-def _pick_dir(cands, need: str, local: dict, key: str) -> Path:
-    """目录解析：local.json 固化优先 → 候选路径探测（need 文件存在才算命中）"""
+def _skill_dir_from_config(key: str):
+    """读已安装 skill 的 user-config.md 里的 DIR 字段（yaml 块格式 `DIR: ~/xxx`），
+    返回展开后的目录 Path；未安装 / 读不到 / 字段非 yaml 格式（如 workdock 的 prose 说明）/
+    DIR 为 auto（运行时动态目录）时返回 None，由候选路径兜底。"""
+    for name in SKILL_SRC.get(key) or []:
+        for root in _SKILL_ROOT_CANDS:
+            cfg = root / name / "user-config.md"
+            if not cfg.is_file():
+                continue
+            try:
+                for line in cfg.read_text("utf-8", errors="ignore").splitlines():
+                    s = line.strip()
+                    if s.startswith("DIR:") and not s.lstrip().startswith("#"):
+                        v = s[4:].split("#")[0].strip().strip('"').strip("'")
+                        if v and v.lower() != "auto":
+                            return _expand(v)
+            except Exception:
+                continue
+    return None
+
+
+def _pick_dir(need: str, local: dict, key: str) -> Path:
+    """目录解析（彻底收敛版）：local.json 固化优先 → 已安装 skill 的 user-config.md DIR → 不显示。
+    不再有候选路径探测——星港不猜目录，单一真相源是技能自己的配置。"""
     if local.get("skills", {}).get(key):
         p = _expand(local["skills"][key])
         if (p / need).is_file():
             return p
-    for c in cands:
-        p = _expand(c)
-        if (p / need).is_file():
-            return p
+    p = _skill_dir_from_config(key)
+    if p and (p / need).is_file():
+        return p
     return None
 
 
@@ -328,12 +388,20 @@ def _detect_browsers() -> list:
 
 
 def _open_with(bid: str, url: str) -> bool:
-    """用指定浏览器打开 URL，成功返回 True（未安装/打开失败返回 False）"""
+    """用指定浏览器打开 URL，成功返回 True（未安装/打开失败返回 False）。
+    macOS 下先 AppleScript activate 把浏览器窗口拉到最前面，再 open URL——
+    否则 Chrome 已在后台运行时，新标签页静默打开但窗口不前置，用户看起来「点了没反应」。"""
     try:
         if sys.platform == "darwin":
             name = next((n for i, n, _ in _DARWIN_APPS if i == bid), None)
             if not name:
                 return False
+            # 先 activate 把浏览器拉到前台（仅 macOS；其他平台 open 自带前置）
+            try:
+                subprocess.run(["osascript", "-e", f'tell application "{name}" to activate'],
+                               capture_output=True, timeout=5)
+            except Exception:
+                pass  # activate 失败不阻塞，继续 open URL
             r = subprocess.run(["open", "-a", name, url],
                                capture_output=True, timeout=15)
             return r.returncode == 0
@@ -596,22 +664,22 @@ def _services() -> dict:
     hidden = _hidden_set()
     names = dict(local.get("names") or {})  # 内置项显示名覆盖（用户可改名）
     skills, delegates, artifacts = [], [], []
-    for key, name, cands, entry, desc, icon in STATIC:
+    for key, name, entry, desc, icon in STATIC:
         if key in hidden:
             continue
-        d = _pick_dir(cands, entry, local, key)
+        d = _pick_dir(entry, local, key)
         skills.append({
             "key": key, "name": names.get(key) or name, "icon": icon, "desc": desc,
             "status": "ok" if d else "missing",
             "dir": str(d.resolve()) if d else None,
-            "entry": f"/s/{key}/{entry}" if d else None,
-            "added": _added_of(local, key, d, cands),
+            "entry": f"/static/{key}/{entry}" if d else None,
+            "added": _added_of(local, key, d),
             "kind": "builtin",
         })
-    for key, name, cands, script, port, entry, desc, icon in DELEGATES:
+    for key, name, script, port, entry, desc, icon in DELEGATES:
         if key in hidden:
             continue
-        d = _pick_dir(cands, script, local, key)
+        d = _pick_dir(script, local, key)
         st = "missing"
         url = None
         with LOCK:
@@ -632,30 +700,29 @@ def _services() -> dict:
             "default_port": port, "entry": entry,
             "url": url,
             "login_hint": f"/login?token={TOKEN}" if TOKEN else None,
-            "added": _added_of(local, key, d, cands),
+            "added": _added_of(local, key, d),
             "kind": "builtin",
         })
-    for key, name, cands, desc, icon in ARTIFACTS:
+    for key, name, desc, icon in ARTIFACTS:
         if key in hidden:
             continue
+        # 产物目录：固化值 > 技能 user-config.md DIR；目录存在即可（不要求入口文件）
         d = None
         if local.get("skills", {}).get(key):
             p = _expand(local["skills"][key])
             if p.is_dir():
                 d = p
         if d is None:
-            for c in cands:
-                p = _expand(c)
-                if p.is_dir():
-                    d = p
-                    break
-        pages = [{"name": f["name"], "url": f"/a/{key}/{f['name']}", "mtime": f["mtime"], "ctime": f["ctime"]} for f in _scan_html(d)]
+            p = _skill_dir_from_config(key)
+            if p and p.is_dir():
+                d = p
+        pages = [{"name": f["name"], "url": f"/artifact/{key}/{f['name']}", "mtime": f["mtime"], "ctime": f["ctime"]} for f in _scan_html(d)]
         artifacts.append({
             "key": key, "name": names.get(key) or name, "icon": icon, "desc": desc,
             "status": "ok" if d else "missing",
             "dir": str(d.resolve()) if d else None,
             "pages": pages,
-            "added": _added_of(local, key, d, cands),
+            "added": _added_of(local, key, d),
             "kind": "builtin",
         })
     # 自定义实例（用户基于模板添加，如第二个锦囊目录）：目录必填，独立挂载/独立启动
@@ -667,7 +734,7 @@ def _services() -> dict:
                 "key": c["key"], "name": c["name"], "icon": c["icon"], "desc": c["desc"],
                 "status": "ok" if ok else "missing",
                 "dir": str(d.resolve()) if ok else str(d.resolve()),
-                "entry": f"/s/{c['key']}/{c['entry']}" if ok else None,
+                "entry": f"/static/{c['key']}/{c['entry']}" if ok else None,
                 "added": _added_of(local, c["key"], d),
                 "kind": "custom",
             })
@@ -693,7 +760,7 @@ def _services() -> dict:
                 "kind": "custom",
             })
         else:
-            pages = [{"name": f["name"], "url": f"/a/{c['key']}/{f['name']}", "mtime": f["mtime"], "ctime": f["ctime"]} for f in _scan_html(d)] if ok else []
+            pages = [{"name": f["name"], "url": f"/artifact/{c['key']}/{f['name']}", "mtime": f["mtime"], "ctime": f["ctime"]} for f in _scan_html(d)] if ok else []
             artifacts.append({
                 "key": c["key"], "name": c["name"], "icon": c["icon"], "desc": c["desc"],
                 "status": "ok" if ok else "missing", "dir": str(d.resolve()),
@@ -708,9 +775,9 @@ def _services() -> dict:
         exts.append({
             "path": str(p.resolve()),
             "display": _short(p.resolve()),
-            "url_base": f"/ext-{i}",
+            "url_base": f"/external-{i}",
             "entry": _entry_for(p.resolve()),
-            "pages": [{"name": f["name"], "url": f"/ext-{i}/{f['name']}", "mtime": f["mtime"], "ctime": f["ctime"]} for f in _scan_html(p)],
+            "pages": [{"name": f["name"], "url": f"/external-{i}/{f['name']}", "mtime": f["mtime"], "ctime": f["ctime"]} for f in _scan_html(p)],
         })
     return {
         "version": VERSION,
@@ -931,7 +998,7 @@ class Handler(BaseHTTPRequestHandler):
             return True
         return False
 
-    # ── 文件服务：把 /s/<key>/<rel> 等前缀解析到真实目录，防穿越 ──
+    # ── 文件服务：把 /static/<key>/<rel> 等前缀解析到真实目录，防穿越 ──
     def _serve_file(self, root: Path, rel: str):
         p = (root / rel).resolve()
         if root.resolve() not in p.parents and p != root.resolve():
@@ -946,23 +1013,23 @@ class Handler(BaseHTTPRequestHandler):
                          {"Cache-Control": "no-cache"})
 
     def _resolve_mount(self, rel: str):
-        """返回 (root, sub) 或 None。挂载表：/s/<key> /a/<key> /pages /ext-N"""
+        """返回 (root, sub) 或 None。挂载表：/static/<key> /artifact/<key> /pages /external-N"""
         parts = rel.split("/")
         local = _load_local()
-        if rel.startswith("s/") and len(parts) >= 2:
+        if rel.startswith("static/") and len(parts) >= 2:
             if parts[1] not in _hidden_set():
-                for key, name, cands, entry, desc, icon in STATIC:
+                for key, name, entry, desc, icon in STATIC:
                     if parts[1] == key:
-                        d = _pick_dir(cands, entry, local, key)
+                        d = _pick_dir(entry, local, key)
                         return (d, "/".join(parts[2:])) if d else (None, None)
             for c in _custom_items():
                 if c["type"] == "static" and parts[1] == c["key"]:
                     d = _expand(c["dir"])
                     return (d, "/".join(parts[2:])) if d.is_dir() else (None, None)
             return (None, None)
-        if rel.startswith("a/") and len(parts) >= 2:
+        if rel.startswith("artifact/") and len(parts) >= 2:
             if parts[1] not in _hidden_set():
-                for key, name, cands, desc, icon in ARTIFACTS:
+                for key, name, desc, icon in ARTIFACTS:
                     if parts[1] == key:
                         d = None
                         if local.get("skills", {}).get(key):
@@ -970,11 +1037,9 @@ class Handler(BaseHTTPRequestHandler):
                             if p.is_dir():
                                 d = p
                         if d is None:
-                            for c in cands:
-                                p = _expand(c)
-                                if p.is_dir():
-                                    d = p
-                                    break
+                            p = _skill_dir_from_config(key)
+                            if p and p.is_dir():
+                                d = p
                         return (d, "/".join(parts[2:])) if d else (None, None)
             for c in _custom_items():
                 if c["type"] == "artifact" and parts[1] == c["key"]:
@@ -983,8 +1048,8 @@ class Handler(BaseHTTPRequestHandler):
             return (None, None)
         if rel.startswith("pages/"):
             return _pages_dir(), rel[len("pages/"):]
-        if rel.startswith("ext-"):
-            idx = int(parts[0][4:]) - 1
+        if rel.startswith("external-"):
+            idx = int(parts[0][9:]) - 1
             dirs = _extra_dirs()
             if 0 <= idx < len(dirs):
                 return _expand(dirs[idx]), "/".join(parts[1:])
@@ -1042,12 +1107,17 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(payload)
             return
         if rel == "api/backup/list":
-            # @88 备份清单：backup/ 下 launchpad.local.json.* 按时间倒序（新在前），附内容摘要
+            # @88 备份清单：backup/ 下 launchpad.local.json.* 按文件名时间戳倒序（新在前），附内容摘要
             # @91 最新一份标 current（前端「当前备份」组），其余进「以往历史备份」组；文件名时间戳带毫秒后缀解析
+            # @修复：之前按 f.stat().st_mtime 排序，但 shutil.copy2 保留原 mtime，导致排序混乱；改为按文件名时间戳排序
             backup = DEPLOY_DIR / "backup"
             items = []
+            def _ts_key(f):
+                """从文件名提取时间戳作为排序键（文件名格式：launchpad.local.json.20261212-141039-968）"""
+                ts_part = f.name.rsplit(".", 1)[-1]  # 20261212-141039-968
+                return ts_part  # 字符串比较即可（YYYYMMDD-HHMMSS-mmm 格式天然有序）
             files = sorted(backup.glob(f"{LOCAL_JSON.name}.*"),
-                           key=lambda x: x.stat().st_mtime, reverse=True)
+                           key=_ts_key, reverse=True)
             for i, f in enumerate(files):
                 try:
                     data = json.loads(f.read_text("utf-8"))
@@ -1655,29 +1725,28 @@ def cmd_init_local():
     skills = dict(local.get("skills", {}))
     print("══ 星港发射台 · 技能目录探测 ══", flush=True)
     report = []
-    for key, name, cands, entry, desc, icon in STATIC:
-        d = _pick_dir(cands, entry, local, key)
+    for key, name, entry, desc, icon in STATIC:
+        d = _pick_dir(entry, local, key)
         skills[key] = str(d.resolve()) if d else ""
-        report.append(f"  {'✅' if d else '⬜'} 锦囊类 {name}: {d or '未找到（候选 ' + ' / '.join(cands) + '）'}")
-    for key, name, cands, script, port, entry, desc, icon in DELEGATES:
-        d = _pick_dir(cands, script, local, key)
+        report.append(f"  {'✅' if d else '⬜'} 锦囊类 {name}: {d or '未找到（需安装技能或在 user-config.md 配 DIR）'}")
+    for key, name, script, port, entry, desc, icon in DELEGATES:
+        d = _pick_dir(script, local, key)
         skills[key] = str(d.resolve()) if d else ""
-        report.append(f"  {'✅' if d else '⬜'} 委派类 {name}: {d or '未找到（候选 ' + ' / '.join(cands) + '）'}")
-    for key, name, cands, desc, icon in ARTIFACTS:
+        report.append(f"  {'✅' if d else '⬜'} 委派类 {name}: {d or '未找到（需安装技能或在 user-config.md 配 DIR）'}")
+    for key, name, desc, icon in ARTIFACTS:
         d = None
         if local.get("skills", {}).get(key):
             p = _expand(local["skills"][key])
             if p.is_dir():
                 d = p
         if d is None:
-            for c in cands:
-                p = _expand(c)
-                if p.is_dir():
-                    d = p
-                    break
+            p = _skill_dir_from_config(key)
+            if p and p.is_dir():
+                d = p
         skills[key] = str(d.resolve()) if d else ""
-        report.append(f"  {'✅' if d else '⬜'} 产物类 {name}: {d or '未找到（候选 ' + ' / '.join(cands) + '）'}")
-    pd = _pages_dir()
+        report.append(f"  {'✅' if d else '⬜'} 产物类 {name}: {d or '未找到（需安装技能或在 user-config.md 配 DIR）'}")
+    env_pages = os.environ.get("LAUNCHPAD_PAGES", "").strip()
+    pd = Path(_expand(env_pages)) if env_pages else _pages_dir()
     pd.mkdir(parents=True, exist_ok=True)
     welcome = pd / "WELCOME.txt"
     if not welcome.exists():
@@ -1691,7 +1760,7 @@ def cmd_init_local():
             "· 需要写数据（如 data/*.json）的页面，在星港发射台里打开后可直接保存。\n",
             "utf-8",
         )
-    out = {"version": 1, "skills": skills, "pages_dir": local.get("pages_dir", "~/forge-pages"),
+    out = {"version": 1, "skills": skills, "pages_dir": str(pd),
            "extra_dirs": local.get("extra_dirs", [])}
     # 保留用户配置（浏览器顺序/卡片专用浏览器/自定义实例/移除记录），重跑安装器不丢失
     for _k in ("browsers", "card_browsers", "custom", "hidden"):

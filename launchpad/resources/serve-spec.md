@@ -31,9 +31,9 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 
 | 类型 | 技能 | 命中条件 | 挂载 |
 |:---|:---|:---|:---|
-| 静态类 STATIC | pouch 锦囊 | 目录下存在 prompt-pouch.html | `/s/pouch/` |
+| 静态类 STATIC | pouch 锦囊 | 目录下存在 prompt-pouch.html | `/static/pouch/` |
 | 委派类 DELEGATES | dock 船坞（默认端口 8777）、mentor 谋定（8933） | 目录下存在 scripts/serve.py | 子进程拉起，不走挂载 |
-| 产物类 ARTIFACTS | articles / reports / slides | 目录存在（扫描 html） | `/a/<key>/` |
+| 产物类 ARTIFACTS | articles / reports / slides | 目录存在（扫描 html） | `/artifact/<key>/` |
 
 配置结构 `launchpad.local.json`：
 
@@ -46,7 +46,7 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 }
 ```
 
-收藏架 `pages_dir` 挂载 `/pages/`；自定义目录按序挂载 `/ext-1/`、`/ext-2/`…（目录缺失自动跳过，编号随序）。html 扫描为**递归**：目录 + 多级子目录（限 4 级），跳过噪声目录（node_modules/.git/backup/隐藏目录等）——用户把整个前端工程目录（html + css/js/图片资源）托管进来即可，相对路径资源正常加载。每个**自定义目录**条目带 `entry` 入口页：用户配置（ext_entry）优先 → 默认根 index.html/index.htm → 无则空（前端回退列表第一个）；另带 `display` 显示名（绝对路径主目录前缀缩写为 `~`，页面展示用，完整路径留 title）。
+收藏架 `pages_dir` 挂载 `/pages/`；自定义目录按序挂载 `/external-1/`、`/external-2/`…（目录缺失自动跳过，编号随序）。html 扫描为**递归**：目录 + 多级子目录（限 4 级），跳过噪声目录（node_modules/.git/backup/隐藏目录等）——用户把整个前端工程目录（html + css/js/图片资源）托管进来即可，相对路径资源正常加载。每个**自定义目录**条目带 `entry` 入口页：用户配置（ext_entry）优先 → 默认根 index.html/index.htm → 无则空（前端回退列表第一个）；另带 `display` 显示名（绝对路径主目录前缀缩写为 `~`，页面展示用，完整路径留 title）。
 
 ## HTTP 端点
 
@@ -77,8 +77,8 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 | POST | `/api/backup/now` | @88 手动立即备份：当前 `launchpad.local.json` 存档到 `backup/`（@91 滚动留最近 10 份，时间戳毫秒 3 位防同秒覆盖，与写回自动备份同池）→ `{ok, name, count}`（无配置文件时 name 空） |
 | GET | `/api/backup/list` | @88 备份清单：`backup/` 下 `launchpad.local.json.*` 按时间倒序 → `{ok, list:[{name, time, size, summary, current}]}`（time 取自文件名时间戳（@91 毫秒后缀剥离）；summary 含技能/自定义实例/自定义目录数；@91 最新一份 current=true，前端「当前备份」组） |
 | POST | `/api/shutdown` | 一键停止（.app 无终端窗口的停止方式）：0.6s 后停靠全部委派进程 → 清理状态文件 → 进程退出（供页面「⏻ 停止」调用） |
-| GET | `/s/<key>/<rel>` | 静态类技能文件（防目录穿越） |
-| GET | `/a/<key>/<rel>` `/pages/<rel>` `/ext-N/<rel>` | 产物目录 / 收藏架 / 自定义目录文件 |
+| GET | `/static/<key>/<rel>` | 静态类技能文件（防目录穿越） |
+| GET | `/artifact/<key>/<rel>` `/pages/<rel>` `/external-N/<rel>` | 产物目录 / 收藏架 / 自定义目录文件 |
 | PUT | 上述挂载下 `data/*.json` | 写回：JSON 校验 → 写前备份 `backup/<name>.<ts>`（@91 毫秒 3 位后缀）→ 滚动留 10 份 → 原子写 |
 
 ## 鉴权规则

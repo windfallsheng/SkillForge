@@ -2587,6 +2587,7 @@ async function backupNow() {
   var r = await api('/api/backup/now', { method: 'POST' });
   if (!r.ok) { toast(r.error, true); return; }
   if (!r.name) { toast('尚无配置文件，暂无备份'); return; }
+  if (r.name === 'skipped') { toast('✓ 配置与上次备份一致 · 已跳过（池内 ' + r.count + ' 份）'); return; }
   toast('✓ 已备份 · backup/' + r.name + '（滚动留 ' + r.count + ' 份）');
 }
 function openBkRestore() {

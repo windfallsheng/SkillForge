@@ -12,22 +12,83 @@ echo "══ 星港发射台安装器 ══"
 echo "星港发射台目录: $LP_DIR"
 
 # 0. Python 3 检测（星港要求 Python 3.8 及以上；服务端仅 Python 实现，无 Node 版本）
-if ! command -v python3 >/dev/null 2>&1; then
-  echo ""
-  echo "❌ 未检测到 Python 3（星港需要 Python 3.8 及以上）"
-  echo ""
-  echo "星港发射台服务端仅 Python 实现（纯标准库零依赖，无 Node 版本）"
-  if command -v node >/dev/null 2>&1; then
-    echo "检测到本机有 Node.js——星港不使用 Node，仍需安装 Python 后使用"
+#    不只检测「有没有」，还检测「版本够不够」——macOS 自带 /usr/bin/python3 是 3.9 通常够用，
+#    但老系统或精简环境可能是 3.7，必须拦下并给出引导（避免静默崩）。
+PY_OK=""
+for py in python3 /Library/Frameworks/Python.framework/Versions/*/bin/python3 /opt/homebrew/bin/python3 /usr/local/bin/python3; do
+  if command -v "$py" >/dev/null 2>&1 || [ -x "$py" ]; then
+    ver=$("$py" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo "0.0")
+    major=${ver%%.*}; minor=${ver##*.}
+    if [ "$major" -ge 3 ] && [ "$minor" -ge 8 ]; then
+      PY_OK="$py"
+      break
+    fi
   fi
-  echo ""
-  echo "macOS 安装方法（任选其一）："
-  echo "  ① 终端运行 xcode-select --install（Apple 官方命令行工具，弹窗引导，含 Python 3）"
-  echo "  ② 打开 python.org 下载 macOS 安装包"
-  echo ""
-  echo "装好后重新双击本安装器即可。"
+done
+if [ -z "$PY_OK" ]; then
+  MSG="星港需要 Python 3.8 及以上才能运行（纯标准库零依赖）。\n\n你的 Mac 上没找到合适版本。\n\n任选一种安装方式：\n  ① 终端运行：xcode-select --install（Apple 官方，含 Python 3）\n  ② 打开 python.org 下载 macOS 安装包\n\n装好后重新双击本安装器即可。"
+  echo ""; echo "$MSG"; echo ""
+  # 弹窗（双击 .command 时用户看不到终端输出，必须弹窗）
+  osascript -e "display dialog \"$(echo -e "$MSG" | sed 's/"/\\"/g')\" buttons {\"知道了\"} default button \"知道了\" with icon caution" >/dev/null 2>&1 || true
+  # 同时打开 python.org 方便用户
+  open "https://www.python.org/downloads/macos/" >/dev/null 2>&1 || true
   read -p "按回车键退出…" _
   exit 1
+fi
+echo "Python 检测: $PY_OK ($("$PY_OK" -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null))"
+
+# ── 首次安装自动弹框引导 ──
+# 检测：user-config.md 里的 SERVER_DIR 是不是默认值（~/starport），且部署目录里还没有 launchpad.py
+# 是 → 首次安装，弹框让用户选目录；否 → 已配置过，直接用配置落盘
+SERVER_LINE=$(grep -m1 '^SERVER_DIR:' "$LP_DIR/user-config.md" 2>/dev/null || true)
+SERVER_VAL=$(printf '%s' "$SERVER_LINE" | sed -E 's/^SERVER_DIR:[[:space:]]*//' | sed 's/[[:space:]]*#.*$//' | tr -d \' | tr -d \" | xargs)
+SERVER_EXP_NOW=$(printf '%s' "$SERVER_VAL" | sed "s|^~/|$HOME/|")
+[ -n "$SERVER_EXP_NOW" ] || SERVER_EXP_NOW="$HOME/starport"
+
+# 判断是否首次安装：部署目录里没有 launchpad.py（还没落过盘）
+if [ ! -f "$SERVER_EXP_NOW/launchpad.py" ]; then
+  echo "  🎯 检测到首次安装，弹出目录选择引导…"
+
+  # 弹窗：服务目录
+  NEW_SERVER=$(osascript <<OSA
+tell application "System Events"
+  activate
+  display dialog "欢迎使用星港发射台！\n\n请选择服务代码落盘目录（launchpad.py / 配置文件放这里）：" default answer "$SERVER_EXP_NOW" buttons {"取消", "下一步"} default button "下一步" with icon note
+end tell
+OSA
+) || { echo "已取消首次安装引导"; exit 0; }
+
+  # 弹窗：收藏架目录
+  PAGES_LINE=$(grep -m1 '^PAGES_DIR:' "$LP_DIR/user-config.md" 2>/dev/null || true)
+  PAGES_VAL=$(printf '%s' "$PAGES_LINE" | sed -E 's/^PAGES_DIR:[[:space:]]*//' | sed 's/[[:space:]]*#.*$//' | tr -d \' | tr -d \" | xargs)
+  [ -n "$PAGES_VAL" ] || PAGES_VAL="$HOME/forge-pages"
+  NEW_PAGES=$(osascript <<OSA
+tell application "System Events"
+  activate
+  display dialog "收藏架目录（把任意 HTML 丢进去统一打开）：" default answer "$PAGES_VAL" buttons {"上一步", "下一步", "取消"} default button "下一步" with icon note
+end tell
+OSA
+) || { echo "已取消首次安装引导"; exit 0; }
+
+  # 弹栈：页面文件目录（默认跟随服务目录）
+  DEFAULT_HTML="$NEW_SERVER/launch.html"
+  NEW_HTML=$(osascript <<OSA
+tell application "System Events"
+  activate
+  display dialog "星港页面文件位置（launch.html，可改可不改）：" default answer "$DEFAULT_HTML" buttons {"上一步", "完成", "取消"} default button "完成" with icon note
+end tell
+OSA
+) || { echo "已取消首次安装引导"; exit 0; }
+
+  # 写入 user-config.md
+  sed -i '' -E "s|^SERVER_DIR:.*|SERVER_DIR: $NEW_SERVER  # 服务代码落盘目录（首次安装引导）|" "$LP_DIR/user-config.md"
+  sed -i '' -E "s|^PAGES_DIR:.*|PAGES_DIR: $NEW_PAGES  # 收藏架目录（首次安装引导）|" "$LP_DIR/user-config.md"
+  sed -i '' -E "s|^HTML_DIR:.*|HTML_DIR: $NEW_HTML  # 页面文件落盘目录（首次安装引导）|" "$LP_DIR/user-config.md"
+
+  echo "  ✅ 已按你的选择更新配置："
+  echo "     服务目录: $NEW_SERVER"
+  echo "     收藏架:   $NEW_PAGES"
+  echo "     页面文件: $NEW_HTML"
 fi
 
 # 1. 服务代码落盘（锦囊式）：user-config.md 配置了 SERVER_DIR 时，把 launchpad.py 复制到部署目录
@@ -60,7 +121,9 @@ if [ ! -f "$SERVER_EXP/launchpad.local.json" ] && [ -f "$LP_DIR/launchpad.local.
   cp "$LP_DIR/launchpad.local.json" "$SERVER_EXP/launchpad.local.json"
   echo "  📦 旧配置已迁移: $SERVER_EXP/launchpad.local.json"
 fi
-LP_SKILL_DIR="$LP_DIR" LP_DEPLOY_DIR="$SERVER_EXP" python3 "$SERVER_EXP/launchpad.py" --init-local
+PAGES_LINE=$(grep -m1 '^PAGES_DIR:' "$LP_DIR/user-config.md" 2>/dev/null || true)
+PAGES_VAL=$(printf '%s' "$PAGES_LINE" | sed -E 's/^PAGES_DIR:[[:space:]]*//' | sed 's/[[:space:]]*#.*$//' | tr -d \' | tr -d \" | xargs)
+LP_SKILL_DIR="$LP_DIR" LP_DEPLOY_DIR="$SERVER_EXP" LAUNCHPAD_PAGES="$PAGES_VAL" python3 "$SERVER_EXP/launchpad.py" --init-local
 
 # 1.5 页面落盘（锦囊式）：user-config.md 配置了 HTML_DIR 时，把技能包自带页面复制到落盘目录
 #（目录自动创建；已有文件不覆盖——用户改过的页面归用户所有）
@@ -142,20 +205,54 @@ if [ -n "\$LP_SERVER_VAL" ]; then
   SERVE_DIR=\$(printf '%s' "\$LP_SERVER_VAL" | sed "s|^~/|\$HOME/|")
 fi
 if [ ! -f "\$SERVE_DIR/launchpad.py" ]; then
-  mkdir -p "\$SERVE_DIR" && cp "$LP_DIR/scripts/launchpad.py" "\$SERVE_DIR/launchpad.py"
+  # 服务目录不存在（用户移动了文件夹/删了目录）→ 弹窗引导重新指定位置
+  osascript <<OSA >/dev/null 2>&1 || true
+tell application "System Events"
+  activate
+  display dialog "星港服务目录未找到：\n\$SERVE_DIR\n\n文件夹可能被移动或删除了。\n\n点「重新初始化」自助选择新目录，或点「取消」退出。" buttons {"取消", "重新初始化"} default button "重新初始化" with icon caution
+end tell
+OSA
+  if [ \$? -eq 0 ]; then
+    open "$LP_DIR/scripts/自助初始化.command"
+  fi
+  exit 1
 fi
 export LP_SKILL_DIR="$LP_DIR"
 export LP_DEPLOY_DIR="\$SERVE_DIR"
 
 # 幂等：本目录这份实例已在运行 → 直接打开页面（复用浏览器偏好）；
 # 多份星港发射台共存时只认自己的实例（skill_dir 匹配），不串台
+# 状态文件路径 = PAGES_DIR/.lp-running.json（运行时实时解析 user-config.md 的 PAGES_DIR，
+# 跟随用户自定义目录——之前硬编码 $HOME/forge-pages，PAGES_DIR 一改幂等检测就失效）
+LP_PAGES_LINE=\$(grep -m1 '^PAGES_DIR:' "$LP_DIR/user-config.md" 2>/dev/null || true)
+LP_PAGES_VAL=\$(printf '%s' "\$LP_PAGES_LINE" | sed -E 's/^PAGES_DIR:[[:space:]]*//' | sed 's/[[:space:]]*#.*$//' | tr -d \' | tr -d \" | xargs)
+PAGES_PATH="\$HOME/forge-pages"
+if [ -n "\$LP_PAGES_VAL" ]; then
+  PAGES_PATH=\$(printf '%s' "\$LP_PAGES_VAL" | sed "s|^~/|\$HOME/|")
+fi
+RUNNING_JSON="\$PAGES_PATH/.lp-running.json"
 FOUND=""
-if [ -f "\$HOME/forge-pages/.lp-running.json" ]; then
-  PORTS=\$(LP_SKILL_DIR="$LP_DIR" python3 -c "
+# 先探测 python3 绝对路径（双击 .app 时 launchd PATH 极简，/usr/bin/python3 可能是老版本；
+# 代码已用 from __future__ import annotations 兼容 3.8+，优先探测已知好路径再 fallback PATH）
+PY_BIN=""
+for c in /Library/Frameworks/Python.framework/Versions/*/bin/python3 /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do
+  if [ -x "\$c" ]; then
+    ver=\$("\$c" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo "0.0")
+    major=\${ver%%.*}; minor=\${ver##*.}
+    if [ "\$major" -ge 3 ] && [ "\$minor" -ge 8 ]; then
+      PY_BIN="\$c"
+      break
+    fi
+  fi
+done
+[ -z "\$PY_BIN" ] && PY_BIN=\$(command -v python3 || true)
+[ -z "\$PY_BIN" ] && PY_BIN="python3"
+if [ -f "\$RUNNING_JSON" ]; then
+  PORTS=\$(LP_SKILL_DIR="$LP_DIR" LP_RUNNING_JSON="\$RUNNING_JSON" "\$PY_BIN" -c "
 import json, os
 own = os.path.realpath(os.environ.get('LP_SKILL_DIR', ''))
 try:
-    d = json.load(open('\$HOME/forge-pages/.lp-running.json'))
+    d = json.load(open(os.environ.get('LP_RUNNING_JSON', '')))
     ins = d.get('instances') or ([d] if isinstance(d, dict) and 'port' in d else [])
     print(' '.join(str(i.get('port', '')) for i in ins
                    if isinstance(i, dict) and os.path.realpath(i.get('skill_dir', '')) == own))
@@ -169,7 +266,7 @@ except Exception:
   done
 fi
 if [ -n "\$FOUND" ]; then
-  PY_URL="http://127.0.0.1:\${FOUND}/launch.html" python3 - <<'PY'
+  PY_URL="http://127.0.0.1:\${FOUND}/launch.html" LP_DEPLOY_DIR="\$SERVE_DIR" "\$PY_BIN" - <<'PY'
 import os, sys
 sys.path.insert(0, os.path.expanduser(os.environ.get('LP_DEPLOY_DIR', '.')))
 import launchpad as lp
@@ -187,7 +284,21 @@ if [ -n "\$LP_HTML_VAL" ]; then
 fi
 
 # 未运行 → 后台启动（服务就绪后自动打开页面；端口占用自动顺延）
-nohup python3 "\$SERVE_DIR/launchpad.py" --open >> "\$HOME/.starport-launch.log" 2>&1 &
+# 关键：launchd 双击 .app 时 PATH 极简；代码已用 from __future__ import annotations 兼容 3.8+。
+PY_BIN=""
+for c in /Library/Frameworks/Python.framework/Versions/*/bin/python3 /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do
+  if [ -x "\$c" ]; then
+    ver=\$("\$c" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo "0.0")
+    major=\${ver%%.*}; minor=\${ver##*.}
+    if [ "\$major" -ge 3 ] && [ "\$minor" -ge 8 ]; then
+      PY_BIN="\$c"
+      break
+    fi
+  fi
+done
+[ -z "\$PY_BIN" ] && PY_BIN=\$(command -v python3 || true)
+[ -z "\$PY_BIN" ] && PY_BIN="python3"
+nohup "\$PY_BIN" "\$SERVE_DIR/launchpad.py" --open >> "\$HOME/.starport-launch.log" 2>&1 &
 exit 0
 EOF
 chmod +x "$APP/Contents/MacOS/launcher"

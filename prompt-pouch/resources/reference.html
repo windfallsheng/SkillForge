@@ -2642,8 +2642,10 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
         toast('页面未授权目录，操作指令已复制 → 粘贴给 AI 落盘', true);
         return false;
       }
-      return writeBackupNow().then(function(){
-        return readPouch().then(function(text){
+      /* 备份异步化：不阻塞主流程 render——后台静默备份变更前快照，主流程继续读最新数据→应用变更→写盘→立刻 render；
+         备份失败只更新 UI 状态，不阻塞用户操作反馈 */
+      writeBackupNow().catch(function(){}); /* 后台异步备份变更前数据，吞掉错误 */
+      return readPouch().then(function(text){
           if (text) return JSON.parse(text);
           return fetch('data/prompts.json', { cache: 'no-store' })
             .then(function(r){ if (!r.ok) throw new Error('nf'); return r.json(); })
@@ -2654,8 +2656,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
               return fetch('prompts.json', { cache: 'no-store' }).then(function(r3){ return r3.json(); });
             })
             .catch(function(){ return state.data; });
-        });
-      }).then(function(latest){
+        }).then(function(latest){
         var next = op.apply(latest);
         if (next === null) return false;
         return writeDataFile(JSON.stringify(next, null, 2)).then(function(){
