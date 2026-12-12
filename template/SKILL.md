@@ -22,7 +22,7 @@ disable-model-invocation: false
 
 **执行本 skill 前必须先 Read 同目录 `user-config.md`**：默认配置（<配置项列表>）与自定义模板都在该文件中，以它为准。升级技能时 user-config.md 不会被覆盖，你的修改永久保留；官方更新配置时另存 `user-config.upstream.md` 对照文件，可按需手动合并新配置点。（含「📝 自定义模板」等用户内容节的技能：此节点名用户内容节为升级保护区——改这里升级永不覆盖、官方内置版更新另存 .upstream 对照；配置版本机制节加模板保全声明「迁移只动 yaml 块字段、用户内容节原样保留」）
 
-### 星港挂载配置（LAUNCH / OUTPUT_TYPE）
+### 星港挂载配置（LAUNCH）
 
 新建 skill 时必须在 `user-config.md` 的 yaml 块里声明：
 
@@ -31,9 +31,8 @@ disable-model-invocation: false
 | `LAUNCH` | `skill` | 技能型：本身是 UI 工具（如锦囊），挂到星港「技能区」 |
 | `LAUNCH` | `artifact` | 产物型：生成 HTML 产物（如日报），挂到星港「产物架」 |
 | `LAUNCH` | `none` | 不挂星港（只存数据/文档，无 UI） |
-| `OUTPUT_TYPE` | `daily`/`weekly`/... | 产物分类（仅 `LAUNCH=artifact` 时有效） |
 
-**新建 skill 时默认 `LAUNCH: none`**——如果你的 skill 生成 HTML 产物，改成 `artifact` 并选对应的 `OUTPUT_TYPE`。
+**新建 skill 时默认 `LAUNCH: none`**——如果你的 skill 是 UI 工具，改成 `skill`；如果生成 HTML 产物，改成 `artifact`。
 
 ## 配置版本机制（升级保护）
 

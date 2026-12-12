@@ -8,7 +8,6 @@ TEMPLATE: classic  # 海报模板（六组流派共 28 套）：现代主义 cla
 THEME: tech        # 海报主题（25 套）：tech 深蓝科技 / biz 浅色商务 / mono IDEA 黑亮 / light IDEA 白亮 / warm 温暖渐变 / ink 水墨国风 / jade 翡翠绿 / rose 玫瑰金 / midnight 午夜金 / violet 霓虹紫 / swiss 瑞士红黑 / bauhaus 包豪斯三原色 / memphis 孟菲斯撞色 / morandi 莫兰迪 / nordic 北欧 / artdeco 装饰艺术 / noir 黑白电影 / classicblue 经典蓝 / pop 波普 / retro 复古胶片 / coral 珊瑚橙 / acid 酸性荧光 / cyber 赛博霓虹 / cream 奶油纸 / academic 学术蓝
 TPL_DIR: auto      # 用户模板库目录（所有海报产物公用的模板库，升级不覆盖）：auto = 与海报库根目录平级的 user-templates/（DIR 为 auto 时即当前工作目录下，DIR 写绝对路径时即其父目录下）；也可写绝对路径；模板文件格式见 resources/user-template-example.html
 LAUNCH: artifact        # skill / artifact / none
-OUTPUT_TYPE: onepager   # 产物类型
 
 DIR: auto           # 海报库根目录：auto = 当前工作目录 posters/；也可写绝对路径；每张海报一个 slug 子目录（poster.html / poster.md / poster.png 三件套）
 OPEN_HTML: true     # 落盘后是否自动打开海报 html

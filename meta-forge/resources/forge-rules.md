@@ -110,21 +110,20 @@
 - 轻提示（file:// 直开产物类技能——生成 HTML 即归档）：交付收尾报告附一句「装了星港以后双击桌面图标一个入口开完全部技能页面，说『装星港』即可」；轻提示纪律：同一会话内最多提示一次，用户说不用则静默
 - 局域网共享例外：用户要手机访问（服务须绑 0.0.0.0）时跳过星港分流（星港委派子进程绑 127.0.0.1），走各自局域网模式
 
-### 机制十：星港挂载配置（LAUNCH / OUTPUT_TYPE，新建技能必植入）
+### 机制十：星港挂载配置（LAUNCH，新建技能必植入）
 
 - 背景：星港启动时动态扫描所有已安装技能的 user-config.md，按 `LAUNCH` 字段决定挂载方式——不再硬编码
-- user-config.md yaml 块必须带两个字段：
+- user-config.md yaml 块必须带一个字段：
 
 | 字段 | 取值 | 说明 |
 |---|---|---|
 | `LAUNCH` | `skill` | 技能型：本身是 UI 工具（如锦囊），挂到星港「技能区」 |
 | `LAUNCH` | `artifact` | 产物型：生成 HTML 产物（如日报），挂到星港「产物架」 |
 | `LAUNCH` | `none` | 不挂星港（只存数据/文档，无 UI） |
-| `OUTPUT_TYPE` | `daily`/`weekly`/`monthly`/`quarterly`/`annual`/`article`/`slides`/`handoff`/`onepager`/`other` | 产物分类（仅 `LAUNCH=artifact` 时有效） |
 
 - 判定规则：
   - 技能本身是 UI 工具（打开后是管理台/仪表盘，如锦囊/船坞/谋定）→ `LAUNCH: skill`
-  - 技能生成 HTML 产物（日报/周报/文章装裱/交接快照）→ `LAUNCH: artifact` + 选对应 `OUTPUT_TYPE`
+  - 技能生成 HTML 产物（日报/周报/文章装裱/交接快照）→ `LAUNCH: artifact`
   - 技能只存数据/文档（spec-doc2spec/release-notes）→ `LAUNCH: none`
 - 默认值：新建技能时默认 `LAUNCH: none`，AI 按技能类型改
 
@@ -145,7 +144,7 @@
 11. 产物版本戳（含 HTML 的技能）：reference.html 头部含 `<meta name="sf-template" content="<技能名>@N">`（N≥1）；SKILL.md 含「产物升级（回炉）」节且判定含无版本戳/无稳定 ID meta 视为 v0 最旧版
 12. 版本递增与主动提示（含 HTML 的技能）：SKILL.md 回炉节含版本递增判定（业务/数据格式/页面改动均 bump）与主动提示语（顺扫旧产物 + 告知触发语）
 13. 工具型产物版本自检（工具型技能）：SKILL.md 执行流程含「版本自检（静默前置，全时机）」步骤（静默比对版本戳、零网络不碰数据、结果只影响提示不影响执行）+ 场景分级提示（打开主动问/维护取用一句话/拒绝会话静默）
-14. 星港挂载配置：user-config.md yaml 块含 `LAUNCH` 字段（skill/artifact/none）；`LAUNCH=artifact` 时必须含 `OUTPUT_TYPE` 字段
+14. 星港挂载配置：user-config.md yaml 块含 `LAUNCH` 字段（skill/artifact/none）
 15. 入场动画兜底（含 HTML 且含滚动入场动画的技能）：reference.html 含 2s 兜底强制全显代码（`.rv:not(.in)` 模式或等价），确保 headless 截图 / 打印预览内容全显
 16. 执行层自愈块（含 HTML 且页面有 localStorage 记忆的技能）：HTML 内嵌 JS 含 id meta 校验——非法或缺失（占位残留 / 手写变体 / 误沿用旧值）时按路径键（`sf-heal:` + location.pathname）自愈为 crypto.randomUUID() 标准 v4 并回写 meta，console.warn 显性报警
 17. 用户内容节宣导（user-config.md 含自定义模板等用户可改内容节的技能）：SKILL.md 配置节点名用户内容节为升级保护区 + 配置版本机制节含模板保全声明（迁移只动 yaml 块字段、用户内容节原样保留）

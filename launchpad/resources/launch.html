@@ -1947,7 +1947,7 @@ function previewImage(src) {
   mask.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:99999;display:flex;align-items:center;justify-content:center;cursor:zoom-out';
   var img = document.createElement('img');
   img.src = src;
-  img.style.cssText = 'max-width:92vw;max-height:92vh;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.5)';
+  img.style.cssText = 'max-width:96vw;max-height:96vh;width:auto;height:auto;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.5);object-fit:contain';
   img.onclick = function (e) { e.stopPropagation(); };
   mask.appendChild(img);
   mask.onclick = function () { mask.remove(); };

@@ -87,20 +87,7 @@ DELEGATES = [
      "scripts/serve.py", 8933, "mentor.html", "网格信号、持仓回填、回测报告", "🧭"),
 ]
 # 产物目录：@1.3.28 起不再硬编码，改为动态扫描已安装 skill 的 user-config.md
-# 读取规则：LAUNCH: artifact → 按 OUTPUT_TYPE 分组挂到产物架
-# OUTPUT_TYPE → 卡片名 / 图标 映射
-_OUTPUT_TYPE_META = {
-    "daily":     ("日报报告",   "📅"),
-    "weekly":    ("周报报告",   "📆"),
-    "monthly":   ("月报报告",   "🌙"),
-    "quarterly": ("季报报告",   "📊"),
-    "annual":    ("年报报告",   "🎯"),
-    "article":   ("文章装裱产物", "📄"),
-    "slides":    ("幻灯与海报", "🎬"),
-    "handoff":   ("记忆回顾快照", "🧠"),
-    "onepager":  ("一页纸产物",   "📃"),
-    "other":     ("其他产物",   "📦"),
-}
+# 读取规则：LAUNCH: artifact → 每个 skill 独立挂到产物架（不再按 OUTPUT_TYPE 分组）
 
 # ── 推荐 skill 市场（@1.3.29）：未安装的好 skill 推荐给用户 ──
 # 排序：必装核心 skill 靠前 → 报告类靠后 → 其他可选
@@ -323,7 +310,7 @@ def _save_local(data: dict) -> None:
 
 
 def _parse_user_config(cfg: Path):
-    """读 skill 的 user-config.md，返回 {LAUNCH, OUTPUT_TYPE, DIR, NAME}（未配置返回 {}）"""
+    """读 skill 的 user-config.md，返回 {LAUNCH, DIR, NAME}（未配置返回 {}）"""
     if not cfg.is_file():
         return {}
     out = {}
@@ -332,7 +319,7 @@ def _parse_user_config(cfg: Path):
             s = line.strip()
             if s.lstrip().startswith("#"):
                 continue
-            for key in ("LAUNCH", "OUTPUT_TYPE", "DIR"):
+            for key in ("LAUNCH", "DIR"):
                 if s.startswith(f"{key}:"):
                     v = s[len(key) + 1:].split("#")[0].strip().strip('"').strip("'")
                     if v:
@@ -345,7 +332,7 @@ def _parse_user_config(cfg: Path):
 def _scan_all_skills():
     """@1.3.28 通用扫描所有已安装 skill 的 user-config.md。
     同名 skill 在多目录安装时按 skill 目录名去重（取第一个能读到的配置）。
-    返回 [{"key", "name", "dir", "launch", "output_type"}]。"""
+    返回 [{"key", "name", "dir", "launch"}]。"""
     seen = {}   # skill_dir_name → info（去重）
     for root in _SKILL_ROOT_CANDS:
         if not root.is_dir():
@@ -367,7 +354,6 @@ def _scan_all_skills():
             seen[skill_dir.name] = {
                 "key": skill_dir.name,
                 "launch": launch,
-                "output_type": info.get("OUTPUT_TYPE", ""),
                 "dir": dir_p,
             }
     return list(seen.values())
@@ -375,24 +361,21 @@ def _scan_all_skills():
 
 def _scan_artifact_skills():
     """动态扫描所有已安装 skill 的 user-config.md，返回 [{"key", "name", "icon", "dirs"}]
-    LAUNCH: artifact 的 skill 才返回；同 OUTPUT_TYPE 多个 skill 合并到一张卡片。"""
-    seen_types = {}   # output_type → {key, name, icon, dirs: []}
+    LAUNCH: artifact 的 skill 才返回；每个 skill 独立一张卡片。"""
+    result = []
     for item in _scan_all_skills():
         if item["launch"] != "artifact":
             continue
-        ot = item["output_type"] or "other"
         dir_p = item["dir"]
-        meta = _OUTPUT_TYPE_META.get(ot, _OUTPUT_TYPE_META["other"])
-        if ot not in seen_types:
-            seen_types[ot] = {
-                "key": f"artifact-{ot}",
-                "name": meta[0],
-                "icon": meta[1],
-                "dirs": [],
-            }
-        if dir_p:
-            seen_types[ot]["dirs"].append(dir_p)
-    return list(seen_types.values())
+        if not dir_p:
+            continue
+        result.append({
+            "key": f"artifact-{item['key']}",
+            "name": item["key"].replace("-", " ").title(),
+            "icon": "📦",
+            "dirs": [dir_p],
+        })
+    return result
 
 
 def _installed_skill_keys():

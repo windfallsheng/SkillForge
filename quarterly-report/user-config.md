@@ -5,7 +5,6 @@
 > 官方升级若带来新配置点，会另存 `user-config.upstream.md` 对照文件到同目录，
 > 你按需查看并手动合并新配置点到本文件。
 
-
 ## ⚙️ 默认配置（用户可手动修改；临时口头要求永远优先）
 
 ```yaml
@@ -13,7 +12,6 @@ DISK: true                     # 是否落盘写文件；false = 默认只在对
 CONFIG_VERSION: 7              # 配置结构版本：skill 升级时若配置结构变化会递增；AI 每次执行前对比 SKILL.md「配置版本机制」节声明的当前版本，不一致时按 SKILL.md 的迁移规则处理（先备份本文件为带时间戳 .bak，再迁移，最后对话告知用户）
 FORMATS: [md, txt, html, content-png] # 落盘哪些格式（数组，可删减/增，如 [md, html] / [md, txt, html]（不截图）；content-png = 内容区截图（四张分节卡片整体，不含头部标题/复制按钮/页脚），删除该项即不截图；不影响对话中的 md 正文输出）
 LAUNCH: artifact        # skill / artifact / none
-OUTPUT_TYPE: quarterly  # 产物类型
 
 DIR: ~/reports                  # 落盘根目录：macOS/Linux 写 ~/xxx（$HOME 亦可），Windows 写 %USERPROFILE%\xxx（~ 亦可）；绝对路径均可；AI 执行时按当前系统展开 ~；自动按目标季度建子目录 YYYY-QN；目录不存在时回退用户主目录下 reports
 OPEN_HTML: true                # 落盘后是否自动用浏览器打开 html（FORMATS 不含 html 时忽略）
