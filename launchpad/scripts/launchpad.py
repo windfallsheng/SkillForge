@@ -1270,9 +1270,11 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, {"recommended": _recommended_uninstalled()})
             return
         if rel.startswith("screenshot/"):
-            # @1.3.29：skill 截图静态服务（从 SKILL_DIR/docs/images/ 读）
+            # @1.3.29：skill 截图静态服务（优先部署目录 docs/images/，回退 SKILL_DIR）
             fname = rel.split("/", 1)[1]
-            shot = SKILL_DIR / "docs" / "images" / fname
+            shot = DEPLOY_DIR / "docs" / "images" / fname
+            if not shot.is_file():
+                shot = SKILL_DIR / "docs" / "images" / fname
             if shot.is_file():
                 self._serve_file(shot.parent, shot.name)
                 return
