@@ -266,7 +266,9 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
       <tr><th>命令</th><th>说明</th></tr>
       <tr><td><span class="cmd-in">skill-forge ls</span></td><td>列出全部技能（分类 + 名称 + 说明），只读不写文件</td></tr>
       <tr><td><span class="cmd-in">skill-forge init</span></td><td>交互挑选安装：a 全装 / 编号挑选（已装标 ★）/ 确认时 s 跳过已装</td></tr>
-      <tr><td><span class="cmd-in">npm update -g skill-forge-hub</span></td><td>官方发新版后升级 CLI 本体（只升级本包）</td></tr>
+      <tr><td><span class="cmd-in">skill-forge install &lt;名&gt;</span></td><td>安装单个技能（<b>install = init 别名</b>，更直觉）</td></tr>
+      <tr><td><span class="cmd-in">skill-forge install &lt;名1&gt;,&lt;名2&gt;,...</span></td><td>批量安装（逗号分隔，<b>无空格</b>）</td></tr>
+      <tr><td><span class="cmd-in">npm install -g skill-forge-hub@latest</span></td><td>升级 CLI 本体（推荐强制装最新，不用 update）</td></tr>
       <tr><td><span class="cmd-in">skill-forge update</span></td><td>升级全部已安装技能（配置版本感知）</td></tr>
       <tr><td><span class="cmd-in">skill-forge update --skills a,b</span></td><td>只升级指定技能（未安装的提示跳过）</td></tr>
       <tr><td><span class="cmd-in">skill-forge --version</span> / <span class="cmd-in">--help</span></td><td>显示版本号 / 完整帮助</td></tr>
@@ -285,18 +287,20 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
       <h2>三、场景化使用流程</h2>
     </div>
     <div class="scn"><div class="scn-title">场景一 · 首次接入（从零到可用）</div>
-      <p><span class="cmd">npm i -g skill-forge-hub</span><span class="cmd">skill-forge ls</span><span class="cmd">skill-forge init</span>先浏览清单（只读）→ 交互挑选（a 全装 / 编号挑选 → 确认时 s 跳过已装）→ 自动探测技能目录 → 完成。装完直接对话触发：「写日报」「写周报」「写月报」「写季报」「写年报」「记会议」，或直接丢给它一个文档。</p></div>
+      <p><span class="cmd">npm install -g skill-forge-hub@latest</span><span class="cmd">skill-forge ls</span><span class="cmd">skill-forge init</span>先浏览清单（只读）→ 交互挑选（a 全装 / 编号挑选 → 确认时 s 跳过已装）→ 自动探测技能目录 → 完成。装完直接对话触发：「写日报」「写周报」「写月报」「写季报」「写年报」「记会议」，或直接丢给它一个文档。</p></div>
     <div class="scn"><div class="scn-title">场景二 · 单件补装（脚本 / 只想要某一个）</div>
-      <p><span class="cmd">skill-forge init --skills prompt-pouch --target ~/.qoder-cn/skills</span>跳过挑选环节，只装指定技能到指定目录。</p></div>
-    <div class="scn"><div class="scn-title">场景三 · 官方发新版后升级</div>
-      <p><span class="cmd">npm update -g skill-forge-hub</span><span class="cmd">skill-forge update</span><span class="cmd">skill-forge update --skills daily-report</span>
-      先升级 CLI 本体，再升级技能；配置结构没变：无感升级，user-config.md 原样保留；<br>
+      <p><span class="cmd">skill-forge install prompt-pouch --target ~/.qoder-cn/skills</span>跳过挑选环节，只装指定技能到指定目录。</p></div>
+    <div class="scn"><div class="scn-title">场景三 · 批量安装（推荐核心 skill）</div>
+      <p><span class="cmd">skill-forge install magic-deck,meeting-minutes,one-pager,mentor</span>逗号分隔无空格，一次装多个必装核心。</p></div>
+    <div class="scn"><div class="scn-title">场景四 · 官方发新版后升级</div>
+      <p><span class="cmd">npm install -g skill-forge-hub@latest</span><span class="cmd">skill-forge update</span><span class="cmd">skill-forge update --skills daily-report</span>
+      先升级 CLI 本体（推荐 install -g @latest，不用 update——update 跨大版本不升），再升级技能；配置结构没变：无感升级，user-config.md 原样保留；<br>
       配置结构变了（CONFIG_VERSION 升了）：先备份 <span class="cmd-in">user-config.md.bak-&lt;时间戳&gt;</span>，再三选一——<span class="dot">[1]</span> 官方覆盖 / <span class="dot">[2]</span> 保留我的（默认，最稳，官方版另存 .upstream 对照文件手动合并）/ <span class="dot">[3]</span> 稍后处理；<br>
       官方删了文件：按 .installed-manifest 安装清单精准清理，你自建的文件一律不动。</p></div>
-    <div class="scn"><div class="scn-title">场景四 · 非交互 / 自动化</div>
-      <p><span class="cmd">skill-forge init --skills daily-report,weekly-report --yes</span>--yes 跳过一切确认，配置冲突默认走 [2] 保留我的。</p></div>
-    <div class="scn"><div class="scn-title">场景五 · 换机器 / 换 AI 助手</div>
-      <p>新环境重新 <span class="cmd-in">npm i -g skill-forge-hub &amp;&amp; skill-forge init</span>；保留个人配置就把旧机器技能目录里的 user-config.md 一并拷过去（升级永不覆盖，覆盖安装时也保留）。</p></div>
+    <div class="scn"><div class="scn-title">场景五 · 非交互 / 自动化</div>
+      <p><span class="cmd">skill-forge install daily-report,weekly-report --yes</span>--yes 跳过一切确认，配置冲突默认走 [2] 保留我的。</p></div>
+    <div class="scn"><div class="scn-title">场景六 · 换机器 / 换 AI 助手</div>
+      <p>新环境重新 <span class="cmd-in">npm install -g skill-forge-hub@latest &amp;&amp; skill-forge init</span>；保留个人配置就把旧机器技能目录里的 user-config.md 一并拷过去（升级永不覆盖，覆盖安装时也保留）。</p></div>
   </section>
 
   <section class="section sec-rf">
@@ -351,12 +355,35 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
     </ol>
   </section>
 
+  <section class="section sec-xf">
+    <div class="sec-bar"></div>
+    <div class="card-glow"></div>
+    <div class="sec-head">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>
+      <h2>五、星港发射台（本地统一入口）</h2>
+    </div>
+    <div class="lead">装完技能后说「<b>打开星港</b>」，一键起一个零依赖本地服务，把所有技能页面统一收纳进一个发射台首页。</div>
+    <table class="tbl">
+      <tr><th>区域</th><th>说明</th></tr>
+      <tr><td><b>技能区</b></td><td>本身是 UI 工具的 skill（如锦囊 / 船坞 / 谋定），点击打开对应页面</td></tr>
+      <tr><td><b>产物架</b></td><td>生成 HTML 产物的 skill（如日报 / 周报 / 记忆回顾），按 skill 名独立卡片，自动扫描已安装的 <span class="cmd-in">LAUNCH: artifact</span> 配置</td></tr>
+      <tr><td><b>推荐市场</b></td><td>未安装的好 skill 推荐给你（带截图 + 安装命令 + 使用指南），已装的自动从推荐列表消失</td></tr>
+      <tr><td><b>收藏架</b></td><td>把任意 HTML 丢进 <span class="cmd-in">~/forge-pages</span> 目录即自动列出</td></tr>
+    </table>
+    <div class="scn"><div class="scn-title">LAUNCH 字段（user-config.md）</div>
+      <p>每个 skill 的 user-config.md 里带 <span class="cmd-in">LAUNCH:</span> 字段告诉星港怎么挂载：<br>
+      <b>skill</b> = 技能型（本身是 UI 工具，挂到技能区）<br>
+      <b>artifact</b> = 产物型（生成 HTML 产物，挂到产物架）<br>
+      <b>none</b> = 不挂（只存数据/文档，不出现在星港）<br>
+      以后新加产物类 skill 只要在 user-config.md 加一行 <span class="cmd-in">LAUNCH: artifact</span>，星港重启自动挂卡片，不用改任何代码。</p></div>
+  </section>
+
   <section class="section sec-pl">
     <div class="sec-bar"></div>
     <div class="card-glow"></div>
     <div class="sec-head">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fdba74" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>
-      <h2>五、通用小抄</h2>
+      <h2>六、通用小抄</h2>
     </div>
     <table class="tbl">
       <tr><th>需求</th><th>做法</th></tr>
