@@ -811,6 +811,14 @@ mark { background: color-mix(in srgb, var(--gold) 32%, transparent); color: var(
 }
 .card:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); transform: translateY(-2px);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 10%, transparent); }
+
+/* @1.3.29 推荐市场卡片：图片固定高度裁切 + 命令固定底部 + 等高 */
+.rec-card { padding: 0; overflow: hidden; }
+.rec-shot-wrap { height: 120px; overflow: hidden; background: var(--bg2); border-bottom: 1px solid var(--border); }
+.rec-shot { width: 100%; height: 120px; object-fit: cover; object-position: top center; display: block; cursor: zoom-in; transition: transform .2s; }
+.rec-shot:hover { transform: scale(1.03); }
+.rec-body { padding: 12px 16px 8px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.rec-cmd { padding: 10px 16px; border-top: 1px solid var(--border); background: var(--inset); font-size: 12px; color: var(--accent); }
 /* 坞位光斑（@28）：鼠标在卡片内时高亮跟随，像星舰坞位扫描 */
 .card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%),
@@ -1930,14 +1938,16 @@ function artifactCard(a) {
     (a.dir ? '<div class="path">' + hl(a.dir) + '</div>' : '') + itemOps(a.key, 'artifacts', a.added) + '</div>';
 }
 
-// @1.3.29 推荐市场卡片：截图 + 名称 + 说明 + 安装命令 + 用法
+// @1.3.29 推荐市场卡片：截图（固定高度裁切）+ 名称 + 说明 + 安装命令（固定底部）
 function recommendedCard(r) {
-  var shot = r.screenshot ? '<img src="' + r.screenshot + '" style="width:100%;border-radius:8px;margin-bottom:8px;display:block;cursor:zoom-in" loading="lazy" onclick="event.stopPropagation();previewImage(\'' + r.screenshot + '\')" onerror="this.style.display=\'none\'" title="点击放大">' : '';
+  var shot = r.screenshot ? '<img src="' + r.screenshot + '" class="rec-shot" loading="lazy" onclick="event.stopPropagation();previewImage(\'' + r.screenshot + '\')" onerror="this.parentElement.style.display=\'none\'" title="点击放大预览">' : '';
   return '<div class="card rec-card" onclick="showRecDetail(\'' + escJs(r.key) + '\')" style="cursor:pointer">' +
-    shot +
+    '<div class="rec-shot-wrap">' + shot + '</div>' +
+    '<div class="rec-body">' +
     '<div class="row1"><span class="icon">🌟</span><span class="name">' + hl(r.name) + '</span></div>' +
     '<div class="desc">' + hl(r.desc) + '</div>' +
-    '<div class="path" style="font-size:12px;color:var(--accent);margin-top:6px">⚡ ' + hl(r.install_cmd) + '</div>' +
+    '</div>' +
+    '<div class="rec-cmd">⚡ ' + hl(r.install_cmd) + '</div>' +
     '</div>';
 }
 
@@ -1960,21 +1970,48 @@ function showRecDetail(key) {
   fetch('/api/recommended').then(function (r) { return r.json(); }).then(function (data) {
     var item = (data.recommended || []).find(function (x) { return x.key === key; });
     if (!item) return;
-    var shot = item.screenshot ? '<img src="' + item.screenshot + '" style="width:100%;border-radius:12px;margin:12px 0">' : '';
-    var html = '<div style="max-width:500px">' +
+    var shot = item.screenshot ? '<img src="' + item.screenshot + '" style="width:100%;border-radius:12px;margin:12px 0;cursor:zoom-in" onclick="previewImage(\'' + item.screenshot + '\')" title="点击放大">' : '';
+    var html = '<div style="max-width:520px">' +
       shot +
-      '<h3 style="margin:0 0 8px">' + item.name + '</h3>' +
-      '<p style="color:var(--dim);margin:0 0 12px">' + item.desc + '</p>' +
-      '<div style="background:var(--inset);padding:10px;border-radius:8px;margin-bottom:10px">' +
-      '<div style="font-size:12px;color:var(--dim);margin-bottom:4px">📦 安装命令（终端执行）</div>' +
-      '<code style="color:var(--accent)">' + item.install_cmd + '</code></div>' +
-      '<div style="background:var(--inset);padding:10px;border-radius:8px">' +
-      '<div style="font-size:12px;color:var(--dim);margin-bottom:4px">💡 使用指南</div>' +
-      item.usage + '</div>' +
+      '<h3 style="margin:0 0 8px;font-size:18px">' + item.name + '</h3>' +
+      '<p style="color:var(--dim);margin:0 0 16px;line-height:1.6">' + item.desc + '</p>' +
+      '<div style="background:var(--inset);padding:12px;border-radius:8px;margin-bottom:12px">' +
+      '<div style="font-size:12px;color:var(--dim);margin-bottom:6px">📦 安装命令（终端执行）</div>' +
+      '<div style="display:flex;align-items:center;gap:8px">' +
+      '<code style="color:var(--accent);font-size:13px;flex:1">' + item.install_cmd + '</code>' +
+      '<button onclick="copyCmd(\'' + item.install_cmd + '\', this)" style="background:var(--accent);color:#fff;border:none;padding:4px 12px;border-radius:6px;cursor:pointer;font-size:12px">📋 复制</button>' +
+      '</div></div>' +
+      '<div style="background:var(--inset);padding:12px;border-radius:8px">' +
+      '<div style="font-size:12px;color:var(--dim);margin-bottom:6px">💡 使用指南</div>' +
+      '<div style="font-size:13px;line-height:1.7">' + item.usage + '</div></div>' +
       '</div>';
-    // 简单弹框（复用现有 modal）
-    if (typeof showModal === 'function') showModal(html);
-    else alert(item.name + '\n\n' + item.desc + '\n\n安装：' + item.install_cmd + '\n\n用法：' + item.usage);
+    showModal(html);
+  });
+}
+
+/* 通用弹框：遮罩毛玻璃 + 居中卡片，点遮罩关闭 */
+function showModal(html) {
+  closeModal();
+  var mask = document.createElement('div');
+  mask.className = 'modal-mask open';
+  mask.id = 'genericMask';
+  mask.onclick = function (e) { if (e.target === mask) closeModal(); };
+  mask.innerHTML = '<div class="modal-panel" style="width:min(600px,94vw);max-height:86vh;overflow-y:auto;padding:24px;">' + html + '</div>';
+  document.body.appendChild(mask);
+  document.body.classList.add('modal-open');
+}
+function closeModal() {
+  var m = document.getElementById('genericMask');
+  if (m) { m.remove(); document.body.classList.remove('modal-open'); }
+}
+
+/* 复制安装命令到剪贴板 */
+function copyCmd(cmd, btn) {
+  navigator.clipboard.writeText(cmd).then(function () {
+    var orig = btn.textContent;
+    btn.textContent = '✅ 已复制';
+    btn.style.background = '#10b981';
+    setTimeout(function () { btn.textContent = orig; btn.style.background = ''; }, 2000);
   });
 }
 
