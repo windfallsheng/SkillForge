@@ -1519,6 +1519,17 @@ footer .addr:hover { text-decoration: underline; }
     <div class="grid" id="grid-artifacts"></div>
   </section>
 
+  <!-- @1.3.29 推荐市场：未安装的好 skill -->
+  <section class="sec" id="sec-recommended">
+    <div class="sec-head">
+      <span class="sec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></span><h2>🌟 推荐安装</h2>
+      <span class="count" id="cnt-recommended">…</span>
+      <span class="st-tag">你还没装的好 skill，点卡片看安装指南</span>
+      <button class="fold" id="fold-recommended" onclick="toggleSec('sec-recommended')" title="折叠/展开">▴</button>
+    </div>
+    <div class="grid" id="grid-recommended"></div>
+  </section>
+
   <section class="sec" id="sec-pages">
     <div class="sec-head">
       <span class="sec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></span><h2>收藏架 · 自托管目录</h2>
@@ -1919,6 +1930,41 @@ function artifactCard(a) {
     (a.dir ? '<div class="path">' + hl(a.dir) + '</div>' : '') + itemOps(a.key, 'artifacts', a.added) + '</div>';
 }
 
+// @1.3.29 推荐市场卡片：截图 + 名称 + 说明 + 安装命令 + 用法
+function recommendedCard(r) {
+  var shot = r.screenshot ? '<img src="' + r.screenshot + '" style="width:100%;border-radius:8px;margin-bottom:8px;display:block" loading="lazy" onerror="this.style.display=\'none\'">' : '';
+  return '<div class="card rec-card" onclick="showRecDetail(\'' + escJs(r.key) + '\')" style="cursor:pointer">' +
+    shot +
+    '<div class="row1"><span class="icon">🌟</span><span class="name">' + hl(r.name) + '</span></div>' +
+    '<div class="desc">' + hl(r.desc) + '</div>' +
+    '<div class="path" style="font-size:12px;color:var(--accent);margin-top:6px">⚡ ' + hl(r.install_cmd) + '</div>' +
+    '</div>';
+}
+
+// @1.3.29 推荐详情弹框：显示截图 + 完整说明 + 安装命令 + 用法
+function showRecDetail(key) {
+  // 从内存里找（简化：直接从 DOM 数据找，或重新拉取）
+  fetch('/api/recommended').then(function (r) { return r.json(); }).then(function (data) {
+    var item = (data.recommended || []).find(function (x) { return x.key === key; });
+    if (!item) return;
+    var shot = item.screenshot ? '<img src="' + item.screenshot + '" style="width:100%;border-radius:12px;margin:12px 0">' : '';
+    var html = '<div style="max-width:500px">' +
+      shot +
+      '<h3 style="margin:0 0 8px">' + item.name + '</h3>' +
+      '<p style="color:var(--dim);margin:0 0 12px">' + item.desc + '</p>' +
+      '<div style="background:var(--inset);padding:10px;border-radius:8px;margin-bottom:10px">' +
+      '<div style="font-size:12px;color:var(--dim);margin-bottom:4px">📦 安装命令（终端执行）</div>' +
+      '<code style="color:var(--accent)">' + item.install_cmd + '</code></div>' +
+      '<div style="background:var(--inset);padding:10px;border-radius:8px">' +
+      '<div style="font-size:12px;color:var(--dim);margin-bottom:4px">💡 使用指南</div>' +
+      item.usage + '</div>' +
+      '</div>';
+    // 简单弹框（复用现有 modal）
+    if (typeof showModal === 'function') showModal(html);
+    else alert(item.name + '\n\n' + item.desc + '\n\n安装：' + item.install_cmd + '\n\n用法：' + item.usage);
+  });
+}
+
 /* @34：弹框看全部页面（卡片截断时点「查看全部」进入）；@59 同步排序下拉当前值并记录弹框对象；
    @72 弹框加大 + 模糊搜索：renderAllArt 统一渲染（排序 + 全局搜索词 + 弹框搜索词三重过滤），
    标题随搜索显示 匹配/总数，排序切换/搜索输入都走它不丢状态 */
@@ -2022,6 +2068,16 @@ function render(svc) {
   var arReady = arts.filter(function (a) { return a.status === 'ok'; }).length;
   el('cnt-artifacts').textContent = arReady + '/' + arts.length;
   el('cnt-artifacts').title = arReady + ' 可用 · ' + (arts.length - arReady) + ' 待生成';
+
+  // @1.3.29 推荐市场：异步拉取推荐列表
+  fetch('/api/recommended').then(function (r) { return r.json(); }).then(function (data) {
+    var list = data.recommended || [];
+    el('grid-recommended').innerHTML = list.map(recommendedCard).join('') || '<div style="grid-column:1/-1;padding:20px;text-align:center;color:var(--dim)">🎉 所有推荐 skill 都装了</div>';
+    el('cnt-recommended').textContent = list.length + ' 个待装';
+  }).catch(function () {
+    el('grid-recommended').innerHTML = '';
+    el('cnt-recommended').textContent = '—';
+  });
   el('pagesPath').textContent = svc.pages_dir.display;
   el('list-pages').innerHTML = pageList(svc.pages_dir.pages, '', 'pages') || (q ? noHit() : pagesEmptyState());
   el('pagesBrowserTag').innerHTML = cardBrowserTag('pages');
