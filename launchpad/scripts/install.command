@@ -147,15 +147,13 @@ if [ -e "$HOME/Desktop/启动星港发射台.app" ] && [ ! -e "$APP" ]; then
   echo "  📛 桌面图标改名：「启动星港发射台」→「星港发射台」"
 fi
 if [ -f "$APP/Contents/MacOS/launcher" ]; then
-  OLD_LP=$(grep -m1 -o '"[^"]*/scripts/launchpad\.py"' "$APP/Contents/MacOS/launcher" 2>/dev/null | head -1)
-  OLD_LP="${OLD_LP%\"}"
-  OLD_LP="${OLD_LP%/scripts/launchpad.py}"
-  OLD_LP="${OLD_LP#\"}"
-  if [ -n "$OLD_LP" ] && [ "$OLD_LP" != "$LP_DIR" ]; then
+  # 检测已有 launcher 的 SERVE_DIR（新 launcher 用 grep 动态读 user-config.md，不再硬编码路径）
+  OLD_SERVE=$(grep -m1 '^SERVE_DIR=' "$APP/Contents/MacOS/launcher" 2>/dev/null | sed 's/^SERVE_DIR=//; s/^"//; s/"$//')
+  if [ -n "$OLD_SERVE" ] && [ "$OLD_SERVE" != "$SERVE_DIR" ]; then
     N=2
     while [ -e "$HOME/Desktop/星港发射台 $N.app" ]; do N=$((N + 1)); done
     APP="$HOME/Desktop/星港发射台 $N.app"
-    echo "  检测到另一份星港发射台的 .app → 本次生成「星港发射台 $N.app」（多实例共存）"
+    echo "  检测到另一份星港发射台的 .app（指向 $OLD_SERVE）→ 本次生成「星港发射台 $N.app」（多实例共存）"
   fi
 fi
 if [ -e "$APP" ]; then

@@ -32,14 +32,25 @@ const CATEGORIES = [
   { name: "本地工作台", en: "Workspace", skills: ["workdock", "launchpad"] },
 ];
 
-// 常见 AI 助手的用户级技能目录（宿主中立，init 时自动探测）
+// 常见 AI 助手的用户级技能目录（宿主中立，init/update 时自动探测）
+// 顺序：中国工具优先（国内用户多），然后外国主流
 const KNOWN_SKILL_DIRS = [
+  // 中国
+  "~/.trae-cn/skills",
+  "~/.trae/skills",
   "~/.qoder-cn/skills",
+  "~/.marscode/skills",
+  "~/.workbuddy/skills",
+  "~/.codebuddy/skills",
+  // 外国
   "~/.claude/skills",
   "~/.cursor/skills",
   "~/.windsurf/skills",
-  "~/.trae/skills",
   "~/.codex/skills",
+  "~/.gemini/skills",
+  "~/.cline/skills",
+  "~/.continue/skills",
+  "~/.amazonq/skills",
 ];
 
 // 包内不视为技能的目录

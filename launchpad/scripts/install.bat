@@ -22,7 +22,8 @@ for %%C in (python py) do (
       if defined PYVER (
         for /f "tokens=1,2 delims=." %%A in ("!PYVER!") do (
           if %%A GEQ 3 if %%B GEQ 8 set "PYCMD=%%C"
-          if "%%C"=="py" if %%A GEQ 3 set "PYCMD=py -3"
+          REM py 启动器：必须同时校验 minor 版本，否则 Python 3.7 会绕过 3.8 门禁
+          if "%%C"=="py" if %%A GEQ 3 if %%B GEQ 8 set "PYCMD=py -3"
         )
       )
     )

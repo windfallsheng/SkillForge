@@ -4,6 +4,43 @@
 
 SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forge`）版本变更记录。
 
+## 1.3.26（2026-12-12）
+
+**memory-recap 技能完整重设计（3 层渐进披露 + MD/HTML 双产物）+ 星港发射台启动自检 + 14 目录适配**
+
+- **memory-recap 技能完整重设计**：
+  - 3 层渐进披露结构：第 1 层极简摘要（≤300 字）/ 第 2 层事件桶（按项目分节，每桶 ≤8 条）/ 第 3 层产物指针（只存路径）
+  - frontmatter 元数据：recap-version/created/updated/unread/project/workspace/**expires（7 天有效期，超期自动归档）**
+  - **触发词体系收紧**：必须带前缀「记忆回顾：」（如「记忆回顾：交接」「记忆回顾：接着上次的」），避免和「总结日报」「整理代码」混淆
+  - **三段式写流程**：AI 先出初稿（不落盘）→ 用户确认 → 才写 HANDOFF.md，防止 AI 直接写文件
+  - **同一天同项目合并**：不新建文件，追加到现有快照，不覆盖
+  - **偏好自动提取**：AI 初稿自动识别「偏好类发言」（如「不要用拼音」）→ 问用户是否写进 preferences.md
+  - **提炼约束**：6 条原则（事件粒度最小化/不存过程存结果/关键决策必须存/坑必须存/偏好单独存/琐碎改动合并）+ 6 条自检清单
+  - **提示词润色规范**：AI 必须去上下文、补场景、标注分组后再存锦囊，不直接存用户原话
+  - **重点内容防漏**：AI 初稿给每条决策标「⚡ 关键」+ 用户确认 + 新会话读快照时复述重点
+- **HANDOFF.html 模板**：
+  - 五套主题（暖棕金/深蓝科技/IDEA 黑亮/IDEA 白亮/薄荷绿）+ 跟随系统暗色模式
+  - 玻璃拟态卡片（半透明 + backdrop-filter 模糊）
+  - 右上角统一工具栏（复制 + 编辑）
+  - 只读/编辑模式切换（默认只读防误触）
+  - 所有列表项直接可编辑 + 悬停显示「➕ 上 / ➕ 下 / 🗑」操作按钮
+  - 提示词卡片：分组下拉（含「➕ 新分组...」自定义分组）+ 润色版示例 + 自定义弹框（玻璃拟态风格）
+- **星港发射台（launchpad）启动自检**：
+  - 启动前校验 SERVER_DIR 存在且有 launchpad.py，缺代码/缺页面 → 弹框提示 + 退出，不起 404 服务
+  - SKILL.md 流程收紧：AI 不再瞎猜目录，必须 AskUserQuestion 三选一
+- **14 个 AI 工具目录适配**（cli.js + launchpad.py 对齐）：trae-cn/qoder-cn/trae/marscode/workbuddy/codebuddy/claude/cursor/windsurf/codex/gemini/cline/continue/amazonq
+- **安装器首次弹框引导**：install.command / install.bat 首次安装自动弹框 3 步（服务目录/收藏架/页面文件），macOS 用 osascript、Windows 用 PowerShell Read-Host
+- **升级命令规范**：推荐 `npm install -g skill-forge-hub@latest`（不再用 `npm update -g`，跨大版本不升）
+
+## 1.3.25（2026-12-12）
+
+**14 个 AI 工具目录适配 + 星港启动修复**
+
+- cli.js KNOWN_SKILL_DIRS 扩到 14 个目录（中国 6 个 + 外国 8 个）
+- launchpad.py 修复：Content-Length 硬编码 16 / 多实例检测 grep 失效 / PORT/HOST 被忽略 / Python 3.8+ 兼容
+- 锦囊 doRestore 漏传 dir → 改 writeDataFile
+- 月度报告文件名 2026-11 / 周报自检加 ~YYYYMMDD / 季报跨季度目录规则
+
 ## 1.3.23（2026-12-11）
 
 **锦囊保存链补全（@65→@67）+ 星港发射台大图弹层轨迹独立重设计（@123→@132）**

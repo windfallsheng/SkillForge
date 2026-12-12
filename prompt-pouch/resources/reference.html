@@ -3067,6 +3067,10 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
           toast('文件格式不对：需要含 groups 与 prompts 的锦囊数据', true);
           return;
         }
+        // 校验 version 字段（缺失则补上默认值，避免导入后 version 被抹掉）
+        if (typeof d.version !== 'number' || d.version < 1){
+          d.version = 1;
+        }
       } catch(err){ toast('JSON 解析失败，请确认文件内容', true); return; }
       var cur = (state.data && state.data.prompts) ? state.data.prompts.length : 0;
       uiConfirm('覆盖导入', '导入将覆盖现有 ' + cur + ' 条数据为 ' + d.prompts.length + ' 条（导入前自动备份，可从 ↩ 恢复）。确定继续？', { danger: true, okText: '覆盖导入' }).then(function(ok){
@@ -3650,7 +3654,7 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
     }).catch(function(){ toast('权限恢复失败，请重新授权目录', true); });
   }
   function updateBootBadge(){
-    if (bootMode === 'live' || !bkDirHandle || !bootRendered) return;
+    if (bootMode === 'live' || !bkDirHandle) return;
     var link = ' <a id="bootRestore" style="cursor:pointer;text-decoration:underline">🔓 恢复数据</a>';
     cacheBadge.innerHTML = (bootMode === 'cache'
       ? '⚠️ 快照模式：当前显示上次快照，目录权限需确认后直读最新数据'
@@ -3790,7 +3794,7 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(POUC
         renderNav(); render();
         document.getElementById('bkMask').classList.remove('open');
         if (bkDirHandle){
-          return bkWrite('prompts.json', JSON.stringify(snap.data, null, 2)).then(function(){
+          return writeDataFile(JSON.stringify(snap.data, null, 2)).then(function(){
             toast('✓ 已恢复并写入 prompts.json，刷新即见');
           }).catch(function(){
             toast('已恢复；写入 prompts.json 失败，请重新授权目录', true);

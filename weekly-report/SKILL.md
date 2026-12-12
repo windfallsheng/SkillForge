@@ -18,7 +18,7 @@ disable-model-invocation: false
 3. **内容归类与润色**（聚合来源 / 补充任务 / 纯文字模式 / 写作风格）→ 读 `resources/content-rules.md`；输出结构按 TEMPLATE 指向的模板文件生成（见「⚙️ 配置与自定义模板」节）
 4. **画像词条**（按六维画像取词：岗位+行业+职位+性质+公司规模+团队规模六表叠加）→ 读 `resources/industry-dictionary.md`
 5. **落盘与截图**（md/txt/html/content-png + 自动打开 html）→ 读 `resources/disk-and-html.md`
-5.5 **交付前自检**（落盘与截图前必做，硬门禁不可跳过）：weekly-report-YYYYMMDD.html 文件写好后——
+5.5 **交付前自检**（落盘与截图前必做，硬门禁不可跳过）：weekly-report-YYYYMMDD~YYYYMMDD.html 文件写好后——
    - Bash 起 `python3 -m http.server 8945`（后台，端口占用换 8946/8947…）
    - Playwright headless 自检（缺则 `pip3 install --user playwright`；用系统 Chrome，channel="chrome" 无需下载浏览器）：goto 页面 → 挂 pageerror 监听（零容忍）→ 滚动到底部 → 断言头部标题卡与本周任务进度/下周计划/风险阻塞点三张分节卡存在（证明主体结构完整未被破坏）
    - 截全页 PNG Read 自查：头部标题卡与本周任务进度/下周计划/风险阻塞点三张分节卡齐全、文字无溢出截断、无豆腐块缺字

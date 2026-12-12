@@ -106,9 +106,11 @@
 npm i -g skill-forge-hub        # 全局安装
 skill-forge ls                  # 列出全部技能（只读）
 skill-forge init                # 交互式挑选技能，自动探测并安装到 AI 助手技能目录
-npm update -g skill-forge-hub   # 官方发新版后升级 CLI 本体（只升级本包）
+npm install -g skill-forge-hub@latest   # 升级 CLI 本体（推荐：强制装最新，行为可预期）
 skill-forge update              # 升级已安装技能（配置版本感知，本地配置受保护）
 ```
+
+> **升级小坑**：`npm update -g skill-forge-hub` 只升小版本（1.x → 1.y），跨大版本（1.x → 2.x）不升；且如果 npm 全局目录和实际安装目录不一致，会显示「up to date」但实际没装。**推荐统一用 `npm install -g skill-forge-hub@latest`**。
 
 安装后直接说「写日报」「写周报」「写月报」「写季报」「写年报」「记会议」或丢给它一个文档即可触发；问「日报怎么用 / 会议纪要怎么用 / 登台怎么用」等输出使用说明。
 

@@ -113,11 +113,22 @@ SKILL_SRC = {
 }
 # 已安装技能的宿主目录（按常见助手扫描；星港只读 user-config.md，不写不碰）
 _SKILL_ROOT_CANDS = [
+    # 中国
     Path.home() / ".trae-cn" / "skills",
-    Path.home() / ".qoder-cn" / "skills",
-    Path.home() / ".claude" / "skills",
     Path.home() / ".trae" / "skills",
-    Path.home() / ".config" / "skills",
+    Path.home() / ".qoder-cn" / "skills",
+    Path.home() / ".marscode" / "skills",
+    Path.home() / ".workbuddy" / "skills",
+    Path.home() / ".codebuddy" / "skills",
+    # 外国
+    Path.home() / ".claude" / "skills",
+    Path.home() / ".cursor" / "skills",
+    Path.home() / ".windsurf" / "skills",
+    Path.home() / ".codex" / "skills",
+    Path.home() / ".gemini" / "skills",
+    Path.home() / ".cline" / "skills",
+    Path.home() / ".continue" / "skills",
+    Path.home() / ".amazonq" / "skills",
 ]
 
 # ── 模板统一视图（内置项元数据；用户可在 dashboard 基于模板添加同款实例，如第二个锦囊目录） ──
@@ -1274,9 +1285,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Set-Cookie", f"dock_auth={TOKEN}; Path=/; SameSite=Lax")
             self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", "16")
+            body = b'{"ok": true}'
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(b'{"ok": true}')
+            self.wfile.write(body)
 
     # ── PUT：写回 data/*.json（写前备份 backup/，滚动留 BK_KEEP 份）──
     def do_PUT(self):
@@ -1762,8 +1774,9 @@ def cmd_init_local():
         )
     out = {"version": 1, "skills": skills, "pages_dir": str(pd),
            "extra_dirs": local.get("extra_dirs", [])}
-    # 保留用户配置（浏览器顺序/卡片专用浏览器/自定义实例/移除记录），重跑安装器不丢失
-    for _k in ("browsers", "card_browsers", "custom", "hidden"):
+    # 保留用户配置（浏览器顺序/卡片专用浏览器/自定义实例/移除记录/改名/排序/入口页），重跑安装器不丢失
+    for _k in ("browsers", "card_browsers", "custom", "hidden",
+               "names", "order", "ext_entry"):
         if _k in local:
             out[_k] = local[_k]
     _save_local(out)
@@ -1786,15 +1799,107 @@ def _check_python() -> None:
         sys.exit(1)
 
 
+def _read_launchpad_config():
+    """从已装技能的 user-config.md 读 PORT / HOST / SERVER_DIR / HTML_DIR（命令行参数优先）。"""
+    port, host, srv_dir, html_dir = None, None, None, None
+    for root in _SKILL_ROOT_CANDS:
+        cfg = root / "launchpad" / "user-config.md"
+        if not cfg.is_file():
+            continue
+        try:
+            for line in cfg.read_text(encoding="utf-8").splitlines():
+                line = line.split("#", 1)[0].strip()
+                if line.startswith("PORT:"):
+                    v = line[5:].strip()
+                    if v.isdigit():
+                        port = int(v)
+                elif line.startswith("HOST:"):
+                    v = line[5:].strip()
+                    if v:
+                        host = v
+                elif line.startswith("SERVER_DIR:"):
+                    v = line[11:].strip().strip('"').strip("'")
+                    if v:
+                        srv_dir = v
+                elif line.startswith("HTML_DIR:"):
+                    v = line[9:].strip().strip('"').strip("'")
+                    if v:
+                        html_dir = v
+        except Exception:
+            pass
+        break
+    return port, host, srv_dir, html_dir
+
+
+def _assert_deploy_dir_ready() -> None:
+    """部署目录自检（@1.3.26）：起服务前对照 user-config.md 验证部署目录。
+    优先级：环境变量 LP_DEPLOY_DIR > user-config.md 的 SERVER_DIR > 默认判定。
+    缺任何关键文件 → 弹框提示用户（osascript/PowerShell），不静默起一个 404 服务就走。"""
+    problems = []
+    # 1. 解析实际部署目录（环境变量 > 配置文件）
+    cfg_port, cfg_host, cfg_srv, cfg_html = _read_launchpad_config()
+    deploy = DEPLOY_DIR  # 默认判定
+    if os.environ.get("LP_DEPLOY_DIR", "").strip():
+        deploy = DEPLOY_DIR  # 环境变量已在模块顶层处理
+    elif cfg_srv:
+        deploy = Path(_expand(cfg_srv)).resolve()
+    # 2. 部署目录必须存在且有 launchpad.py
+    if not deploy.is_dir():
+        problems.append(f"服务目录不存在：{deploy}（配置 user-config.md 的 SERVER_DIR）")
+    elif not (deploy / "launchpad.py").is_file():
+        problems.append(f"服务代码缺失：{deploy}/launchpad.py")
+    # 3. 页面文件：优先 LAUNCHPAD_HTML 环境变量，否则配置 HTML_DIR，否则 _dashboard() 自愈
+    dash_env = os.environ.get("LAUNCHPAD_HTML", "").strip()
+    if dash_env:
+        dash_path = Path(_expand(dash_env))
+        if not dash_path.is_file():
+            problems.append(f"发射台页面缺失：{dash_path}（配置 LAUNCHPAD_HTML 环境变量）")
+    elif cfg_html:
+        dash_path = Path(_expand(cfg_html))
+        if not dash_path.is_file():
+            problems.append(f"发射台页面缺失：{dash_path}（配置 user-config.md 的 HTML_DIR）")
+    if not problems:
+        return
+    msg = "星港发射台启动自检失败：\n\n• " + "\n• ".join(problems) + (
+        "\n\n建议：\n"
+        "1) 双击桌面「星港发射台」启动器重新安装（会自动探测目录）\n"
+        "2) 或对 AI 说「打开星港」让它帮你诊断\n"
+        "3) 或双击 自助初始化.command 重新选目录"
+    )
+    print(f"[星港发射台] {msg}", flush=True)
+    # 弹框（macOS osascript / Windows PowerShell）；弹不出来就只打日志
+    try:
+        if sys.platform == "darwin":
+            subprocess.run([
+                "osascript", "-e",
+                f'display dialog "{msg}" buttons {{"知道了"}} default button 1 with icon stop'
+            ], check=False)
+        elif sys.platform.startswith("win"):
+            subprocess.run([
+                "powershell", "-NoProfile", "-Command",
+                f'[void](System.Windows.Forms.MessageBox]::Show("{msg}", "星港发射台启动失败", "OK", "Error"))'
+            ], check=False)
+    except Exception:
+        pass
+    sys.exit(1)
+
+
 def main():
     _check_python()
     args = sys.argv[1:]
     if "--init-local" in args:
         cmd_init_local()
         return
+    _assert_deploy_dir_ready()  # 部署目录自检：缺 launchpad.py / 页面缺失 → 弹框提示并中止
     base = 8765
     host = "127.0.0.1"
     do_open = "--open" in args
+    # 从 user-config.md 读 PORT/HOST/SERVER_DIR/HTML_DIR（命令行参数优先于配置文件）
+    cfg_port, cfg_host, cfg_srv, cfg_html = _read_launchpad_config()
+    if cfg_port is not None:
+        base = cfg_port
+    if cfg_host is not None:
+        host = cfg_host
     for a in args:
         if a.isdigit():
             base = int(a)

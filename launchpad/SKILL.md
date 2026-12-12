@@ -24,11 +24,26 @@ disable-model-invocation: false
 ### 任务① 安装（首次）
 
 1. **环境检测**（先查再装）：星港服务端**仅 Python 3.8+ 实现**（纯标准库零依赖，无 Node 版本——机器只有 Node 也需装 Python，安装器会明示）。`python3 --version`（Windows 依次试 `python --version`、`py -3 --version`）。未检测到 → 引导安装：macOS 运行 `xcode-select --install`（Apple 官方弹窗引导）或到 python.org；Windows 到 python.org 下载（勾选 Add python.exe to PATH）或 `winget install Python.Python.3.12`。版本 < 3.8 → 提示升级（launchpad.py 内置版本门禁会直接报出）。装好后继续。
-2. macOS 运行 `bash scripts/install.command`；Windows 运行 `scripts/install.bat`（双击即可，两个安装器都自带 Python 检测与引导）。
-3. 安装器自动：服务代码落盘（`launchpad.py` 复制到 SERVER_DIR，默认 `~/starport/`，技能包只是默认模板——用户改过的服务代码升级不覆盖、没改过则模板升级自动同步）→ 探测技能部署目录（锦囊/船坞/谋定/产物目录，候选路径探测 + 已固化配置优先）→ 生成部署目录 `launchpad.local.json`（旧版技能包内配置自动迁移）→ 创建收藏架目录（macOS `~/forge-pages/` / Windows `%USERPROFILE%\forge-pages`，含 WELCOME.txt 说明）→ 生成桌面启动器（macOS「星港发射台.app」火箭图标，双击即启动服务无终端窗口 / Windows「Launchpad.bat」），启动器指向部署目录服务代码。
-4. 收尾告知：桌面双击火箭图标即启动服务（已在运行则直接打开页面）；停止方式：页面工具栏「⏻ 停止」一键全部停止；改端口/加令牌见 .app 内 `Contents/MacOS/launcher` 脚本（纯文本，`export DOCK_TOKEN=…` 固化）。
-5. 探测结果逐条报告（✅ 已找到 / ⬜ 未找到附候选路径），未找到的技能提示「说『装XX』先初始化该技能，装完重新探测」。
-6. 安装完成后顺手实测：起服务 → 访问 launch.html → 确认技能清单与收藏架正常。
+2. **找到安装器并双击**：
+   - macOS：双击 `~/.trae-cn/skills/launchpad/scripts/install.command`（路径按你的 AI 工具目录：trae-cn/trae/qoder-cn/claude/cursor/windsurf/codex/gemini/cline/continue/amazonq/workbuddy/codebuddy 其中一个）
+   - Windows：双击 `~/.trae-cn/skills/launchpad/scripts/install.bat`（同上路径规则）
+3. **首次安装自动弹框引导**（新版行为）：
+   - 自动弹框 3 步：服务目录（默认 `~/starport`）/ 收藏架目录（默认 `~/forge-pages`）/ 页面文件位置（默认跟随服务目录）
+   - 用户填完自动写入 `user-config.md` → 落盘到指定目录 → 生成桌面图标
+   - 已配置过的机器重跑 install.command 不会弹框，直接用现有配置落盘
+4. **安装器自动完成**：服务代码落盘（`launchpad.py` 复制到 SERVER_DIR，技能包只是默认模板——用户改过的服务代码升级不覆盖、没改过则模板升级自动同步）→ 探测技能部署目录（锦囊/船坞/谋定/产物目录，候选路径探测 + 已固化配置优先）→ 生成部署目录 `launchpad.local.json`（旧版技能包内配置自动迁移）→ 创建收藏架目录（macOS `~/forge-pages/` / Windows `%USERPROFILE%\forge-pages`，含 WELCOME.txt 说明）→ 生成桌面启动器（macOS「星港发射台.app」火箭图标，双击即启动服务无终端窗口 / Windows「Launchpad.bat」），启动器指向部署目录服务代码。
+5. **收尾告知**：桌面双击火箭图标即启动服务（已在运行则直接打开页面）；停止方式：页面工具栏「⏻ 停止」一键全部停止；改端口/加令牌见 .app 内 `Contents/MacOS/launcher` 脚本（纯文本，`export DOCK_TOKEN=…` 固化）。
+6. **探测结果逐条报告**（✅ 已找到 / ⬜ 未找到附候选路径），未找到的技能提示「说『装XX』先初始化该技能，装完重新探测」。
+7. **安装完成后顺手实测**：起服务 → 访问 launch.html → 确认技能清单与收藏架正常。
+
+### 后续维护（装完之后）
+
+| 场景 | 操作 |
+|:---|:---|
+| **想换目录** | macOS 双击 `自助初始化.command` / Windows 双击 `自助初始化.bat`，弹框选新目录 |
+| **桌面图标删了** | 重新双击 `install.command`（macOS）或 `install.bat`（Windows），自动重新生成图标 |
+| **移动了文件夹** | 双击桌面图标 → 弹窗「服务目录未找到 → 重新初始化」→ 自动打开自助初始化弹框 |
+| **升级 skill** | `skill-forge update`，自动检测所有已装目录（trae-cn/trae/qoder-cn/claude/cursor/windsurf/codex/gemini/cline/continue/amazonq/workbuddy/codebuddy） |
 
 ### 任务② 打开
 
@@ -36,15 +51,26 @@ disable-model-invocation: false
 
 1. 快速环境检测：`python3 --version` 失败 → 同任务①环境检测引导安装后再继续。
 2. 读配置 PORT/HOST/AUTO_OPEN/SERVER_DIR/HTML_DIR。
-3. 后台起服务：优先 `python3 <SERVER_DIR>/launchpad.py [PORT] [HOST] --open`（SERVER_DIR 默认 `~/starport/`；配环境变量 `LP_SKILL_DIR=<技能包目录>` 与 `LP_DEPLOY_DIR=<SERVER_DIR>`；部署目录缺代码时自愈从技能包复制，或回退 `python3 scripts/launchpad.py`。端口占用自动顺延；AUTO_OPEN: false 时不加 --open；HTML_DIR 非空时以环境变量 `LAUNCHPAD_HTML=<路径>` 传给服务，服务改从该文件读发射台页面）。
-4. 按平台打开浏览器（macOS `open`，Windows `start`）访问 `http://localhost:<PORT>/launch.html`；AUTO_OPEN: true 时脚本已自动开，直接报地址。
-5. 对话中报：发射台页面地址、技能清单状态（哪些就绪/缺失）、收藏架路径。
+3. **部署目录自检（@1.3.26 新增，不瞎猜）**：读配置后必须验证 `SERVER_DIR` 真实存在且里面有 `launchpad.py`。三种情况分别处理：
+   - **目录存在且 launchpad.py 也在** → 直接进第 4 步
+   - **目录不存在** → **AskUserQuestion 让用户选**（不自己 cp 文件、不自己改环境变量）：
+     - [1] 重新安装（推荐）—— 双击 `install.command` / `install.bat`，重走一遍目录选择
+     - [2] 跑自助初始化 —— 双击 `自助初始化.command` / `自助初始化.bat`，弹框选新目录
+     - [3] AI 代笔改配置 —— 用户告诉新路径，AI 改 user-config.md 的 SERVER_DIR/HTML_DIR
+   - **目录存在但 launchpad.py 缺失** → 同上三选一（多半是迁移/误删）
+4. 后台起服务：优先 `python3 <SERVER_DIR>/launchpad.py [PORT] [HOST] --open`（Windows 优先 `python <SERVER_DIR>\launchpad.py`，若无 `python` 则用 `py -3 <SERVER_DIR>\launchpad.py`；SERVER_DIR 默认 `~/starport/`；配环境变量 `LP_SKILL_DIR=<技能包目录>` 与 `LP_DEPLOY_DIR=<SERVER_DIR>`；部署目录缺代码时自愈从技能包复制，或回退 `python3 scripts/launchpad.py`。端口占用自动顺延；AUTO_OPEN: false 时不加 --open；HTML_DIR 非空时以环境变量 `LAUNCHPAD_HTML=<路径>` 传给服务，服务改从该文件读发射台页面）。
+5. 按平台打开浏览器（macOS `open`，Windows `start`）访问 `http://localhost:<PORT>/launch.html`；AUTO_OPEN: true 时脚本已自动开，直接报地址。
+6. 对话中报：发射台页面地址、技能清单状态（哪些就绪/缺失）、收藏架路径。
+
+> **AI 行为约束（@1.3.26）**：禁止自行猜测 SERVER_DIR、禁止手动 cp launchpad.py 到新位置、禁止绕过配置直接跑 `scripts/launchpad.py` 就当「装好了」。目录问题一律弹框让用户选，绝不代笔落盘。
 
 ### 任务③ 维护
 
 - **加目录**：优先让用户在发射台页面「自定义目录」表单添加（POST /api/dirs 写 launchpad.local.json）；AI 代笔时直接编辑 `launchpad.local.json` 的 `extra_dirs` 数组（绝对路径，UTF-8、2 空格缩进）。
 - **工程目录托管（递归扫描 + 入口页）**：目录内 html 递归扫描（多级子目录，限 4 级；跳过 node_modules/.git/backup/隐藏目录等噪声）——用户把整个前端工程目录（html + css/js/图片资源）加进来即可，相对路径资源正常加载；列表按目录分组展示（文件夹图标组头 + 缩进文件行，目录路径 `~` 缩写，悬停看完整路径）。「打开」默认用入口页：目录根有 index.html 自动用它，否则列表第一个；用户可在页面点「🎯 入口」（自定义目录）或「🎯 设置入口」（收藏架）从 html 下拉中指定任意页面为入口（含子目录内页面），存 `ext_entry`/`pages_entry`；AI 代笔时直接编辑这两个字段（值为目录内相对路径，空 = 恢复自动默认）。
-- **改技能目录**：技能部署目录迁移后，编辑部署目录 `launchpad.local.json` 的 `skills.<key>` 为新路径；改完重跑探测验证：`LP_SKILL_DIR=<技能包目录> LP_DEPLOY_DIR=<SERVER_DIR> python3 <SERVER_DIR>/launchpad.py --init-local`（探测结果中 ✅ 即生效）。
+- **改技能目录**：两种模式二选一——
+  - **AI 代笔（默认）**：AI 直接编辑部署目录 `launchpad.local.json` 的 `skills.<key>` 为新路径；改完重跑探测验证：`LP_SKILL_DIR=<技能包目录> LP_DEPLOY_DIR=<SERVER_DIR> python3 <SERVER_DIR>/launchpad.py --init-local`（Windows 用 `set LP_SKILL_DIR=xxx && python <SERVER_DIR>\launchpad.py --init-local`）。
+  - **用户手动操作**：用户说「我要手动改目录」「我自己来」时 → AI 只执行 `自助初始化.command`（macOS）或 `自助初始化.bat`（Windows），弹框让用户自己填新目录，AI 不代笔。
 - **改端口/主机**：改 user-config.md 的 PORT/HOST；启动器文件内手动改过参数的，提醒用户同步更新启动器。
 - **恢复默认页面**：用户说「恢复星港默认页面/恢复默认页面」（默认恢复配置 HTML_DIR 那份页面；指定目录就说「恢复 <目录> 的星港默认页面」）时 → 备份当前页面 launch.html（.bak-时间戳，滚动留最近 3 份）→ 从技能包复制 resources/launch.html 覆盖用户目录页面 → 刷新页面即生效（launchpad.local.json 配置与收藏架数据一概不动）；用户手动改过的页面按此备份后替换，旧版随时可从备份找回。
 - **改页面目录（锦囊式，页面与 API 解耦）**：页面默认落盘在 `~/starport/launch.html`（user-config.md 的 HTML_DIR；目录不存在时安装器/服务自动创建并从技能包复制，升级技能包不覆盖，页面归用户所有）。用户说「把星港页面放到 XX 目录」→ 复制 `resources/launch.html` 到目标路径 → 更新 user-config.md 的 `HTML_DIR`（留空恢复自带页面）→ 重启服务生效（桌面启动器每次启动自动读取该配置，无需重装安装器）。之后用户/AI 直接改用户目录里的 launch.html，刷新页面即生效；技能台/产物架/收藏架/自定义目录/委派启停等能力全在 `/api` 层，不受页面文件位置影响。**页面须经星港服务访问**（`http://127.0.0.1:<端口>/launch.html`，端口每次顺延启动日志有打印），勿 file:// 直开用户目录里的页面文件——页面内 `/api/*` 全为相对路径，直开会全部失效。多发射台共存不冲突：端口自动顺延、`.lp-running.json` 实例数组各记各的互不覆盖；技能卡数据按「技能包目录」隔离（两份发射台 = 两个技能包副本时各自独立），收藏架（pages_dir）默认共享 `~/forge-pages`，要隔离需为每份配置不同 pages_dir。

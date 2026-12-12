@@ -10,9 +10,11 @@
 npm i -g skill-forge-hub
 skill-forge ls        # 列出全部技能与说明（只读）
 skill-forge init      # 交互式挑选技能，自动探测并安装到 AI 助手技能目录
-npm update -g skill-forge-hub    # 官方发新版后升级 CLI 本体（只升级本包）
+npm install -g skill-forge-hub@latest    # 升级 CLI 本体（推荐：强制装最新，行为可预期）
 skill-forge update    # 升级已安装技能（配置版本感知，见下）
 ```
+
+> **升级小坑**：`npm update -g skill-forge-hub` 只升小版本（1.x → 1.y），跨大版本（1.x → 2.x）不升；且如果 npm 全局目录和实际安装目录不一致（比如 Homebrew Node 和 ~/.npm-global 并存），会显示「up to date」但实际没装。**推荐统一用 `npm install -g skill-forge-hub@latest`**。
 
 非交互 / 指定目录场景：
 
@@ -80,7 +82,7 @@ skill-forge init --skills prompt-pouch --target ~/.qoder-cn/skills
 ### 场景三：官方发新版后升级
 
 ```bash
-npm update -g skill-forge-hub                    # 先升级 CLI 本体（只升级本包）
+npm install -g skill-forge-hub@latest            # 先升级 CLI 本体（推荐：强制装最新）
 skill-forge update                              # 再升级全部已装技能
 skill-forge update --skills daily-report        # 只升级某一个
 ```
