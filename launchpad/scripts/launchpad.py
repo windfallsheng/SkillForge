@@ -1820,11 +1820,11 @@ def _read_launchpad_config():
                 elif line.startswith("SERVER_DIR:"):
                     v = line[11:].strip().strip('"').strip("'")
                     if v:
-                        srv_dir = v
+                        srv_dir = os.path.expanduser(v)   # @1.3.26：展开 ~ 为 $HOME
                 elif line.startswith("HTML_DIR:"):
                     v = line[9:].strip().strip('"').strip("'")
                     if v:
-                        html_dir = v
+                        html_dir = os.path.expanduser(v)   # @1.3.26：展开 ~ 为 $HOME
         except Exception:
             pass
         break
@@ -1867,7 +1867,7 @@ def _assert_deploy_dir_ready() -> None:
         "3) 或双击 自助初始化.command 重新选目录"
     )
     print(f"[星港发射台] {msg}", flush=True)
-    # 弹框（macOS osascript / Windows PowerShell）；弹不出来就只打日志
+    # 弹框（macOS osascript / Windows PowerShell / Linux notify-send）；弹不出来就只打日志
     try:
         if sys.platform == "darwin":
             subprocess.run([
@@ -1878,6 +1878,11 @@ def _assert_deploy_dir_ready() -> None:
             subprocess.run([
                 "powershell", "-NoProfile", "-Command",
                 f'[void](System.Windows.Forms.MessageBox]::Show("{msg}", "星港发射台启动失败", "OK", "Error"))'
+            ], check=False)
+        elif shutil.which("notify-send"):
+            subprocess.run([
+                "notify-send", "-u", "critical", "-t", "10000",
+                "星港发射台启动失败", msg
             ], check=False)
     except Exception:
         pass
