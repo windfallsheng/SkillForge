@@ -23,4 +23,5 @@ OPEN_PPTX: true
 CONFIRM: false
 
 # 配置结构版本（升级迁移用，勿手改）
+LAUNCH: none
 CONFIG_VERSION: 3

@@ -2,6 +2,7 @@
 # 官方配置更新时，另存 user-config.upstream.md 对照文件，可手动合并新配置点
 
 ```yaml
+LAUNCH: none
 CONFIG_VERSION: 1  # 配置结构版本，skill 升级迁移依据
 
 OUT_FORMAT: json   # 结构化落盘格式：json / csv / both

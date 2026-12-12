@@ -2,6 +2,7 @@
 # 官方配置更新时，另存 user-config.upstream.md 对照文件，可手动合并新配置点
 
 ```yaml
+LAUNCH: none
 CONFIG_VERSION: 1  # 配置结构版本，skill 升级迁移依据
 
 TARGET: auto       # 体检目标：auto = 自动探测 ~/.qoder-cn/skills、~/.claude/skills、~/.cursor/rules 等技能目录；也可写指定目录
