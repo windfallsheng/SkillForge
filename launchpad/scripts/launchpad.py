@@ -86,30 +86,27 @@ DELEGATES = [
     ("mentor", "谋定 · 投资罗盘",
      "scripts/serve.py", 8933, "mentor.html", "网格信号、持仓回填、回测报告", "🧭"),
 ]
-# 产物目录：(key, 名称, 描述, 图标) —— 目录读技能 user-config.md 的 DIR
-# 报告类按技能拆分独立卡片（用户偏好：日报/周报/月报/季报/年报各看各的）
-ARTIFACTS = [
-    ("articles", "文章装裱产物", "Word/文档转的精美文章页", "📄"),
-    ("daily-reports", "日报报告", "每日工作日报 HTML 页面", "📅"),
-    ("weekly-reports", "周报报告", "每周工作总结 HTML 页面", "📆"),
-    ("monthly-reports", "月报报告", "每月汇总报告 HTML 页面", "🌙"),
-    ("quarterly-reports", "季报报告", "每季度业务报告 HTML 页面", "📊"),
-    ("annual-reports", "年报报告", "年度总结报告 HTML 页面", "🎯"),
-    ("slides", "幻灯与海报", "魔法幻灯与一页纸海报", "🎬"),
-]
+# 产物目录：@1.3.28 起不再硬编码，改为动态扫描已安装 skill 的 user-config.md
+# 读取规则：LAUNCH: artifact → 按 OUTPUT_TYPE 分组挂到产物架
+# OUTPUT_TYPE → 卡片名 / 图标 映射
+_OUTPUT_TYPE_META = {
+    "daily":     ("日报报告",   "📅"),
+    "weekly":    ("周报报告",   "📆"),
+    "monthly":   ("月报报告",   "🌙"),
+    "quarterly": ("季报报告",   "📊"),
+    "annual":    ("年报报告",   "🎯"),
+    "article":   ("文章装裱产物", "📄"),
+    "slides":    ("幻灯与海报", "🎬"),
+    "handoff":   ("记忆回顾快照", "🧠"),
+    "onepager":  ("一页纸产物",   "📃"),
+    "other":     ("其他产物",   "📦"),
+}
 
 # ── 技能目录来源：key → 源 skill 目录名（已安装技能的 user-config.md 里的 DIR 字段）
 SKILL_SRC = {
     "pouch": ["prompt-pouch"],
     "dock": ["workdock", "dock"],
     "mentor": ["mentor"],
-    "articles": ["article-to-html"],
-    "daily-reports": ["daily-report"],
-    "weekly-reports": ["weekly-report"],
-    "monthly-reports": ["monthly-report"],
-    "quarterly-reports": ["quarterly-report"],
-    "annual-reports": ["annual-report"],
-    "slides": ["magic-deck", "one-pager"],
 }
 # 已安装技能的宿主目录（按常见助手扫描；星港只读 user-config.md，不写不碰）
 _SKILL_ROOT_CANDS = [
@@ -139,9 +136,13 @@ for _k, _n, _e, _d, _i in STATIC:
 for _k, _n, _s, _p, _e, _d, _i in DELEGATES:
     _TEMPLATES[_k] = {"type": "delegate", "name": _n, "entry": _e,
                       "port": _p, "script": _s, "desc": _d, "icon": _i}
-for _k, _n, _d, _i in ARTIFACTS:
-    _TEMPLATES[_k] = {"type": "artifact", "name": _n, "entry": None,
-                      "port": None, "desc": _d, "icon": _i}
+# @1.3.28：产物类改为动态扫描（启动时调用 _build_artifact_templates()）
+def _build_artifact_templates():
+    """扫描已安装 skill 的 user-config.md 的 LAUNCH: artifact，动态生成产物模板"""
+    for item in _scan_artifact_skills():
+        _TEMPLATES[item["key"]] = {"type": "artifact", "name": item["name"],
+                                   "entry": None, "port": None,
+                                   "desc": f"{len(item['dirs'])} 个产物目录", "icon": item["icon"]}
 
 def _hidden_set() -> set:
     """被用户移除的内置项 key（软删除，可恢复）"""
@@ -254,6 +255,67 @@ def _save_local(data: dict) -> None:
     # 每次覆盖写回（改卡片/目录/浏览器顺序/导入恢复等）前先存档旧配置
     _backup_now()
     LOCAL_JSON.write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
+
+
+def _parse_user_config(cfg: Path):
+    """读 skill 的 user-config.md，返回 {LAUNCH, OUTPUT_TYPE, DIR, NAME}（未配置返回 {}）"""
+    if not cfg.is_file():
+        return {}
+    out = {}
+    try:
+        for line in cfg.read_text("utf-8", errors="ignore").splitlines():
+            s = line.strip()
+            if s.lstrip().startswith("#"):
+                continue
+            for key in ("LAUNCH", "OUTPUT_TYPE", "DIR"):
+                if s.startswith(f"{key}:"):
+                    v = s[len(key) + 1:].split("#")[0].strip().strip('"').strip("'")
+                    if v:
+                        out[key] = v
+    except Exception:
+        pass
+    return out
+
+
+def _scan_artifact_skills():
+    """动态扫描所有已安装 skill 的 user-config.md，返回 [{"key", "name", "dir", "output_type", "icon"}]
+    LAUNCH: artifact 的 skill 才返回；同 OUTPUT_TYPE 多个 skill 合并到一张卡片。"""
+    seen_types = {}   # output_type → {key, name, icon, dirs: []}
+    for root in _SKILL_ROOT_CANDS:
+        if not root.is_dir():
+            continue
+        for skill_dir in sorted(root.iterdir()):
+            if not skill_dir.is_dir() or skill_dir.name.startswith("."):
+                continue
+            cfg = skill_dir / "user-config.md"
+            info = _parse_user_config(cfg)
+            if info.get("LAUNCH") != "artifact":
+                continue
+            ot = info.get("OUTPUT_TYPE", "other")
+            dir_v = info.get("DIR", "")
+            if dir_v.lower() == "auto":
+                continue
+            dir_p = _expand(dir_v) if dir_v else None
+            meta = _OUTPUT_TYPE_META.get(ot, _OUTPUT_TYPE_META["other"])
+            if ot not in seen_types:
+                seen_types[ot] = {
+                    "key": f"artifact-{ot}",
+                    "name": meta[0],
+                    "icon": meta[1],
+                    "dirs": [],
+                }
+            if dir_p:
+                seen_types[ot]["dirs"].append(dir_p)
+    return list(seen_types.values())
+
+
+def _artifact_dirs_by_key(key: str):
+    """按 key（如 artifact-daily）返回该类型所有 DIR 路径列表"""
+    ot = key.replace("artifact-", "", 1) if key.startswith("artifact-") else key
+    for item in _scan_artifact_skills():
+        if item["key"] == f"artifact-{ot}" or ot in item["key"]:
+            return item["dirs"]
+    return []
 
 
 def _skill_dir_from_config(key: str):
@@ -714,7 +776,9 @@ def _services() -> dict:
             "added": _added_of(local, key, d),
             "kind": "builtin",
         })
-    for key, name, desc, icon in ARTIFACTS:
+    # @1.3.28：动态扫描产物类 skill（LAUNCH: artifact）
+    for item in _scan_artifact_skills():
+        key, name, icon = item["key"], item["name"], item["icon"]
         if key in hidden:
             continue
         # 产物目录：固化值 > 技能 user-config.md DIR；目录存在即可（不要求入口文件）
@@ -724,12 +788,13 @@ def _services() -> dict:
             if p.is_dir():
                 d = p
         if d is None:
-            p = _skill_dir_from_config(key)
-            if p and p.is_dir():
-                d = p
+            # 动态类型：用第一个产物目录（多个同类型合并）
+            dirs = item["dirs"]
+            if dirs and dirs[0].is_dir():
+                d = dirs[0]
         pages = [{"name": f["name"], "url": f"/artifact/{key}/{f['name']}", "mtime": f["mtime"], "ctime": f["ctime"]} for f in _scan_html(d)]
         artifacts.append({
-            "key": key, "name": names.get(key) or name, "icon": icon, "desc": desc,
+            "key": key, "name": names.get(key) or name, "icon": icon, "desc": f"{len(item['dirs'])} 个产物目录",
             "status": "ok" if d else "missing",
             "dir": str(d.resolve()) if d else None,
             "pages": pages,
@@ -1040,17 +1105,18 @@ class Handler(BaseHTTPRequestHandler):
             return (None, None)
         if rel.startswith("artifact/") and len(parts) >= 2:
             if parts[1] not in _hidden_set():
-                for key, name, desc, icon in ARTIFACTS:
-                    if parts[1] == key:
+                # @1.3.28：动态扫描产物类 skill
+                for item in _scan_artifact_skills():
+                    if parts[1] == item["key"]:
                         d = None
-                        if local.get("skills", {}).get(key):
-                            p = _expand(local["skills"][key])
+                        if local.get("skills", {}).get(item["key"]):
+                            p = _expand(local["skills"][item["key"]])
                             if p.is_dir():
                                 d = p
                         if d is None:
-                            p = _skill_dir_from_config(key)
-                            if p and p.is_dir():
-                                d = p
+                            dirs = item["dirs"]
+                            if dirs and dirs[0].is_dir():
+                                d = dirs[0]
                         return (d, "/".join(parts[2:])) if d else (None, None)
             for c in _custom_items():
                 if c["type"] == "artifact" and parts[1] == c["key"]:
@@ -1745,18 +1811,20 @@ def cmd_init_local():
         d = _pick_dir(script, local, key)
         skills[key] = str(d.resolve()) if d else ""
         report.append(f"  {'✅' if d else '⬜'} 委派类 {name}: {d or '未找到（需安装技能或在 user-config.md 配 DIR）'}")
-    for key, name, desc, icon in ARTIFACTS:
+    # @1.3.28：动态扫描产物类 skill
+    for item in _scan_artifact_skills():
+        key, name = item["key"], item["name"]
         d = None
         if local.get("skills", {}).get(key):
             p = _expand(local["skills"][key])
             if p.is_dir():
                 d = p
         if d is None:
-            p = _skill_dir_from_config(key)
-            if p and p.is_dir():
-                d = p
+            dirs = item["dirs"]
+            if dirs and dirs[0].is_dir():
+                d = dirs[0]
         skills[key] = str(d.resolve()) if d else ""
-        report.append(f"  {'✅' if d else '⬜'} 产物类 {name}: {d or '未找到（需安装技能或在 user-config.md 配 DIR）'}")
+        report.append(f"  {'✅' if d else '⬜'} 产物类 {name}: {d or '未找到（需安装技能或在 user-config.md 配 LAUNCH: artifact + DIR）'}")
     env_pages = os.environ.get("LAUNCHPAD_PAGES", "").strip()
     pd = Path(_expand(env_pages)) if env_pages else _pages_dir()
     pd.mkdir(parents=True, exist_ok=True)
