@@ -277,35 +277,56 @@ def _parse_user_config(cfg: Path):
     return out
 
 
-def _scan_artifact_skills():
-    """动态扫描所有已安装 skill 的 user-config.md，返回 [{"key", "name", "dir", "output_type", "icon"}]
-    LAUNCH: artifact 的 skill 才返回；同 OUTPUT_TYPE 多个 skill 合并到一张卡片。"""
-    seen_types = {}   # output_type → {key, name, icon, dirs: []}
+def _scan_all_skills():
+    """@1.3.28 通用扫描所有已安装 skill 的 user-config.md。
+    同名 skill 在多目录安装时按 skill 目录名去重（取第一个能读到的配置）。
+    返回 [{"key", "name", "dir", "launch", "output_type"}]。"""
+    seen = {}   # skill_dir_name → info（去重）
     for root in _SKILL_ROOT_CANDS:
         if not root.is_dir():
             continue
         for skill_dir in sorted(root.iterdir()):
             if not skill_dir.is_dir() or skill_dir.name.startswith("."):
                 continue
+            if skill_dir.name in seen:
+                continue   # 去重：同名 skill 多目录安装只取第一次
             cfg = skill_dir / "user-config.md"
             info = _parse_user_config(cfg)
-            if info.get("LAUNCH") != "artifact":
+            launch = info.get("LAUNCH")
+            if not launch:
                 continue
-            ot = info.get("OUTPUT_TYPE", "other")
             dir_v = info.get("DIR", "")
-            if dir_v.lower() == "auto":
-                continue
-            dir_p = _expand(dir_v) if dir_v else None
-            meta = _OUTPUT_TYPE_META.get(ot, _OUTPUT_TYPE_META["other"])
-            if ot not in seen_types:
-                seen_types[ot] = {
-                    "key": f"artifact-{ot}",
-                    "name": meta[0],
-                    "icon": meta[1],
-                    "dirs": [],
-                }
-            if dir_p:
-                seen_types[ot]["dirs"].append(dir_p)
+            dir_p = None
+            if dir_v and dir_v.lower() != "auto":
+                dir_p = _expand(dir_v)
+            seen[skill_dir.name] = {
+                "key": skill_dir.name,
+                "launch": launch,
+                "output_type": info.get("OUTPUT_TYPE", ""),
+                "dir": dir_p,
+            }
+    return list(seen.values())
+
+
+def _scan_artifact_skills():
+    """动态扫描所有已安装 skill 的 user-config.md，返回 [{"key", "name", "icon", "dirs"}]
+    LAUNCH: artifact 的 skill 才返回；同 OUTPUT_TYPE 多个 skill 合并到一张卡片。"""
+    seen_types = {}   # output_type → {key, name, icon, dirs: []}
+    for item in _scan_all_skills():
+        if item["launch"] != "artifact":
+            continue
+        ot = item["output_type"] or "other"
+        dir_p = item["dir"]
+        meta = _OUTPUT_TYPE_META.get(ot, _OUTPUT_TYPE_META["other"])
+        if ot not in seen_types:
+            seen_types[ot] = {
+                "key": f"artifact-{ot}",
+                "name": meta[0],
+                "icon": meta[1],
+                "dirs": [],
+            }
+        if dir_p:
+            seen_types[ot]["dirs"].append(dir_p)
     return list(seen_types.values())
 
 
@@ -1910,7 +1931,7 @@ def _assert_deploy_dir_ready() -> None:
     if os.environ.get("LP_DEPLOY_DIR", "").strip():
         deploy = DEPLOY_DIR  # 环境变量已在模块顶层处理
     elif cfg_srv:
-        deploy = Path(_expand(cfg_srv)).resolve()
+        deploy = Path(cfg_srv).resolve()   # cfg_srv 已在 _read_launchpad_config 里展开过 ~
     # 2. 部署目录必须存在且有 launchpad.py
     if not deploy.is_dir():
         problems.append(f"服务目录不存在：{deploy}（配置 user-config.md 的 SERVER_DIR）")
@@ -1923,7 +1944,7 @@ def _assert_deploy_dir_ready() -> None:
         if not dash_path.is_file():
             problems.append(f"发射台页面缺失：{dash_path}（配置 LAUNCHPAD_HTML 环境变量）")
     elif cfg_html:
-        dash_path = Path(_expand(cfg_html))
+        dash_path = Path(cfg_html)   # cfg_html 已在 _read_launchpad_config 里展开过 ~
         if not dash_path.is_file():
             problems.append(f"发射台页面缺失：{dash_path}（配置 user-config.md 的 HTML_DIR）")
     if not problems:
