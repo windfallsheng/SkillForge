@@ -2,6 +2,7 @@
 # 官方配置更新时，另存 user-config.upstream.md 对照文件，可手动合并新配置点
 
 ```yaml
+LAUNCH: artifact
 CONFIG_VERSION: 1  # 配置结构版本，skill 升级迁移依据
 
 REPO: auto          # git 仓库根目录：auto = 当前工作目录向上探测 .git；也可写绝对路径

@@ -1,3 +1,4 @@
+LAUNCH: skill
 CONFIG_VERSION: 1
 
 # 船坞（workdock）· 用户配置

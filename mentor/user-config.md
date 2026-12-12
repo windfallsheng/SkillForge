@@ -5,6 +5,7 @@
 > 下方「📝 自定义说明」节是**升级保护区**——迁移只动 yaml 块字段，此节原样保留一字不碰。
 
 ```yaml
+LAUNCH: skill
 CONFIG_VERSION: 1
 DIR: ~/mentor                 # 看板落盘根目录（mentor.html + data/ + outputs/ + assets/ 都在这里）
 PYXIS_HOME: ~/Pyxis           # 计算核心仓库路径（refresh 链挂载）——改成你本机 Pyxis 仓库实际路径

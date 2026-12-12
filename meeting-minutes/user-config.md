@@ -10,6 +10,7 @@
 
 ```yaml
 DISK: true                     # 是否落盘写文件；false = 默认只在对话输出，不写文件不开浏览器
+LAUNCH: artifact
 CONFIG_VERSION: 5              # 配置结构版本：skill 升级时若配置结构变化会递增；AI 每次执行前对比 SKILL.md「配置版本机制」节声明的当前版本，不一致时按 SKILL.md 的迁移规则处理（先备份本文件为带时间戳 .bak，再迁移，最后对话告知用户）
 FORMATS: [md, txt, html, content-png] # 落盘哪些格式（数组，可删减/增，如 [md, html] / [md, txt, html]（不截图）；content-png = 内容区截图（五张分节卡片整体，不含头部标题/复制按钮/页脚），删除该项即不截图；不影响对话中的 md 正文输出）
 SERIES_GROUP: auto             # 纪要系列分组：auto = 提取到稳定系列名（如「产品周例会」）时建系列目录 meetings/{系列名}/，未提取到则回退月份平铺 meetings/YYYY-MM/；series = 一律建系列目录（提取不到就用会议主题做目录名）；off = 纯月份平铺（旧行为）。系列名落盘确认时报给用户，可改口（说「这个系列叫 XX」→ 当次改目录名；说「以后这个系列叫 XX」→ 永久记住该系列名）
