@@ -131,6 +131,10 @@ RECOMMENDED_SKILLS = [
      "skill-forge install mentor",
      "说「谋定」→ 启动本地投资分析服务（默认端口 8933）",
      "mentor.png"),
+    ("workdock", "船坞 · 个人工作台", "多工作台标签页 + 模块市场 + 数据备份",
+     "skill-forge install workdock",
+     "说「装船坞」→ 初始化本地工作台服务（默认端口 8777）",
+     None),
     # ── 📄 其他实用工具 ──
     ("article-to-html", "文章装裱", "Word/Markdown 转精美 HTML 文章页",
      "skill-forge install article-to-html",
