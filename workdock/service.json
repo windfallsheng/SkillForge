@@ -1,0 +1,9 @@
+{
+  "key": "dock",
+  "name": "船坞 · 个人工作台",
+  "script": "scripts/serve.py",
+  "port": 8777,
+  "entry": "dock.html",
+  "desc": "多工作台标签页 + 模块市场 + 数据备份",
+  "icon": "⚓"
+}

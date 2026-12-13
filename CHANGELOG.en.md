@@ -4,6 +4,206 @@
 
 Version history of the SkillForge npm package `skill-forge-hub` (command name `skill-forge`).
 
+## 1.3.60 (2026-12-13)
+
+**Workdock multi-round checks: layout / themes / mobile / data isolation**
+
+- **Tolerance**: a registry entry missing `url` (bad hand edit) used to throw inside `switchTo()` and blank the whole shell; invalid entries are now skipped at render time with a "missing url" toast when selected, leaving other modules usable (verified by injecting a broken entry: no errors, Todo still loads)
+- **Esc to close**: the theme panel and the mobile drawer now close on Esc (previously only mask click or re-click)
+- **Docs corrected**: SKILL.md now describes the real UI — top bar has "🎨 主题" (19 presets + custom themes) and "▤ 布局", plus "＋ 新建" and "🛍 市场"; no settings dropdown, panel closes via mask or Esc
+- **Contract warning**: `data-contract.md` now states that wrong field names do not error, they just render empty (e.g. `done` instead of `state`, `name` instead of `text`); consult the table before hand-writing data
+- Measured: per-workbench isolation (3 workbenches, no cross-talk), dark/light theme switching (night contrast 16:1 body, 7.5:1 secondary), layout switch (top ⇄ side, no overlap, no horizontal scroll), Todo/Habits/Notes read-write with persistence, and graceful degradation with a broken registry — all pass
+
+## 1.3.59 (2026-12-13)
+
+**Workdock: outstanding issues cleared (migration, module versions, limits, data layer, tests)**
+
+- **Migration chain fixed**: `export-all` now embeds `scripts/serve.py` from the skill package at export time instead of leaving a second copy in `<DIR>` — unzip and run, with no risk of two drifting service copies after upgrades; docs updated
+- **Unified shell/module version**: all 12 module pages now carry an `sf-template` stamp, all at `dock@7`; version self-check and the rebuild flow cover modules too (deep upgrade replaces the whole `modules/` set)
+- **Limits**: import capped at 200MB / 5000 entries / 1024MB uncompressed (env-tunable), oversized bodies are drained and answered with 413; PUT capped at 5MB with a top-level object/array requirement (existing data unaffected)
+- **Instance backups relocated**: write-through backups of `dock.json` / `registry.json` / `custom-themes.json` moved from `backup/` root to `backup/_instance/`, no longer mixed with per-workbench `backup/<key>/`
+- **Streaming exports**: all three export endpoints write to a temp file and stream out instead of buffering in `BytesIO`
+- **Shared data layer**: new `assets/store.js` (`SFStore.get/put`); 10 modules now route 10 reads and 9 writes through it, and new modules must not hand-roll fetch+PUT
+- **Docs corrected**: the settings dropdown no longer claims backup/export/import entries, matching the "no page entry yet" reality
+- **Regression script**: new `scripts/test_serve.py` (stdlib unittest, 14 cases); 14/14 pass this round, plus browser checks that the Todo and Notes modules read → write → persist across refresh
+
+## 1.3.58 (2026-12-13)
+
+**Re-check fix: workdock PUT could escape `data/` via an encoded `..`**
+
+- Issue: `PUT /data/%2e%2e/data2.json` passed the "starts with `data/`, ends with `.json`" prefix check and, after `resolve()`, landed at `ROOT/data2.json` with a 200 — not an escape from ROOT (that is still blocked with 403), but a violation of the "only write `data/*.json`" contract
+- Fixed: reject any `..` path segment before resolving (`403 out-of-bounds path`); verified encoded traversal → 403, normal write → 200, nothing written outside `data/`
+- Full re-check this round (Starport + Workdock): 40+ assertions pass, no other regressions
+
+## 1.3.57 (2026-12-13)
+
+**Per-skill icons on recommended cards**
+
+- Every recommended card used to show the same 🌟: `/api/recommended` now returns an `icon` field using the same emoji as the skill shelf (🎬 Magic Deck, 📝 Meeting Minutes, 🧭 Mentor, ⚓ Workdock, 🖋 Article to HTML, 📌 Decision Log…), falling back to 🌟 when unset
+- Page `@137`: both the card and the detail dialog title use that icon; verified in a browser that all 12 cards show distinct icons and the dialog matches the card
+
+## 1.3.56 (2026-12-13)
+
+**Recommended-card copy button now appears on hover**
+
+- Every recommended card carries that button, so showing it permanently made the command row feel crowded: it is now transparent and non-clickable by default and fades in when the card is hovered (or the button is keyboard-focused); touch devices (`hover: none`) still show it permanently so it stays usable on phones
+- Page `@136`; verified in a browser: hidden when not hovered (command text stays visible), appears on hover, copies on click without opening the detail dialog
+
+## 1.3.55 (2026-12-13)
+
+**Fix: recommended cards lost "click for details" and "copy command"**
+
+- Root cause: once screenshots started rendering again, the image (`.rec-shot`) covered the card top and called `stopPropagation`, so clicking it only opened the zoom preview and never the detail dialog — it looked like clicks did nothing. The copy action had always lived only inside the dialog, not on the card
+- Fixed (page `@135`): clicking the image now opens the detail dialog (zoom stays available inside it); the card's command row gained a "📋 复制" button that copies in one click without opening anything; `Esc` now closes the generic dialog (previously only clicking the backdrop worked)
+- Hardened copying: falls back to `execCommand` when `navigator.clipboard` is unavailable over plain-http LAN; remembers the original label in `dataset` so repeated clicks never restore "✅ 已复制" as the label
+- Verified in a real browser: card → detail dialog (name/screenshot/command/copy) ✓; copy inside dialog → "✅ 已复制" ✓; card button copies and restores after 2s ✓; Esc closes ✓
+
+## 1.3.54 (2026-12-13)
+
+**Fix: all skill screenshots in the recommended section were blank**
+
+- Two root causes: (1) the screenshot route only looked at `<SKILL_DIR>/docs/images`, but `docs/images` lives at the **package root** (one level above `SKILL_DIR`), so it 404ed even when running from the repo; (2) the npm package has excluded `docs/images` since 1.3.46, so installed copies had no images at all
+- The route now tries, in order: deploy dir `docs/images` → `SKILL_DIR.parent/docs/images` (standard layout) → `SKILL_DIR/docs/images` (legacy) → `skill_dir` recorded in `local.json`; also validates the filename (rejects `/` and `..`)
+- `package.json` includes `docs/images` again (19 files, 5.3MB; package 10.0MB → 15.1MB) — screenshots are a product feature, not something to trade away for a smaller tarball
+- Verified: `magic-deck / daily-report / workdock / mentor` all return 200, `/screenshot/nope.png` 404, traversal rejected
+
+## 1.3.53 (2026-12-13)
+
+**Starport: full regression pass + docs alignment**
+
+- Fix: unknown `/api/*` GET requests used to fall through to static mount resolution and falsely report "this skill isn't installed"; they now return "unknown endpoint or unsupported method" instead
+- Documented 6 previously unlisted endpoints: `/api/backup-all`, `/api/delegate-log/<key>` (used by the page, marked as a compatibility route), `/api/card-browsers`, `/api/recommended`, `/api/recent-del`, `/screenshot/<file>`
+- Usage guide corrected: automatic config backups keep the latest **10** copies (matching `BK_KEEP=10`, previously said 3); added two troubleshooting entries — "double-clicking only opens one window" and "how to read logs when a delegate fails to start"
+- Regression coverage: basics/static, write guard, card & directory APIs, backup/restore and pages-dir switch, delegate start/stop/logs/port fallback, all four auth channels, and the single-instance guard — 40+ assertions passing; page checks (render, search filter, theme switch, shelf) verified in a real browser
+
+## 1.3.52 (2026-12-13)
+
+**Starport: declarative delegates, single-instance guard, traceable failures**
+
+- **Delegates are now declarative**: a skill drops `service.json` (`{key,name,script,port,entry,desc,icon}`) in its root and Starport picks it up by scanning `DEPLOY_DIR.parent/*/service.json`, validating key / port / that the script really exists; invalid declarations are skipped silently. Manifests override the built-in list, and skills without one behave exactly as before — adding a delegate no longer requires editing Starport's source. Added manifests for `workdock` and `mentor`
+- **Single-instance guard**: on startup, if a running instance shares both `pages_dir` and `DEPLOY_DIR`, it prints that instance's URL and exits 0 (opening it when `--open` is passed); `--force` or `LP_ALLOW_MULTI=1` forces another instance. Sharing only the pages directory (different skill copies) just logs one line and starts normally, preserving the multi-copy workflow
+- **Traceable failures**: failure reasons persist to `.lp-failed.json`, so `/api/services` keeps `failed_at` / `last_error` across restarts instead of degrading to "not started"; they clear on a successful start or manual stop
+- New `GET /api/logs?key=<key>&tail=<N>`: returns the delegate's log tail (40 lines by default, capped at 200) plus the 5 most recent archives — no more digging through directories
+- State entries gained a `deploy_dir` field (falling back to `skill_dir` for old entries) for the single-instance check and ownership display
+
+## 1.3.51 (2026-12-13)
+
+**Workdock: server hardening + static caching; subdirectory mode = one instance per directory**
+
+- Added a write guard: `PUT` / `POST` now require `Content-Type: application/json` and a `Host` / `Origin` hostname that is loopback or this machine's LAN IP, blocking blind cross-site form posts and DNS rebinding; `/import` is exempt from the Content-Type check (curl's `--data-binary` sends urlencoded by default, and enforcing it would break imports)
+- All file writes are atomic (temp file + `os.replace`): PUT, single/full imports, `dock.json` index updates and custom-theme merges — a corrupted `dock.json` means losing every workbench index
+- Token cookie is now parsed and compared exactly (it was a substring match, so `dock_auth=abc` matched `abcd`)
+- Static whitelist: `backup/`, `scripts/`, hidden files and `*.bak-*` return 404 (previously, with no token on a LAN, historical data inside backups could be downloaded)
+- Static assets now carry a weak `ETag` + `Last-Modified` and answer `304`, with `HEAD` support — switching modules no longer re-downloads everything
+- Deploy modes settled: aggregate = one instance with many workbenches; **subdirectory / standalone = one instance per workbench directory, each with its own copy of the shell** (the shell is not data; multiple copies never affect the `<key>` unit). Init flow and the rules summary updated accordingly
+- Docs corrected: "backup management UI (must-have)" downgraded to "run by the assistant or curl; the page has no entry yet" (the shell page truly has no such UI); config-version history now only lists `CONFIG_VERSION`, and the `dock@6` logo change moved to a new "page template versions" section
+
+## 1.3.50 (2026-12-13)
+
+**Starport: fixed the false success on the "no browser" path**
+
+- `_open_url` ignored the return value of `webbrowser.open()`. On a machine with no usable browser it returns `False` silently instead of raising, so the endpoint still reported `ok:true` (the click did nothing, and the old Playwright fallback was unreachable). Success is now decided by that return value
+- The page now reflects the real clipboard outcome: "link copied" only after a resolved write, otherwise "please copy manually" with the link shown (no promise about a copy that never happened)
+- Page stamp `@133 → @134`
+
+## 1.3.49 (2026-12-13)
+
+**Workdock: data handled per workbench unit, decoupled from deploy mode**
+
+- Defined the minimal data unit: one workbench = `data/workbenches/<key>.json` (meta) + `data/workbenches/<key>/` (module data). Backup, export and import all operate per `<key>`, so aggregate / subdirectory / standalone modes behave identically and multiple directories never mix data
+- Pre-write backups are now per workbench: `backup/<key>/<name>.<ms timestamp>`, rolling 3 per file (previously all workbenches shared `backup/`, second-resolution stamps collided, and nothing was ever pruned)
+- Single-workbench export: `GET /export?workbench=<key>` bundles that unit's meta, data directory and the custom theme it uses (`_theme.json`); without the parameter it still exports the whole `data/`
+- Import accepts single-unit packs: an existing key returns **409** with no writes and requires an explicit `?conflict=replace` (moves the old unit to `backup/<key>/preimport.*`, keeps 3) or `?conflict=new` (new UUID, stored as a new workbench)
+- Import only updates that key's row in `dock.json` and never touches `active_workbench`; merges missing custom themes (existing ones are skipped) and returns `missing` for modules not installed in the target instance
+- Legacy whole-`data/` import kept unchanged as a compatibility branch
+- Docs: the three deploy modes are redefined as instance boundaries with a hard rule that the data unit is mode-independent; data-flow.md gained a "data unit" section
+
+## 1.3.48 (2026-12-13)
+
+**Starport: dropped the bundled-browser fallback; port-conflict retry**
+
+- Removed the third layer of "open URL" (lazy Playwright Chromium install). When neither the browser table nor the system default works, the endpoint now returns `{ok:false, url}` and the page **copies the link to the clipboard** with a paste hint — no background `pip install playwright` and no hundreds-of-MB download. Normal paths are unchanged; the `pending` field and its install state machine are gone (page @132→@133)
+- Delegate startup now detects port conflicts (`Address already in use` / `Errno 48/98`) in the service log and retries on the next free port, up to 3 attempts; only then does it fail with the log tail — the race between probe and child bind is no longer reported as "missing dependency"
+- If a started child never becomes ready but is still running, it is now terminated instead of lingering and holding the port
+- serve-spec updated for both changes
+
+## 1.3.47 (2026-12-13)
+
+**Starport (launchpad) security and performance hardening + packaging fix**
+
+- Added a write guard: `POST` / `PUT` now require `Content-Type: application/json` and a `Host` / `Origin` whose hostname is loopback or this machine's LAN IP — blocking blind cross-site form posts and DNS rebinding (previously, with no token set, any web page could call `/api/shutdown` or `/api/dirs`)
+- Token check now parses the cookie and compares exactly, fixing the substring bug where `dock_auth=abc` matched `dock_auth=abcd`
+- Static files now send `ETag` / `Last-Modified` and answer `304` instead of re-transferring the whole file every time
+- `_scan_html` and artifact scanning are cached for 2 seconds, so a page with dozens of assets no longer re-walks directories per request
+- Config read-modify-write is now serialized by `CONFIG_LOCK`, and `_save_local` writes atomically (temp file + `os.replace`), so rapid renames or reordering no longer clobber each other
+- The delegate watchdog now probes outside the lock and no longer blocks start/stop requests
+- Delegate logs rotate before each start (latest 5 kept), and a failed start appends the log tail to the error so "port conflict" and "missing dependency" can be told apart
+- `/api/services` now exposes `server_version` and `page_stamp` for troubleshooting
+- **Packaging fix**: launchpad switched from a whole-directory `files` entry to explicit subdirectories plus `!launchpad/scripts/__pycache__` — `launchpad.local.json` (containing local absolute paths) and `backup/` used to ship inside the npm package, pre-seeding other machines with nonexistent directories
+- Self-check now guards packaging: a whole-directory `files` entry whose folder contains runtime files (`*.local.json`, `backup/`, `logs/`, `__pycache__`, `*.upstream.md`, …) is an error; this surfaced and removed a stale `article-to-html/user-config.upstream.md`, now gitignored
+- SKILL.md slimmed: the logo animation and spaceport ambience iteration history moved to `resources/page-history.md`, leaving only functional constraints in the entry point
+
+## 1.3.46 (2026-12-13)
+
+**Hard rules for memory-recap + new CLI maintenance command**
+
+- Project derivation is now fixed instead of guessed: git root directory name first, otherwise the last segment of the working directory, lowercased to kebab-case, falling back to `workspace`; a workspace keeps its project name forever (`handoff-schema.md` + `SKILL.md`)
+- Staleness check degrades gracefully without git: compare artifact mtimes only; when even mtimes are unavailable, say "cannot determine, please confirm" instead of guessing or ticking items off
+- HANDOFF.html gained `<meta name="md-hash">` (first 12 hex chars of the HANDOFF.md sha256): checked before opening or re-forging the page, and a mismatch asks for a regeneration instead of silently showing a stale page
+- Re-forge now has an operational shallow/deep criterion: compare the DOM skeleton layer by layer (number and order of top-level layers, section count per layer); any difference requires a deep upgrade, and pages without `md-hash` are treated as hand-edited
+- INDEX gained a format self-check table: 4-column header, per-row column count, version count matching the on-disk `vN`, two-part latest-snapshot cell, `（archived）` marker, and section-to-directory match; anything off gets rebuilt from a directory scan
+- Distribution failures are no longer silent: missing prompt-pouch / decision-log keeps a pointer plus the install command, a write failure reports the original error and degrades to a pointer, duplicates are skipped, and the wrap-up always prints a three-line report
+- Self-check now validates user-config value ranges: `LAYER1_MAX` / `BUCKET_MAX` positive integers, `EXPIRE_DAYS` / `KEEP_VERSIONS` non-negative integers, `GEN_HTML` / `REDACT` / `INDEX` booleans, `AUTO_DISTRIBUTE ∈ ask/never/always`, and `CONFIRM` accepting both boolean and never/text/always semantics
+- New `skill-forge sync-guide` command: distributes the single source `resources/skillforge-guide.txt` (plus its HTML version) to every skill's `resources/`, idempotent and only writing differences; `--check` reports drift and exits 1
+- The install manifest now records `# version:`; after upgrading, `user-config.bak-*` rolls to the latest 3 copies; when the official CONFIG_VERSION is lower than the local one the CLI reports it and keeps the local config instead of downgrading
+- The npm package no longer ships `docs/images` (about 5MB) and keeps `docs/*.md` plus the articles / designs / mentor-intro / prompt-pouch-intro folders, cutting the tarball from 14.8MB to 10.0MB
+
+## 1.3.45 (2026-12-13)
+
+**memory-recap directory model fixed + triggers tightened**
+
+- Fixed a hard contradiction: "cross-day resets the version" clashed with "same task increments vN". Layout is now `DIR/<project>/<slug>-vN/`; **dates live only in frontmatter and INDEX, never in the directory name**, so vN accumulates across days
+- Added a project level so identical slugs in different projects no longer share version numbers; legacy flat `<slug>-<date>-vN/` remains readable, never migrated
+- Triggers tightened to three conditions (message starts with the prefix + a whitelisted verb after the colon + it is a directive), with an explicit negative list (meta-discussion, quotes, pure questions, no prefix, artifact collection) and "ask once" on ambiguity
+- Timing rules: write only on explicit command or true session end; read only in the first two turns or on an explicit "continue from last time", once per snapshot; never auto-scan directories or list snapshots unprompted
+- `usage-guide.md` gained a copy-paste "command card" with trigger phrases, non-triggering phrasings and the trigger criteria
+- HANDOFF.html filter bar gained empty states and a match counter: modules with no hits show "no matching entries", empty buckets hide automatically, and the counter reads "N matches"; verified in a real browser (module / kind / keyword filtering, clearing restores everything, zero JS errors)
+- Self-contained directories: all files from one run live inside that version directory (screenshots in `assets/`, exports in `data/`), no cross-directory references; versions are independent and a directory can be moved or archived on its own (the HTML has no external links)
+- Self-check now asserts "declared version stamp == actual template stamp"; fixed magic-deck `@15 → @16` and added an artifact-upgrade section to deck-stage (`@1`)
+- HANDOFF.html edit button lost its duplicate pen SVG (keeps the「✏️ 编辑」label)
+- Prompt extraction now quote-first: extract original-utterance anchors (Q1, Q2…) before merging, with three card types (task / rule / form — tasks may never be abstracted into principles), three fidelity rules, and a mandatory "utterance → card" comparison table; fixes the over-merging that turned user tasks into engineering principles
+
+## 1.3.44 (2026-12-13)
+
+**memory-recap reframed from session log to task checkpoint**
+
+- slug is now the task key: continuing a task reuses the slug with `vN+1` instead of opening a new one; the index aggregates by slug and increments the version count
+- Multi-task sessions now ask "split into N snapshots or one?" before writing anything
+- Layer 1 gained two lines: "can it continue right now" and "what you need to provide"; H1 naming rules clarified (AI-extracted / user-specified / default)
+- Todo state marks `[ ]` / `[-]` / `[x]`, with a staleness self-check against git log and file mtimes on read (suggests only, never edits)
+- Snapshots end with "ignored N items" (low signal / duplicate / pleasantries) so the write-time filtering is auditable
+- HANDOFF.html template `@1 → @2`: sticky filter bar (module + kind + keyword + count), collapsible ignored list, in-progress todo style; `recap-id` is now a placeholder with per-path self-healing
+
+## 1.3.43 (2026-12-13)
+
+**memory-recap made configurable (CONFIG_VERSION 3) + index and sample**
+
+- user-config grows from 1 key to 11: `INDEX` / `LAYER1_MAX` / `BUCKET_MAX` / `GEN_HTML` / `EXPIRE_DAYS` / `KEEP_VERSIONS` / `CONFIRM` / `AUTO_DISTRIBUTE` / `REDACT`; v2 → v3 only adds fields whose defaults equal the previous hardcoded behaviour
+- New `DIR/INDEX.md` index (project → topic → timeline, updated incrementally after each write; directories are the source of truth, the index is just a view)
+- New `resources/handoff-sample.md`: a fully filled sample snapshot and the structural reference
+- Distribution policy with de-duplication (skip same-title / same-conclusion entries) and an explicit boundary against host-side memory
+- Low `recap-version` handling documented in the schema (back up → fill structure → keep body and `recap-id` untouched)
+
+## 1.3.42 (2026-12-13)
+
+**memory-recap split + backfilled changelog**
+
+- memory-recap: SKILL.md 445 → 115 lines, split by stage into `resources/handoff-schema.md` (snapshot structure / layers / distillation rules), `switching.md` (triggers / reading / multi-snapshot selection / composition) and `distribution.md` (preferences and cross-skill handoff)
+- Two internal contradictions removed: the `history/` archival rule is now single-sourced; the prompt spec lives only in `prompt-distill.md` (the old "four polishing steps" merged in)
+- `recap-id` changed from the fixed value `handoff` to a per-snapshot UUID v4, consistent with the multi-file isolation mechanism
+- Maintainer-only section "upgrading skill-forge-hub" moved out of the skill
+- Backfilled the missing 1.3.32–1.3.40 changelog entries
+
 ## 1.3.41 (2026-12-13)
 
 **Unified config versions + artifact-template contract + repo self-check CI**
@@ -16,6 +216,16 @@ Version history of the SkillForge npm package `skill-forge-hub` (command name `s
 - Added `scripts/check-skills.js` and GitHub Actions asserting frontmatter/required files/config-version parity/template contract/guide-copy identity/line budget
 - memory-recap: new `resources/prompt-distill.md` (merge → rewrite → self-check), added the missing `resources/usage-guide.md`, SKILL.md 531 → 445 lines
 - Synced report-collector's stale usage-guide copy; removed 4 leftover backup dirs at repo root
+
+## 1.3.40 (2026-12-13) — workdock layout: left menu, rounded logo frame, bright-blue night accent
+## 1.3.39 (2026-12-13) — meta-forge upgrade loop synced into forge-rules and SKILL.md flow nodes
+## 1.3.38 (2026-12-13) — config upgrade loop fixed as detect → confirm → apply → diff → clean up
+## 1.3.37 (2026-12-13) — "handoff snapshot" renamed to "memory recap" across the repo
+## 1.3.36 (2026-12-13) — merge-prompt rules reworded: version field, added, removed and conflict cases clarified
+## 1.3.35 (2026-12-13) — merge-prompt now protects user-defined fields via a whitelist (replaced by "protect everything except CONFIG_VERSION" in 1.3.41)
+## 1.3.34 (2026-12-13) — fixed two upgradeSkill defects in the backup / copy / prune flow
+## 1.3.33 (2026-12-13) — workdock logo upgraded to a JS-driven lighthouse animation
+## 1.3.32 (2026-12-12) — workdock template stamp bumped alongside the logo upgrade
 
 ## 1.3.23（2026-12-11）
 

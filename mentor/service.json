@@ -1,0 +1,9 @@
+{
+  "key": "mentor",
+  "name": "谋定 · 投资罗盘",
+  "script": "scripts/serve.py",
+  "port": 8933,
+  "entry": "mentor.html",
+  "desc": "网格信号、持仓回填、回测报告",
+  "icon": "🧭"
+}

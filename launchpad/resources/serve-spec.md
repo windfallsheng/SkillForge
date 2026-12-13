@@ -55,8 +55,15 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 | GET | `/` `/launch.html` | 发射台首页（resources/launch.html）；旧名 `/dashboard.html` 301 兼容 |
 | GET | `/api/services` | 服务清单 JSON（实时扫描，目录变化即时反映）：`extra_dirs` 条目带 `entry`（入口页，未配置时默认 index.html）、递归扫描的 `pages` 与 `display` 显示名（主目录前缀 `~` 缩写） |
 | GET/POST | `/login` | 鉴权登录：GET 带 `?token=` 302 跳 launch.html；POST JSON `{token}` 返回 ok；均 Set-Cookie `dock_auth=<TOKEN>` |
-| POST | `/api/start/<key>` | 拉起委派服务：探测空闲端口（默认端口起 +20 内）→ 子进程 `python serve.py <dir> <port> 127.0.0.1` → 就绪探测（TCP 连接，最多 5s）→ 返回 `{ok, url}` |
-| POST | `/api/stop/<key>` | 停止委派子进程（terminate） |
+| POST | `/api/start/<key>` | 拉起委派服务：探测空闲端口（默认端口起 +20 内）→ 子进程 `python serve.py <dir> <port> 127.0.0.1` → 就绪探测（TCP 连接，最多 5s）→ 返回 `{ok, url}`。日志显示端口冲突（`Address already in use` / `Errno 48/98`）时自动换下一个端口重试，最多 3 次；仍失败则附日志尾部返回 |
+| POST | `/api/stop/<key>` | 停止委派子进程（terminate）；同时清除该 key 的失败记录 |
+| GET | `/api/logs?key=<key>&tail=<N>` | 读委派服务日志：key 须在委派清单内（否则 404），`tail` 默认 40、夹在 1..200 → `{ok, key, path, log, archives}`（archives 为该 key 的归档日志，最近 5 份，按 mtime 倒序） |
+| GET | `/api/backup-all` | 全量备份打包下载：配置 + 全部托管目录（技能 data/**、自定义目录）打成 zip（多目录整体迁移用） |
+| GET | `/api/delegate-log/<key>` | 兼容接口（页面「日志」按钮在用）：返回该委派/自定义卡片的 `{ok, key, log(尾部 64KB 全文), running}`；新代码与 AI 排障优先用 `/api/logs`（带行数控制与归档清单） |
+| GET | `/api/card-browsers` | 卡片级浏览器映射 `{mapping: {卡片key: 浏览器id}}`（页面渲染卡片徽标用） |
+| GET | `/api/recommended` | 推荐未安装的技能清单（页面「推荐安装」区数据源） |
+| POST | `/api/recent-del` | 最近打开移除：`{url}` 删单条 / `{all:true}` 清空 |
+| GET | `/screenshot/<file>` | 技能截图静态服务：优先 `<部署目录>/docs/images/`，回退技能包目录 |
 | GET | `/api/open-pages` | 系统文件管理器打开收藏架目录（macOS `open` / Windows `explorer` / Linux `xdg-open`） |
 | POST | `/api/dirs` | 添加自定义目录 `{path}`：校验存在且为目录 → 去重（已存在返回 409）→ 写 extra_dirs |
 | POST | `/api/dirs/remove` | 移除自定义目录 `{path}`（只取消收录，不删目录） |
@@ -65,7 +72,7 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 | POST | `/api/ext-entry` | 自定义目录入口页配置 `{path, entry}`：path 需已在 extra_dirs；entry 为该目录内相对路径（可带子目录，拒绝 `/`/`..` 开头与穿越）→  校验文件存在 → 写 local.json `ext_entry`；空 entry = 清除配置恢复自动默认 |
 | GET | `/api/browsers` | 浏览器清单 `{available:[{id,name}], order:[ids]}`：available 为探测表实时检测到的已装浏览器；order 为用户在页面配置的打开优先级（local.json `browsers` 字段，未配置时默认返回探测表全部已装浏览器即 Chrome 打头，页面可直接排序；打开兜底仍按探测表顺序） |
 | POST | `/api/browsers` | 保存打开顺序 `{order:[ids]}`（需为字符串数组）→ 写 local.json `browsers` |
-| POST | `/api/open-url` | 按优先级打开 `{url}`：仅接受相对路径（拼 127.0.0.1:当前端口）或 127.0.0.1/localhost 绝对地址，其余 400 拒绝 → 逐个尝试 `open -a < 浏览器>`（macOS）/ 浏览器 exe（Windows）/ 命令（Linux），全失败回退系统默认浏览器，仍失败走内置内核兑底（Playwright Chromium 懒装，见下）。响应 `{ok: bool, pending?: bool}`：ok=true 已打开；ok=false 且 pending=true 内核安装中（装好自动打开，前端 toast 提示）；ok=false 无 pending 全部失败 |
+| POST | `/api/open-url` | 按优先级打开 `{url}`：仅接受相对路径（拼 127.0.0.1:当前端口）或 127.0.0.1/localhost 绝对地址，其余 400 拒绝 → 逐个尝试 `open -a < 浏览器>`（macOS）/ 浏览器 exe（Windows）/ 命令（Linux），全失败回退系统默认浏览器。响应 `{ok: bool, url, error}`：ok=true 已打开；ok=false 表示这台机器没有可用浏览器，前端把 `url` 复制到剪贴板并提示用户手动粘贴（不再懒装 Playwright 内核） |
 | POST | `/api/items` | 添加自定义实例 `{base, dir, name?, desc?}`：base 需为内置模板 key（pouch/dock/mentor/articles/reports/slides）、dir 必填且为目录（已被其他卡片/收藏架/自定义目录占用 → 409，一个目录只能对应一张卡片）、name ≤30 字、desc ≤80 字（留空用模板默认描述）→ key 服务端生成 `<base>-N` 递增防撞（唯一 ID）→ 写 local.json `custom`；写回后立即生效（挂载路由每请求动态读配置，无需重启服务） |
 | POST | `/api/items/dir` | 改目录 `{key, path}`：内置 key → 写 skills 固化；custom key → 改 custom[].dir；均校验目录存在且不被他人占用（409，排除自身） |
 | POST | `/api/items/name` | 改名 `{key, name}`：key 是唯一 ID 不变，name 只是展示用——内置 key 写 local.json `names` 覆盖；custom key 改 custom[].name；name 为空恢复默认名 |
@@ -84,15 +91,56 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 ## 鉴权规则
 
 - 未设 DOCK_TOKEN：全放行。
-- 设了：cookie `dock_auth=<TOKEN>` / header `X-Dock-Token` / query `?token=` 三通道任一匹配即放行；否则 401。
+- 设了：cookie `dock_auth=<TOKEN>`（解析后**全等**比较）/ header `X-Dock-Token` / query `?token=` 三通道任一匹配即放行；否则 401。
 - `/login` 端点本身免鉴权（token 校验在端点内）。
 - 委派服务（船坞/谋定）的鉴权独立：子进程继承环境变量 DOCK_TOKEN，令牌一致；发射台页面通过 login_hint（`/login?token=<TOKEN>`）引导用户在各委派服务登录一次。
 
+## 写入请求守卫（防跨站驱动 / DNS rebinding）
+
+`POST` 与 `PUT` 在鉴权之前先过守卫，任一不符直接拒绝：
+
+| 检查 | 规则 | 不通过 |
+|:---|:---|:---|
+| Content-Type | 必须是 `application/json`（`/login` 例外） | 400 |
+| Host 主机名 | 必须 ∈ `127.0.0.1` / `localhost` / `::1` / 本机局域网 IP | 403 |
+| Origin 主机名（若带） | 同上集合 | 403 |
+
+本机局域网 IP 由 `_lan_ip()` 提供并缓存 60 秒——`HOST=0.0.0.0` 的局域网用法不受影响；以外部域名访问（DNS rebinding）一律 403。
+
+## 缓存与版本
+
+- 静态文件按 `st_mtime_ns + st_size` 生成弱 `ETag` 并回 `Last-Modified`，命中 `If-None-Match` 返回 `304`（`Cache-Control: no-cache` 保留：文件变即换新）。
+- 目录扫描（`_scan_html` / 产物扫描）带 2 秒 TTL 缓存，避免一次页面加载触发数十次遍历。
+- `/api/services` 额外返回 `server_version`（服务代码版本）与 `page_stamp`（当前页面 `sf-template` 版本戳），每条委派另带 `failed_at`（失败时间戳或 null）与 `last_error`（失败原因，无则空串）——排障先看这四个字段。
+
+## 委派声明（service.json，加技能不改代码）
+
+委派技能在自己根目录放一份 `service.json`，星港启动/请求时扫描 `DEPLOY_DIR.parent` 下每个子目录读取它：
+
+```json
+{"key": "dock", "name": "船坞 · 个人工作台", "script": "scripts/serve.py",
+ "port": 8777, "entry": "dock.html", "desc": "多工作台标签页 + 模块市场 + 数据备份", "icon": "⚓"}
+```
+
+- 校验：`key` 匹配 `[a-z0-9_-]{1,32}`、`port` 为 1..65535、`script` 是该技能目录内真实存在的文件；不合法的声明被忽略（不报错、不噪音）
+- 优先级：`service.json` 覆盖内置默认；没有声明的技能仍按内置列表工作（向后兼容）
+- 扫描结果带 2 秒 TTL 缓存；新增/删除技能目录后最多 2 秒生效
+- 好处：接入一个新委派技能 = 放一个 `service.json` + 一个 `serve.py`，不用改星港源码
+
+## 单实例保护
+
+启动时先读运行时状态文件，对每个候选实例请求 `http://127.0.0.1:<port>/api/services`（0.8s 超时），若其 `pages_dir` 与当前配置相同 → 判定「同源实例已在跑」：
+
+- 打印已有实例地址并退出 0（带 `--open` 时顺便打开它），避免两个实例各拉一套委派进程、同时写同一份数据
+- 不同 `pages_dir` 的实例互不影响（多套配置并存属正常用法）
+- 需要强制再开一个：加 `--force` 或设 `LP_ALLOW_MULTI=1`
+
 ## 委派进程生命周期
 
-- 发射台页面点击启动 → 子进程（stdout/stderr 丢弃）；星港发射台退出（Ctrl+C/页面「⏻ 停止」）→ terminate 全部子进程后停靠。
-- 就绪探测失败（进程早退/端口不通）→ 清理进程记录，返回启动失败原因。
-- 委派服务端口由星港发射台探测分配（默认端口被占则 +1），发射台页面从 /api/services 拿实际 url。
+- 发射台页面点击启动 → 子进程（stdout/stderr 落 `logs/<key>.log`，每次启动前归档旧日志、只留最近 5 份）→ 星港退出（Ctrl+C / 页面「⏻ 停止」）→ terminate 全部子进程后停靠。
+- 就绪探测失败（进程早退/端口不通）→ 清理进程记录，返回启动失败原因（附日志尾部 400 字）。
+- 失败状态持久化在 `.lp-failed.json`：星港重启后 `/api/services` 仍带 `failed_at` 与 `last_error`，不会退化成「未启动」；该 key 再次启动成功后自动清除。
+- 委派服务端口由星港探测分配（默认端口被占则顺延），探测到日志里的端口冲突会换端口重试（最多 3 次）。
 
 ## 数据纪律
 

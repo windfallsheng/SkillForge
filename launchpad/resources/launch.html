@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="launchpad@132">
+<meta name="sf-template" content="launchpad@137">
 <title>星港发射台 · StarPort 本地服务统一入口</title>
 <style>
 :root, [data-theme="tech"]{ /* 深蓝科技（默认） */
@@ -818,7 +818,12 @@ mark { background: color-mix(in srgb, var(--gold) 32%, transparent); color: var(
 .rec-shot { width: 100%; height: 120px; object-fit: cover; object-position: top center; display: block; cursor: zoom-in; transition: transform .2s; }
 .rec-shot:hover { transform: scale(1.03); }
 .rec-body { padding: 12px 16px 8px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
-.rec-cmd { padding: 10px 16px; border-top: 1px solid var(--border); background: var(--inset); font-size: 12px; color: var(--accent); }
+.rec-cmd { padding: 10px 16px; border-top: 1px solid var(--border); background: var(--inset); font-size: 12px; color: var(--accent); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rec-cmd-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-copy { flex: none; background: var(--accent); color: #fff; border: none; padding: 3px 10px; border-radius: 6px; font-size: 11px; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .15s ease; }
+.rec-card:hover .rec-copy, .rec-copy:focus-visible { opacity: 1; pointer-events: auto; }
+@media (hover: none) { .rec-copy { opacity: 1; pointer-events: auto; } }
+.rec-copy:hover { filter: brightness(1.1); }
 /* 坞位光斑（@28）：鼠标在卡片内时高亮跟随，像星舰坞位扫描 */
 .card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%),
@@ -1940,14 +1945,15 @@ function artifactCard(a) {
 
 // @1.3.29 推荐市场卡片：截图（固定高度裁切）+ 名称 + 说明 + 安装命令（固定底部）
 function recommendedCard(r) {
-  var shot = r.screenshot ? '<img src="' + r.screenshot + '" class="rec-shot" loading="lazy" onclick="event.stopPropagation();previewImage(\'' + r.screenshot + '\')" onerror="this.parentElement.style.display=\'none\'" title="点击放大预览">' : '';
+  var shot = r.screenshot ? '<img src="' + r.screenshot + '" class="rec-shot" loading="lazy" onclick="event.stopPropagation();showRecDetail(\'' + escJs(r.key) + '\')" onerror="this.parentElement.style.display=\'none\'" title="点击查看详情">' : '';
   return '<div class="card rec-card" onclick="showRecDetail(\'' + escJs(r.key) + '\')" style="cursor:pointer">' +
     '<div class="rec-shot-wrap">' + shot + '</div>' +
     '<div class="rec-body">' +
-    '<div class="row1"><span class="icon">🌟</span><span class="name">' + hl(r.name) + '</span></div>' +
+    '<div class="row1"><span class="icon">' + (r.icon || '🌟') + '</span><span class="name">' + hl(r.name) + '</span></div>' +
     '<div class="desc">' + hl(r.desc) + '</div>' +
     '</div>' +
-    '<div class="rec-cmd">⚡ ' + hl(r.install_cmd) + '</div>' +
+    '<div class="rec-cmd"><span class="rec-cmd-txt">⚡ ' + hl(r.install_cmd) + '</span>' +
+    '<button class="rec-copy" onclick="event.stopPropagation();copyCmd(\'' + escJs(r.install_cmd) + '\', this)" title="复制安装命令">📋 复制</button></div>' +
     '</div>';
 }
 
@@ -1973,7 +1979,7 @@ function showRecDetail(key) {
     var shot = item.screenshot ? '<img src="' + item.screenshot + '" style="width:100%;border-radius:12px;margin:12px 0;cursor:zoom-in" onclick="previewImage(\'' + item.screenshot + '\')" title="点击放大">' : '';
     var html = '<div style="max-width:520px">' +
       shot +
-      '<h3 style="margin:0 0 8px;font-size:18px">' + item.name + '</h3>' +
+      '<h3 style="margin:0 0 8px;font-size:18px">' + (item.icon || '🌟') + ' ' + item.name + '</h3>' +
       '<p style="color:var(--dim);margin:0 0 16px;line-height:1.6">' + item.desc + '</p>' +
       '<div style="background:var(--inset);padding:12px;border-radius:8px;margin-bottom:12px">' +
       '<div style="font-size:12px;color:var(--dim);margin-bottom:6px">📦 安装命令（终端执行）</div>' +
@@ -2005,14 +2011,32 @@ function closeModal() {
   if (m) { m.remove(); document.body.classList.remove('modal-open'); }
 }
 
-/* 复制安装命令到剪贴板 */
+/* 复制安装命令到剪贴板（局域网 http 下 clipboard API 不可用时回退 execCommand）
+   还原文案用 dataset 记录首次值，重复点击不会把「✅ 已复制」当成原文 */
 function copyCmd(cmd, btn) {
-  navigator.clipboard.writeText(cmd).then(function () {
-    var orig = btn.textContent;
+  function done() {
+    if (!btn) return;
+    if (!btn.dataset.orig) btn.dataset.orig = btn.textContent;
     btn.textContent = '✅ 已复制';
     btn.style.background = '#10b981';
-    setTimeout(function () { btn.textContent = orig; btn.style.background = ''; }, 2000);
-  });
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(function () {
+      btn.textContent = btn.dataset.orig || '📋 复制';
+      btn.style.background = '';
+    }, 2000);
+  }
+  function fallback() {
+    var t = document.createElement('textarea');
+    t.value = cmd; t.style.cssText = 'position:fixed;left:-9999px';
+    document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    t.remove(); done();
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(cmd).then(done, fallback);
+  } else {
+    fallback();
+  }
 }
 
 /* @34：弹框看全部页面（卡片截断时点「查看全部」进入）；@59 同步排序下拉当前值并记录弹框对象；
@@ -2333,8 +2357,17 @@ async function openUrl(url, ev, name, label) {
     var r = await api('/api/open-url', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: url, name: name || '', label: label || '' })
     });
-    if (r.pending) { toast('未找到可用浏览器，正在安装内置内核（首次约 1 分钟），装好自动打开；若 2 分钟后没打开，再点一次重试'); return; }
-    if (!r.ok) toast('打开失败：' + (r.error || '未找到可用浏览器'), true);
+    if (!r.ok) {
+      var link = r.url || url;
+      var fail = function () { toast('未找到可用浏览器，请手动复制链接：' + link, true); };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(link).then(function () {
+            toast('未找到可用浏览器，链接已复制：' + link + '（粘贴到任意浏览器打开）', true);
+          }).catch(fail);
+        } else { fail(); }
+      } catch (e) { fail(); }
+    }
   } catch (e) {}
 }
 
@@ -2555,6 +2588,7 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && el('logMask').classList.contains('open')) closeDelegateLog();
   if (e.key === 'Escape' && el('prevMask').classList.contains('open')) closePreview();
   if (e.key === 'Escape' && el('cfMask').classList.contains('open')) cfClose();
+  if (e.key === 'Escape') closeModal();
   if (e.key === 'Escape') el('hdMenu').classList.remove('open');
 });
 

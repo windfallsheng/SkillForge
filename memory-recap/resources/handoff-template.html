@@ -3,8 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="memory-recap@1">
-<meta name="recap-id" content="handoff">
+<meta name="sf-template" content="memory-recap@2">
+<!-- 生成快照时必须把 recap-id 替换为 crypto.randomUUID()；留空时页面按路径（localStorage）自愈生成 -->
+<meta name="recap-id" content="">
+<!-- 生成快照时写 md-hash = 最终 HANDOFF.md 的 sha256 前 12 位；与 md 失配时提示重新生成 -->
+<meta name="md-hash" content="">
 <title>记忆回顾 · HANDOFF</title>
 <style>
   /* ═══ 五主题令牌（与 prompt-pouch / daily-report 同源） ═══ */
@@ -446,6 +449,35 @@
     border-top: 1px dashed var(--border);
     color: var(--muted); font-size: 12px; text-align: center; letter-spacing: 1px;
   }
+  /* 筛选栏：模块 / 类型 / 关键词 */
+  .filterbar{position:sticky;top:12px;z-index:20;display:flex;flex-wrap:wrap;gap:7px;align-items:center;
+    margin:0 0 18px;padding:10px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--border);
+    box-shadow:0 6px 18px rgba(0,0,0,.14);backdrop-filter:blur(10px);}
+  .fchip{font:inherit;font-size:11px;padding:5px 10px;border-radius:20px;cursor:pointer;
+    background:transparent;border:1px solid var(--border);color:var(--muted);transition:all .15s;white-space:nowrap;}
+  .fchip:hover{color:var(--text);border-color:var(--accent);}
+  .fchip.on{background:var(--accent);border-color:var(--accent);color:var(--btn-ink,#241505);font-weight:600;}
+  .fsep{width:1px;height:16px;background:var(--border);margin:0 2px;}
+  .fsearch{flex:1;min-width:150px;font:inherit;font-size:11px;padding:6px 10px;border-radius:8px;
+    background:var(--bg2);border:1px solid var(--border);color:var(--text);outline:none;}
+  .fsearch:focus{border-color:var(--accent);}
+  .fcount{font-size:10px;color:var(--muted);white-space:nowrap;}
+  .fempty{padding:14px 4px;text-align:center;font-size:11px;color:var(--muted);opacity:.8;}
+  /* 第 1 层：现在能不能继续 */
+  .continue-card{margin-top:10px;display:grid;gap:6px;padding:10px 12px;border-radius:8px;
+    background:var(--tag-bg);border-left:3px solid var(--accent);}
+  .cont-row{display:flex;gap:10px;font-size:12px;line-height:1.6;}
+  .cont-label{flex:0 0 74px;color:var(--accent);font-weight:600;}
+  /* 待办：进行中（实心橙 + 横杠） */
+  .todo li.doing .check{background:var(--orange);border-color:var(--orange);position:relative;}
+  .todo li.doing .check::after{content:"";position:absolute;left:3px;right:3px;top:50%;height:2px;
+    background:var(--btn-ink,#241505);transform:translateY(-50%);}
+  .todo li.doing .text{color:var(--orange);}
+  /* 忽略清单（写入策略可审计） */
+  .ignored{margin-top:10px;padding:8px 12px;border-radius:8px;background:var(--tag-bg);
+    font-size:11px;color:var(--muted);border:1px dashed var(--border);}
+  .ignored summary{cursor:pointer;}
+  .ignored ul{margin:6px 0 0 16px;padding:0;line-height:1.7;}
 </style>
 </head>
 <body>
@@ -470,8 +502,26 @@
     <div class="hero-badge">HANDOFF</div>
   </div>
 
+  <!-- 筛选栏：按模块 / 类型 / 关键词定位内容 -->
+  <div class="filterbar">
+    <button class="fchip on" type="button" data-group="mod" data-val="all">全部</button>
+    <button class="fchip" type="button" data-group="mod" data-val="summary">摘要</button>
+    <button class="fchip" type="button" data-group="mod" data-val="events">事件</button>
+    <button class="fchip" type="button" data-group="mod" data-val="prompts">提示词</button>
+    <button class="fchip" type="button" data-group="mod" data-val="artifacts">产物</button>
+    <button class="fchip" type="button" data-group="mod" data-val="todo">待办</button>
+    <span class="fsep"></span>
+    <button class="fchip on" type="button" data-group="kind" data-val="all">全类型</button>
+    <button class="fchip" type="button" data-group="kind" data-val="publish">发布</button>
+    <button class="fchip" type="button" data-group="kind" data-val="fix">修复</button>
+    <button class="fchip" type="button" data-group="kind" data-val="decision">决策</button>
+    <button class="fchip" type="button" data-group="kind" data-val="pit">坑</button>
+    <input id="filterSearch" class="fsearch" type="search" placeholder="搜索关键词（修复 / 端口 / token …）">
+    <span id="filterCount" class="fcount"></span>
+  </div>
+
   <!-- 第 1 层：极简摘要 -->
-  <div class="layer">
+  <div class="layer" data-mod="summary">
     <div class="layer-header" onclick="this.parentElement.classList.toggle('collapsed')">
       <div class="layer-title">第 1 层 · 极简摘要 <span class="badge">新会话 AI 必读</span></div>
       <span class="layer-arrow">▾</span>
@@ -479,6 +529,10 @@
     <div class="layer-body">
       <div class="one-liner" contenteditable="false">
         星港发射台 npm 1.3.25 发布完成，修复 11 个严重问题，适配 14 个 AI 工具目录；同时完成 memory-recap 技能的完整设计（3 层渐进披露 + MD/HTML 双产物）。
+      </div>
+      <div class="continue-card">
+        <div class="cont-row"><span class="cont-label">现在能否继续</span><div contenteditable="false">能：仓库干净、自检 0 错误，直接接着做即可</div></div>
+        <div class="cont-row"><span class="cont-label">继续需要你</span><div contenteditable="false">无（若要发版，需要有效的 npm token）</div></div>
       </div>
       <div class="shift">
         <div class="shift-row shift-old">
@@ -510,7 +564,7 @@
   </div>
 
   <!-- 第 2 层：关键事件 -->
-  <div class="layer">
+  <div class="layer" data-mod="events">
     <div class="layer-header" onclick="this.parentElement.classList.toggle('collapsed')">
       <div class="layer-title">第 2 层 · 关键事件 <span class="badge">按需下钻</span></div>
       <span class="layer-arrow">▾</span>
@@ -575,7 +629,7 @@
   </div>
 
   <!-- 提示词提取 -->
-  <div class="layer">
+  <div class="layer" data-mod="prompts">
     <div class="layer-header" onclick="this.parentElement.classList.toggle('collapsed')">
       <div class="layer-title">💬 提示词提取 <span class="badge">问用户要不要存锦囊</span></div>
       <span class="layer-arrow">▾</span>
@@ -648,7 +702,7 @@
   </div>
 
   <!-- 第 3 层：产物指针 -->
-  <div class="layer">
+  <div class="layer" data-mod="artifacts">
     <div class="layer-header" onclick="this.parentElement.classList.toggle('collapsed')">
       <div class="layer-title">第 3 层 · 产物指针 <span class="badge">只存路径</span></div>
       <span class="layer-arrow">▾</span>
@@ -665,7 +719,7 @@
   </div>
 
   <!-- 待办 -->
-  <div class="layer">
+  <div class="layer" data-mod="todo">
     <div class="layer-header" onclick="this.parentElement.classList.toggle('collapsed')">
       <div class="layer-title"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 6px;"><polyline points="20 6 9 17 4 12"/></svg>接下来做什么</div>
       <span class="layer-arrow">▾</span>
@@ -675,12 +729,22 @@
         <li class="done"><div class="check"></div><div class="text" contenteditable="false">修复锦囊 doRestore 问题</div></li>
         <li class="done"><div class="check"></div><div class="text" contenteditable="false">星港发射台 1.3.25 发布</div></li>
         <li class="done"><div class="check"></div><div class="text" contenteditable="false">memory-recap 完整设计（3 层 + 双产物 + 扩展模式）</div></li>
-        <li><div class="check"></div><div class="text" contenteditable="false">验证 Windows install.bat 在真实 Windows 机器上能跑</div></li>
+        <li class="doing"><div class="check"></div><div class="text" contenteditable="false">验证 Windows install.bat 在真实 Windows 机器上能跑</div></li>
         <li><div class="check"></div><div class="text" contenteditable="false">等用户测试星港 1.3.25 首次安装弹框引导</div></li>
         <li><div class="check"></div><div class="text" contenteditable="false">如果用户反馈半年报需求强，考虑在季报 SKILL.md 加强「半年总结」触发词</div></li>
       </ul>
     </div>
   </div>
+
+  <!-- 忽略清单：让写入筛选可审计 -->
+  <details class="ignored">
+    <summary>本次忽略 7 条（低信息量 4 · 重复 2 · 客套 1）</summary>
+    <ul>
+      <li>低信息量：确认类回复「好」「可以」×4</li>
+      <li>重复：同一配置路径在第 2/3 轮各说一遍 ×2</li>
+      <li>客套：开场与结尾寒暄 ×1</li>
+    </ul>
+  </details>
 
   <div class="footer">
     <div style="margin-bottom: 8px; color: var(--accent);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 6px;"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.8.7 1 1.8 1 2.8h6c0-1 .2-2.1 1-2.8A7 7 0 0 0 12 2z"/></svg>会话收尾流程：</div>
@@ -710,6 +774,82 @@
 </div>
 
 <script>
+// ============ 内容筛选（模块 / 类型 / 关键词） ============
+(function(){
+  var mod = 'all', kind = 'all', kw = '';
+  var chips = [].slice.call(document.querySelectorAll('.fchip'));
+  var layers = [].slice.call(document.querySelectorAll('.layer[data-mod]'));
+  var buckets = [].slice.call(document.querySelectorAll('.bucket'));
+  function items(l){ return [].slice.call(l.querySelectorAll('li,.one-liner,.shift-row,.prompt-item,.cont-row')); }
+  function hit(el){ return !kw || (el.textContent || '').toLowerCase().indexOf(kw) > -1; }
+  function apply(){
+    var matched = 0;
+    layers.forEach(function(l){
+      var ok = (mod === 'all' || l.dataset.mod === mod);
+      l.style.display = ok ? '' : 'none';
+      var list = items(l);
+      list.forEach(function(it){
+        it.style.display = (!ok || !kw || hit(it)) ? '' : 'none';
+      });
+      var empty = l.querySelector('.fempty');
+      if (ok && kw) {
+        var vis = list.filter(function(it){ return it.style.display !== 'none'; }).length;
+        matched += vis;
+        if (vis === 0) {
+          if (!empty) {
+            empty = document.createElement('div');
+            empty.className = 'fempty';
+            empty.textContent = '无匹配条目';
+            (l.querySelector('.layer-body') || l).appendChild(empty);
+          }
+          empty.style.display = '';
+        } else if (empty) empty.style.display = 'none';
+      } else if (empty) empty.style.display = 'none';
+    });
+    buckets.forEach(function(b){
+      var k = (b.className.match(/bucket-([a-z]+)/) || [])[1] || 'other';
+      var kindOk = (kind === 'all' || k === kind);
+      var lis = [].slice.call(b.querySelectorAll('li'));
+      var liHit = lis.filter(function(li){ return !kw || hit(li); }).length;
+      b.style.display = (kindOk && (!kw || liHit > 0)) ? '' : 'none';
+      lis.forEach(function(li){ li.style.display = hit(li) ? '' : 'none'; });
+    });
+    var shown = layers.filter(function(l){ return l.style.display !== 'none'; }).length;
+    var c = document.getElementById('filterCount');
+    if (c) c.textContent = '显示 ' + shown + ' / ' + layers.length + ' 模块' + (kw ? ' · 匹配 ' + matched + ' 条' : '');
+  }
+  chips.forEach(function(c){
+    c.addEventListener('click', function(){
+      var g = c.dataset.group;
+      [].slice.call(document.querySelectorAll('.fchip[data-group="' + g + '"]')).forEach(function(x){ x.classList.remove('on'); });
+      c.classList.add('on');
+      if (g === 'mod') mod = c.dataset.val; else kind = c.dataset.val;
+      apply();
+    });
+  });
+  var input = document.getElementById('filterSearch');
+  if (input) input.addEventListener('input', function(){ kw = this.value.trim().toLowerCase(); apply(); });
+  apply();
+})();
+
+// ============ recap-id 自愈（未替换时按路径生成并持久化） ============
+(function(){
+  var m = document.querySelector('meta[name="recap-id"]');
+  if (!m) return;
+  var id = (m.getAttribute('content') || '').trim();
+  var ok = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+  if (ok) return;
+  var key = 'recap-id:' + location.pathname;
+  var saved = localStorage.getItem(key);
+  if (saved) { m.setAttribute('content', saved); return; }
+  var nid = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(ch){
+    var r = Math.random() * 16 | 0;
+    return (ch === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+  m.setAttribute('content', nid);
+  localStorage.setItem(key, nid);
+})();
+
 // ============ 主题切换（右下角五圆点坞，与锦囊同款） ============
 var THEMES = ['gold', 'tech', 'mono', 'light', 'mint'];
 (function(){
@@ -848,7 +988,7 @@ var TXT = `记忆回顾（2026-12-12 · 星港发射台发布 + memory-recap 设
   // 编辑按钮
   var editBtn = document.createElement('button');
   editBtn.className = 'tool-btn edit-toggle';
-  editBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg><span>✏️ 编辑</span>';
+  editBtn.innerHTML = '<span>✏️ 编辑</span>';
 
   toolbar.appendChild(copyBtn);
   toolbar.appendChild(editBtn);

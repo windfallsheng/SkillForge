@@ -15,6 +15,7 @@ import base64
 import io
 import json
 import os
+import re
 import hashlib
 import shutil
 import socket
@@ -22,8 +23,11 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 import webbrowser
 import zipfile
+from email.utils import formatdate
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -80,6 +84,8 @@ STATIC = [
      "prompt-pouch.html", "分组管理提示词、搜索、插值复用、一键复制", "🎒"),
 ]
 # 委派类：(key, 名称, serve 脚本相对路径, 默认端口, 打开路径, 描述, 图标)
+# 内置值只是 fallback：技能目录里的 service.json 优先（见 _scan_manifests/_delegates），
+# 没写 service.json 的技能行为与以前完全一致
 DELEGATES = [
     ("dock", "船坞 · 个人工作台",
      "scripts/serve.py", 8777, "dock.html", "多工作台标签页 + 模块市场 + 数据备份", "⚓"),
@@ -185,9 +191,7 @@ _TEMPLATES = {}
 for _k, _n, _e, _d, _i in STATIC:
     _TEMPLATES[_k] = {"type": "static", "name": _n, "entry": _e,
                       "port": None, "desc": _d, "icon": _i}
-for _k, _n, _s, _p, _e, _d, _i in DELEGATES:
-    _TEMPLATES[_k] = {"type": "delegate", "name": _n, "entry": _e,
-                      "port": _p, "script": _s, "desc": _d, "icon": _i}
+# 委派模板改为懒加载：_fill_delegate_templates()（依赖 service.json 扫描，模块初始化时扫描缓存尚未定义）
 # @1.3.28：产物类改为动态扫描（启动时调用 _build_artifact_templates()）
 def _build_artifact_templates():
     """扫描已安装 skill 的 user-config.md 的 LAUNCH: artifact，动态生成产物模板"""
@@ -203,6 +207,7 @@ def _hidden_set() -> set:
 
 def _custom_items() -> list:
     """local.json custom 自定义实例（如第二个锦囊目录），附模板展开的 type/entry/port"""
+    _fill_delegate_templates()
     out = []
     for c in _load_local().get("custom") or []:
         tpl = _TEMPLATES.get(c.get("base") or "")
@@ -220,16 +225,128 @@ def _custom_items() -> list:
 
 TOKEN = os.environ.get("DOCK_TOKEN", "")  # 空 = 不鉴权；设了 = 与船坞/谋定共用同一令牌
 LOCK = threading.Lock()                   # 委派进程字典的并发保护
+CONFIG_LOCK = threading.RLock()           # launchpad.local.json 读改写的互斥（连点改名/排序不再互相覆盖）
 PROCS = {}                                # key -> {proc, port, url}
 DEAD_KEYS = {}                            # @95 探活发现的死进程 key → 发现时间戳（展示「启动失败」而非「未启动」）
-LOG_DIR = DEPLOY_DIR / "logs"             # @95 委派服务 stdout/stderr 日志目录（每 key 一份，启动时覆盖）
+LOG_DIR = DEPLOY_DIR / "logs"             # @95 委派服务 stdout/stderr 日志目录（每 key 一份，启动时滚动归档）
 RECENT_JSON = DEPLOY_DIR / "launchpad.recent.json"  # @95 最近打开记录（轻量文件，不参与配置备份池）
 RECENT_KEEP = 8                           # 最近打开保留条数（按 url 去重，最新在前）
+FAIL_FILE = DEPLOY_DIR / ".lp-failed.json"  # 启动失败记录 key → {ts, reason}（重启星港后仍能看到失败原因）
+FAIL_REASON = {}                          # key -> {"ts": 时间戳, "reason": 文本}（内存视图，与 FAIL_FILE 同步）
+FAIL_LOCK = threading.RLock()             # FAIL_REASON/FAIL_FILE 读改写互斥
 
-VERSION = "0.1"
+VERSION = "0.2"
 
 CURRENT_PORT = 0        # 当前实例绑定端口（main 启动成功后赋值，供运行中改配置迁移状态文件用）
 CURRENT_HOST = "127.0.0.1"
+
+# ── 短时缓存（time.monotonic，避免每个静态请求都重扫磁盘）──
+_SCAN_CACHE = {}        # key -> (过期时刻, 值)
+SCAN_TTL = 2.0          # 目录扫描缓存时长（秒）
+PAGE_STAMP_TTL = 60.0   # 页面模板版本戳缓存时长（秒）
+HOSTS_TTL = 60.0        # 允许主机白名单（含本机 LAN IP）缓存时长（秒）
+
+
+def _cache_get(key):
+    item = _SCAN_CACHE.get(key)
+    if item and item[0] > time.monotonic():
+        return item[1]
+    return None
+
+
+def _cache_put(key, val, ttl: float = SCAN_TTL) -> None:
+    _SCAN_CACHE[key] = (time.monotonic() + ttl, val)
+    if len(_SCAN_CACHE) > 128:   # 兜底清理过期项，避免 key 无限增长
+        now = time.monotonic()
+        for k in [k for k, v in list(_SCAN_CACHE.items()) if v[0] <= now]:
+            _SCAN_CACHE.pop(k, None)
+
+
+# ── 委派技能声明式清单（service.json）：技能在自家目录声明 key/端口/入口，星港不再硬编码 ──
+_KEY_RE = re.compile(r"^[a-z0-9_-]{1,32}$")
+
+
+def _scan_manifests() -> dict:
+    """扫描 DEPLOY_DIR.parent 下每个子目录的 service.json（不递归），返回 {key: {...}}。
+    校验：key 形如 [a-z0-9_-]{1,32}、port 为 1..65535 整数、script/entry 为非空字符串、
+    script 指向该技能目录内的真实文件（防路径穿越）；不合法清单静默跳过，不抛错。
+    结果缓存 SCAN_TTL 秒（页面一次加载会多次取 /api/services）。"""
+    hit = _cache_get("manifests")
+    if hit is not None:
+        return dict(hit)
+    root = DEPLOY_DIR.parent
+    try:
+        subs = sorted(root.iterdir()) if root.is_dir() else []
+    except OSError:
+        subs = []
+    out = {}
+    for d in subs:
+        if not d.is_dir() or d.name.startswith("."):
+            continue
+        mf = d / "service.json"
+        if not mf.is_file():
+            continue
+        try:
+            raw = json.loads(mf.read_text("utf-8"))
+            if not isinstance(raw, dict):
+                continue
+            base = d.resolve()
+            key, port = raw.get("key"), raw.get("port")
+            script, entry = raw.get("script"), raw.get("entry")
+            if not isinstance(key, str) or not _KEY_RE.match(key):
+                continue
+            if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+                continue
+            if not isinstance(script, str) or not script.strip():
+                continue
+            if not isinstance(entry, str) or not entry.strip():
+                continue
+            sp = (base / script.strip()).resolve()
+            if base != sp and base not in sp.parents:   # 脚本必须落在技能目录内
+                continue
+            if not sp.is_file():
+                continue
+        except Exception:
+            continue
+        out[key] = {"key": key, "name": str(raw.get("name") or key),
+                    "script": script.strip(), "port": port, "entry": entry.strip(),
+                    "desc": str(raw.get("desc") or ""),
+                    "icon": str(raw.get("icon") or "🔌"), "dir": base}
+    _cache_put("manifests", out)
+    return dict(out)
+
+
+def _delegates() -> list:
+    """委派技能清单（list of dict）：内置 DELEGATES 兜底（dir 为空，部署目录仍按 user-config.md
+    解析）+ service.json 声明覆盖/新增（manifest 优先，按 key 去重）"""
+    out = {}
+    for key, name, script, port, entry, desc, icon in DELEGATES:
+        out[key] = {"key": key, "name": name, "script": script, "port": port,
+                    "entry": entry, "desc": desc, "icon": icon, "dir": None}
+    for key, dl in _scan_manifests().items():
+        out[key] = dl
+    return list(out.values())
+
+
+def _delegate_keys() -> set:
+    """委派 key 白名单（含 service.json 声明的技能）"""
+    return {dl["key"] for dl in _delegates()}
+
+
+def _script_of(key: str) -> str:
+    """委派 key → serve 脚本相对路径（找不到时按老约定 scripts/serve.py）"""
+    for dl in _delegates():
+        if dl["key"] == key:
+            return dl["script"]
+    return "scripts/serve.py"
+
+
+def _fill_delegate_templates() -> None:
+    """委派模板懒加载：service.json 随磁盘变化，模板需在扫描函数可用后按需重建"""
+    for dl in _delegates():
+        _TEMPLATES[dl["key"]] = {"type": "delegate", "name": dl["name"], "entry": dl["entry"],
+                                 "port": dl["port"], "script": dl["script"],
+                                 "desc": dl["desc"], "icon": dl["icon"]}
 
 
 # ── 工具 ──
@@ -252,6 +369,38 @@ def _lan_ip() -> str:
         return "127.0.0.1"
     finally:
         s.close()
+
+
+def _host_of(value: str) -> str:
+    """从 Host / Origin 头里取出主机名：去掉协议、端口、路径与 IPv6 方括号（统一小写）"""
+    v = (value or "").strip().lower()
+    if not v:
+        return ""
+    if "//" in v:
+        v = v.split("//", 1)[1]
+    v = v.split("/", 1)[0]
+    if v.startswith("["):        # IPv6 形态 [::1]:8899 → ::1
+        return v[1:].split("]", 1)[0]
+    if v.count(":") == 1:        # host:port → host
+        return v.split(":", 1)[0]
+    return v
+
+
+def _allowed_hosts() -> set:
+    """写请求允许的 Host/Origin 主机名集合：本机回环 + 本机局域网 IP
+    （服务支持 HOST=0.0.0.0 局域网共享，不能只放行 localhost）；LAN IP 探测缓存 60 秒"""
+    cached = _cache_get("allowed-hosts")
+    if cached is not None:
+        return cached
+    hosts = {"127.0.0.1", "localhost", "::1"}
+    try:
+        ip = (_lan_ip() or "").strip()
+        if ip:
+            hosts.add(ip.lower())
+    except Exception:
+        pass
+    _cache_put("allowed-hosts", hosts, HOSTS_TTL)
+    return hosts
 
 
 def _free_port(base: int) -> int:
@@ -304,9 +453,22 @@ def _backup_now() -> tuple:
 
 def _save_local(data: dict) -> None:
     # 写前自动备份（同锦囊数据处理机制）：backup/ 目录滚动留最近 BK_KEEP 份，
-    # 每次覆盖写回（改卡片/目录/浏览器顺序/导入恢复等）前先存档旧配置
-    _backup_now()
-    LOCAL_JSON.write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
+    # 每次覆盖写回（改卡片/目录/浏览器顺序/导入恢复等）前先存档旧配置。
+    # 并发保护：全程持 CONFIG_LOCK，且原子写（同目录临时文件 + os.replace），
+    # 避免连点改名/排序时读者读到半截 JSON 或多请求互相覆盖
+    with CONFIG_LOCK:
+        _backup_now()
+        payload = json.dumps(data, ensure_ascii=False, indent=2)
+        tmp = LOCAL_JSON.parent / f".{LOCAL_JSON.name}.tmp-{os.getpid()}-{threading.get_ident()}"
+        tmp.write_text(payload, "utf-8")
+        try:
+            os.replace(str(tmp), str(LOCAL_JSON))
+        except Exception:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            raise
 
 
 def _parse_user_config(cfg: Path):
@@ -361,7 +523,18 @@ def _scan_all_skills():
 
 def _scan_artifact_skills():
     """动态扫描所有已安装 skill 的 user-config.md，返回 [{"key", "name", "icon", "dirs"}]
-    LAUNCH: artifact 的 skill 才返回；每个 skill 独立一张卡片。"""
+    LAUNCH: artifact 的 skill 才返回；每个 skill 独立一张卡片。
+    结果缓存 SCAN_TTL 秒（页面加载时 /api/services 与多个静态请求会重复调用，避免反复遍历技能目录）；
+    返回浅拷贝 list，调用方改动不影响缓存。"""
+    hit = _cache_get("artifact-skills")
+    if hit is not None:
+        return list(hit)
+    res = _scan_artifact_skills_raw()
+    _cache_put("artifact-skills", res)
+    return list(res)
+
+
+def _scan_artifact_skills_raw():
     result = []
     for item in _scan_all_skills():
         if item["launch"] != "artifact":
@@ -383,6 +556,25 @@ def _installed_skill_keys():
     return {item["key"] for item in _scan_all_skills()}
 
 
+# 推荐卡片图标（与技能台一致；缺省回退 🌟）
+RECOMMENDED_ICONS = {
+    "prompt-pouch": "🎒",
+    "memory-recap": "🧠",
+    "magic-deck": "🎬",
+    "meeting-minutes": "📝",
+    "one-pager": "🖼",
+    "mentor": "🧭",
+    "workdock": "⚓",
+    "article-to-html": "🖋",
+    "decision-log": "📌",
+    "commit-heatmap": "🔥",
+    "daily-report": "☀️",
+    "weekly-report": "📅",
+    "quarterly-report": "📈",
+    "annual-report": "🏆",
+}
+
+
 def _recommended_uninstalled():
     """对比 RECOMMENDED_SKILLS 与已安装集合，返回未安装的推荐列表。
     截图路径转成星港可访问的 URL（/screenshot/<key>.png）。"""
@@ -397,6 +589,7 @@ def _recommended_uninstalled():
             "desc": desc,
             "install_cmd": install_cmd,
             "usage": usage,
+            "icon": RECOMMENDED_ICONS.get(key, "🌟"),
             "screenshot": f"/screenshot/{shot}" if shot else None,
         })
     return out
@@ -445,7 +638,21 @@ def _pick_dir(need: str, local: dict, key: str) -> Path:
     return None
 
 
-def _scan_html(root: Path, depth: int = 0) -> list:
+def _scan_html(root: Path) -> list:
+    """目录扫描（缓存版，按目录路径缓存 SCAN_TTL 秒）：页面一次加载会请求几十个资源，
+    避免每个请求都重新遍历磁盘。返回浅拷贝 list，调用方随意改不影响缓存。"""
+    if not root:
+        return []
+    key = f"html:{root}"
+    hit = _cache_get(key)
+    if hit is not None:
+        return list(hit)
+    res = _scan_html_raw(root)
+    _cache_put(key, res)
+    return list(res)
+
+
+def _scan_html_raw(root: Path, depth: int = 0) -> list:
     """递归扫描目录下全部 html（目录 + 多级子目录，限 4 级），返回 [{"name": 相对路径, "mtime": 修改时间戳, "ctime": 创建时间戳}]（@59 文件排序：后端按名称序扫描，展示排序由前端按所选字段执行）；
     跳过噪声目录（node_modules/.git/隐藏目录等）——支持用户把整个前端工程目录托管进来"""
     if not root or not root.is_dir() or depth > 4:
@@ -455,7 +662,7 @@ def _scan_html(root: Path, depth: int = 0) -> list:
         if p.is_dir():
             if p.name.startswith(".") or p.name in _SKIP_DIRS:
                 continue
-            for r in _scan_html(p, depth + 1):
+            for r in _scan_html_raw(p, depth + 1):
                 out.append({"name": f"{p.name}/{r['name']}", "mtime": r["mtime"], "ctime": r["ctime"]})
         elif p.suffix.lower() in (".html", ".htm"):
             st = p.stat()
@@ -595,91 +802,9 @@ def _open_with(bid: str, url: str) -> bool:
         return False
 
 
-# ── 内置内核兑底（懒装）：系统无任何浏览器时用 Playwright Chromium 打开页面 ──
-# 内核装在 playwright 全局缓存（macOS ~/Library/Caches/ms-playwright / Windows %LOCALAPPDATA%\ms-playwright），
-# 不随 skill 分发（SkillForge 是文档仓库不塞二进制）；首次兑底时后台下载安装（官方源失败自动切
-# npmmirror 镜像），装一次长久有效、全局共享；打开用 subprocess 直接拉起 chromium 二进制，不依赖
-# playwright 库版本匹配。
-
-_KERNEL_LOCK = threading.Lock()
-_KERNEL_INSTALLING = False
-
-
-def _kernel_bin() -> str:
-    """返回 Playwright Chromium 可执行文件路径（取最新构建）；未安装返回空串"""
-    import glob
-    base = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "").strip()
-    if not base:
-        if sys.platform == "darwin":
-            base = str(Path.home() / "Library" / "Caches" / "ms-playwright")
-        elif os.name == "nt":
-            base = str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local"))) / "ms-playwright")
-        else:
-            base = str(Path.home() / ".cache" / "ms-playwright")
-    if sys.platform == "darwin":
-        pat = str(Path(base) / "chromium-*" / "chrome-mac" / "Chromium.app" / "Contents" / "MacOS" / "Chromium")
-    elif os.name == "nt":
-        pat = str(Path(base) / "chromium-*" / "chrome-win" / "chrome.exe")
-    else:
-        pat = str(Path(base) / "chromium-*" / "chrome-linux" / "chrome")
-    hits = sorted(glob.glob(pat))
-    return hits[-1] if hits else ""
-
-
-def _open_kernel(url: str) -> str:
-    """用内置内核打开 URL。返回 "ok"=已打开 / "installing"=内核安装中（装好自动打开）/ ""=失败"""
-    global _KERNEL_INSTALLING
-    bin_path = _kernel_bin()
-    if bin_path:
-        try:
-            subprocess.Popen([bin_path, "--no-first-run", "--no-default-browser-check", url],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return "ok"
-        except Exception:
-            return ""
-    with _KERNEL_LOCK:
-        if _KERNEL_INSTALLING:
-            return "installing"
-        _KERNEL_INSTALLING = True
-    threading.Thread(target=_install_kernel, args=(url,), daemon=True).start()
-    return "installing"
-
-
-def _install_kernel(url: str) -> None:
-    """后台懒装：pip 装 playwright（提供下载 CLI）→ 下载 chromium 内核（官方源失败切 npmmirror 镜像）→ 装好自动打开目标页"""
-    global _KERNEL_INSTALLING
-    try:
-        py = sys.executable
-        # 1) playwright CLI（--user 装不进时退回默认环境）
-        r1 = subprocess.run([py, "-m", "pip", "install", "--user", "--quiet", "playwright"],
-                            capture_output=True, text=True, timeout=600)
-        if r1.returncode != 0:
-            subprocess.run([py, "-m", "pip", "install", "--quiet", "playwright"],
-                           capture_output=True, text=True, timeout=600)
-        # 2) 内核下载：官方源 → 失败切 npmmirror 镜像重试
-        env = dict(os.environ)
-        r2 = subprocess.run([py, "-m", "playwright", "install", "chromium"],
-                            capture_output=True, text=True, timeout=1800, env=env)
-        if r2.returncode != 0:
-            env["PLAYWRIGHT_DOWNLOAD_HOST"] = "https://cdn.npmmirror.com/binaries/playwright"
-            subprocess.run([py, "-m", "playwright", "install", "chromium"],
-                           capture_output=True, text=True, timeout=1800, env=env)
-    except Exception:
-        pass
-    finally:
-        _KERNEL_INSTALLING = False
-    bin_path = _kernel_bin()
-    if bin_path:
-        try:
-            subprocess.Popen([bin_path, "--no-first-run", "--no-default-browser-check", url],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except Exception:
-            pass
-
-
 def _open_url(url: str, preferred: str = "") -> str:
-    """按用户配置的浏览器优先级打开 URL；卡片指定专用浏览器（preferred）时先试它、失败回退全局顺序；未配置时用探测表顺序（Chrome 打头，支持目录授权等能力），全失败回退系统默认浏览器，仍失败走内置内核兑底（懒装）。
-    返回 "ok"=已打开 / "installing"=内核安装中（装好自动打开）/ ""=全部失败"""
+    """按用户配置的浏览器优先级打开 URL；卡片指定专用浏览器（preferred）时先试它、失败回退全局顺序；未配置时用探测表顺序（Chrome 打头，支持目录授权等能力），全失败回退系统默认浏览器。
+    返回 "ok"=已打开 / ""=无可用浏览器（调用方提示用户复制链接）"""
     if preferred and _open_with(preferred, url):
         return "ok"
     order = _load_local().get("browsers") or []
@@ -691,11 +816,11 @@ def _open_url(url: str, preferred: str = "") -> str:
         if _open_with(bid, url):
             return "ok"
     try:
-        webbrowser.open(url)
-        return "ok"
+        if webbrowser.open(url):   # 必须看返回值：系统无浏览器时它静默返回 False 而不抛异常
+            return "ok"
     except Exception:
         pass
-    return _open_kernel(url)
+    return ""
 
 
 def _safe_open_target(url: str) -> str:
@@ -755,6 +880,7 @@ def _write_state(port: int, host: str) -> None:
                 ins.append(i)
         ins.append({"port": port, "host": host, "pid": os.getpid(),
                     "skill_dir": str(SKILL_DIR),
+                    "deploy_dir": str(DEPLOY_DIR),   # 单实例检测用：同配置 = 收藏架 + 技能目录都相同
                     "started_at": time.strftime("%Y-%m-%d %H:%M:%S")})
         _state_file().write_text(
             json.dumps({"instances": ins}, ensure_ascii=False), "utf-8",
@@ -825,8 +951,41 @@ def _extra_dirs() -> list:
 
 
 # ── 服务清单（每次 /api/services 实时构建，目录变化即时反映） ──
+def _page_stamp() -> str:
+    """读发射台页面头部的模板版本戳 <meta name="sf-template" content="...">（读不到返回 ""），
+    结果缓存 60 秒：用于确认「页面文件 / 服务代码」是否同一版本。"""
+    hit = _cache_get("page-stamp")
+    if hit is not None:
+        return hit
+    stamp = ""
+    try:
+        html = _dashboard().read_text("utf-8", errors="ignore")
+        i = html.find("sf-template")
+        if i >= 0:
+            start = html.rfind("<meta", 0, i)      # 先框定所属 meta 标签，避免误读到相邻 meta 的 content
+            end = html.find(">", i)
+            if start < 0:
+                start = max(0, i - 200)
+            if end < 0:
+                end = min(len(html), i + 300)
+            tag = html[start:end + 1]
+            j = tag.find("content=")                # name/content 顺序都可能
+            if j >= 0:
+                rest = tag[j + len("content="):]
+                q = rest[:1]
+                if q in ("\"", "'"):
+                    k = rest.find(q, 1)
+                    if k > 0:
+                        stamp = rest[1:k].strip()
+    except Exception:
+        stamp = ""
+    _cache_put("page-stamp", stamp, PAGE_STAMP_TTL)
+    return stamp
+
+
 def _services() -> dict:
     local = _load_local()
+    _fill_delegate_templates()
     hidden = _hidden_set()
     names = dict(local.get("names") or {})  # 内置项显示名覆盖（用户可改名）
     skills, delegates, artifacts = [], [], []
@@ -842,10 +1001,11 @@ def _services() -> dict:
             "added": _added_of(local, key, d),
             "kind": "builtin",
         })
-    for key, name, script, port, entry, desc, icon in DELEGATES:
+    for dl in _delegates():
+        key = dl["key"]
         if key in hidden:
             continue
-        d = _pick_dir(script, local, key)
+        d = _pick_dir(dl["script"], local, key) or dl.get("dir")
         st = "missing"
         url = None
         with LOCK:
@@ -859,15 +1019,18 @@ def _services() -> dict:
                 st = "failed"
         if st == "missing" and d:
             st = "stopped"
+        rec = FAIL_REASON.get(key) or {}
         delegates.append({
-            "key": key, "name": names.get(key) or name, "icon": icon, "desc": desc,
+            "key": key, "name": names.get(key) or dl["name"], "icon": dl["icon"], "desc": dl["desc"],
             "status": st,
             "dir": str(d.resolve()) if d else None,
-            "default_port": port, "entry": entry,
+            "default_port": dl["port"], "entry": dl["entry"],
             "url": url,
             "login_hint": f"/login?token={TOKEN}" if TOKEN else None,
             "added": _added_of(local, key, d),
             "kind": "builtin",
+            "failed_at": rec.get("ts") or DEAD_KEYS.get(key) or None,  # 最近一次启动失败时间（无则 null）
+            "last_error": rec.get("reason") or "",                     # 最近一次启动失败原因（无则空串）
         })
     # @1.3.28：动态扫描产物类 skill（LAUNCH: artifact）
     for item in _scan_artifact_skills():
@@ -950,6 +1113,8 @@ def _services() -> dict:
         })
     return {
         "version": VERSION,
+        "server_version": VERSION,      # 服务代码版本（与页面 sf-template 版本戳分开，便于确认升级是否生效）
+        "page_stamp": _page_stamp(),    # 页面模板版本戳（如 launchpad@132），读不到为空串
         "skills": skills,
         "delegates": delegates,
         "artifacts": artifacts,
@@ -1006,6 +1171,91 @@ def _occupied_dirs(exclude_key: str = None) -> dict:
 
 
 # ── 委派进程管理 ──
+def _rotate_log(key: str) -> None:
+    """启动前归档上一份日志：<key>.log → <key>.<YYYYMMDD-HHMMSS>.log，
+    同 key 归档按文件名排序只留最近 5 份（故障回溯：上一份不再被启动覆盖掉）"""
+    lp = LOG_DIR / f"{key}.log"
+    if not lp.is_file():
+        return
+    try:
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        dest = LOG_DIR / f"{key}.{stamp}.log"
+        n = 1
+        while dest.exists():   # 同秒多次启动：加序号避免互相覆盖
+            dest = LOG_DIR / f"{key}.{stamp}-{n}.log"
+            n += 1
+        os.replace(str(lp), str(dest))
+    except OSError:
+        return
+    try:
+        olds = sorted(LOG_DIR.glob(f"{key}.*.log"))  # 文件名时间戳天然有序
+        for old in olds[:-5]:
+            old.unlink()
+    except OSError:
+        pass
+
+
+def _log_tail(key: str, limit: int = 400) -> str:
+    """读委派日志末尾 limit 字符（启动失败时贴进 error，便于区分「端口冲突」与「缺依赖」）"""
+    lp = LOG_DIR / f"{key}.log"
+    if not lp.is_file():
+        return ""
+    try:
+        return lp.read_bytes()[-limit:].decode("utf-8", errors="replace").strip()[:limit]
+    except OSError:
+        return ""
+
+
+def _fail_load() -> None:
+    """启动时载入失败记录：FAIL_REASON 与 DEAD_KEYS 同步（DEAD_KEYS 语义不变：仍是「失败」）"""
+    try:
+        if not FAIL_FILE.is_file():
+            return
+        data = json.loads(FAIL_FILE.read_text("utf-8"))
+    except Exception:
+        return
+    if not isinstance(data, dict):
+        return
+    with FAIL_LOCK:
+        for key, val in data.items():
+            if not isinstance(val, dict):
+                continue
+            try:
+                ts = float(val.get("ts") or 0)
+            except (TypeError, ValueError):
+                continue
+            FAIL_REASON[key] = {"ts": ts, "reason": str(val.get("reason") or "")[:300]}
+            DEAD_KEYS[key] = ts
+
+
+def _fail_save() -> None:
+    """原子写回失败记录（同目录临时文件 + os.replace），任何异常静默（不影响启动主流程）"""
+    try:
+        FAIL_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = FAIL_FILE.parent / f".{FAIL_FILE.name}.tmp-{os.getpid()}-{threading.get_ident()}"
+        tmp.write_text(json.dumps(FAIL_REASON, ensure_ascii=False, indent=2), "utf-8")
+        os.replace(str(tmp), str(FAIL_FILE))
+    except Exception:
+        pass
+
+
+def _fail_mark(key: str, reason: str) -> None:
+    """记一次启动失败并落盘（reason 截 300 字）"""
+    with FAIL_LOCK:
+        ts = time.time()
+        FAIL_REASON[key] = {"ts": ts, "reason": str(reason or "")[:300]}
+        DEAD_KEYS[key] = ts
+        _fail_save()
+
+
+def _fail_clear(key: str) -> None:
+    """清除失败记录并落盘（启动成功 / 手动停止 / 重新启动成功时调用）"""
+    with FAIL_LOCK:
+        FAIL_REASON.pop(key, None)
+        DEAD_KEYS.pop(key, None)
+        _fail_save()
+
+
 def _start_delegate(key: str) -> dict:
     svc = _services()["delegates"]
     d = next((x for x in svc if x["key"] == key), None)
@@ -1015,24 +1265,48 @@ def _start_delegate(key: str) -> dict:
     with LOCK:
         if key in PROCS and PROCS[key]["proc"].poll() is None:
             return {"ok": True, "url": PROCS[key]["url"], "already": True}
-        port = _free_port(d["default_port"])
+
+    # 端口只是「探测时」空闲，真正 bind 由子进程完成，中间存在被抢占的窗口：
+    # 日志显示端口冲突就换下一个端口重试（最多 3 次），不再让用户去查「缺依赖」。
+    port = _free_port(d["default_port"])
+    tail = ""
+    for _ in range(3):
         if not port:
-            return {"ok": False, "error": f"端口 {d['default_port']} 起均被占用"}
-        script = Path(d["dir"]) / "scripts" / "serve.py"
-        LOG_DIR.mkdir(parents=True, exist_ok=True)
-        lf = open(LOG_DIR / f"{key}.log", "wb")  # @95 stdout/stderr 落日志（启动覆盖），失败排障用
-        proc = subprocess.Popen(
-            [sys.executable, str(script), str(d["dir"]), str(port), "127.0.0.1"],
-            cwd=str(d["dir"]),
-            stdout=lf, stderr=lf,
-        )
-        lf.close()
-        DEAD_KEYS.pop(key, None)  # @95 重新启动即清失败记录
-        url = f"http://127.0.0.1:{port}/{d['entry']}"
-        PROCS[key] = {"proc": proc, "port": port, "url": url}
-    # 就绪探测：最多 5 秒
+            msg = f"端口 {d['default_port']} 起均被占用"
+            _fail_mark(key, msg)
+            return {"ok": False, "error": msg}
+        ok, conflict = _launch_once(key, d, port)
+        if ok:
+            _fail_clear(key)   # 启动成功 → 清失败记录
+            return {"ok": True, "url": f"http://127.0.0.1:{port}/{d['entry']}"}
+        tail = _log_tail(key, 400) or tail
+        if not conflict:
+            break
+        port = _free_port(port + 1)
+    msg = f"{d['name']} 启动失败（缺依赖或端口冲突），可对 AI 说「打开{d['name']}」诊断"
+    if tail:
+        msg += f"（日志尾部：{tail}）"   # 一眼区分端口冲突 / 缺依赖（超 400 字符已截断）
+    _fail_mark(key, msg)   # 失败原因落盘：重启星港后 /api/services 仍能看到 failed_at/last_error
+    return {"ok": False, "error": msg}
+
+
+def _launch_once(key: str, d: dict, port: int):
+    """起一次委派子进程并做就绪探测；返回 (是否就绪, 日志是否显示端口冲突)"""
+    script = Path(d["dir"]) / _script_of(key)   # 脚本路径由 service.json 声明（内置兜底 scripts/serve.py）
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    _rotate_log(key)  # 上一份日志先归档（保留最近 5 份），启动不再把它冲掉
+    lf = open(LOG_DIR / f"{key}.log", "wb")  # @95 stdout/stderr 落日志（每次启动新开），失败排障用
+    proc = subprocess.Popen(
+        [sys.executable, str(script), str(d["dir"]), str(port), "127.0.0.1"],
+        cwd=str(d["dir"]),
+        stdout=lf, stderr=lf,
+    )
+    lf.close()
+    DEAD_KEYS.pop(key, None)  # @95 重新启动即清失败记录
+    with LOCK:
+        PROCS[key] = {"proc": proc, "port": port, "url": f"http://127.0.0.1:{port}/{d['entry']}"}
     ok = False
-    for _ in range(50):
+    for _ in range(50):  # 就绪探测：最多 5 秒
         if proc.poll() is not None:
             break
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -1045,11 +1319,18 @@ def _start_delegate(key: str) -> dict:
         except OSError:
             s.close()
         time.sleep(0.1)
-    if not ok:
-        with LOCK:
-            PROCS.pop(key, None)
-        return {"ok": False, "error": f"{d['name']} 启动失败（缺依赖或端口冲突），可对 AI 说「打开{d['name']}」诊断"}
-    return {"ok": True, "url": url}
+    if ok:
+        return True, False
+    with LOCK:
+        PROCS.pop(key, None)
+    tail = (_log_tail(key, 400) or "").lower()
+    conflict = any(m in tail for m in ("address already in use", "errno 48", "errno 98", "10048"))
+    if proc.poll() is None:
+        try:
+            proc.terminate()   # 没就绪但进程还活着（卡住）：收拾掉，避免占着端口变孤儿
+        except Exception:
+            pass
+    return False, conflict
 
 
 def _stop_delegate(key: str) -> dict:
@@ -1057,6 +1338,7 @@ def _stop_delegate(key: str) -> dict:
         info = PROCS.pop(key, None)
         if info:
             info["proc"].terminate()
+    _fail_clear(key)   # 手动停止 → 清失败记录（用户主动停的不算「启动失败」）
     return {"ok": True}
 
 
@@ -1089,22 +1371,29 @@ def _tcp_alive(port: int) -> bool:
 def _watchdog_loop():
     while True:
         time.sleep(30)
+        # 锁内只取快照：TCP 探测每个最多 0.5s，持锁做探测会把启停请求一起堵住
         with LOCK:
-            for key in list(PROCS.keys()):
-                info = PROCS.get(key)
-                if not info:
-                    continue
-                if info["proc"].poll() is not None:
-                    PROCS.pop(key, None)
-                    DEAD_KEYS[key] = time.time()
-                    continue
-                if not _tcp_alive(info.get("port", 0)):
+            snap = [(key, info, info.get("port", 0)) for key, info in PROCS.items()]
+        dead = []   # (key, info, port, 进程已退出?)
+        for key, info, port in snap:
+            if info["proc"].poll() is not None:
+                dead.append((key, info, port, True))
+            elif not _tcp_alive(port):
+                dead.append((key, info, port, False))
+        if not dead:
+            continue
+        with LOCK:
+            for key, info, port, exited in dead:
+                cur = PROCS.get(key)
+                if cur is None or cur is not info or cur.get("port", 0) != port:
+                    continue   # 二次确认：探测期间该 key 已被重启/替换 → 不动新进程
+                if not exited:
                     try:
                         info["proc"].terminate()
                     except Exception:
                         pass
-                    PROCS.pop(key, None)
-                    DEAD_KEYS[key] = time.time()
+                PROCS.pop(key, None)
+                DEAD_KEYS[key] = time.time()
 
 
 def _recent_load() -> list:
@@ -1158,14 +1447,41 @@ class Handler(BaseHTTPRequestHandler):
     def _auth_ok(self) -> bool:
         if not TOKEN:
             return True
-        if f"dock_auth={TOKEN}" in (self.headers.get("Cookie") or ""):
-            return True
+        # Cookie 通道用 SimpleCookie 解析后全等比较（子串匹配会让 dock_auth=abc 命中 dock_auth=abcd）
+        try:
+            jar = SimpleCookie()
+            jar.load(self.headers.get("Cookie") or "")
+            morsel = jar.get("dock_auth")
+            if morsel is not None and morsel.value == TOKEN:
+                return True
+        except Exception:
+            pass
         if self.headers.get("X-Dock-Token") == TOKEN:
             return True
         q = parse_qs(urlparse(self.path).query)
         if q.get("token", [""])[0] == TOKEN:
             return True
         return False
+
+    # ── 写请求防护：Content-Type + Host/Origin 白名单（防跨站表单提交与 DNS rebinding）──
+    def _guard_write(self, rel: str) -> bool:
+        """do_POST / do_PUT 在鉴权之前调用；返回 False 表示已回错误响应、调用方直接 return。
+        例外：rel == "login" 跳过 Content-Type 检查（登录页可用普通表单/JSON）"""
+        ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        if rel != "login" and not ctype.startswith("application/json"):
+            self._err(400, "请求体需为 application/json")
+            return False
+        allowed = _allowed_hosts()   # 含本机 LAN IP：服务支持 HOST=0.0.0.0 局域网共享
+        host = _host_of(self.headers.get("Host") or "")
+        if host not in allowed:
+            self._err(403, "非法 Host")
+            return False
+        origin = self.headers.get("Origin")
+        if origin is not None:   # 无 Origin（curl / 桌面启动器）放行
+            if _host_of(origin) not in allowed:
+                self._err(403, "非法 Origin")
+                return False
+        return True
 
     # ── 文件服务：把 /static/<key>/<rel> 等前缀解析到真实目录，防穿越 ──
     def _serve_file(self, root: Path, rel: str):
@@ -1177,9 +1493,23 @@ class Handler(BaseHTTPRequestHandler):
             self._err(404, "文件不存在")
             return
         # @90 静态文件带 no-cache：星港托管的页面常被技能升级更新，浏览器启发式缓存会卡旧版
-        #（曾导致用户看到旧版页面报「滚动行为没改」）；no-cache 每次条件验证，文件变即换新
-        self._send_bytes(200, p.read_bytes(), MIME.get(p.suffix, "application/octet-stream"),
-                         {"Cache-Control": "no-cache"})
+        #（曾导致用户看到旧版页面报「滚动行为没改」）；no-cache 每次条件验证，文件变即换新。
+        # 加弱 ETag + Last-Modified：条件命中直接 304（不再全量重传几十个资源）
+        try:
+            st = p.stat()
+        except OSError:
+            self._err(404, "文件不存在")
+            return
+        etag = f'W/"{st.st_mtime_ns}-{st.st_size}"'
+        headers = {"Cache-Control": "no-cache", "ETag": etag,
+                   "Last-Modified": formatdate(st.st_mtime, usegmt=True)}
+        if (self.headers.get("If-None-Match") or "").strip() == etag:
+            self.send_response(304)
+            for k, v in headers.items():
+                self.send_header(k, v)
+            self.end_headers()
+            return
+        self._send_bytes(200, p.read_bytes(), MIME.get(p.suffix, "application/octet-stream"), headers)
 
     def _resolve_mount(self, rel: str):
         """返回 (root, sub) 或 None。挂载表：/static/<key> /artifact/<key> /pages /external-N"""
@@ -1265,14 +1595,23 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, {"recommended": _recommended_uninstalled()})
             return
         if rel.startswith("screenshot/"):
-            # @1.3.29：skill 截图静态服务（优先部署目录 docs/images/，回退 SKILL_DIR）
+            # skill 截图静态服务：docs/images 在技能包根（不在 launchpad/ 子目录），逐级候选
             fname = rel.split("/", 1)[1]
-            shot = DEPLOY_DIR / "docs" / "images" / fname
-            if not shot.is_file():
-                shot = SKILL_DIR / "docs" / "images" / fname
-            if shot.is_file():
-                self._serve_file(shot.parent, shot.name)
+            if "/" in fname or ".." in fname:
+                self._err(400, "截图名不合法")
                 return
+            cands = [
+                DEPLOY_DIR / "docs" / "images" / fname,
+                SKILL_DIR.parent / "docs" / "images" / fname,   # 标准布局：<包根>/docs/images
+                SKILL_DIR / "docs" / "images" / fname,          # 旧布局兼容
+            ]
+            sd = _load_local().get("skill_dir")
+            if sd:
+                cands.append(_expand(str(sd)).parent / "docs" / "images" / fname)
+            for shot in cands:
+                if shot.is_file():
+                    self._serve_file(shot.parent, shot.name)
+                    return
             self._err(404, f"截图不存在：{fname}")
             return
         if rel == "api/backup":
@@ -1341,7 +1680,7 @@ class Handler(BaseHTTPRequestHandler):
         if rel.startswith("api/delegate-log/"):
             # @95 委派服务日志：启动失败的排障入口（stdout/stderr 全部落 logs/<key>.log）
             key = rel[len("api/delegate-log/"):].strip()
-            allowed = {k for k, *_ in DELEGATES} | {c.get("key") for c in _custom_items()}
+            allowed = _delegate_keys() | {c.get("key") for c in _custom_items()}
             if not key or key not in allowed:
                 self._err(404, "未找到该委派卡片")
                 return
@@ -1358,6 +1697,35 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     text = "（日志读取失败）"
             self._send_json(200, {"ok": True, "key": key, "log": text, "running": running})
+            return
+        if rel == "api/logs":
+            # 委派日志接口：?key=<key>&tail=<N>（默认 40 行，夹在 1..200），附归档日志清单
+            q = parse_qs(urlparse(self.path).query)
+            key = (q.get("key", [""])[0] or "").strip()
+            if key not in _delegate_keys():
+                self._err(404, "未找到该委派卡片")
+                return
+            try:
+                tail = int(q.get("tail", ["40"])[0] or 40)
+            except (TypeError, ValueError):
+                tail = 40
+            tail = max(1, min(200, tail))
+            lp = LOG_DIR / f"{key}.log"
+            log = ""
+            if lp.is_file():
+                try:
+                    log = "\n".join(lp.read_text("utf-8", errors="replace").splitlines()[-tail:])
+                except OSError:
+                    log = ""
+            archives = []
+            try:
+                files = sorted(LOG_DIR.glob(f"{key}.*.log"),
+                               key=lambda f: f.stat().st_mtime, reverse=True)
+                archives = [f.name for f in files[:5]]
+            except OSError:
+                archives = []
+            self._send_json(200, {"ok": True, "key": key, "path": str(lp.resolve()),
+                                  "log": log, "archives": archives})
             return
         if rel == "api/backup-all":
             # @95 全量备份：配置 + 全部托管目录的 data/** 与 backup/*.json 打包 zip 下载
@@ -1419,6 +1787,10 @@ class Handler(BaseHTTPRequestHandler):
             # 卡片级专用浏览器映射（{卡片 key: 浏览器 id}），页面渲染卡片徽标用
             self._send_json(200, {"mapping": _load_local().get("card_browsers") or {}})
             return
+        if rel.startswith("api/"):
+            # 未知 /api 路径或方法不支持：明确报接口不存在，别落到静态挂载解析（会误报「技能未安装」）
+            self._err(404, "未知接口或不支持该请求方法")
+            return
         root, sub = self._resolve_mount(rel)
         if root is None and sub is None and not rel.startswith("api/"):
             self._err(404, "未找到该挂载路径")
@@ -1467,6 +1839,8 @@ class Handler(BaseHTTPRequestHandler):
     # ── PUT：写回 data/*.json（写前备份 backup/，滚动留 BK_KEEP 份）──
     def do_PUT(self):
         rel = unquote(self.path.lstrip("/").split("?")[0])
+        if not self._guard_write(rel):   # 写防护先于鉴权：Content-Type / Host / Origin
+            return
         if not self._auth_ok():
             self._err(401, "未授权：请先登录")
             return
@@ -1509,6 +1883,8 @@ class Handler(BaseHTTPRequestHandler):
         if rel == "login":
             self._do_login()
             return
+        if not self._guard_write(rel):   # 写防护先于鉴权：Content-Type / Host / Origin
+            return
         if not self._auth_ok():
             self._err(401, "未授权：请先登录")
             return
@@ -1539,23 +1915,25 @@ class Handler(BaseHTTPRequestHandler):
             if not p.is_dir():
                 self._err(404, "目录不存在")
                 return
-            local = _load_local()
             # 重复检测：任一已有目录 resolve 后等于新目录才算重复（旧逻辑在空列表时误判恒重复，导致第一个目录永远加不进）
-            if any(_expand(str(d)).resolve() == p for d in (local.get("extra_dirs") or []) if d):
-                self._err(409, "该目录已在列表中")
-                return
-            dirs = list(local.get("extra_dirs") or [])
-            dirs.append(str(p))
-            local["extra_dirs"] = dirs
-            _save_local(local)
+            with CONFIG_LOCK:   # 读 → 改 → 写 全程互斥（并发连点不会互相覆盖）
+                local = _load_local()
+                if any(_expand(str(d)).resolve() == p for d in (local.get("extra_dirs") or []) if d):
+                    self._err(409, "该目录已在列表中")
+                    return
+                dirs = list(local.get("extra_dirs") or [])
+                dirs.append(str(p))
+                local["extra_dirs"] = dirs
+                _save_local(local)
             self._send_json(200, {"ok": True})
             return
         if rel == "api/dirs/remove":
             path = (body.get("path") or "").strip()
-            local = _load_local()
-            dirs = [d for d in local.get("extra_dirs", []) if _expand(d).resolve() != _expand(path).resolve()]
-            local["extra_dirs"] = dirs
-            _save_local(local)
+            with CONFIG_LOCK:
+                local = _load_local()
+                dirs = [d for d in local.get("extra_dirs", []) if _expand(d).resolve() != _expand(path).resolve()]
+                local["extra_dirs"] = dirs
+                _save_local(local)
             self._send_json(200, {"ok": True})
             return
         if rel == "api/pages-put":
@@ -1654,9 +2032,10 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(order, list) or any(not isinstance(x, str) for x in order):
                 self._err(400, "order 需为浏览器 id 数组")
                 return
-            local = _load_local()
-            local["browsers"] = order
-            _save_local(local)
+            with CONFIG_LOCK:   # 保存浏览器顺序：读 → 改 → 写 全程互斥
+                local = _load_local()
+                local["browsers"] = order
+                _save_local(local)
             self._send_json(200, {"ok": True, "order": order})
             return
         if rel == "api/card-browsers":
@@ -1688,9 +2067,13 @@ class Handler(BaseHTTPRequestHandler):
             label = (body.get("label") or name or "").strip() if isinstance(body, dict) else ""  # @95 最近打开展示名
             preferred = _load_local().get("card_browsers", {}).get(name, "") if name else ""
             opened = _open_url(url, preferred)
-            if opened and opened != "installing":
-                _recent_add(name, label, url)  # @95 打开成功记最近（安装中不记）
-            self._send_json(200, {"ok": opened != "", "pending": opened == "installing"})
+            if opened:
+                _recent_add(name, label, url)  # @95 打开成功记最近
+            self._send_json(200, {
+                "ok": bool(opened),
+                "url": url,
+                "error": "" if opened else "未找到可用浏览器，链接已复制，可粘贴到任意浏览器打开",
+            })
             return
         if rel == "api/recent-del":
             # @95 最近打开移除：{url} 删单条 / {all:true} 清空
@@ -1752,22 +2135,23 @@ class Handler(BaseHTTPRequestHandler):
             if str(p) in occupied:
                 self._err(409, f"该目录已被 {occupied[str(p)]} 使用，一个目录只能对应一张卡片")
                 return
-            local = _load_local()
-            if key in _TEMPLATES:
-                local.setdefault("skills", {})[key] = str(p)
-                local.setdefault("added", {})
-                if not local["added"].get(key):
-                    local["added"][key] = time.strftime("%Y-%m-%d %H:%M")
-                _save_local(local)
-                self._send_json(200, {"ok": True})
-                return
-            for c in local.get("custom") or []:
-                if c.get("key") == key:
-                    c["dir"] = str(p)
-                    c.setdefault("added", time.strftime("%Y-%m-%d %H:%M"))
+            with CONFIG_LOCK:   # 改目录：读 → 改 → 写 全程互斥
+                local = _load_local()
+                if key in _TEMPLATES:
+                    local.setdefault("skills", {})[key] = str(p)
+                    local.setdefault("added", {})
+                    if not local["added"].get(key):
+                        local["added"][key] = time.strftime("%Y-%m-%d %H:%M")
                     _save_local(local)
                     self._send_json(200, {"ok": True})
                     return
+                for c in local.get("custom") or []:
+                    if c.get("key") == key:
+                        c["dir"] = str(p)
+                        c.setdefault("added", time.strftime("%Y-%m-%d %H:%M"))
+                        _save_local(local)
+                        self._send_json(200, {"ok": True})
+                        return
             self._err(404, "未找到该卡片")
             return
         if rel == "api/items/name":
@@ -1777,26 +2161,27 @@ class Handler(BaseHTTPRequestHandler):
             if not key:
                 self._err(400, "缺少 key")
                 return
-            local = _load_local()
-            if key in _TEMPLATES:
-                names = dict(local.get("names") or {})
-                if name:
-                    names[key] = name
-                else:
-                    names.pop(key, None)
-                local["names"] = names
-                _save_local(local)
-                self._send_json(200, {"ok": True, "name": name or _TEMPLATES[key]["name"]})
-                return
-            for c in local.get("custom") or []:
-                if c.get("key") == key:
+            with CONFIG_LOCK:   # 改名：读 → 改 → 写 全程互斥
+                local = _load_local()
+                if key in _TEMPLATES:
+                    names = dict(local.get("names") or {})
                     if name:
-                        c["name"] = name
+                        names[key] = name
                     else:
-                        c.pop("name", None)
+                        names.pop(key, None)
+                    local["names"] = names
                     _save_local(local)
-                    self._send_json(200, {"ok": True, "name": name or _TEMPLATES.get(c["base"], {}).get("name", key)})
+                    self._send_json(200, {"ok": True, "name": name or _TEMPLATES[key]["name"]})
                     return
+                for c in local.get("custom") or []:
+                    if c.get("key") == key:
+                        if name:
+                            c["name"] = name
+                        else:
+                            c.pop("name", None)
+                        _save_local(local)
+                        self._send_json(200, {"ok": True, "name": name or _TEMPLATES.get(c["base"], {}).get("name", key)})
+                        return
             self._err(404, "未找到该卡片")
             return
         if rel == "api/order":
@@ -1816,11 +2201,12 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 known = {it["key"] for it in svc["artifacts"]}
             order = [k for k in order if k in known]
-            local = _load_local()
-            o = dict(local.get("order") or {})
-            o[group] = order
-            local["order"] = o
-            _save_local(local)
+            with CONFIG_LOCK:   # 排序：读 → 改 → 写 全程互斥
+                local = _load_local()
+                o = dict(local.get("order") or {})
+                o[group] = order
+                local["order"] = o
+                _save_local(local)
             self._send_json(200, {"ok": True, "order": order})
             return
         if rel == "api/backup/now":
@@ -1915,10 +2301,10 @@ def cmd_init_local():
         d = _pick_dir(entry, local, key)
         skills[key] = str(d.resolve()) if d else ""
         report.append(f"  {'✅' if d else '⬜'} 锦囊类 {name}: {d or '未找到（需安装技能或在 user-config.md 配 DIR）'}")
-    for key, name, script, port, entry, desc, icon in DELEGATES:
-        d = _pick_dir(script, local, key)
-        skills[key] = str(d.resolve()) if d else ""
-        report.append(f"  {'✅' if d else '⬜'} 委派类 {name}: {d or '未找到（需安装技能或在 user-config.md 配 DIR）'}")
+    for dl in _delegates():
+        d = _pick_dir(dl["script"], local, dl["key"]) or dl.get("dir")
+        skills[dl["key"]] = str(d.resolve()) if d else ""
+        report.append(f"  {'✅' if d else '⬜'} 委派类 {dl['name']}: {d or '未找到（需安装技能或在 user-config.md 配 DIR / service.json）'}")
     # @1.3.28：动态扫描产物类 skill
     for item in _scan_artifact_skills():
         key, name = item["key"], item["name"]
@@ -2065,6 +2451,58 @@ def _assert_deploy_dir_ready() -> None:
     sys.exit(1)
 
 
+def _real(p) -> str:
+    """路径归一化（realpath），单实例检测比较用"""
+    try:
+        return os.path.realpath(os.path.expanduser(str(p)))
+    except Exception:
+        return str(p)
+
+
+def _probe_pages_dir(port: int, timeout: float = 0.8):
+    """探测端口上的星港实例 → 其收藏架路径（不通/不是星港/未鉴权返回 None）"""
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/services")
+    if TOKEN:
+        req.add_header("Cookie", f"dock_auth={TOKEN}")
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # 绕过系统代理直连本机
+        with opener.open(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+        pd = data.get("pages_dir") if isinstance(data, dict) else None
+        path = pd.get("path") if isinstance(pd, dict) else ""
+        return str(path) if path else None
+    except Exception:
+        return None
+
+
+def _find_running_instance() -> tuple:
+    """单实例检测：返回 (同配置实例端口, 仅共享收藏架的异配置实例端口)；都为 0 表示无。
+    同配置 = 收藏架（pages_dir）相同 且 技能目录（DEPLOY_DIR）相同——只有同配置才复用退出；
+    不同副本共享同一收藏架是既有用法（多份星港并存），继续启动。"""
+    cur_pages, cur_deploy = _real(_pages_dir()), _real(DEPLOY_DIR)
+    same, shared = 0, 0
+    for inst in _read_state():
+        if not isinstance(inst, dict):
+            continue
+        if (inst.get("host") or "").strip() not in ("127.0.0.1", "0.0.0.0", "localhost"):
+            continue
+        try:
+            port = int(inst.get("port") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not port:
+            continue
+        pd = _probe_pages_dir(port)
+        if not pd or _real(pd) != cur_pages:
+            continue
+        deploy = inst.get("deploy_dir") or inst.get("skill_dir") or ""
+        if deploy and _real(deploy) == cur_deploy:
+            same = port
+            break
+        shared = shared or port
+    return same, shared
+
+
 def main():
     _check_python()
     args = sys.argv[1:]
@@ -2072,6 +2510,7 @@ def main():
         cmd_init_local()
         return
     _assert_deploy_dir_ready()  # 部署目录自检：缺 launchpad.py / 页面缺失 → 弹框提示并中止
+    _fail_load()               # 载入上次的启动失败记录（重启星港后仍能显示失败原因）
     base = 8765
     host = "127.0.0.1"
     do_open = "--open" in args
@@ -2086,6 +2525,19 @@ def main():
             base = int(a)
         elif a.startswith("0.0.") or a in ("localhost", "::"):
             host = a
+    # 单实例锁：同一份配置（收藏架 + 技能目录都相同）已在跑 → 直接复用；--force / LP_ALLOW_MULTI=1 跳过
+    if "--force" not in args and os.environ.get("LP_ALLOW_MULTI", "").strip() != "1":
+        same_port, shared_port = _find_running_instance()
+        if same_port:
+            url = f"http://127.0.0.1:{same_port}/launch.html"
+            print(f"[星港发射台] 已有实例在跑 → {url}"
+                  "（如需强制再开一个，加 --force 或设 LP_ALLOW_MULTI=1）", flush=True)
+            if do_open:
+                _open_url(url)
+            sys.exit(0)
+        if shared_port:
+            print(f"[星港发射台] 检测到另一份配置共享同一收藏架（127.0.0.1:{shared_port}），继续启动本实例",
+                  flush=True)
     srv = None
     port = base
     while port < base + 20:

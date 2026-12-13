@@ -11,6 +11,19 @@
 2. **postMessage 总线**：跨模块消息（装/卸联动、主题切换、数据引用）经 postMessage 收发，消息带 `{from, to, type, payload}` 头；未知消息忽略，不抛错；
 3. **多文件隔离**：模块若有 localStorage 记忆，键按各自页内嵌唯一 ID（UUID v4）命名空间——多份产物、多个工作台互不串台。
 
+## 数据单元（与部署模式无关）
+
+一个工作台 = 一个自包含单元，两件套：
+
+```
+data/workbenches/<key>.json     元信息 {name, theme, layout, installed}
+data/workbenches/<key>/<模块>.json   该台全部业务数据
+```
+
+三种部署模式（聚合 / 子目录 / 独立）只决定**有几个实例、壳在哪**，不改变单元内部结构——所以备份（`backup/<key>/`）、单台导出（`/export?workbench=<key>`）、单台导入（409 + `conflict=replace|new`）在任何模式下行为一致，多个目录并存也不会串数据（key 是 UUID v4，各实例独立生成）。
+
+**实例级文件不随台走**：`dock.json`（索引 + active_workbench）、`registry.json`（模块目录）、`custom-themes.json`（自定义主题）、`templates/`（内置模板）。单台导入只做三件事：替换该 key 单元、更新索引里该行（不改 `active_workbench`）、把包里 `_theme.json` 指向的主题并入（已存在则跳过），并回报 `missing`（该台 installed 里目标实例没装的模块）。
+
 ## 主题同步
 
 壳切换主题时，经 postMessage 或 iframe query 把 `theme` 下发给当前模块；模块自行套用，壳不强制。

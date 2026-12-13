@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<meta name="sf-template" content="dock@7">
+<script src="../assets/store.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>待办 · Dock</title>
@@ -97,9 +99,7 @@ function toast(m) {
   clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 2200);
 }
 function put() {
-  return fetch(dataPath("todo"), {
-    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
-  }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); });
+  return SFStore.put(dataPath("todo"), data);
 }
 var ORDER = ["todo", "doing", "done"];
 var NAMES = { todo: "待办", doing: "进行中", done: "已完成" };
@@ -194,7 +194,7 @@ function add() {
 document.getElementById("addBtn").addEventListener("click", add);
 document.getElementById("addIn").addEventListener("keydown", function (e) { if (e.key === "Enter") add(); });
 
-fetch(dataPath("todo"), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+SFStore.get(dataPath("todo"))
   .then(function (v) { data = v || { items: [] }; render(); })
   .catch(function () { render(); });
 </script>

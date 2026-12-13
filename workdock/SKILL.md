@@ -23,7 +23,7 @@ allowed-tools: Read, Write, Bash, Grep, Glob
 
 **第 0 步（固定）**：读用户配置 → 先 Read 同目录 `user-config.md`（DIR/PORT/THEME/LOGO/CONFIG_VERSION）。
 
-**版本自检（静默前置，全时机）**：每次调用本 skill 先静默比对——读目标页面 `dock.html` 版本戳（`<meta name="sf-template" content="dock@N">`）与 reference.html 当前版（读 resources/reference.html 的 sf-template meta 值），零网络、不碰数据；结果只影响提示不影响执行，版本旧也绝不拒绝本次任务。提示分场景：打开场景主动问（起服务前 AskUserQuestion：A 升级后打开（推荐）——走回炉流程、沿用原页 dock-id meta 值、数据文件一概不动；B 直接打开旧版——本次会话不再询问；附更新点 2-5 条；问题文案末尾附一句：选「直接打开旧版」也没关系，之后想升级随时复制「升级船坞页面」发给 AI 即可（页面换新、数据不动；想升所有旧版就说「升级所有旧版船坞页面」，指定目录就说「升级 <目录> 的船坞页面」））；维护/取用场景照常执行、收尾轻提示——标准文案：「📦 船坞页面还是旧版（@N，当前 @M）。想换新的话，复制下面这句话发给 AI 即可（页面换新、数据不动）：」，随后用代码块输出 `升级船坞页面` 供一键复制（想升本地所有旧版就说「升级所有旧版船坞页面」，只升某目录就说「升级 <目录> 的船坞页面」）；用户拒绝过升级则本次会话静默。用户只说「升级船坞」未指明对象 → 一句话确认：升级本地页面还是技能包（技能包升级走 skill-forge 安装器）。
+**版本自检（静默前置，全时机）**：每次调用本 skill 先静默比对——读目标页面 `dock.html` 版本戳（`<meta name="sf-template" content="dock@N">`）、`modules/*.html` 的版本戳（壳与模块共用同一 `dock@N`）与 reference.html 当前版（读 resources/reference.html 的 sf-template meta 值），三者任一低于当前版即视为旧版；零网络、不碰数据；结果只影响提示不影响执行，版本旧也绝不拒绝本次任务。提示分场景：打开场景主动问（起服务前 AskUserQuestion：A 升级后打开（推荐）——走回炉流程、沿用原页 dock-id meta 值、数据文件一概不动；B 直接打开旧版——本次会话不再询问；附更新点 2-5 条；问题文案末尾附一句：选「直接打开旧版」也没关系，之后想升级随时复制「升级船坞页面」发给 AI 即可（页面换新、数据不动；想升所有旧版就说「升级所有旧版船坞页面」，指定目录就说「升级 <目录> 的船坞页面」））；维护/取用场景照常执行、收尾轻提示——标准文案：「📦 船坞页面还是旧版（@N，当前 @M）。想换新的话，复制下面这句话发给 AI 即可（页面换新、数据不动）：」，随后用代码块输出 `升级船坞页面` 供一键复制（想升本地所有旧版就说「升级所有旧版船坞页面」，只升某目录就说「升级 <目录> 的船坞页面」）；用户拒绝过升级则本次会话静默。用户只说「升级船坞」未指明对象 → 一句话确认：升级本地页面还是技能包（技能包升级走 skill-forge 安装器）。
 
 ### 任务① 初始化（建工作台）
 
@@ -33,17 +33,18 @@ allowed-tools: Read, Write, Bash, Grep, Glob
    - **子目录模式**：问用户「根目录放哪？」（默认 `~/MyWork/workbench`），再问「第一个工作台的子目录名叫什么？」（如「研发台」「健身台」）
    - **独立目录模式**：问用户「第一个工作台放哪？」（给完整路径，如 `~/MyWork/workbench/研发台`），再问「第二个工作台放哪？」
    - **必要时给示例**：用户不确定时给 2-3 个常见路径示例（如 `~/MyWork/workbench/`、`~/Documents/dock/`、`/Volumes/外置盘/工作台/`），说明「带空格的路径要加引号，如 `~/My Work/工作台/`」
-3. 生成壳页面与内置模块：拷 `resources/reference.html` → `<DIR>/dock.html`、`resources/modules/` → `<DIR>/modules/`、`resources/assets/` → `<DIR>/assets/`；用 Bash 在 dock.html `<head>` 内注入全局唯一内嵌 ID `<meta name="dock-id" content="<UUID>">`（UUID 用 `python3 -c "import uuid;print(uuid.uuid4())"` 生成标准 v4，禁止手写；落盘前顺扫 `<DIR>/` 下 dock 命名的 html 读 id meta 查重，撞号重掷）。
+3. 生成壳页面与内置模块（**按实例做，不是按全局做**：聚合模式做一次；子目录/独立模式对**每个工作台目录各做一次**——每个实例一份壳 + 一个端口，壳多份不影响数据，因为数据单元只看 `<key>`）：拷 `resources/reference.html` → `<DIR>/dock.html`、`resources/modules/` → `<DIR>/modules/`、`resources/assets/` → `<DIR>/assets/`；用 Bash 在 dock.html `<head>` 内注入全局唯一内嵌 ID `<meta name="dock-id" content="<UUID>">`（UUID 用 `python3 -c "import uuid;print(uuid.uuid4())"` 生成标准 v4，禁止手写；落盘前顺扫 `<DIR>/` 下 dock 命名的 html 读 id meta 查重，撞号重掷；多实例各自独立 ID，互不影响）。
 4. 建数据：`<DIR>/data/dock.json`（主配置，含 `active_workbench` + `workbenches` 索引）、`<DIR>/data/registry.json`（全局模块目录，内置 todo/notes/daily/collector/links/habits/invest/budget/crm/design + 可选集成 mentor/pouch）、拷 `resources/templates/` → `<DIR>/data/templates/`（内置职业模板 11 份）、`<DIR>/data/user-templates/`（空目录）、`<DIR>/data/workbenches/default.json`（默认工作台实例）。字段与默认值见 resources/registry-spec.md、resources/template-spec.md。
-   - **聚合模式**：多工作台数据放 `<DIR>/data/workbenches/<uuid>/`，壳共享
-   - **子目录模式**：多工作台数据放 `<DIR>/<workbench-name>/data/`，壳共享但每个子目录独立
-   - **独立目录模式**：多工作台完全独立目录 `<DIR>/<workbench-name>/`（含 dock.html + modules/ + data/），完全隔离
+   - **聚合模式**：一个实例（ROOT=`<DIR>`），多台数据都在 `<DIR>/data/workbenches/`，壳一份
+   - **子目录模式**：每个子目录是**独立实例**（ROOT=`<DIR>/<workbench-name>`），各自一份壳与 `data/`；同一实例内仍可多台
+   - **独立目录模式**：每台一个实例（ROOT=`<DIR>/<workbench-name>`，含 dock.html + modules/ + data/），完全隔离，适合给不同人/跨机迁移
+   - **硬规则：数据单元与部署模式无关**——不管哪种模式，一个工作台永远是两件套：`data/workbenches/<key>.json`（元信息）+ `data/workbenches/<key>/`（该台业务数据）。模式只决定「有几个实例、壳放在哪」，不改变单元内部结构。因此备份、导出、导入一律以 `<key>` 为单位，多个目录并存也不串数据（key 是 UUID v4，不同实例各自生成，天然不撞）
 4. 起服务并打开：`python3 scripts/serve.py <DIR> <PORT>`（默认 8777，占用则顺延；默认 127.0.0.1 仅本机，用户要手机/局域网多设备直连时传 `0.0.0.0` 并设 `DOCK_TOKEN=<令牌>` 环境变量开鉴权）→ 按平台打开浏览器访问 `http://localhost:<PORT>/dock.html`。
 5. 收尾告知：告诉用户「点右上角『新建』走向导一步步搭工作台（向导内置职业模板一键预选，或说『新建工作台 / 帮我搭个工作台』由我引导搭建）；每个工作台的数据独立存放（data/workbenches/<key>/），多台互不混淆」；并说明 file:// 直开会被浏览器拦 JSON 读取，务必走 HTTP 服务。
 
 ### 任务② 维护（加模块 / 卸模块 / 新建工作台 / 备份 / 答疑）
 
-- **装卸优先走页面**：模块市场（新标签页打开）列 registry，装/卸经 postMessage 联动写回 `data/workbenches/<active>.json`，用户刷新即见。助手不代劳页面能做的。
+- **装卸优先走页面**：模块市场（新标签页打开）列 registry，装/卸经 postMessage 联动写回当前台的元信息 `data/workbenches/<active>.json`（该台的业务数据在同名目录 `data/workbenches/<active>/` 下），用户刷新即见。助手不代劳页面能做的。
 - **新建工作台**：两条路——① 用户点右上角「新建」打开向导 `modules/wizard.html`（三步：选模块（内置职业模板一键预选）/ 命名与外观 / 生成），自动写 `data/workbenches/<key>.json` 并在 `data/dock.json` 的 `workbenches` 数组追加 `{key,name}`（写回后经 postMessage 通知主壳刷新，助手不代劳）；② 用户说「新建工作台 / 帮我搭个工作台 / 开个 XX 台」时，助手在 AI 对话框按下面 runbook 引导（不再默默代笔）：
   1. **问清画像（尽可能全面）**：AskUserQuestion 一次问四点——① **职业/身份**（研发 / 产品 / 运营 / 市场 / 销售 / 人事 / 财务 / 设计 / 投资 / 写作 / 其他）；② **主要工作内容**（让用户一句话描述，或给常见项 multiSelect：写代码、写文档、管项目、管客户、管钱、做数据、做设计、内容创作）；③ **个人兴趣/生活场景**（multiSelect：健身运动 / 阅读学习 / 投资理财 / 旅行记录 / 美食烹饪 / 摄影 / 手账日记 / 副业创作 / 育儿 / 其他——这决定工作台是「工作台」还是「生活台」或「混合台」）；④ **最想解决的功能**（multiSelect 列 registry 模块：待办 / 便签 / 日报 / 采集 / 书签 / 习惯 / 持仓 / 记账 / 客户 / 交付 / 市场）。用户已明说用途（如「开个投资台」「开个健身台」）则跳过本步直接定位。
   2. **评估并推荐（专业维度，不只是套模板）**：
@@ -58,13 +59,13 @@ allowed-tools: Read, Write, Bash, Grep, Glob
      - **精选 5 套默认主题（首屏可见）**：不把 19 套全列在首屏，而是精选 5 套「好看且风格各异」的作为首屏默认主题色板——① **科技蓝**（classicblue）：冷静专业，研发/数据默认；② **暖纸金**（paper）：柔和护眼，写作/阅读默认；③ **薄荷绿**（mint）：清新活力，健身/生活默认；④ **墨黑**（ink）：高对比，长时间编码默认；⑤ **珊瑚橙**（coral）：温暖活泼，创意/设计默认。其他 14 套通过「更多主题」按钮展开。
      - **亮暗模式双套适配（必做）**：每套主题必须提供 dark + light 两套色值，不是只靠 CSS 变量反色——比如科技蓝 dark 用 #1f6feb 主色 + #0d1117 背景，light 用 #1f6feb 主色 + #f6f8fa 背景；暖纸金 dark 用 #d4a574 主色 + #2b1810 背景，light 用 #d4a574 主色 + #fdf6e3 背景。顶栏 🌙/☀️/🖥️ 三态切换时整套色值切换（背景/卡片/边框/文字/阴影全部联动），不是只改背景明暗。用户自定义主题同样必须提供 dark/light 两套色值。
      - **图标规范（必做）**：① **禁用 emoji 当图标**（⚠️/📦/🗑️ 这些）——全部用 SVG 图标；② **免费图标库**：Lucide（推荐，2000+ 免费 SVG）或 Heroicons（免费）；③ **风格统一**：全部用 1.5px 描边（线性图标），不要填充式；④ **颜色联动**：图标色用 currentColor 跟随 CSS 变量，切主题时图标自动变色；⑤ **弹框/按钮/下拉箭头**：不用原生（select 原生箭头/按钮原生边框/弹框原生灰色），全部自定义 SVG 替换。
-     - **设置下拉菜单（收敛入口）**：顶栏右侧设「⚙️ 设置」下拉菜单，把备份管理/主题切换/导出导入/自定义主题等功能收敛进去，不在顶栏平铺——下拉内容：🌙/☀️/🖥️ 主题切换、🎨 主题色板（5 套精选）、💾 备份管理（立即备份/备份列表/恢复）、📦 导出数据包、📥 导入数据包、➕ 自定义主题。点空白处关闭下拉。
+     - **顶栏右侧两个按钮（真实 UI，别描述成「设置下拉」）**：「🎨 主题」打开主题面板（19 套，按使用场景命名：浅色护眼/浅色商务/海蓝清亮/墨绿办公/暖纸阅读/北欧原木/珊瑚橙/莫兰迪灰/深蓝科技/经典蓝/IDEA 黑亮/翡翠绿/霓虹紫/玫瑰金/午夜金/暖橙夜读/深色专注/减蓝光夜读/高对比无障碍，末尾附自定义主题）；「▤ 布局」在顶栏/侧栏两种布局间切换。另有「＋ 新建」「🛍 市场」两个入口。主题面板点遮罩关闭（**不支持 Esc**）。**备份 / 导出 / 导入页面没有入口**（见任务②「备份 / 导出导入」一节，由助手或 curl 执行），不要在页面里放按钮、也不要声称可以点按钮备份。
      - **跳转与返回交互**：① **外链新窗口打开**——links/collector 模块里的外链（http/https 开头）必须 `target="_blank"` 新窗口打开，不能 iframe 内嵌；② **新窗口打开的模块**（模块市场/新建向导）保持 `window.open(..., "_blank")`，用户在新窗口完成后自动关掉回主壳；③ **返回仪表盘按钮**——每个模块页（todo/notes/daily 等）顶栏左侧必带「← 返回仪表盘」按钮，点击切回 iframe 的 landing 区；④ **顶栏 tab 高亮**——当前在哪个模块，顶栏对应 tab 必高亮（`.tab.on`），用户一眼知道自己在哪。
   3. **回显确认**：回显「名称 / 类型（工作台/生活台/混合台）/ 主题（2-3 套备选）/ 布局（推荐理由）/ 模块清单 / 交互风格」给用户最终确认；重名提示——`name` 与已有工作台同名时提醒「同名工作台将创建为数据独立的新台，建议换名以便区分」，用户坚持同名也允许（key 独立、数据不串）。
   4. **落盘**：key 用 UUID v4（`python3 -c "import uuid;print(uuid.uuid4())"` 生成标准 v4，禁止手写；key 只作唯一标识、删除不复用，`name` 才是显示名）。**落盘前值域校验**（任一不过则停写并告知）：theme 须在内置 19 套主题或 `data/custom-themes.json` 的 key 中；layout 仅 `top`/`side`；installed 的 key 须都在 `data/registry.json`，不存在的 key 剔除并明示剔除项。写 `data/workbenches/<key>.json`（`{name, theme, layout, installed}`）+ 在 `dock.json` 的 `workbenches` 追加 `{key,name}`、`active_workbench` 切到新台；写前备份 `*.json.bak-<时间戳>`（滚动留 3 份）。**写后读回验证**：重读两份 JSON，核对 key 已入索引、字段与落盘值一致。**失败回滚**：dock.json 写失败时回写原值，告知用户重试（半成品 workbenches 文件不入索引、不影响现有工作台）。完成告知「顶栏下拉切换即可见，主题/布局可再改；该台数据独立存放于 data/workbenches/<key>/，与其他工作台互不混淆」。
 - **口述代笔**：用户口述「把 X 加进研发工作台」时，助手读 registry-spec.md / template-spec.md 契约写 JSON（UTF-8、2 空格缩进）；**写回前备份** `*.json.bak-<时间戳>`（滚动上限：同目录 `.bak-*` 按时间戳排序只留最近 3 份、超出删旧）。
-- **备份 / 导出导入（三层）**：① 日常写回自动备份——serve.py PUT 写前备份 `backup/<name>.<时间戳>`，口述代笔写回前 `*.json.bak-<时间戳>`（滚动上限：同目录 `.bak-*` 按时间戳排序只留最近 3 份、超出删旧）；② 导出数据包 `curl http://127.0.0.1:PORT/export -o dock-data.zip`（仅 `data/`，适合同机还原）；③ 导出整目录 `curl http://127.0.0.1:PORT/export-all -o workdock.zip`（壳页面 + modules/ + assets/ + data/ + scripts/serve.py 整套，排除 backup/ 与 `.bak-*`，**跨设备迁移用**——发手机/换电脑解压后 `python3 scripts/serve.py <目录> 8777` 即原样跑起来编辑）。导入还原 `curl -X POST --data-binary @xxx.zip http://127.0.0.1:PORT/import`（zip 内须含 `data/` 结构；还原前自动整目录备份到 `backup/data.<时间戳>`，滚动留 3 份；**覆盖式还原非合并**——两端都改过时以导入包为准，电脑侧改动不丢、在备份中可取回）。**跨设备往返流程**：电脑 export-all → 手机解压起服务编辑 → 手机 export 数据包发回 → 电脑 import 还原；每个工作台 key 是 UUID v4 跨导出导入不冲突，手机端新建的工作台导回电脑不会撞 key。
-- **备份管理 UI（必装）**：仪表盘 landing 区右侧或顶栏设置菜单必带「备份管理」入口——① **立即备份**：点一下打包当前 `data/` 到 `backup/manual-<时间戳>.zip`，提示「已备份到 <路径>」；② **备份列表**：列出 `backup/` 目录下所有备份（按时间倒序），每条显示文件名 + 时间 + 大小；③ **恢复备份**：从备份列表选一个 → AskUserQuestion 确认「将覆盖当前数据，继续吗？」→ 确认后还原（还原前自动再备份一份当前数据到 `backup/data.<时间戳>`）；④ **导出数据包**：按钮触发 `curl /export -o xxx.zip` 下载（跨设备迁移用）；⑤ **导入数据包**：文件选择器选 zip → POST /import 还原。
+- **备份 / 导出导入（按工作台单元，不按模式）**：① 日常写回自动备份——serve.py PUT 写前备份到 `backup/<key>/<文件名>.<毫秒时间戳>`（每台每文件滚动留 3 份；实例级文件仍落 `backup/`），口述代笔写回前 `*.json.bak-<时间戳>`（滚动上限：同目录 `.bak-*` 按时间戳排序只留最近 3 份、超出删旧）；② **单台导出**（推荐跨机搬一台）`curl 'http://127.0.0.1:PORT/export?workbench=<key>' -o dock-<key>.zip`——包内是该台的 `meta` + 数据目录 + 「用到的自定义主题」（`_theme.json`），与其它台无关；不带参数仍导出整个 `data/`（整实例还原）；③ 导出整目录 `curl http://127.0.0.1:PORT/export-all -o workdock.zip`（壳页面 + modules/ + assets/ + data/ + `scripts/serve.py` 整套，排除 backup/ 与 `.bak-*`，**跨设备迁移用**——服务脚本在导出时从技能包读入、不落在 `<DIR>` 里，避免升级后两份代码漂移；发手机/换电脑解压后 `python3 scripts/serve.py <目录> 8777` 即原样跑起来编辑）。导入还原 `curl -X POST --data-binary @xxx.zip http://127.0.0.1:PORT/import`：单台包只替换该 key、**同 key 已存在时返回 409**，必须带 `?conflict=replace`（覆盖，覆盖前自动整单元备份到 `backup/<key>/preimport.*`）或 `?conflict=new`（作为新台导入，重掷 UUID）才继续；导入后只更新 `dock.json` 里该 key 一行（不改 `active_workbench`）、按需并入缺失的自定义主题、并返回 `missing` 列出目标实例未安装的模块。整包（zip 内含 `data/`）仍走原「覆盖式还原」且还原前整目录备份到 `backup/data.<时间戳>`（滚动留 3 份）。**跨设备往返流程**：电脑 export-all → 手机解压起服务编辑 → 手机 `export?workbench=<key>` 单台发回 → 电脑 import 并选冲突策略；每个工作台 key 跨导出导入不冲突。
+- **备份 / 恢复（由助手或 curl 执行，页面暂无入口）**：① **立即备份**——单台用 `curl 'http://127.0.0.1:PORT/export?workbench=<key>' -o dock-<key>.zip`，整实例用 `curl http://127.0.0.1:PORT/export -o dock-data.zip`；② **查看已有备份**——列 `<DIR>/backup/`（按台分目录：`backup/<key>/`；每台每文件滚动 3 份）与 `backup/data.<时间戳>/`（整包还原前的整目录快照）；③ **恢复**——单台走 `POST /import?conflict=replace`（覆盖）或 `?conflict=new`（另存新台），整包走 `POST /import`（覆盖式）；④ 恢复前服务端会自动把目标整台挪进 `backup/<key>/preimport.*`，所以恢复本身也可回退。页面目前没有备份/导入按钮，用户要备份/恢复时由助手执行上述命令并回报结果，不要声称「页面可以点按钮备份」。
 - **自定义主题（加主题）**：用户说「想要个 XX 感觉的主题 / 加个主题：XX」时按三分支——① 用户明确指定色值（如「墨绿+金」）→ 先给专业判断（对比度 / 明暗是否适合长时办公），修正后落地；② 用户只描述感觉（如「海边度假」）→ 从内置 19 套 + 业内成熟色板推荐 2-3 个最接近的让用户选；③ 业内无匹配 → 把描述整理成「色相 / 明暗 / 情绪 / 行业」四关键词，生成 2-3 套专业方案（每套 9 色值 + 名称）让用户选。选定后写 `data/custom-themes.json`（key 用可读英文 slug、name 显示名、9 色值字段见 registry-spec），写前备份，完成告知「刷新后主题框即出现新主题」。
 - **字段答疑**：读 `resources/registry-spec.md` / `resources/template-spec.md` 解释字段含义与取值边界。
 
@@ -111,14 +112,16 @@ allowed-tools: Read, Write, Bash, Grep, Glob
 - **不动「📝 自定义说明」节**：用户手写的说明文字一律不碰
 - **不主动删字段**：upstream 已删除的字段，先列给用户看，确认后再删
 
-当前版本变更记录：
+当前版本变更记录（**只记 user-config 结构，页面/模板改动见下节**）：
 - v1：初始版本，无迁移。
-- v2：新增 `LOGO` 字段（默认 `default` 灯塔归航动画 Logo），老用户升级时自动补 `LOGO: default`，无需手动迁移（缺省即默认）。
-- v6：Logo 从「小船靠岸（右侧码头）」升级为「灯塔归航（左侧灯塔）」——JS 驱动动画（5 条真海浪波浪滚动 + 灯塔光束连续扫海 + 小船 12s 往返 + 弦月星星）。老用户升级时只需浅升级 `<style>` 块与交互脚本，`<DIR>/data/` 数据文件不动。
+- v2：新增 `LOGO` 字段（默认 `default`），老用户升级时自动补 `LOGO: default`，无需手动迁移（缺省即默认）。
+
+页面模板版本记录（与 `CONFIG_VERSION` 是两套，别混）：
+- `dock@6`：Logo 从「小船靠岸（右侧码头）」升级为「灯塔归航（左侧灯塔）」——JS 驱动动画（5 条真海浪波浪滚动 + 灯塔光束连续扫海 + 小船 12s 往返 + 弦月星星）。老用户升级时只需浅升级 `<style>` 块与交互脚本，`<DIR>/data/` 数据文件不动。
 
 ## 产物升级（回炉）
 
-壳页面生成时头部写版本戳 `<meta name="sf-template" content="dock@6">`（模板升级时递增 @N 并同步 reference.html 与本文档）。用户说「升级船坞页面」（默认升级当前目标目录那份——本会话指定目录、否则配置 DIR）/「升级所有旧版船坞页面」（列已知位置清单：配置 DIR 与本会话提过的目录逐个读版本戳筛旧版，确认后逐份升级）/「升级 <目录> 的船坞页面」（只升指定目录）时，兼容旧触发语「回炉船坞页面」；用户只说「升级船坞」未指明对象 → 一句话确认：升级本地页面还是技能包（技能包升级走 skill-forge 安装器）：扫 `<DIR>` 下 dock 生成的 html 读版本戳筛旧版 → 列清单（文件/旧版本）→ AskUserQuestion 选全部或部分 → 逐份升级：浅升级（仅 CSS/JS 变化）替换 `<style>` 块与交互脚本；深升级（DOM 结构变化）从 reference.html 重建（先备份 `.bak-<时间戳>`，滚动上限只留最近 3 份、超出删旧），**重建必须沿用原页 dock-id meta 值**（换 ID = 多文件隔离记忆失联），`<DIR>/data/` 数据文件一概不动。版本递增判定：数据格式改动（JSON 字段/存储结构）、页面改动（样式/布局/交互）任一发生即模板升级，版本戳 +1 并同步 reference.html 与本文档；纯措辞润色不 bump。
+壳页面与 `modules/*.html` 头部**共用同一个版本戳** `<meta name="sf-template" content="dock@7">`（模板升级时递增 @N，并同步 reference.html、全部模块页与本文档）。用户说「升级船坞页面」（默认升级当前目标目录那份——本会话指定目录、否则配置 DIR）/「升级所有旧版船坞页面」（列已知位置清单：配置 DIR 与本会话提过的目录逐个读版本戳筛旧版，确认后逐份升级）/「升级 <目录> 的船坞页面」（只升指定目录）时，兼容旧触发语「回炉船坞页面」；用户只说「升级船坞」未指明对象 → 一句话确认：升级本地页面还是技能包（技能包升级走 skill-forge 安装器）：扫 `<DIR>` 下 dock.html 与 `modules/*.html` 读版本戳筛旧版 → 列清单（文件/旧版本）→ AskUserQuestion 选全部或部分 → 逐份升级：浅升级（仅 CSS/JS 变化）替换 `<style>` 块与交互脚本；深升级（DOM 结构变化）从 reference.html 重建壳、并把 `resources/modules/` 下**全部模块页整体覆盖**到 `<DIR>/modules/`（先备份 `.bak-<时间戳>`，滚动上限只留最近 3 份、超出删旧），**重建必须沿用原页 dock-id meta 值**（换 ID = 多文件隔离记忆失联），`<DIR>/data/` 数据文件一概不动。版本递增判定：数据格式改动（JSON 字段/存储结构）、页面改动（样式/布局/交互，含模块页）任一发生即模板升级，版本戳 +1 并同步 reference.html、modules/ 与本文档；纯措辞润色不 bump。
 
 ## 文档同步自检纪律（维护者必读）
 
@@ -130,10 +133,14 @@ allowed-tools: Read, Write, Bash, Grep, Glob
 - 两级挂载：壳不限于自有技能（第三方/自托管/公网也能挂），但识别到 SkillForge 技能（kind: "skillforge"）走深度对接（版本戳感知 / 端口自动发现 / 数据契约 / 主题 hint），第三方（kind: "generic"）只做通用 iframe 挂载
 - 单 iframe 切换：标签页切换改 iframe src，不常驻多 iframe
 - registry 全局目录 vs installed 每工作台选装：装/卸只改 workbenches/*.json，不动 registry
-- **多工作台数据隔离**：每个工作台一份独立数据目录 `data/workbenches/<key>/`，模块业务数据按工作台分存、互不串；切换工作台只切索引不改数据，新建/删除一台不影响其他台；用户换目录另建船坞时各 `<DIR>` 之间也天然隔离
+- **多工作台数据隔离**：每个工作台两件套 `<key>.json`（元信息）+ `<key>/`（业务数据），模块业务数据按工作台分存、互不串；切换工作台只切索引不改数据，新建/删除一台不影响其他台；用户换目录另建船坞时各 `<DIR>` 之间也天然隔离
+- **数据单元与部署模式解耦**：备份（`backup/<key>/`）、单台导出（`/export?workbench=<key>`）、单台导入（409 + `conflict=replace|new`）都只按 `<key>` 走，所以聚合/子目录/独立三种模式下行为一致；实例级文件（dock.json 索引 / registry / custom-themes / templates）不随台走，导入时只更新索引该行、补缺失主题、并回报 `missing` 模块
+- **一个实例 = 一个 ROOT = 一份壳**：子目录/独立模式下每个工作台目录各拷一份壳（dock.html + modules/ + assets/），各起一个实例（端口顺延）；壳多份不是数据、不会混淆，任何一份都随时可从 reference.html 重建
 - 数据打通走契约 + postMessage，不把业务数据耦合进壳
 - 一切确定性文件操作经 serve.py 脚本完成，不写新脚本绕过
 - 页面能做的（装卸 / 向导新建工作台）助手不代劳；口述代笔写 JSON 前先备份 .bak-时间戳（滚动上限只留最近 3 份）
 - 数据走 HTTP 访问：file:// 直开 JSON 读取被浏览器拦截，起服务用 serve.py
 - **局域网共享**：serve.py 第 3 位置参数传 `0.0.0.0` 开局域网监听，`DOCK_TOKEN` 环境变量开鉴权（cookie 免重复输）；默认 127.0.0.1 仅本机；共享模式多端实时读写同一份数据，多设备同时编辑最后写入胜出
 - **默认 Logo 必带**：顶栏左侧默认显示「小船靠岸」动画 SVG（inline 嵌入 reference.html，8s 循环，currentColor 跟随主题），用户不主动说「去掉 Logo / 换个 Logo」就不动；用户要替换时改 user-config.md 的 `LOGO` 字段（`none` 移除 / 自定义 SVG 路径），升级保护不覆盖该字段
+- **改服务先跑回归**：改过 `serve.py` 后执行 `python3 scripts/test_serve.py`（标准库 unittest，14 条：写入/越界、守卫、鉴权、ETag、白名单、导出导入、备份滚动、体积上限），全绿再交付
+- **模块数据统一走 `assets/store.js`**：`SFStore.get(path)` / `SFStore.put(path, data)`，新模块禁止再各自手写 fetch+PUT 样板

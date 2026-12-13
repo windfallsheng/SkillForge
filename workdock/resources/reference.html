@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sf-template" content="dock@6">
+<meta name="sf-template" content="dock@7">
 <!-- 初始化时注入 dock-id：<meta name="dock-id" content="<UUID>"> -->
 <title>Dock · 我的工作台</title>
 <style>
@@ -375,10 +375,10 @@ function renderTabs() {
   nav.innerHTML = "";
   (wb.installed || []).forEach(function (key) {
     var m = registry[key];
-    if (!m) return;
+    if (!m || !m.url) return; // registry 条目缺 url（AI 手改出错）→ 跳过该模块，不让整块壳崩掉
     var b = document.createElement("button");
     b.className = "tab" + (key === current ? " on" : "");
-    b.textContent = m.title;
+    b.textContent = m.title || key;
     b.addEventListener("click", function () { switchTo(key); });
     nav.appendChild(b);
   });
@@ -386,6 +386,7 @@ function renderTabs() {
 function switchTo(key) {
   var m = registry[key];
   if (!m || !(wb.installed || []).includes(key)) { toast("模块未安装：请到市场安装"); return; }
+  if (!m.url) { toast("模块配置缺少 url，无法打开：" + key); return; }
   current = key;
   renderTabs();
   var sep = m.url.indexOf("?") >= 0 ? "&" : "?";
@@ -432,6 +433,12 @@ document.getElementById("themeBtn").addEventListener("click", function () {
   if (themePop.classList.contains("on")) closeThemePop(); else openThemePop();
 });
 popMask.addEventListener("click", closeThemePop);
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") {
+    if (themePop.classList.contains("on")) closeThemePop();
+    if (document.body.classList.contains("menu-open")) document.body.classList.remove("menu-open");
+  }
+});
 
 /* ── 布局（顶栏 / 侧栏） ── */
 function applyLayout(l, save) {

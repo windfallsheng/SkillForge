@@ -11,3 +11,11 @@ launchpad/backup/
 
 # 升级脚本/回炉留档备份不进包
 *.bak-*
+
+# 升级/合并过程的对照与备份（运行态，不进包）
+user-config.upstream.md
+*.merge-prompt.md
+
+# 星港运行态日志（按部署目录生成，不进包/不进库）
+launchpad/logs/
+.trae-html-share-packages/

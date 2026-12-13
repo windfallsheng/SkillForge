@@ -306,6 +306,24 @@ function pruneDir(src, dest, preserve, manifest, rel) {
   }
 }
 
+// 配置备份滚动：user-config.bak-<时间戳>.md 按时间戳字典序保留最近 keep 份，更早的删除
+// 只匹配本命名规则的用户配置备份，其余 .bak- 文件（用户自建）一律不动
+function pruneConfigBackups(dest, keep = 3) {
+  let names = [];
+  try {
+    names = fs.readdirSync(dest).filter((n) => /^user-config\.bak-[\d-]+\.md$/i.test(n));
+  } catch (e) {
+    return 0;
+  }
+  if (names.length <= keep) return 0;
+  names.sort();
+  const stale = names.slice(0, names.length - keep);
+  for (const n of stale) {
+    try { fs.unlinkSync(path.join(dest, n)); } catch (e) {}
+  }
+  return stale.length;
+}
+
 function ask(question) {
   return new Promise((resolve) => {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -482,6 +500,9 @@ async function upgradeSkill(src, dest, argv, existed) {
       } else {
         console.log("   非交互/--yes：默认保留你的配置，官方新版另存 user-config.upstream.md 对照");
       }
+    } else if (officialVer < localVer) {
+      // 本地配置版本更高：可能是用户手改过版本号，或装了比仓库更新的技能——保留本地、不降级
+      console.log(`\nℹ️  ${path.basename(dest)} 官方配置 v${officialVer} 低于你本地的 v${localVer}：保留你的配置，不做迁移。`);
     }
   }
 
@@ -499,7 +520,10 @@ async function upgradeSkill(src, dest, argv, existed) {
   fs.writeFileSync(path.join(dest, MANIFEST_FILE),
     "# SkillForge 安装清单：本次安装的官方文件（相对路径）\n" +
     "# 升级清理仅限本清单内官方已删除的文件，用户自建文件不受影响\n" +
+    `# version: ${VERSION}\n` +
     officialFiles.join("\n") + "\n");
+  // 配置备份滚动：只留最近 3 份，避免升级多次后目录里堆满 bak 文件
+  const prunedBaks = pruneConfigBackups(dest, 3);
 
   // 依赖提示：技能自带 package.json（如 deck-stage 依赖 PptxGenJS）且目标无 node_modules 时
   // （本地仓库直装会连带复制 node_modules 离线可用；npm 全局装出的包不含 node_modules）
@@ -559,6 +583,7 @@ async function upgradeSkill(src, dest, argv, existed) {
       }
     }
   }
+  if (prunedBaks > 0) note += `（已清理 ${prunedBaks} 份旧配置备份，保留最近 3 份）`;
   if (depNote) note += depNote;
   return note;
 }
@@ -743,6 +768,55 @@ async function cmdUpdate(argv) {
   console.log(`\n完成。共升级 ${upgradedCount} 件技能，${targets.length} 个目标目录。`);
 }
 
+// ---------- sync-guide ----------
+
+// 使用指引唯一源：仓库根 resources/skillforge-guide.txt（有 html 版则一并同步）
+// 分发到每个技能的 resources/ 下，幂等（内容相同不写），--check 只报告不写
+const GUIDE_SRC_DIR = path.join(PKG_DIR, "resources");
+const GUIDE_NAMES = ["skillforge-guide.txt", "skillforge-guide.html"];
+
+function cmdSyncGuide(argv) {
+  const sources = GUIDE_NAMES.map((n) => path.join(GUIDE_SRC_DIR, n)).filter((p) => fs.existsSync(p));
+  if (sources.length === 0) {
+    console.log("未找到唯一源 resources/skillforge-guide.txt（本命令用于仓库维护，npm 安装包不含源文件）。");
+    process.exit(1);
+  }
+  let updated = 0;
+  let created = 0;
+  let same = 0;
+  const drift = [];
+  for (const s of scanSkills()) {
+    const destDir = path.join(PKG_DIR, s.dir, "resources");
+    for (const src of sources) {
+      const name = path.basename(src);
+      const dest = path.join(destDir, name);
+      const data = fs.readFileSync(src);
+      const exists = fs.existsSync(dest);
+      if (exists && fs.readFileSync(dest).equals(data)) {
+        same++;
+        continue;
+      }
+      drift.push(`${s.dir}/resources/${name}`);
+      if (argv.check) continue;
+      fs.mkdirSync(destDir, { recursive: true });
+      fs.writeFileSync(dest, data);
+      if (exists) updated++;
+      else created++;
+    }
+  }
+  if (argv.check) {
+    if (drift.length > 0) {
+      console.log(`✗ ${drift.length} 份副本与唯一源不一致：`);
+      drift.forEach((d) => console.log("  - " + d));
+      console.log("\n跑 skill-forge sync-guide 修复。");
+      process.exit(1);
+    }
+    console.log(`✅ ${same} 份副本均与唯一源一致`);
+    return;
+  }
+  console.log(`同步完成：更新 ${updated} 份、新增 ${created} 份、未变 ${same} 份（源：resources/）`);
+}
+
 // ---------- 入口 ----------
 
 function printHelp() {
@@ -757,6 +831,8 @@ function printHelp() {
   skill-forge init --target <目录>    指定技能目录（默认自动探测常见助手目录）
   skill-forge init --skills a,b       跳过选择，直接安装/升级指定技能（适合脚本与单件补装）
   skill-forge init --yes              跳过确认，直接安装
+  skill-forge sync-guide              把唯一源 resources/skillforge-guide.txt 分发到全部技能（仓库维护用）
+  skill-forge sync-guide --check      只检查各技能副本是否与唯一源一致，不一致退出码 1
   skill-forge --version               显示版本
 
 升级保护（init/update 均生效）：
@@ -765,8 +841,10 @@ function printHelp() {
     先备份你的配置为 user-config.bak-<时间戳>.md（保留 .md 结尾，双击即开），再询问三选一——
     [1] 官方覆盖（备份在侧，随时找回）/ [2] 保留我的 + 官方版另存 user-config.upstream.md 对照（默认）
     [3] 稍后处理（不生成对照文件）；--yes 或非交互时默认 [2]
+  · 这次备份后自动滚动清理：user-config.bak-* 只留最近 3 份，早的删除
+  · 官方 CONFIG_VERSION 低于你本地时不降级，只提示一句后保留你的配置
   · 升级按 .installed-manifest 安装清单同步官方文件增删：只清理清单内官方已删除的文件，
-    用户自建文件不动；旧版本安装无清单时跳过清理，升级后补写
+    用户自建文件不动；清单头部记 # version: 标明写入时的 SkillForge 版本
 
 示例：
   skill-forge ls
@@ -777,7 +855,7 @@ function printHelp() {
 }
 
 function parseArgs(args) {
-  const argv = { target: null, skills: null, yes: false };
+  const argv = { target: null, skills: null, yes: false, check: false };
   const rest = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -786,6 +864,7 @@ function parseArgs(args) {
     else if (a === "--skills" || a === "-s") argv.skills = args[++i];
     else if (a.startsWith("--skills=")) argv.skills = a.slice(9);
     else if (a === "--yes" || a === "-y") argv.yes = true;
+    else if (a === "--check") argv.check = true;
     else rest.push(a);
   }
   return { argv, rest };
@@ -798,6 +877,7 @@ async function main() {
   if (cmd === "ls" || cmd === "list") return cmdLs();
   if (cmd === "init" || cmd === "install") return cmdInit(argv);
   if (cmd === "update" || cmd === "upgrade") return cmdUpdate(argv);
+  if (cmd === "sync-guide") return cmdSyncGuide(argv);
   if (cmd === "--version" || cmd === "-v" || cmd === "version") {
     console.log(VERSION);
     return;

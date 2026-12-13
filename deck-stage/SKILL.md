@@ -83,6 +83,10 @@ DIR（落盘根目录，单字段跨系统写法：macOS/Linux 写 ~/xxx、Windo
 
 升级技能时 user-config.md 不会被覆盖（官方更新另存 `user-config.upstream.md` 对照文件）。
 
+## 📦 产物升级（回炉）
+
+生成 HTML 时头部写版本戳 `<meta name="sf-template" content="deck-stage@1">`（模板升级时递增 @N 并同步 `resources/cover-template.html` 与本文档）。用户说「升级旧封面 / 回炉模板」时：读旧文件版本戳筛出旧版 → 列清单（文件 / 旧版本 / 手改状态）→ 用户确认 → 备份 `.bak-时间戳` 后按当前模板替换，正文与页面内容原样保留 → 三段式报告（✅ 已升级 / ⚠️ 手改保留 / 🟡 失败项）。板块、占位符、样式布局任一变化即 bump；纯措辞润色不 bump。
+
 ## 规则速览
 
 - 混合模式：`cover-image`/`closing-image` 页用 HTML 截图（视觉保真），`overview`/`timeline`/`bullets`/`chart`/`chart-pie`/`chart-line` 页原生生成（可编辑）；截图窗口 1280x720 与 16:9 pptx 同比例
