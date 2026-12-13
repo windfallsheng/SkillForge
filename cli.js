@@ -190,24 +190,63 @@ function diffUserConfig(localFile, upstreamFile) {
 }
 
 // 生成 AI 合并提示词（用户复制给 AI 帮合并 user-config.md）
+// 设计原则：保护用户本地自定义（DIR/PORT 等），合并官方新增/修改（CONFIG_VERSION 等），冲突时优先用户
 function generateMergePrompt(skillName, localFile, upstreamFile, diff) {
+  // 用户自定义字段白名单（这些字段用户可能改过，必须保留本地值）
+  const USER_CUSTOM_FIELDS = new Set([
+    "DIR", "PORT", "PAGES_DIR", "SERVER_DIR", "HTML_DIR",
+    "HOST", "AUTO_OPEN", "THEME", "LOGO", "DOCK_TOKEN",
+    "OUTPUT_TYPE", "LAUNCH",
+  ]);
+  // 官方版本字段（这些字段由官方控制，必须用官方值）
+  const OFFICIAL_VERSION_FIELDS = new Set(["CONFIG_VERSION"]);
+
   let prompt = `请帮我合并 skill「${skillName}」的 user-config.md。\n\n`;
-  prompt += `【本地文件】${localFile}\n`;
-  prompt += `【官方新版】${upstreamFile}\n\n`;
-  prompt += `【字段差异】\n`;
+  prompt += `【本地文件（你的配置）】${localFile}\n`;
+  prompt += `【官方新版（上游模板）】${upstreamFile}\n\n`;
+
+  prompt += `【合并规则（重要）】\n`;
+  prompt += `1. **保护用户自定义字段**：DIR/PORT/PAGES_DIR/SERVER_DIR/HTML_DIR/HOST/AUTO_OPEN/THEME/LOGO/LAUNCH 等字段，必须保留你的本地值，不要用官方默认值覆盖\n`;
+  prompt += `2. **使用官方版本字段**：CONFIG_VERSION 必须用官方新版的值（这是版本钥匙，不能保留旧版）\n`;
+  prompt += `3. **合并新增字段**：upstream 新增的字段，合并进来（用官方默认值）\n`;
+  prompt += `4. **冲突处理**：如果同一个字段你和官方都改了（local 和 upstream 都不同），优先保留你的本地值，但在输出末尾列出冲突项让我确认\n`;
+  prompt += `5. **禁止操作**：不要动「📝 自定义说明」节的任何内容；不要删除你已有的字段；不要改你的目录路径\n\n`;
+
+  prompt += `【字段差异明细】\n`;
   if (diff.added.length > 0) {
-    prompt += `新增字段：\n`;
-    for (const f of diff.added) prompt += `  + ${f.key}: ${f.value}\n`;
+    prompt += `\n▲ 新增字段（upstream 有，你没有，合并进来）：\n`;
+    for (const f of diff.added) {
+      const isCustom = USER_CUSTOM_FIELDS.has(f.key);
+      const tag = isCustom ? ` [⚠️ 自定义字段：用官方默认值，但你可以后续手动改]` : ``;
+      prompt += `  + ${f.key}: ${f.value}${tag}\n`;
+    }
   }
   if (diff.removed.length > 0) {
-    prompt += `删除字段：\n`;
-    for (const f of diff.removed) prompt += `  - ${f.key}: ${f.value}\n`;
+    prompt += `\n▼ 删除字段（你有，upstream 没有，保留你的）：\n`;
+    for (const f of diff.removed) {
+      const isCustom = USER_CUSTOM_FIELDS.has(f.key);
+      const tag = isCustom ? ` [✅ 自定义字段：必须保留]` : ``;
+      prompt += `  - ${f.key}: ${f.value}${tag}\n`;
+    }
   }
   if (diff.changed.length > 0) {
-    prompt += `修改字段：\n`;
-    for (const f of diff.changed) prompt += `  ~ ${f.key}: ${f.old} → ${f.new}\n`;
+    prompt += `\n◆ 修改字段（双方都有但值不同，冲突）：\n`;
+    for (const f of diff.changed) {
+      const isCustom = USER_CUSTOM_FIELDS.has(f.key);
+      const isOfficial = OFFICIAL_VERSION_FIELDS.has(f.key);
+      let rule;
+      if (isOfficial) rule = ` [🔒 官方版本字段：必须用官方值 ${f.new}]`;
+      else if (isCustom) rule = ` [⚠️ 自定义字段：优先保留你的 ${f.old}，但列出让你确认]`;
+      else rule = ` [❓ 未知字段：优先保留你的 ${f.old}]`;
+      prompt += `  ~ ${f.key}: ${f.old} → ${f.new}${rule}\n`;
+    }
   }
-  prompt += `\n请：\n1. 读取两个文件内容\n2. 保留我的本地自定义值（如 DIR 路径）\n3. 合并官方新增/修改的字段\n4. 输出合并后的完整 user-config.md 内容\n`;
+
+  prompt += `\n【输出要求】\n`;
+  prompt += `1. 读取两个文件的完整内容\n`;
+  prompt += `2. 按上述规则合并，输出合并后的完整 user-config.md（不是 diff）\n`;
+  prompt += `3. 如果有冲突项（自定义字段双方都改了），在输出末尾列出「⚠️ 冲突项，请确认：字段名 = 你的本地值 / 官方值」\n`;
+  prompt += `4. 不要动「📝 自定义说明」节的任何内容\n`;
   return prompt;
 }
 
