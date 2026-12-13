@@ -26,7 +26,11 @@ allowed-tools: Read, Write, Bash, Grep, Glob
 ### 任务① 初始化（建工作台）
 
 1. **问清部署模式（3 选 1）**：AskUserQuestion 问「你想怎么组织工作台目录？」——① **聚合模式**（推荐个人使用）：一个 DIR，壳共享，多工作台数据隔离（现状）；② **子目录模式**：每个工作台一个子目录，壳共享但数据独立；③ **独立目录模式**：每个工作台完全独立目录（壳+数据全独立），适合给不同人用/跨电脑迁移。用户已明说「建在同目录」则跳过本步。
-2. 确认目标目录：默认 user-config 的 `DIR`；目录不存在时回退用户主目录；用户口头指定目录永远优先。
+2. **问清目录位置**：按部署模式分别引导——
+   - **聚合模式**：默认用 user-config.md 的 DIR（如 `~/MyWork/workbench`），问用户「建在这里可以吗？还是你想换个目录？」（用户口头指定目录永远优先；默认目录不存在时才问）
+   - **子目录模式**：问用户「根目录放哪？」（默认 `~/MyWork/workbench`），再问「第一个工作台的子目录名叫什么？」（如「研发台」「健身台」）
+   - **独立目录模式**：问用户「第一个工作台放哪？」（给完整路径，如 `~/MyWork/workbench/研发台`），再问「第二个工作台放哪？」
+   - **必要时给示例**：用户不确定时给 2-3 个常见路径示例（如 `~/MyWork/workbench/`、`~/Documents/dock/`、`/Volumes/外置盘/工作台/`），说明「带空格的路径要加引号，如 `~/My Work/工作台/`」
 3. 生成壳页面与内置模块：拷 `resources/reference.html` → `<DIR>/dock.html`、`resources/modules/` → `<DIR>/modules/`、`resources/assets/` → `<DIR>/assets/`；用 Bash 在 dock.html `<head>` 内注入全局唯一内嵌 ID `<meta name="dock-id" content="<UUID>">`（UUID 用 `python3 -c "import uuid;print(uuid.uuid4())"` 生成标准 v4，禁止手写；落盘前顺扫 `<DIR>/` 下 dock 命名的 html 读 id meta 查重，撞号重掷）。
 4. 建数据：`<DIR>/data/dock.json`（主配置，含 `active_workbench` + `workbenches` 索引）、`<DIR>/data/registry.json`（全局模块目录，内置 todo/notes/daily/collector/links/habits/invest/budget/crm/design + 可选集成 mentor/pouch）、拷 `resources/templates/` → `<DIR>/data/templates/`（内置职业模板 11 份）、`<DIR>/data/user-templates/`（空目录）、`<DIR>/data/workbenches/default.json`（默认工作台实例）。字段与默认值见 resources/registry-spec.md、resources/template-spec.md。
    - **聚合模式**：多工作台数据放 `<DIR>/data/workbenches/<uuid>/`，壳共享
