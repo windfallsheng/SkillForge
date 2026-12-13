@@ -59,7 +59,7 @@ def seed(root: Path):
     (root / "data/workbenches/k2").mkdir(parents=True)
     (root / "modules").mkdir()
     (root / "assets").mkdir()
-    (root / "dock.html").write_text('<meta name="sf-template" content="dock@7">')
+    (root / "dock.html").write_text('<meta name="sf-template" content="dock@8">')
     (root / "data/dock.json").write_text(json.dumps({"workbenches": [{"key": "k1", "name": "A"}, {"key": "k2", "name": "B"}], "active_workbench": "k1"}))
     (root / "data/workbenches/k1.json").write_text(json.dumps({"name": "A", "theme": "gold"}))
     (root / "data/workbenches/k2.json").write_text(json.dumps({"name": "B", "theme": "mint"}))

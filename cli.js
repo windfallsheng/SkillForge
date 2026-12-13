@@ -265,11 +265,11 @@ function copyDir(src, dest, preserve, hits, upstreams, genUpstream, rel, files) 
     else {
       files.push(r);
       if (preserve.has(entry.toLowerCase()) && fs.existsSync(d)) {
-        hits.push(d);
         // 配置演进：官方版与本地版内容不同时，另存 user-config.upstream.md 对照文件（.md 结尾双击即开），供用户手动合并新配置点
         const sData = fs.readFileSync(s, "utf8");
         const dData = fs.readFileSync(d, "utf8");
         if (sData !== dData) {
+          hits.push(d); // 仅在内容确实不同时报「保留你的本地修改」，避免未改也提示
           if (genUpstream !== false) {
             const upFile = d.replace(/\.md$/i, "") + ".upstream.md"; // 保留 .md 结尾，双击即开
             fs.writeFileSync(upFile, sData);
@@ -602,7 +602,9 @@ async function cmdInit(argv) {
   // 2. 选择技能
   let chosen;
   if (argv.skills) {
-    const wanted = argv.skills.split(",").map((x) => x.trim());
+    const wanted = argv.skills.split(",").map((x) => x.trim()).filter(Boolean);
+    const unknown = wanted.filter((n) => !skills.some((s) => s.name === n));
+    if (unknown.length) console.log(`提示：跳过不存在的技能：${unknown.join(", ")}`);
     chosen = skills.filter((s) => wanted.includes(s.name));
     if (chosen.length === 0) {
       console.log(`错误：--skills 指定的技能不存在。可用技能：${skills.map((s) => s.name).join(", ")}`);
@@ -875,7 +877,11 @@ async function main() {
   const cmd = rest[0];
   if (!cmd) return printHelp();
   if (cmd === "ls" || cmd === "list") return cmdLs();
-  if (cmd === "init" || cmd === "install") return cmdInit(argv);
+  if (cmd === "init" || cmd === "install") {
+    // 位置参数写法：skill-forge install magic-deck[,meeting-minutes]（与 --skills 等价）
+    if (!argv.skills && rest.length > 1) argv.skills = rest.slice(1).join(",");
+    return cmdInit(argv);
+  }
   if (cmd === "update" || cmd === "upgrade") return cmdUpdate(argv);
   if (cmd === "sync-guide") return cmdSyncGuide(argv);
   if (cmd === "--version" || cmd === "-v" || cmd === "version") {

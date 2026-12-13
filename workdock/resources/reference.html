@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sf-template" content="dock@7">
+<meta name="sf-template" content="dock@8">
 <!-- 初始化时注入 dock-id：<meta name="dock-id" content="<UUID>"> -->
 <title>Dock · 我的工作台</title>
 <style>
@@ -67,6 +67,7 @@ body {
 .tab:hover { color:var(--dock-text); background:var(--dock-hover); }
 .tab.on { color:var(--dock-accent); border-color:var(--dock-accent); background:transparent; font-weight:700; }
 .acts { display:flex; gap:6px; flex:0 0 auto; }
+.rail-foot { margin-left:auto; display:flex; align-items:center; gap:6px; flex:0 0 auto; }
 .act {
   display:inline-flex; align-items:center; gap:5px; padding:6px 11px;
   border-radius:8px; font-size:.8rem; cursor:pointer; font-family:inherit;
@@ -95,12 +96,21 @@ body[data-layout="side"] .tabs {
   flex:1 1 auto; flex-direction:column; overflow-y:auto; overflow-x:hidden; gap:3px;
 }
 body[data-layout="side"] .tab { width:100%; justify-content:flex-start; }
-body[data-layout="side"] .acts { flex-direction:column; align-items:stretch; gap:6px; margin-top:8px; }
+body[data-layout="side"] .rail-foot { margin-left:0; margin-top:auto; }
 body[data-layout="side"] #wbSelect { max-width:none; width:100%; }
-/* ══ 主体 iframe ══ */
-main { height:calc(100vh - var(--dock-tab-h)); padding:22px 28px; }
-body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; padding:22px 32px; max-width:calc(1440px - var(--dock-rail-w)); }
-#frame { width:100%; height:100%; border:0; display:block; background:var(--dock-bg); border-radius:12px; }
+/* ══ 主体：内容标题栏 + 模块区 ══ */
+main { display:flex; flex-direction:column; height:calc(100vh - var(--dock-tab-h)); }
+body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; max-width:calc(1440px - var(--dock-rail-w)); }
+.cbar { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:14px 28px 12px; border-bottom:1px solid var(--dock-border); }
+.cbar-l { display:flex; align-items:baseline; gap:10px; min-width:0; }
+.cbar h1 { font-size:1.02rem; font-weight:800; letter-spacing:.4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cbar-sub { font-size:.72rem; color:var(--dock-sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cbar-r { margin-left:auto; display:flex; align-items:center; gap:6px; flex:0 0 auto; }
+.cbody { flex:1 1 auto; min-height:0; padding:18px 28px 22px; position:relative; }
+.cblank { position:absolute; inset:18px 28px 22px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; color:var(--dock-sub); text-align:center; font-size:.84rem; line-height:1.7; }
+.cblank b { font-size:.95rem; color:var(--dock-text); font-weight:700; }
+.cblank code { font-size:.78rem; color:var(--dock-accent); }
+#frame { position:relative; width:100%; height:100%; border:0; display:block; background:transparent; border-radius:12px; }
 /* ══ 主题选择弹框（右上角） ══ */
 .pop-mask { position:fixed; inset:0; z-index:64; display:none; }
 .theme-pop {
@@ -109,6 +119,35 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; pa
   background:var(--dock-card); border:1px solid var(--dock-border); box-shadow:var(--dock-shadow);
 }
 .theme-pop.on { display:block; }
+.data-pop {
+  position:fixed; top:calc(var(--dock-tab-h) + 64px); right:18px; z-index:72; display:none;
+  width:252px; padding:8px; border-radius:14px;
+  background:var(--dock-card); border:1px solid var(--dock-border); box-shadow:0 18px 44px rgba(0,0,0,.38);
+}
+.data-pop.on { display:block; }
+.data-pop .tip { padding:7px 10px 8px; font-size:.72rem; line-height:1.6; color:var(--dock-sub); }
+.data-pop .tip code { color:var(--dock-accent); font-size:.72rem; }
+.data-pop button {
+  display:flex; align-items:center; width:100%; padding:9px 10px; border:0; border-radius:8px;
+  background:transparent; color:var(--dock-text); font:inherit; font-size:.8rem; text-align:left; cursor:pointer;
+}
+.data-pop button:hover { background:var(--dock-hover); }
+.data-pop .sep { height:1px; margin:6px 6px; background:var(--dock-border); }
+.bk-modal { position:fixed; inset:0; z-index:90; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(0,0,0,.52); }
+.bk-modal.on { display:flex; }
+.bk-card { width:min(560px,100%); max-height:76vh; display:flex; flex-direction:column; overflow:hidden; border-radius:16px; background:var(--dock-card); border:1px solid var(--dock-border); box-shadow:0 26px 64px rgba(0,0,0,.5); }
+.bk-head { display:flex; align-items:center; gap:8px; padding:14px 16px; border-bottom:1px solid var(--dock-border); font-size:.92rem; font-weight:700; }
+.bk-head button { margin-left:auto; width:26px; height:26px; border-radius:7px; border:1px solid transparent; background:transparent; color:var(--dock-sub); cursor:pointer; }
+.bk-head button:hover { color:var(--dock-text); background:var(--dock-hover); }
+.bk-list { overflow:auto; padding:8px; }
+.bk-row { display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:9px; }
+.bk-row:hover { background:var(--dock-hover); }
+.bk-row .p { flex:1; min-width:0; font-size:.78rem; }
+.bk-row .p > div:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bk-row .t { margin-top:2px; font-size:.7rem; color:var(--dock-sub); }
+.bk-row button { flex:0 0 auto; padding:5px 10px; border-radius:7px; border:1px solid var(--dock-border); background:transparent; color:var(--dock-accent); font:inherit; font-size:.74rem; cursor:pointer; }
+.bk-row button:hover { background:var(--dock-hover); }
+.bk-empty { padding:26px 16px; text-align:center; font-size:.8rem; line-height:1.8; color:var(--dock-sub); }
 .theme-pop h3 { font-size:.82rem; color:var(--dock-sub); font-weight:600; margin-bottom:11px; }
 .theme-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
 .theme-item {
@@ -134,33 +173,53 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; pa
 .menu-btn { display:none; position:fixed; top:12px; left:12px; z-index:62; padding:8px 10px; border-radius:8px; background:var(--dock-card); border:1px solid var(--dock-border); color:var(--dock-text); cursor:pointer; }
 .menu-btn svg { width:18px; height:18px; display:block; }
 .menu-mask { display:none; position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.42); }
+.rail-close { display:none; position:absolute; top:10px; right:8px; width:26px; height:26px; align-items:center; justify-content:center; border-radius:7px; border:1px solid transparent; background:transparent; color:var(--dock-sub); font-size:.8rem; cursor:pointer; }
+.rail-close:hover { color:var(--dock-text); background:var(--dock-hover); }
 /* ══ 手机端：侧栏抽屉 + 适配 ══ */
 @media (max-width:640px) {
   .brand .ws { display:none; }
   .menu-btn { display:inline-flex; align-items:center; justify-content:center; }
+  .rail-close { display:inline-flex; }
   body.menu-open .menu-mask { display:block; }
   body.menu-open .menu-btn { display:none; }
   .rail {
-    position:fixed; left:0; top:0; bottom:0; width:78vw; max-width:260px; height:auto; z-index:61;
-    flex-direction:column; align-items:stretch; gap:6px; padding:14px 12px;
+    position:fixed; left:0; top:0; bottom:0; width:64vw; max-width:216px; height:auto; z-index:61;
+    flex-direction:column; align-items:stretch; gap:4px; padding:12px 10px calc(12px + env(safe-area-inset-bottom));
     border-bottom:none; border-right:1px solid var(--dock-border);
     transform:translateX(-102%); transition:transform .22s ease;
+    box-shadow:8px 0 24px rgba(0,0,0,.28);
   }
+  body.menu-open { overflow:hidden; }
   body.menu-open .rail { transform:translateX(0); }
-  .brand { margin-bottom:8px; }
-  .tabs { flex:1 1 auto; flex-direction:column; overflow-y:auto; overflow-x:hidden; gap:3px; }
-  .tab { width:100%; justify-content:flex-start; }
-  .acts { flex-direction:column; align-items:stretch; gap:6px; margin-top:8px; }
-  .acts .act { justify-content:flex-start; }
-  #wbSelect { max-width:none; width:100%; }
-  main { height:calc(100vh - 48px); margin-top:48px; } /* 顶部留出汉堡按钮位，避免遮挡模块标题 */
+  .brand { margin-bottom:6px; gap:9px; }
+  .brand .logo-box { width:34px; height:34px; border-radius:9px; }
+  .brand svg { width:22px; height:22px; }
+  .brand .nm { font-size:.95rem; }
+  .tabs { flex:1 1 auto; flex-direction:column; overflow-y:auto; overflow-x:hidden; gap:2px; }
+  .tab { width:100%; justify-content:flex-start; padding:8px 10px; font-size:.8rem; gap:7px; border-radius:7px; }
+  .tab svg { width:15px; height:15px; }
+  .rail-foot { margin-left:0; margin-top:8px; }
+  #wbSelect { max-width:none; width:100%; font-size:.76rem; padding:6px 8px; }
+  main { height:100vh; margin-top:0; } /* 标题栏做移动端 app bar，汉堡按钮叠在栏内左侧 */
   body[data-layout="side"] main { margin-left:0; }
+  .cbar { padding:14px 12px 12px 52px; min-height:56px; }
+  .cbar-sub { display:none; }
+  .cbar h1 { font-size:.95rem; }
+  .cbar-r { gap:4px; }
+  .cbar-r .act { padding:8px 9px; }
+  .cbar-r .act span { display:none; }
+  .cbody { padding:10px 10px calc(14px + env(safe-area-inset-bottom)); }
+  .menu-btn { top:10px; left:10px; }
   .theme-pop { left:12px; right:12px; width:auto; top:12px; }
+  .data-pop { left:12px; right:12px; width:auto; top:60px; }
+  .bk-modal { padding:12px; }
+  .bk-card { max-height:84vh; }
 }
 </style>
 </head>
 <body data-layout="side">
 <aside class="rail" id="rail">
+  <button class="rail-close" id="railClose" aria-label="收起菜单">✕</button>
   <div class="brand">
     <div class="logo-box">
     <!-- 默认 Logo：灯塔归航（左侧灯塔 + 小船从右远外划回 + 光束连续扫海）；用户配置 LOGO: none 时移除本节点 -->
@@ -289,27 +348,44 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; pa
     </div>
   </div>
   <nav class="tabs" id="tabs"></nav>
-  <div class="acts">
+  <div class="rail-foot">
     <select id="wbSelect" title="切换工作台" aria-label="切换工作台"></select>
-    <button class="act" id="newBtn" title="新建工作台（向导）">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-      <span>新建</span>
-    </button>
-    <button class="act" id="marketBtn" title="模块市场：按需装卸模块">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8.5" cy="7" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9.5" cy="17" r="1.2" fill="currentColor" stroke="none"/></svg>
-      <span>市场</span>
-    </button>
-    <button class="act" id="themeBtn" title="主题">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2.2-.8 2.2-1.8 0-1.4-1-2-1-3.3 0-1.2 1-1.9 2.3-1.9h1.3a2.6 2.6 0 0 0 2.6-2.6c0-4.1-3.3-7.4-7.4-7.4z"/><circle cx="7.8" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="10.6" cy="7.4" r="1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="7.2" r="1" fill="currentColor" stroke="none"/></svg>
-      <span>主题</span>
-    </button>
-    <button class="act" id="layoutBtn" title="切到侧边栏">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
-      <span>布局</span>
-    </button>
   </div>
 </aside>
-<main><iframe id="frame" title="模块内容"></iframe></main>
+<main>
+  <header class="cbar">
+    <div class="cbar-l">
+      <h1 id="cTitle">仪表盘</h1>
+      <span class="cbar-sub" id="cSub">我的工作台</span>
+    </div>
+    <div class="cbar-r">
+      <button class="act" id="newBtn" title="新建工作台（向导）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        <span>新建</span>
+      </button>
+      <button class="act" id="marketBtn" title="模块市场：按需装卸模块">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8.5" cy="7" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9.5" cy="17" r="1.2" fill="currentColor" stroke="none"/></svg>
+        <span>市场</span>
+      </button>
+      <button class="act" id="themeBtn" title="主题">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2.2-.8 2.2-1.8 0-1.4-1-2-1-3.3 0-1.2 1-1.9 2.3-1.9h1.3a2.6 2.6 0 0 0 2.6-2.6c0-4.1-3.3-7.4-7.4-7.4z"/><circle cx="7.8" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="10.6" cy="7.4" r="1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="7.2" r="1" fill="currentColor" stroke="none"/></svg>
+        <span>主题</span>
+      </button>
+      <button class="act" id="layoutBtn" title="切到侧边栏">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        <span>布局</span>
+      </button>
+      <button class="act" id="dataBtn" title="数据：导出 / 导入 / 备份恢复">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="7" ry="2.6"/><path d="M5 5.5v6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-6"/><path d="M5 11.5v6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-6"/></svg>
+        <span>数据</span>
+      </button>
+    </div>
+  </header>
+  <div class="cbody">
+    <div class="cblank" id="cblank"><b>模块还没加载出来</b><span>若是首次打开，请确认已用本地服务启动：<code>python3 scripts/serve.py &lt;工作台目录&gt; 8777</code><br>若模块已安装仍空白，点标题栏「▦ 市场」检查挂载路径</span></div>
+    <iframe id="frame" title="模块内容"></iframe>
+  </div>
+</main>
 <button class="menu-btn" id="menuBtn" aria-label="菜单">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
 </button>
@@ -318,6 +394,21 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; pa
 <div class="theme-pop" id="themePop">
   <h3>主题（按使用场景切换）</h3>
   <div class="theme-grid" id="themeGrid"></div>
+</div>
+<div class="data-pop" id="dataPop">
+  <div class="tip">数据都在 <code>data/</code>：换电脑整包搬走即可。</div>
+  <button id="expUnit">⬇ 导出当前工作台（.zip）</button>
+  <button id="expAll">⬇ 导出全部数据（壳 + 模块 + 数据）</button>
+  <button id="impBtn">⬆ 导入数据包（.zip，导入前自动备份）</button>
+  <div class="sep"></div>
+  <button id="bkBtn">🕘 备份与恢复</button>
+</div>
+<input type="file" id="importFile" accept=".zip" hidden>
+<div class="bk-modal" id="bkModal">
+  <div class="bk-card">
+    <div class="bk-head">备份与恢复<button id="bkClose" aria-label="关闭">✕</button></div>
+    <div class="bk-list" id="bkList"></div>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -332,6 +423,30 @@ var registry = null;
 var wb = null;
 var current = null;   // 当前选中模块 key（内存态，不持久化）
 var frame = document.getElementById("frame");
+function showBlank(html) {
+  var b = document.getElementById("cblank");
+  if (!b) return;
+  if (html) b.innerHTML = html;
+  b.style.display = "flex";
+}
+window.showBlank = showBlank;
+// 模块加载完成前显示占位提示；加载后自检：空白 / 404 错误页都给出可操作的提示
+frame.addEventListener("load", function () {
+  var b = document.getElementById("cblank");
+  if (!b) return;
+  var src = frame.getAttribute("src") || "";
+  if (!src || src === "about:blank") return;
+  var txt = "";
+  try { txt = (frame.contentDocument && frame.contentDocument.body && frame.contentDocument.body.innerText) || ""; } catch (e) { txt = ""; }
+  var bad = /文件不存在|Not Found|Cannot GET/.test(txt) || txt.replace(/\s/g, "").length < 20;
+  if (bad) {
+    frame.style.visibility = "hidden"; // 错误页整页隐藏，避免 JSON / 404 白底盖住提示
+    showBlank("<b>这个模块没能载入</b><span>页面返回空白或 404。请确认已用本地服务打开工作台：<code>python3 scripts/serve.py &lt;工作台目录&gt; 8777</code><br>仍失败就点标题栏「▦ 市场」检查该模块的挂载路径。</span>");
+  } else {
+    frame.style.visibility = "visible";
+    b.style.display = "none";
+  }
+});
 var customThemes = {};   // 自定义主题（data/custom-themes.json，启动时加载）
 
 var THEMES = [
@@ -389,6 +504,11 @@ function switchTo(key) {
   if (!m.url) { toast("模块配置缺少 url，无法打开：" + key); return; }
   current = key;
   renderTabs();
+  var ct = document.getElementById("cTitle");
+  if (ct) ct.textContent = m.title || key;   // 内容标题栏：当前模块名
+  var cbl = document.getElementById("cblank");
+  if (cbl) cbl.style.display = "flex";
+  frame.style.visibility = "visible";
   var sep = m.url.indexOf("?") >= 0 ? "&" : "?";
   frame.src = m.url + sep + "theme=" + encodeURIComponent(wb.theme || "light") + "&wb=" + encodeURIComponent((dock && dock.active_workbench) || "default") + "&t=" + Date.now();
 }
@@ -469,6 +589,95 @@ document.getElementById("menuBtn").addEventListener("click", function () {
 document.getElementById("menuMask").addEventListener("click", function () {
   document.body.classList.remove("menu-open");
 });
+document.getElementById("railClose").addEventListener("click", function () {
+  document.body.classList.remove("menu-open");
+});
+
+/* ── 数据：导出 / 导入 / 备份与恢复（走 serve.py 的 /export、/import、/backups、/restore） ── */
+var dataPop = document.getElementById("dataPop");
+document.getElementById("dataBtn").addEventListener("click", function (e) {
+  e.stopPropagation();
+  document.getElementById("themePop").classList.remove("on");
+  dataPop.classList.toggle("on");
+});
+document.addEventListener("click", function (e) {
+  if (!dataPop.contains(e.target) && !e.target.closest("#dataBtn")) dataPop.classList.remove("on");
+});
+document.getElementById("expUnit").addEventListener("click", function () {
+  dataPop.classList.remove("on");
+  location.href = "export?workbench=" + encodeURIComponent((dock && dock.active_workbench) || "default");
+});
+document.getElementById("expAll").addEventListener("click", function () {
+  dataPop.classList.remove("on");
+  location.href = "export-all";
+});
+document.getElementById("impBtn").addEventListener("click", function () {
+  document.getElementById("importFile").click();
+});
+document.getElementById("importFile").addEventListener("change", function () {
+  var f = this.files && this.files[0];
+  this.value = "";
+  if (!f) return;
+  var replace = confirm("导入时遇到同名工作台：\n\n「确定」= 覆盖同名台（导入前自动备份）\n「取消」= 另存为一个新工作台");
+  var mode = replace ? "replace" : "new";
+  dataPop.classList.remove("on");
+  toast("正在导入 " + f.name + " …");
+  fetch("import?conflict=" + mode, { method: "POST", body: f })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d && d.ok) { toast("导入完成，正在刷新…"); setTimeout(function () { location.reload(); }, 600); }
+      else toast("导入失败：" + ((d && d.error) || "未知错误"));
+    })
+    .catch(function (e) { toast("导入失败：" + e.message); });
+});
+document.getElementById("bkBtn").addEventListener("click", function () {
+  dataPop.classList.remove("on");
+  openBackups();
+});
+document.getElementById("bkClose").addEventListener("click", function () {
+  document.getElementById("bkModal").classList.remove("on");
+});
+document.getElementById("bkModal").addEventListener("click", function (e) {
+  if (e.target === this) this.classList.remove("on");
+});
+function openBackups() {
+  var modal = document.getElementById("bkModal");
+  var list = document.getElementById("bkList");
+  modal.classList.add("on");
+  list.innerHTML = '<div class="bk-empty">读取备份中…</div>';
+  fetch("backups").then(function (r) { return r.json(); }).then(function (d) {
+    var items = (d && d.backups) || [];
+    list.innerHTML = "";
+    if (!items.length) {
+      list.innerHTML = '<div class="bk-empty">还没有备份。<br>每次改动数据前，服务会自动备份一份；导入/恢复前也会先备份当前版本。</div>';
+      return;
+    }
+    items.forEach(function (it) {
+      var parts = it.path.split("/");
+      var row = document.createElement("div"); row.className = "bk-row";
+      var box = document.createElement("div"); box.className = "p";
+      var nm = document.createElement("div"); nm.textContent = parts[parts.length - 1];
+      var meta = document.createElement("div"); meta.className = "t";
+      meta.textContent = (parts.length > 1 ? parts[0] + " · " : "") + new Date(it.mtime * 1000).toLocaleString() + " · " + (it.size / 1024).toFixed(1) + " KB";
+      box.appendChild(nm); box.appendChild(meta);
+      var btn = document.createElement("button"); btn.textContent = "恢复";
+      btn.addEventListener("click", function () {
+        if (!confirm("恢复这份备份？当前版本会先自动备份。")) return;
+        fetch("restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: it.path }) })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            if (res && res.ok) { toast("已恢复，正在刷新…"); setTimeout(function () { location.reload(); }, 500); }
+            else toast("恢复失败：" + ((res && res.error) || "未知错误"));
+          })
+          .catch(function (e) { toast("恢复失败：" + e.message); });
+      });
+      row.appendChild(box); row.appendChild(btn);
+      list.appendChild(row);
+    });
+  }).catch(function (e) {
+    list.innerHTML = '<div class="bk-empty">备份列表读取失败：' + e.message + '</div>';
+  });
+}
 
 /* ── 工作台切换下拉（读 dock.json 的 workbenches 索引） ── */
 function renderWbSelect() {
@@ -554,15 +763,27 @@ Promise.all([jget("data/dock.json"), jget("data/registry.json")])
     wb = r[0] || { name: "我的工作台", theme: "light", layout: "top", installed: [] };
     customThemes = r[1] || {};
     document.getElementById("wsName").textContent = wb.name || "我的工作台";
+    var csub = document.getElementById("cSub");
+    if (csub) csub.textContent = wb.name || "我的工作台";
     applyTheme(wb.theme || (dock && dock.theme) || "light", false);
     applyLayout(wb.layout || "top", false);
     renderTabs();
     renderWbSelect();
     var first = (wb.installed || [])[0];
     if (first) switchTo(first);
+    else {
+      document.getElementById("cTitle").textContent = "仪表盘";
+      showBlank("<b>这个工作台还没有模块</b><span>点标题栏「▦ 市场」挑几个装进来（待办 / 便签 / 日报 / 习惯…），装完即出现在左侧导航。</span>");
+    }
   })
   .catch(function (e) {
-    toast("工作台配置加载失败：" + e.message);
+    if (location.protocol === "file:") {
+      document.getElementById("cTitle").textContent = "无法加载";
+      showBlank("<b>请通过本地服务打开工作台</b><span>直接双击 HTML 时浏览器会拦截数据读取。<br>在终端执行：<code>python3 scripts/serve.py &lt;工作台目录&gt; 8777</code><br>然后访问 <code>http://127.0.0.1:8777/dock.html</code>。</span>");
+    } else {
+      toast("工作台配置加载失败：" + e.message);
+      showBlank("<b>工作台配置加载失败</b><span>" + (e.message || "请检查 data/dock.json 是否存在") + "<br>确认已用 <code>scripts/serve.py</code> 启动服务后刷新页面。</span>");
+    }
   });
 </script>
 </body>

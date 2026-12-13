@@ -266,6 +266,8 @@ class Handler(BaseHTTPRequestHandler):
             self._do_export(); return
         if rel == "export-all":
             self._do_export_all(); return
+        if rel == "backups":
+            self._list_backups(); return
         self._serve_static(rel)
 
     # ── HEAD：与 GET 相同的状态与头，不写 body ──
@@ -444,6 +446,52 @@ class Handler(BaseHTTPRequestHandler):
         ts = time.strftime("%Y%m%d-%H%M%S")
         self._send_zip(build, f"workdock-{ts}.zip")
 
+    # ── 备份列表：backup/ 下最近 60 个文件（时间倒序），供壳的「备份与恢复」弹框 ──
+    def _list_backups(self):
+        items = []
+        if BACKUP.is_dir():
+            for p in BACKUP.rglob("*"):
+                if not p.is_file():
+                    continue
+                st = p.stat()
+                items.append({
+                    "path": p.relative_to(BACKUP).as_posix(),
+                    "size": st.st_size,
+                    "mtime": int(st.st_mtime),
+                })
+        items.sort(key=lambda x: x["mtime"], reverse=True)
+        self._send_json(200, {"backups": items[:60]})
+
+    # ── 恢复单个备份文件：backup/<unit>/<name>.json.<ts> → data/workbenches/<unit>/<name>.json ──
+    def _do_restore(self):
+        length = int(self.headers.get("Content-Length", 0) or 0)
+        raw = self.rfile.read(length) if length else b""
+        try:
+            rel = str(json.loads(raw.decode("utf-8")).get("path") or "")
+        except Exception as e:
+            self._err(400, f"JSON 校验失败：{e}"); return
+        if not rel or ".." in Path(rel).parts:
+            self._err(400, "非法备份路径"); return
+        src = (BACKUP / rel).resolve()
+        if BACKUP not in src.parents or not src.is_file():
+            self._err(404, "备份不存在"); return
+        parts = Path(rel).parts
+        name = parts[-1]
+        if ".json." not in name:
+            self._err(400, "无法识别的备份文件"); return
+        target_name = name.split(".json.")[0] + ".json"
+        if len(parts) == 1:
+            target = (ROOT / "data" / target_name).resolve()
+        else:
+            target = (ROOT / "data" / "workbenches" / parts[0] / target_name).resolve()
+        if ROOT not in target.parents:
+            self._err(403, "越界路径"); return
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            _backup(target)  # 恢复前也备份当前版本，避免二次误操作无退路
+        shutil.copy2(src, target)
+        self._send_json(200, {"ok": True, "restored": target.relative_to(ROOT).as_posix()})
+
     # ── 导入：整包（含 data/ 条目，行为不变）或单台包（根上有 <key>.json / <key>/）──
     def do_POST(self):
         rel = unquote(self.path.lstrip("/").split("?")[0])
@@ -451,8 +499,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not self._auth_ok():
             self._err(401, "未授权：请先访问 /login?token=<你的令牌>"); return
+        if rel == "restore":
+            self._do_restore(); return
         if rel != "import":
-            self._err(405, "仅允许 POST /import"); return
+            self._err(405, "仅允许 POST /import、/restore"); return
         length = int(self.headers.get("Content-Length", 0) or 0)
         if length > MAX_IMPORT_BYTES:
             self._drain(length)

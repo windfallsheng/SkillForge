@@ -4,6 +4,17 @@
 
 Version history of the SkillForge npm package `skill-forge-hub` (command name `skill-forge`).
 
+## 1.3.61 (2026-12-13)
+
+**Workdock content header + data menu (export / import / backup & restore); CLI install-arg fixes**
+
+- **Content header**: the main area now has a header with the module name, workbench name, and five actions (New / Market / Theme / Layout / Data); on mobile it collapses into an app bar (hamburger + title + icon buttons)
+- **Data menu (new)**: export current workbench (`/export?workbench=<key>`), export everything (`/export-all`), import a zip (`/import?conflict=replace|new`, auto backup before import), and backup & restore (new `GET /backups` list + `POST /restore` single-file rollback, backing up the current version first)
+- **Mobile**: drawer narrowed from 78vw/260px to 64vw/216px, compact rows (~36px), close "✕" in the drawer, background scroll locked, safe-area padding
+- **Empty states**: module 404/blank, no modules, `file://` open or config load failure now show actionable hints (bad iframe hidden — no more blank page or raw JSON)
+- **CLI**: `skill-forge install <skill>` positional argument now works (was ignored); nonexistent skills in `--skills` are reported; upgrade no longer falsely reports "local config retained" for unchanged `user-config.md`
+- **Docs**: 6 standalone skill articles + overview added under `docs/articles/` (images excluded from the npm package)
+
 ## 1.3.60 (2026-12-13)
 
 **Workdock multi-round checks: layout / themes / mobile / data isolation**
