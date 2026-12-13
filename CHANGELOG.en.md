@@ -4,6 +4,19 @@
 
 Version history of the SkillForge npm package `skill-forge-hub` (command name `skill-forge`).
 
+## 1.3.41 (2026-12-13)
+
+**Unified config versions + artifact-template contract + repo self-check CI**
+
+- fix: `parseUserConfigYaml` only accepted `---` frontmatter while every real config uses a fenced yaml block or bare `KEY: value` lines — the "config diff + AI merge prompt" flow had never fired; now supports all three forms and strips trailing comments
+- fix: upgrade merge policy changed from a 12-key whitelist to "keep every local value except CONFIG_VERSION" — unlisted keys are no longer suggested to be overwritten with official defaults
+- Config version declarations unified as "current config version is `N`"; launchpad / memory-recap gained the config-version section; template declaration aligned to 2
+- Artifact template contract: template resolved via frontmatter `artifact-template` (falling back to `resources/reference.html`), historical aliases must be declared; deck-stage gained an `sf-template` stamp, workdock registered its `dock` stamp prefix
+- `.preserve` gained a three-question criterion; skill-doctor added a "semi-custom asset" check (forward and reverse)
+- Added `scripts/check-skills.js` and GitHub Actions asserting frontmatter/required files/config-version parity/template contract/guide-copy identity/line budget
+- memory-recap: new `resources/prompt-distill.md` (merge → rewrite → self-check), added the missing `resources/usage-guide.md`, SKILL.md 531 → 445 lines
+- Synced report-collector's stale usage-guide copy; removed 4 leftover backup dirs at repo root
+
 ## 1.3.23（2026-12-11）
 
 **Prompt-pouch save-chain completion (@65→@67) + StarPort large-preview orbital track redesign (@123→@132)**

@@ -64,7 +64,7 @@ disable-model-invocation: false
 
 ## 🔧 配置版本机制（升级保护）
 
-`user-config.md` 首行有 `CONFIG_VERSION` 字段，声明配置结构版本。本 skill 当前要求版本为 2。每次执行前先读 user-config.md：
+`user-config.md` 首行有 `CONFIG_VERSION` 字段，声明配置结构版本。本 skill 当前配置版本为 `2`（须与 user-config.md 的 `CONFIG_VERSION` 一致）。每次执行前先读 user-config.md：
 
 1. 若 CONFIG_VERSION 缺失或小于当前要求版本：先将旧 `user-config.md` 备份为 `user-config.bak-<时间戳>.md`
 2. 按版本迁移规则迁移字段（新增字段补默认值、改名字段按映射改名、删除字段保留在备份并在对话中提示用户）

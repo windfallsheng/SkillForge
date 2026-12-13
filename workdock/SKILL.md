@@ -1,6 +1,8 @@
 ---
 name: workdock
 description: 船坞（workdock）个人 AI 工作台技能：生成并维护本地单文件工作台壳页面（dock.html），一个薄壳 + 顶部/侧边可切换标签栏 + 单 iframe 主区 + 模块市场，把用户装过的技能、自托管的工具、常看的网页挂成可切换的标签页。壳 skill-agnostic 只认「挂哪个 URL / 归哪一类 / 装没装」，不绑定自有技能；数据契约 data/dock.json（主配置）+ data/registry.json（全局模块目录，url 四类来源：本地相对路径 / 本机端口 / 自托管服务 / 公网只读外链）+ data/templates/*.json（内置职业模板 default/dev/product/writing/invest/ops/marketing/sales/hr/finance/design）+ data/user-templates/*.json（用户自定义，升级永不覆盖）+ data/workbenches/*.json（每个工作台实例一份 installed 选装清单）。多工作台实例 + 职业模板冷启动 + 按需装卸，一人可开多个工作台互不干扰；模块间数据打通走数据契约 + postMessage，不把业务数据耦合进壳。当用户说「工作台 / 船坞 / 个人工作台 / 建工作台 / 打开工作台 / 加个模块 / 卸个模块 / 新建工作台 / 切换工作台」，或询问船坞用法（船坞怎么用）时使用。
+artifact-template: resources/reference.html
+artifact-stamp-prefix: dock
 allowed-tools: Read, Write, Bash, Grep, Glob
 ---
 

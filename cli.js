@@ -158,16 +158,20 @@ function parseUserConfigVersion(file) {
 }
 
 // 提取 user-config.md 的 yaml 字段（key: value 对），返回 { key: value }
+// 兼容两种写法：frontmatter（--- 包围）与文档内 ```yaml 代码块（仓库现行写法）
 function parseUserConfigYaml(file) {
   if (!fs.existsSync(file)) return {};
   const content = fs.readFileSync(file, "utf8");
-  // 找 yaml 块（--- 开头到 --- 结尾）
-  const yamlMatch = content.match(/^---\n([\s\S]*?)\n---/);
-  if (!yamlMatch) return {};
+  let block = (content.match(/^---\r?\n([\s\S]*?)\r?\n---/) || [])[1];
+  if (!block) block = (content.match(/```ya?ml\r?\n([\s\S]*?)```/) || [])[1];
+  // 兜底（无包围块的裸配置）：取全文顶格的大写 KEY: value 行
+  if (!block) block = content.split("\n").filter((l) => /^[A-Z][A-Z0-9_]*:\s/.test(l)).join("\n");
+  if (!block) return {};
   const fields = {};
-  for (const line of yamlMatch[1].split("\n")) {
+  for (const line of block.split("\n")) {
     const m = line.match(/^(\w+):\s*(.*)$/);
-    if (m) fields[m[1]] = m[2].trim();
+    // 去掉行尾注释（"值   # 说明"），避免注释改动被误判为配置变化
+    if (m) fields[m[1]] = m[2].replace(/\s+#.*$/, "").trim();
   }
   return fields;
 }
@@ -190,15 +194,10 @@ function diffUserConfig(localFile, upstreamFile) {
 }
 
 // 生成 AI 合并提示词（用户复制给 AI 帮合并 user-config.md）
-// 设计原则：保护用户本地自定义（DIR/PORT 等），合并官方新增/修改（CONFIG_VERSION 等），冲突时优先用户
+// 设计原则：默认全部保留用户本地值，只有 CONFIG_VERSION 由官方控制——
+// 配置键的语义无法从文本推断（用户可能改过任何字段），白名单式判定会误伤个性化配置
 function generateMergePrompt(skillName, localFile, upstreamFile, diff) {
-  // 用户自定义字段白名单（这些字段用户可能改过，必须保留本地值）
-  const USER_CUSTOM_FIELDS = new Set([
-    "DIR", "PORT", "PAGES_DIR", "SERVER_DIR", "HTML_DIR",
-    "HOST", "AUTO_OPEN", "THEME", "LOGO", "DOCK_TOKEN",
-    "OUTPUT_TYPE", "LAUNCH",
-  ]);
-  // 官方版本字段（这些字段由官方控制，必须用官方值）
+  // 官方控制字段（仅版本钥匙；其余字段一律按「用户可改、默认保留」处理）
   const OFFICIAL_VERSION_FIELDS = new Set(["CONFIG_VERSION"]);
 
   let prompt = `请帮我合并 skill「${skillName}」的 user-config.md。\n\n`;
@@ -206,11 +205,11 @@ function generateMergePrompt(skillName, localFile, upstreamFile, diff) {
   prompt += `【官方新版（上游模板）】${upstreamFile}\n\n`;
 
   prompt += `【合并规则（重要）】\n`;
-  prompt += `1. **保护用户自定义字段**：DIR/PORT/PAGES_DIR/SERVER_DIR/HTML_DIR/HOST/AUTO_OPEN/THEME/LOGO/LAUNCH 等字段，必须保留你的本地值，不要用官方默认值覆盖\n`;
+  prompt += `1. **保护本地值（默认动作）**：除 CONFIG_VERSION 外的所有字段，一律先保留你的本地值；官方新版的值只作参考，是否采用由你决定\n`;
   prompt += `2. **使用官方版本字段**：CONFIG_VERSION 必须用官方新版的值（这是版本钥匙，不能保留旧版）\n`;
   prompt += `3. **合并新增字段**：upstream 新增的字段，合并进来（用官方默认值），但提示你「新增了 xxx 字段，默认值 yyy，是否需要改成你的值」\n`;
   prompt += `4. **删除字段**：upstream 已删除的字段（你本地有但 upstream 没有），直接删除，并在输出末尾告知你「已删除 xxx 字段」\n`;
-  prompt += `5. **同一字段形式变化**：upstream 修改了字段的默认值或格式（如注释更新、可选值变化），按官方新版修改，但在输出末尾告知你「字段 xxx 的形式已按官方更新：旧值 → 新值」\n`;
+  prompt += `5. **同一字段值变化**：upstream 修改了该字段的默认值，保留你的本地值，并在输出末尾告知你「字段 xxx 官方新版为 yyy（你当前 zzz），是否采用由你决定」\n`;
   prompt += `6. **冲突处理**：如果同一个自定义字段你和官方都改了（local 和 upstream 都不同），优先保留你的本地值，但在输出末尾列出冲突项让你确认\n`;
   prompt += `7. **禁止操作**：不要动「📝 自定义说明」节的任何内容；不要改你的目录路径\n\n`;
 
@@ -218,28 +217,21 @@ function generateMergePrompt(skillName, localFile, upstreamFile, diff) {
   if (diff.added.length > 0) {
     prompt += `\n▲ 新增字段（upstream 有，你没有，合并进来）：\n`;
     for (const f of diff.added) {
-      const isCustom = USER_CUSTOM_FIELDS.has(f.key);
-      const tag = isCustom ? ` [⚠️ 自定义字段：用官方默认值，但你可以后续手动改]` : ``;
-      prompt += `  + ${f.key}: ${f.value}${tag}\n`;
+      prompt += `  + ${f.key}: ${f.value} [➕ 新增：先合并官方默认值，可改]\n`;
     }
   }
   if (diff.removed.length > 0) {
     prompt += `\n▼ 删除字段（你有，upstream 没有，直接删除并告知）：\n`;
     for (const f of diff.removed) {
-      const isCustom = USER_CUSTOM_FIELDS.has(f.key);
-      const tag = isCustom ? ` [⚠️ 自定义字段：但 upstream 已删除，按规则直接删，告知你]` : ` [🗑️ upstream 已废弃，直接删除]`;
-      prompt += `  - ${f.key}: ${f.value}${tag}\n`;
+      prompt += `  - ${f.key}: ${f.value} [🗑️ upstream 已废弃：删除并告知，原值留在备份]\n`;
     }
   }
   if (diff.changed.length > 0) {
     prompt += `\n◆ 修改字段（双方都有但值不同，按规则处理）：\n`;
     for (const f of diff.changed) {
-      const isCustom = USER_CUSTOM_FIELDS.has(f.key);
-      const isOfficial = OFFICIAL_VERSION_FIELDS.has(f.key);
-      let rule;
-      if (isOfficial) rule = ` [🔒 官方版本字段：必须用官方值 ${f.new}]`;
-      else if (isCustom) rule = ` [⚠️ 自定义字段：优先保留你的 ${f.old}，但列出让你确认]`;
-      else rule = ` [📝 形式变化：按官方新版修改为 ${f.new}，告知你]`;
+      const rule = OFFICIAL_VERSION_FIELDS.has(f.key)
+        ? ` [🔒 官方版本字段：必须用官方值 ${f.new}]`
+        : ` [🛡️ 默认保留你的 ${f.old}，官方新版为 ${f.new}，是否采用由你定]`;
       prompt += `  ~ ${f.key}: ${f.old} → ${f.new}${rule}\n`;
     }
   }

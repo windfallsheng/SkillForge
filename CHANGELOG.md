@@ -4,6 +4,19 @@
 
 SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forge`）版本变更记录。
 
+## 1.3.41（2026-12-13）
+
+**配置版本统一 + 模板契约 + 仓库自检 CI**
+
+- fix：`parseUserConfigYaml` 只认 `---` 包围块，而全仓配置实际是三反引号 yaml 代码块或裸 KEY 行——导致「配置差异清单 + AI 合并提示词」从未触发；现三档兼容并忽略行尾注释
+- fix：升级合并策略由「12 键白名单保护」改为「除 CONFIG_VERSION 外默认保留本地值」——未登记键不再被建议改成官方默认值
+- 配置版本声明统一为「当前配置版本为 `N`」，launchpad / memory-recap 补齐配置版本机制节，template 声明与配置对齐为 2
+- 产物模板契约：模板按 frontmatter `artifact-template` 声明判定（未声明回退 `resources/reference.html`），历史别名须声明；deck-stage 补 `sf-template`，workdock 登记版本戳前缀 `dock`
+- `.preserve` 增加判定三问；skill-doctor 新增「半定制资产声明」检查（正向 + 反向）
+- 新增 `scripts/check-skills.js` 与 GitHub Actions：断言 frontmatter/必备文件/配置版本一致/模板契约/指引副本身份/行数预算
+- memory-recap：新增 `resources/prompt-distill.md`（提示词归并 → 重写 → 自检），补齐 `resources/usage-guide.md`，SKILL.md 531 → 445 行
+- 同步 report-collector 的旧版使用指引副本；清理根目录 4 个遗留备份目录
+
 ## 1.3.31（2026-12-13）
 
 **配置升级智能 diff + AI 合并提示词**

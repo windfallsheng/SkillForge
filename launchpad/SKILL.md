@@ -1,6 +1,7 @@
 ---
 name: launchpad
 description: 星港发射台（launchpad）本地服务统一入口 Skill：一键起一个零依赖本地服务（仅 Python 标准库），把 SkillForge 全部技能页面（锦囊/船坞/谋定/各产物页）与用户自托管 HTML 收纳进一个 launch.html 发射台首页统一启动；静态类直接挂载（PUT 写回 data/*.json 写前自动备份）、带后端技能（船坞/谋定）发射台页面一键子进程委派拉起、收藏架 ~/forge-pages 丢进任意 HTML 自动列出（或把 html 直接拖进收藏架区即上架）、卡片可增删改（key 唯一 ID + 目录全局唯一 + 「✎ 名称」改名）、可选 DOCK_TOKEN 鉴权；多实例共存（推荐一份，多份也不反对：每份端口顺延、状态文件分条目带 skill_dir 归属、桌面图标自动编号副本，双击各开各的互不串台）、顶栏「⬇ 备份/⬆ 导入」配置一键导出恢复（换机器迁移用）；双击桌面「星港发射台」图标即启动服务（不依赖 AI），页面工具栏「⏻ 停止」一键全停。当用户说「星港/星港发射台/打开星港/统一入口/打开所有技能」（旧名「发射台/技能台/打开技能台」仍兼容）或询问星港用法（星港怎么用/星港使用说明）时使用。
+artifact-template: resources/launch.html
 allowed-tools: Bash, Read, Write, Edit
 disable-model-invocation: false
 ---
@@ -79,6 +80,17 @@ disable-model-invocation: false
 ### 任务④ 问用法
 
 读 `resources/usage-guide.md`，将其内容原样输出（首行标题改为「星港发射台使用指南」），不执行任何文件操作。
+
+## 🔧 配置版本机制（升级保护）
+
+`user-config.md` 头部有 `CONFIG_VERSION` 字段，声明配置结构版本。本 skill 当前配置版本为 `2`。每次执行前先读 user-config.md：
+
+1. 若 CONFIG_VERSION 缺失或小于当前配置版本：先将旧 `user-config.md` 备份为 `user-config.bak-<时间戳>.md`
+2. 按迁移说明处理字段差异（新增补默认值 / 改名按映射 / 删除的值留在备份并告知用户）
+3. 更新 `CONFIG_VERSION` 为当前配置版本
+4. 一句话告知用户「配置已从 vX 升到 vY，旧配置备份在 <路径>」
+
+配置结构如有变化必须同步更新本节版本号与迁移说明；禁止未声明版本变更就静默改变配置语义。
 
 ## 规则速览
 
