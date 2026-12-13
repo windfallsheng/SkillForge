@@ -157,6 +157,60 @@ function parseUserConfigVersion(file) {
   return m ? parseInt(m[1], 10) : 0;
 }
 
+// 提取 user-config.md 的 yaml 字段（key: value 对），返回 { key: value }
+function parseUserConfigYaml(file) {
+  if (!fs.existsSync(file)) return {};
+  const content = fs.readFileSync(file, "utf8");
+  // 找 yaml 块（--- 开头到 --- 结尾）
+  const yamlMatch = content.match(/^---\n([\s\S]*?)\n---/);
+  if (!yamlMatch) return {};
+  const fields = {};
+  for (const line of yamlMatch[1].split("\n")) {
+    const m = line.match(/^(\w+):\s*(.*)$/);
+    if (m) fields[m[1]] = m[2].trim();
+  }
+  return fields;
+}
+
+// diff 两个 user-config.md 的 yaml 字段，返回 { added, removed, changed }
+function diffUserConfig(localFile, upstreamFile) {
+  const local = parseUserConfigYaml(localFile);
+  const upstream = parseUserConfigYaml(upstreamFile);
+  const added = [];    // upstream 有，local 没有
+  const removed = [];  // local 有，upstream 没有
+  const changed = [];  // 两边都有但值不同
+  for (const key of Object.keys(upstream)) {
+    if (!(key in local)) added.push({ key, value: upstream[key] });
+    else if (local[key] !== upstream[key]) changed.push({ key, old: local[key], new: upstream[key] });
+  }
+  for (const key of Object.keys(local)) {
+    if (!(key in upstream)) removed.push({ key, value: local[key] });
+  }
+  return { added, removed, changed };
+}
+
+// 生成 AI 合并提示词（用户复制给 AI 帮合并 user-config.md）
+function generateMergePrompt(skillName, localFile, upstreamFile, diff) {
+  let prompt = `请帮我合并 skill「${skillName}」的 user-config.md。\n\n`;
+  prompt += `【本地文件】${localFile}\n`;
+  prompt += `【官方新版】${upstreamFile}\n\n`;
+  prompt += `【字段差异】\n`;
+  if (diff.added.length > 0) {
+    prompt += `新增字段：\n`;
+    for (const f of diff.added) prompt += `  + ${f.key}: ${f.value}\n`;
+  }
+  if (diff.removed.length > 0) {
+    prompt += `删除字段：\n`;
+    for (const f of diff.removed) prompt += `  - ${f.key}: ${f.value}\n`;
+  }
+  if (diff.changed.length > 0) {
+    prompt += `修改字段：\n`;
+    for (const f of diff.changed) prompt += `  ~ ${f.key}: ${f.old} → ${f.new}\n`;
+  }
+  prompt += `\n请：\n1. 读取两个文件内容\n2. 保留我的本地自定义值（如 DIR 路径）\n3. 合并官方新增/修改的字段\n4. 输出合并后的完整 user-config.md 内容\n`;
+  return prompt;
+}
+
 function stamp() {
   const d = new Date();
   const p = (n) => String(n).padStart(2, "0");
@@ -435,6 +489,22 @@ async function upgradeSkill(src, dest, argv, existed) {
     if (upstreams.length > 0) {
       const names = upstreams.map((u) => path.basename(u)).join("、");
       note += `；官方配置有更新，已另存对照文件：${names}（可手动合并新配置点）`;
+    }
+    // 智能 diff：自动对比 local vs upstream 的 yaml 字段，输出差异 + AI 提示词
+    if (upstreams.length > 0 && fs.existsSync(localCfg)) {
+      const upstreamFile = upstreams[0];
+      const diff = diffUserConfig(localCfg, upstreamFile);
+      if (diff.added.length > 0 || diff.changed.length > 0) {
+        console.log(`\n  📋 ${path.basename(dest)} 配置差异（local vs upstream）：`);
+        for (const f of diff.added) console.log(`    + 新增 ${f.key}: ${f.value}`);
+        for (const f of diff.changed) console.log(`    ~ 修改 ${f.key}: ${f.old} → ${f.new}`);
+        if (diff.removed.length > 0) console.log(`    - 删除 ${diff.removed.map((r) => r.key).join(", ")}（本地有 upstream 无）`);
+        // 生成 AI 提示词，写到文件供用户复制
+        const promptFile = localCfg.replace(/\.md$/i, "") + ".merge-prompt.md";
+        fs.writeFileSync(promptFile, generateMergePrompt(path.basename(dest), localCfg, upstreamFile, diff));
+        console.log(`\n  💡 AI 合并提示词已写入：${path.basename(promptFile)}`);
+        console.log(`     把这个文件内容复制给 AI，让它帮你合并 user-config.md`);
+      }
     }
   }
   if (depNote) note += depNote;
