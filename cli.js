@@ -481,6 +481,21 @@ async function upgradeSkill(src, dest, argv, existed) {
     const ups = upstreams.map((u) => path.basename(u)).join("、");
     note += `（配置结构有变：你的配置已备份 ${path.basename(bakFile)}` +
       (ups ? ` + 官方版对照 ${ups}` : "") + "，请手动合并）";
+    // 智能 diff：版本升级分支也要输出 merge-prompt（和 else 分支统一）
+    if (upstreams.length > 0 && fs.existsSync(localCfg)) {
+      const upstreamFile = upstreams[0];
+      const diff = diffUserConfig(localCfg, upstreamFile);
+      if (diff.added.length > 0 || diff.changed.length > 0 || diff.removed.length > 0) {
+        console.log(`\n  📋 ${path.basename(dest)} 配置差异（local vs upstream）：`);
+        for (const f of diff.added) console.log(`    + 新增 ${f.key}: ${f.value}`);
+        for (const f of diff.changed) console.log(`    ~ 修改 ${f.key}: ${f.old} → ${f.new}`);
+        if (diff.removed.length > 0) console.log(`    - 删除 ${diff.removed.map((r) => r.key).join(", ")}（本地有 upstream 无）`);
+        const promptFile = localCfg.replace(/\.md$/i, "") + ".merge-prompt.md";
+        fs.writeFileSync(promptFile, generateMergePrompt(path.basename(dest), localCfg, upstreamFile, diff));
+        console.log(`\n  💡 AI 合并提示词已写入：${path.basename(promptFile)}`);
+        console.log(`     把这个文件内容复制给 AI，让它帮你合并 user-config.md`);
+      }
+    }
   } else {
     if (hits.length > 0) {
       const names = hits.map((h) => path.basename(h)).join("、");
