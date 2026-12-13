@@ -244,15 +244,14 @@ function generateMergePrompt(skillName, localFile, upstreamFile, diff) {
     }
   }
 
-  prompt += `\n【输出要求】\n`;
-  prompt += `1. 读取两个文件的完整内容\n`;
-  prompt += `2. 按上述规则合并，输出合并后的完整 user-config.md（不是 diff）\n`;
-  prompt += `3. 在输出末尾列出「📋 合并摘要」：\n`;
-  prompt += `   - ✅ 新增字段：xxx（默认值 yyy，你可以手动改）\n`;
-  prompt += `   - 🗑️ 删除字段：xxx（upstream 已废弃）\n`;
-  prompt += `   - 📝 形式变化：xxx（旧值 → 新值）\n`;
-  prompt += `   - ⚠️ 冲突项（请确认）：xxx = 你的本地值 / 官方值\n`;
-  prompt += `4. 不要动「📝 自定义说明」节的任何内容\n`;
+  prompt += `\n【输出要求（闭环流程）】\n`;
+  prompt += `请按以下步骤执行，不要跳过确认环节：\n`;
+  prompt += `1. 先读取两个文件的完整内容，列出「📋 配置差异」清单（上面的字段差异明细）\n`;
+  prompt += `2. 用 AskUserQuestion 问用户「按此方案应用？」（全部应用 / 只应用部分 / 取消），**等用户确认后再动手**\n`;
+  prompt += `3. 确认后：先把本地旧 user-config.md 备份为 \`user-config.bak-<时间戳>.md\`，再按规则改写\n`;
+  prompt += `4. 改写完成后，把「改前备份 vs 改后新文件」的 diff 展示给用户（按字段分组，标注 ✅保留 / 🔄更新 / ➕新增 / 🗑️删除）\n`;
+  prompt += `5. 用户确认 diff 无误后，问一句「旧配置备份 <路径> 可以删了吗？」——用户说删才删，没说就保留\n`;
+  prompt += `6. 不要动「📝 自定义说明」节的任何内容\n`;
   return prompt;
 }
 
@@ -538,7 +537,8 @@ async function upgradeSkill(src, dest, argv, existed) {
         const promptFile = localCfg.replace(/\.md$/i, "") + ".merge-prompt.md";
         fs.writeFileSync(promptFile, generateMergePrompt(path.basename(dest), localCfg, upstreamFile, diff));
         console.log(`\n  💡 AI 合并提示词已写入：${path.basename(promptFile)}`);
-        console.log(`     把这个文件内容复制给 AI，让它帮你合并 user-config.md`);
+        console.log(`     下一步：把这个文件内容发给 AI，AI 会走「列差异清单 → 你确认 → 备份改写 → 前后对比 → 清理备份」闭环。`);
+        console.log(`     （旧配置已备份为 ${path.basename(bakFile) || "无"}，AI 改完会把改前 vs 改后的 diff 给你过目）`);
       }
     }
   } else {
@@ -563,7 +563,7 @@ async function upgradeSkill(src, dest, argv, existed) {
         const promptFile = localCfg.replace(/\.md$/i, "") + ".merge-prompt.md";
         fs.writeFileSync(promptFile, generateMergePrompt(path.basename(dest), localCfg, upstreamFile, diff));
         console.log(`\n  💡 AI 合并提示词已写入：${path.basename(promptFile)}`);
-        console.log(`     把这个文件内容复制给 AI，让它帮你合并 user-config.md`);
+        console.log(`     下一步：把这个文件内容发给 AI，AI 会走「列差异清单 → 你确认 → 备份改写 → 前后对比 → 清理备份」闭环。`);
       }
     }
   }

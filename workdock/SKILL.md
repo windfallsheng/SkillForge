@@ -80,15 +80,38 @@ allowed-tools: Read, Write, Bash, Grep, Glob
 
 ## 配置版本机制（升级保护）
 
-本 skill 当前配置版本为 `2`（对应 user-config.md 中的 `CONFIG_VERSION`）。执行时若发现 user-config.md 的 CONFIG_VERSION 与本节声明不一致：
-1. 将旧 user-config.md 备份为 `user-config.bak-<时间戳>.md`
-2. 保留用户全部自定义字段，按本节「当前版本变更记录」逐项改写旧字段
-3. 更新 CONFIG_VERSION 为当前版本
-4. 对话中明确告知用户「检测到配置版本从 X 升级到 Y，旧配置已备份至 <路径>」
+本 skill 当前配置版本为 `2`（对应 user-config.md 中的 `CONFIG_VERSION`）。执行时若发现 user-config.md 的 CONFIG_VERSION 与本节声明不一致，走以下闭环（不要默默改写）：
+
+### 升级闭环（检测 → 确认 → 应用 → 对比 → 清理）
+
+**1. 检测**：发现 `CONFIG_VERSION` 不一致（本地旧、官方新），先读取本地 user-config.md 与官方模板，列出差异清单。
+
+**2. 列差异清单给用户确认**：按字段分类列出，让用户逐项过目：
+```
+📋 配置差异（本地 v1 → 官方 v2）
+✅ 新增字段：LOGO（默认值 default，你可后续手动改）
+🗑️ 删除字段：xxx（upstream 已废弃）
+📝 形式变化：PORT（旧值 8080 → 新值 8765）
+⚠️ 冲突项（请确认）：THEME = 你的 light / 官方 dark
+```
+用 AskUserQuestion 问「按此方案应用？」（全部应用 / 只应用部分 / 取消）。
+
+**3. 应用**：确认后才动手——先把本地旧 user-config.md 备份为 `user-config.bak-<时间戳>.md`，再按确认后的清单改写；保留用户自定义字段（DIR/PORT/THEME/LOGO 等），用官方值更新 CONFIG_VERSION。
+
+**4. 前后对比给用户看**：改写完成后，把「改前备份 vs 改后新文件」的 diff 展示给用户（按字段分组，标注哪些字段被保留/更新/新增/删除），让用户确认没问题。
+
+**5. 清理备份**：用户确认对比无误后，问一句「旧配置备份 <路径> 可以删了吗？」——用户说删才删；用户没说就保留，不主动删。
+
+### 配套规则
+
+- **保护自定义字段**：DIR/PORT/PAGES_DIR/SERVER_DIR/HTML_DIR/HOST/AUTO_OPEN/THEME/LOGO/LAUNCH 等，必须保留本地值
+- **CONFIG_VERSION 用官方值**：这是版本钥匙，不能保留旧版
+- **不动「📝 自定义说明」节**：用户手写的说明文字一律不碰
+- **不主动删字段**：upstream 已删除的字段，先列给用户看，确认后再删
 
 当前版本变更记录：
 - v1：初始版本，无迁移。
-- v2：新增 `LOGO` 字段（默认 `default` 小船靠岸动画 Logo），老用户升级时自动补 `LOGO: default`，无需手动迁移（缺省即默认）。
+- v2：新增 `LOGO` 字段（默认 `default` 灯塔归航动画 Logo），老用户升级时自动补 `LOGO: default`，无需手动迁移（缺省即默认）。
 - v6：Logo 从「小船靠岸（右侧码头）」升级为「灯塔归航（左侧灯塔）」——JS 驱动动画（5 条真海浪波浪滚动 + 灯塔光束连续扫海 + 小船 12s 往返 + 弦月星星）。老用户升级时只需浅升级 `<style>` 块与交互脚本，`<DIR>/data/` 数据文件不动。
 
 ## 产物升级（回炉）
