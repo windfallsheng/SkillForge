@@ -27,6 +27,22 @@
 .grpidx::after { content:""; flex:1; height:1px; background:var(--dock-border); }
 .stats { margin-left:auto; display:flex; gap:6px; }
 .stats b { color:var(--dock-text); }
+/* 视图切换 */
+.viewbar { display:flex; gap:4px; margin-left:12px; }
+.viewbar button {
+  padding:3px 10px; font-size:.78rem; border:1px solid var(--dock-border);
+  background:transparent; color:var(--dock-sub); cursor:pointer; border-radius:6px;
+}
+.viewbar button.on { background:var(--dock-accent); color:#fff; border-color:var(--dock-accent); }
+/* 看板视图 */
+.board { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-top:8px; }
+.board .col { min-height:200px; }
+.board .colh {
+  font-size:.8rem; color:var(--dock-sub); margin-bottom:8px;
+  padding-bottom:6px; border-bottom:1px solid var(--dock-border);
+  display:flex; justify-content:space-between;
+}
+@media (max-width:700px) { .board { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
@@ -34,6 +50,10 @@
   <div class="hd">
     <h1>今日待办</h1>
     <span class="hint">点击圆点切换状态：待办 → 进行中 → 已完成；双击删除行</span>
+    <span class="viewbar">
+      <button id="viewList" class="on">列表</button>
+      <button id="viewBoard">看板</button>
+    </span>
     <span class="stats" id="stats"></span>
   </div>
   <div class="addrow">
@@ -59,6 +79,7 @@ fetch("../data/custom-themes.json", { cache: "no-store" })
   .catch(function () {});
 
 var data = { items: [] };
+var VIEW = "list"; /* list / board */
 function toast(m) {
   var t = document.getElementById("toast");
   t.textContent = m; t.classList.add("on");
@@ -79,34 +100,78 @@ function render() {
     var list = data.items.filter(function (i) { return i.state === s; })
       .sort(function (a, b) { return (b.pri || 0) - (a.pri || 0); });
     counts[s] = list.length;
-    var sec = document.createElement("div");
-    sec.innerHTML = '<div class="grpidx">' + NAMES[s] + '<span class="muted">' + list.length + '</span></div>';
-    list.forEach(function (it) {
-      var row = document.createElement("div");
-      row.className = "t-item " + s;
-      row.innerHTML = '<span class="st"></span><span class="txt"></span>' +
-        (it.pri === 1 ? '<span class="pri" title="优先">★</span>' : "") +
-        '<span class="del" title="删除">✕</span>';
-      row.querySelector(".txt").textContent = it.text;
-      row.querySelector(".st").addEventListener("click", function (e) {
-        e.stopPropagation();
-        it.state = ORDER[(ORDER.indexOf(it.state) + 1) % 3];
-        put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+    if (VIEW === "board") {
+      /* 看板视图：三列网格 */
+      if (!box.classList.contains("board")) box.classList.add("board");
+      var col = document.createElement("div");
+      col.className = "col";
+      col.innerHTML = '<div class="colh"><span>' + NAMES[s] + '</span><span class="muted">' + list.length + '</span></div>';
+      list.forEach(function (it) {
+        var row = document.createElement("div");
+        row.className = "t-item " + s;
+        row.style.marginBottom = "6px";
+        row.innerHTML = '<span class="st"></span><span class="txt"></span>' +
+          (it.pri === 1 ? '<span class="pri" title="优先">★</span>' : "") +
+          '<span class="del" title="删除">✕</span>';
+        row.querySelector(".txt").textContent = it.text;
+        row.querySelector(".st").addEventListener("click", function (e) {
+          e.stopPropagation();
+          it.state = ORDER[(ORDER.indexOf(it.state) + 1) % 3];
+          put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+        });
+        row.querySelector(".del").addEventListener("click", function (e) {
+          e.stopPropagation();
+          data.items = data.items.filter(function (x) { return x.id !== it.id; });
+          put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+        });
+        col.appendChild(row);
       });
-      row.querySelector(".del").addEventListener("click", function (e) {
-        e.stopPropagation();
-        data.items = data.items.filter(function (x) { return x.id !== it.id; });
-        put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+      box.appendChild(col);
+    } else {
+      /* 列表视图：纵向分组 */
+      box.classList.remove("board");
+      var sec = document.createElement("div");
+      sec.innerHTML = '<div class="grpidx">' + NAMES[s] + '<span class="muted">' + list.length + '</span></div>';
+      list.forEach(function (it) {
+        var row = document.createElement("div");
+        row.className = "t-item " + s;
+        row.innerHTML = '<span class="st"></span><span class="txt"></span>' +
+          (it.pri === 1 ? '<span class="pri" title="优先">★</span>' : "") +
+          '<span class="del" title="删除">✕</span>';
+        row.querySelector(".txt").textContent = it.text;
+        row.querySelector(".st").addEventListener("click", function (e) {
+          e.stopPropagation();
+          it.state = ORDER[(ORDER.indexOf(it.state) + 1) % 3];
+          put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+        });
+        row.querySelector(".del").addEventListener("click", function (e) {
+          e.stopPropagation();
+          data.items = data.items.filter(function (x) { return x.id !== it.id; });
+          put().then(render).catch(function (e) { toast("保存失败：" + e.message); });
+        });
+        sec.appendChild(row);
       });
-      sec.appendChild(row);
-    });
-    box.appendChild(sec);
+      box.appendChild(sec);
+    }
   });
   var st = document.getElementById("stats");
   st.innerHTML = '<span class="muted">待办 <b>' + counts.todo + '</b></span>' +
     '<span class="muted">进行中 <b>' + counts.doing + '</b></span>' +
     '<span class="muted">已完成 <b>' + counts.done + '</b></span>';
 }
+/* 视图切换 */
+document.getElementById("viewList").addEventListener("click", function () {
+  VIEW = "list";
+  this.classList.add("on");
+  document.getElementById("viewBoard").classList.remove("on");
+  render();
+});
+document.getElementById("viewBoard").addEventListener("click", function () {
+  VIEW = "board";
+  this.classList.add("on");
+  document.getElementById("viewList").classList.remove("on");
+  render();
+});
 function add() {
   var v = document.getElementById("addIn").value.trim();
   if (!v) return;
