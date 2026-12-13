@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sf-template" content="dock@4">
+<meta name="sf-template" content="dock@5">
 <!-- 初始化时注入 dock-id：<meta name="dock-id" content="<UUID>"> -->
 <title>Dock · 我的工作台</title>
 <style>
@@ -155,11 +155,125 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; }
 <body data-layout="top">
 <aside class="rail" id="rail">
   <div class="brand">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="5" r="3"/>
-      <path d="M12 22V8"/>
-      <path d="M5 12H2a10 10 0 0 0 20 0h-3"/>
+    <!-- 默认 Logo：灯塔归航（左侧灯塔 + 小船从右远外划回 + 光束连续扫海）；用户配置 LOGO: none 时移除本节点 -->
+    <svg class="dock-logo" viewBox="0 0 64 64" width="30" height="30" aria-label="船坞">
+      <defs>
+        <radialGradient id="dockHalo" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff" stop-opacity="1"/>
+          <stop offset="30%" stop-color="#fff" stop-opacity=".6"/>
+          <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="dockMoonHalo" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff8dc" stop-opacity=".9"/>
+          <stop offset="40%" stop-color="#ffe9a8" stop-opacity=".45"/>
+          <stop offset="100%" stop-color="#ffe9a8" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="dockWaveFade" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#fff" stop-opacity="0"/>
+          <stop offset="20%" stop-color="#fff" stop-opacity="1"/>
+          <stop offset="80%" stop-color="#fff" stop-opacity="1"/>
+          <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <style>
+        .dock-logo .boat { animation: dock-boat-sail 12s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+        @keyframes dock-boat-sail {
+          0%   { transform: translate(180px,10px) rotate(5deg); }
+          10%  { transform: translate(150px,7px) rotate(-3deg); }
+          20%  { transform: translate(120px,10px) rotate(3deg); }
+          30%  { transform: translate(90px,7px) rotate(-2deg); }
+          40%  { transform: translate(60px,10px) rotate(2deg); }
+          50%  { transform: translate(30px,8px) rotate(-1deg); }
+          60%  { transform: translate(14px,8px) rotate(0deg); }
+          70%  { transform: translate(40px,9px) rotate(2deg); }
+          80%  { transform: translate(90px,6px) rotate(-3deg); }
+          90%  { transform: translate(140px,10px) rotate(3deg); }
+          100% { transform: translate(180px,10px) rotate(5deg); }
+        }
+        .dock-logo .light-house { animation: dock-light-blink 2s ease-in-out infinite; }
+        @keyframes dock-light-blink { 0%,100% { opacity:.6; } 50% { opacity:1; } }
+        .dock-logo .star { animation: dock-star-breathe 2s ease-in-out infinite; }
+        @keyframes dock-star-breathe { 0%,100% { opacity:.2; } 50% { opacity:1; } }
+        @media (prefers-reduced-motion: reduce) {
+          .dock-logo .boat, .dock-logo .star, .dock-logo .light-house { animation: none; }
+        }
+      </style>
+      <!-- 天空：弦月 + 星星 -->
+      <circle cx="48" cy="10" r="6" fill="url(#dockMoonHalo)"/>
+      <circle cx="48" cy="10" r="2.5" fill="#fff3c4"/>
+      <circle cx="49.5" cy="9.5" r="2.3" fill="currentColor" fill-opacity=".6"/>
+      <circle class="star" cx="35" cy="6" r=".8" fill="#fff"/>
+      <circle class="star" cx="55" cy="20" r=".5" fill="#fff" style="animation-delay:.5s"/>
+      <circle class="star" cx="28" cy="14" r=".6" fill="#fff" style="animation-delay:1s"/>
+      <path class="star" d="M 40 4 L 41 6 L 43 7 L 41 8 L 40 10 L 39 8 L 37 7 L 39 6 Z" fill="#fff" style="animation-delay:.7s"/>
+      <circle class="star" cx="20" cy="8" r="1.2" fill="#fff" style="animation-delay:.3s"/>
+      <!-- 水面波浪（5 条，JS 动态更新 path） -->
+      <path id="dockWave1" d="" stroke="url(#dockWaveFade)" stroke-width="1.5" fill="none"/>
+      <path id="dockWave2" d="" stroke="url(#dockWaveFade)" stroke-width="1.5" fill="none"/>
+      <path id="dockWave3" d="" stroke="url(#dockWaveFade)" stroke-width="1.5" fill="none"/>
+      <path id="dockWave4" d="" stroke="url(#dockWaveFade)" stroke-width="1.5" fill="none"/>
+      <path id="dockWave5" d="" stroke="url(#dockWaveFade)" stroke-width="1.5" fill="none"/>
+      <!-- 灯塔 -->
+      <path d="M 4 48 L 6 18 L 10 18 L 12 48 Z" fill="currentColor" fill-opacity=".85"/>
+      <rect x="5" y="32" width="6" height="3" fill="currentColor" fill-opacity=".3"/>
+      <rect x="5" y="24" width="6" height="3" fill="currentColor" fill-opacity=".3"/>
+      <rect x="5" y="12" width="6" height="6" fill="currentColor" fill-opacity=".9"/>
+      <path d="M 4 12 L 8 8 L 12 12 Z" fill="currentColor" fill-opacity=".95"/>
+      <circle cx="8" cy="15" r="8" fill="url(#dockHalo)"/>
+      <circle class="light-house" cx="8" cy="15" r="2" fill="#fff"/>
+      <!-- 灯塔光束（JS 动态更新终点） -->
+      <path id="dockBeam" d="" fill="#fff" fill-opacity=".5"/>
+      <!-- 小船 -->
+      <g class="boat">
+        <path d="M 0 40 L 18 40 L 15 46 L 3 46 Z" fill="currentColor" fill-opacity=".95"/>
+        <line x1="9" y1="40" x2="9" y2="24" stroke="currentColor" stroke-opacity=".85" stroke-width="2"/>
+        <path d="M 9 24 L 15 36 L 9 36 Z" fill="#ffd700" fill-opacity=".8"/>
+      </g>
     </svg>
+    <script>
+    (function(){
+      var waves=[
+        {id:'dockWave1',startX:-20,endX:80,y:46,amp:2.5,freq:0.15,speed:0.0003,phase:0,fadeCycle:8000,fadeOffset:0,opacity:0.7},
+        {id:'dockWave2',startX:0,endX:60,y:50,amp:2,freq:0.18,speed:0.0004,phase:1.2,fadeCycle:10000,fadeOffset:3000,opacity:0.5},
+        {id:'dockWave3',startX:20,endX:50,y:54,amp:1.5,freq:0.12,speed:0.0002,phase:2.5,fadeCycle:12000,fadeOffset:6000,opacity:0.4},
+        {id:'dockWave4',startX:10,endX:80,y:58,amp:1.2,freq:0.20,speed:0.0005,phase:0.8,fadeCycle:9000,fadeOffset:1500,opacity:0.3},
+        {id:'dockWave5',startX:-10,endX:40,y:62,amp:1,freq:0.16,speed:0.00035,phase:3.6,fadeCycle:11000,fadeOffset:4500,opacity:0.2}
+      ];
+      function updateWave(w,t){
+        var el=document.getElementById(w.id);if(!el)return;
+        var d='M '+w.startX+' '+w.y;
+        for(var x=w.startX;x<=w.endX;x+=4){
+          d+=' L '+x+' '+(w.y+Math.sin(x*w.freq+t*w.speed+w.phase)*w.amp).toFixed(1);
+        }
+        el.setAttribute('d',d);
+        var f=((t+w.fadeOffset)%w.fadeCycle)/w.fadeCycle;
+        el.setAttribute('opacity',(Math.sin(f*Math.PI)*w.opacity).toFixed(2));
+      }
+      var beamEl=document.getElementById('dockBeam');
+      var lightX=8,lightY=15,seaY=48,height=seaY-lightY;
+      var cur=60,tgt=35,dir=-1,spd=0.005;
+      function updateBeam(t,dt){
+        if(!beamEl)return;
+        cur+=dir*spd*dt;
+        if((dir===-1&&cur<=tgt)||(dir===1&&cur>=tgt)){
+          dir=-dir;tgt=30+Math.random()*40;spd=0.003+Math.random()*0.004;
+        }
+        var rad=cur*Math.PI/180;
+        var endX=lightX+height/Math.tan(rad);
+        var width=2+(70-cur)*0.3;
+        beamEl.setAttribute('d','M '+lightX+' '+lightY+' L '+endX+' '+seaY+' L '+(endX+width)+' '+seaY+' Z');
+        beamEl.setAttribute('fill-opacity',(0.4+Math.sin(t*0.001)*0.2).toFixed(2));
+      }
+      var t=0,last=0;
+      function animate(now){
+        if(!now)now=0;var dt=now-last;last=now;t+=dt;
+        waves.forEach(function(w){updateWave(w,t);});
+        updateBeam(t,dt);
+        requestAnimationFrame(animate);
+      }
+      requestAnimationFrame(animate);
+    })();
+    </script>
     <div>
       <div class="nm"><b>Dock</b> 工作台</div>
       <div class="ws" id="wsName">我的工作台</div>

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  船坞（workdock）默认 Logo：灯塔归航
+  · 左侧灯塔（梯形塔身 + 灯室 + 呼吸光晕）
+  · 小船从右侧远外（x=180）波浪划到灯塔右侧（x=14），12s 往返
+  · 灯塔光束连续来回扫海（端点 30°~70° 随机，慢速不频闪）
+  · 5 条水面波浪独立振幅/频率/相位/渐现渐隐周期（真海浪感）
+  · 天空：弦月 + 7 颗星星（不同大小形状，呼吸光晕）
+  · 尺寸 64×64，适配 .brand 30×30 显示
+  · 颜色用 currentColor 跟随主题，光束/灯室/月亮用白色系
+  用法：本文件是 SVG 结构矢量源（供文档引用/截图），动态动画逻辑
+        （波浪滚动 + 光束连续扫）由 reference.html 内联 JS 驱动
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="30%" stop-color="#ffffff" stop-opacity=".6"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="moonHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff8dc" stop-opacity=".9"/>
+      <stop offset="40%" stop-color="#ffe9a8" stop-opacity=".45"/>
+      <stop offset="100%" stop-color="#ffe9a8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="starHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity=".9"/>
+      <stop offset="60%" stop-color="#ffffff" stop-opacity=".3"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="waveFade" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="20%" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="80%" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 天空：弦月（右上远天） -->
+  <g>
+    <circle cx="48" cy="10" r="6" fill="url(#moonHalo)"/>
+    <circle cx="48" cy="10" r="2.5" fill="#fff3c4"/>
+    <circle cx="49.5" cy="9.5" r="2.3" fill="#6e56cf"/>
+  </g>
+  <!-- 星星（不同大小和形状） -->
+  <circle cx="35" cy="6" r=".8" fill="#ffffff"/>
+  <circle cx="55" cy="20" r=".5" fill="#ffffff"/>
+  <circle cx="28" cy="14" r=".6" fill="#ffffff"/>
+  <path d="M 40 4 L 41 6 L 43 7 L 41 8 L 40 10 L 39 8 L 37 7 L 39 6 Z" fill="#ffffff"/>
+  <path d="M 58 30 L 58.6 31.4 L 60 32 L 58.6 32.6 L 58 34 L 57.4 32.6 L 56 32 L 57.4 31.4 Z" fill="#ffffff"/>
+  <circle cx="20" cy="8" r="1.2" fill="url(#starHalo)"/>
+  <circle cx="52" cy="4" r="1" fill="url(#starHalo)"/>
+
+  <!-- 水面波浪（5 条，JS 动态更新 path） -->
+  <path id="wave1" d="" stroke="url(#waveFade)" stroke-width="1.5" fill="none"/>
+  <path id="wave2" d="" stroke="url(#waveFade)" stroke-width="1.5" fill="none"/>
+  <path id="wave3" d="" stroke="url(#waveFade)" stroke-width="1.5" fill="none"/>
+  <path id="wave4" d="" stroke="url(#waveFade)" stroke-width="1.5" fill="none"/>
+  <path id="wave5" d="" stroke="url(#waveFade)" stroke-width="1.5" fill="none"/>
+
+  <!-- 水面反光点 -->
+  <circle cx="20" cy="50" r=".6" fill="#ffffff"/>
+  <circle cx="32" cy="53" r=".5" fill="#ffffff"/>
+  <circle cx="45" cy="56" r=".7" fill="#ffffff"/>
+  <circle cx="15" cy="55" r=".4" fill="#ffffff"/>
+  <circle cx="38" cy="58" r=".5" fill="#ffffff"/>
+  <circle cx="50" cy="51" r=".4" fill="#ffffff"/>
+
+  <!-- 灯塔（左侧） -->
+  <path d="M 4 48 L 6 18 L 10 18 L 12 48 Z" fill="currentColor" fill-opacity=".85"/>
+  <rect x="5" y="32" width="6" height="3" fill="currentColor" fill-opacity=".3"/>
+  <rect x="5" y="24" width="6" height="3" fill="currentColor" fill-opacity=".3"/>
+  <rect x="5" y="12" width="6" height="6" fill="currentColor" fill-opacity=".9"/>
+  <path d="M 4 12 L 8 8 L 12 12 Z" fill="currentColor" fill-opacity=".95"/>
+  <circle cx="8" cy="15" r="8" fill="url(#halo)"/>
+  <circle cx="8" cy="15" r="2" fill="#ffffff"/>
+
+  <!-- 灯塔光束（JS 动态更新终点） -->
+  <path id="beam" d="" fill="#ffffff" fill-opacity=".5"/>
+
+  <!-- 小船（右侧远外划向灯塔，JS/CSS 动画） -->
+  <g class="boat">
+    <path d="M 0 40 L 18 40 L 15 46 L 3 46 Z" fill="currentColor" fill-opacity=".95"/>
+    <line x1="9" y1="40" x2="9" y2="24" stroke="currentColor" stroke-opacity=".85" stroke-width="2"/>
+    <path d="M 9 24 L 15 36 L 9 36 Z" fill="#ffd700" fill-opacity=".8"/>
+  </g>
+</svg>

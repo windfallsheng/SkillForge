@@ -19,7 +19,7 @@ allowed-tools: Read, Write, Bash, Grep, Glob
 
 ## 执行流程
 
-**第 0 步（固定）**：读用户配置 → 先 Read 同目录 `user-config.md`（DIR/PORT/THEME/CONFIG_VERSION）。
+**第 0 步（固定）**：读用户配置 → 先 Read 同目录 `user-config.md`（DIR/PORT/THEME/LOGO/CONFIG_VERSION）。
 
 **版本自检（静默前置，全时机）**：每次调用本 skill 先静默比对——读目标页面 `dock.html` 版本戳（`<meta name="sf-template" content="dock@N">`）与 reference.html 当前版（读 resources/reference.html 的 sf-template meta 值），零网络、不碰数据；结果只影响提示不影响执行，版本旧也绝不拒绝本次任务。提示分场景：打开场景主动问（起服务前 AskUserQuestion：A 升级后打开（推荐）——走回炉流程、沿用原页 dock-id meta 值、数据文件一概不动；B 直接打开旧版——本次会话不再询问；附更新点 2-5 条；问题文案末尾附一句：选「直接打开旧版」也没关系，之后想升级随时复制「升级船坞页面」发给 AI 即可（页面换新、数据不动；想升所有旧版就说「升级所有旧版船坞页面」，指定目录就说「升级 <目录> 的船坞页面」））；维护/取用场景照常执行、收尾轻提示——标准文案：「📦 船坞页面还是旧版（@N，当前 @M）。想换新的话，复制下面这句话发给 AI 即可（页面换新、数据不动）：」，随后用代码块输出 `升级船坞页面` 供一键复制（想升本地所有旧版就说「升级所有旧版船坞页面」，只升某目录就说「升级 <目录> 的船坞页面」）；用户拒绝过升级则本次会话静默。用户只说「升级船坞」未指明对象 → 一句话确认：升级本地页面还是技能包（技能包升级走 skill-forge 安装器）。
 
@@ -76,11 +76,11 @@ allowed-tools: Read, Write, Bash, Grep, Glob
 
 ## ⚙️ 配置与自定义
 
-**执行本 skill 前必须先 Read 同目录 `user-config.md`**：`DIR`（工作台落盘根目录）、`PORT`（服务端口）、`THEME`（默认主题）都在该文件中，以它为准。升级技能时 user-config.md 不会被覆盖，你的修改永久保留。
+**执行本 skill 前必须先 Read 同目录 `user-config.md`**：`DIR`（工作台落盘根目录）、`PORT`（服务端口）、`THEME`（默认主题）、`LOGO`（顶栏 Logo 方案，默认 `default` 小船靠岸动画）都在该文件中，以它为准。升级技能时 user-config.md 不会被覆盖，你的修改永久保留。
 
 ## 配置版本机制（升级保护）
 
-本 skill 当前配置版本为 `1`（对应 user-config.md 中的 `CONFIG_VERSION`）。执行时若发现 user-config.md 的 CONFIG_VERSION 与本节声明不一致：
+本 skill 当前配置版本为 `2`（对应 user-config.md 中的 `CONFIG_VERSION`）。执行时若发现 user-config.md 的 CONFIG_VERSION 与本节声明不一致：
 1. 将旧 user-config.md 备份为 `user-config.bak-<时间戳>.md`
 2. 保留用户全部自定义字段，按本节「当前版本变更记录」逐项改写旧字段
 3. 更新 CONFIG_VERSION 为当前版本
@@ -88,10 +88,11 @@ allowed-tools: Read, Write, Bash, Grep, Glob
 
 当前版本变更记录：
 - v1：初始版本，无迁移。
+- v2：新增 `LOGO` 字段（默认 `default` 小船靠岸动画 Logo），老用户升级时自动补 `LOGO: default`，无需手动迁移（缺省即默认）。
 
 ## 产物升级（回炉）
 
-壳页面生成时头部写版本戳 `<meta name="sf-template" content="dock@4">`（模板升级时递增 @N 并同步 reference.html 与本文档）。用户说「升级船坞页面」（默认升级当前目标目录那份——本会话指定目录、否则配置 DIR）/「升级所有旧版船坞页面」（列已知位置清单：配置 DIR 与本会话提过的目录逐个读版本戳筛旧版，确认后逐份升级）/「升级 <目录> 的船坞页面」（只升指定目录）时，兼容旧触发语「回炉船坞页面」；用户只说「升级船坞」未指明对象 → 一句话确认：升级本地页面还是技能包（技能包升级走 skill-forge 安装器）：扫 `<DIR>` 下 dock 生成的 html 读版本戳筛旧版 → 列清单（文件/旧版本）→ AskUserQuestion 选全部或部分 → 逐份升级：浅升级（仅 CSS/JS 变化）替换 `<style>` 块与交互脚本；深升级（DOM 结构变化）从 reference.html 重建（先备份 `.bak-<时间戳>`，滚动上限只留最近 3 份、超出删旧），**重建必须沿用原页 dock-id meta 值**（换 ID = 多文件隔离记忆失联），`<DIR>/data/` 数据文件一概不动。版本递增判定：数据格式改动（JSON 字段/存储结构）、页面改动（样式/布局/交互）任一发生即模板升级，版本戳 +1 并同步 reference.html 与本文档；纯措辞润色不 bump。
+壳页面生成时头部写版本戳 `<meta name="sf-template" content="dock@5">`（模板升级时递增 @N 并同步 reference.html 与本文档）。用户说「升级船坞页面」（默认升级当前目标目录那份——本会话指定目录、否则配置 DIR）/「升级所有旧版船坞页面」（列已知位置清单：配置 DIR 与本会话提过的目录逐个读版本戳筛旧版，确认后逐份升级）/「升级 <目录> 的船坞页面」（只升指定目录）时，兼容旧触发语「回炉船坞页面」；用户只说「升级船坞」未指明对象 → 一句话确认：升级本地页面还是技能包（技能包升级走 skill-forge 安装器）：扫 `<DIR>` 下 dock 生成的 html 读版本戳筛旧版 → 列清单（文件/旧版本）→ AskUserQuestion 选全部或部分 → 逐份升级：浅升级（仅 CSS/JS 变化）替换 `<style>` 块与交互脚本；深升级（DOM 结构变化）从 reference.html 重建（先备份 `.bak-<时间戳>`，滚动上限只留最近 3 份、超出删旧），**重建必须沿用原页 dock-id meta 值**（换 ID = 多文件隔离记忆失联），`<DIR>/data/` 数据文件一概不动。版本递增判定：数据格式改动（JSON 字段/存储结构）、页面改动（样式/布局/交互）任一发生即模板升级，版本戳 +1 并同步 reference.html 与本文档；纯措辞润色不 bump。
 
 ## 文档同步自检纪律（维护者必读）
 
@@ -109,3 +110,4 @@ allowed-tools: Read, Write, Bash, Grep, Glob
 - 页面能做的（装卸 / 向导新建工作台）助手不代劳；口述代笔写 JSON 前先备份 .bak-时间戳（滚动上限只留最近 3 份）
 - 数据走 HTTP 访问：file:// 直开 JSON 读取被浏览器拦截，起服务用 serve.py
 - **局域网共享**：serve.py 第 3 位置参数传 `0.0.0.0` 开局域网监听，`DOCK_TOKEN` 环境变量开鉴权（cookie 免重复输）；默认 127.0.0.1 仅本机；共享模式多端实时读写同一份数据，多设备同时编辑最后写入胜出
+- **默认 Logo 必带**：顶栏左侧默认显示「小船靠岸」动画 SVG（inline 嵌入 reference.html，8s 循环，currentColor 跟随主题），用户不主动说「去掉 Logo / 换个 Logo」就不动；用户要替换时改 user-config.md 的 `LOGO` 字段（`none` 移除 / 自定义 SVG 路径），升级保护不覆盖该字段
