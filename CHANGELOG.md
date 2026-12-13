@@ -4,6 +4,34 @@
 
 SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forge`）版本变更记录。
 
+## 1.3.31（2026-12-13）
+
+**配置升级智能 diff + AI 合并提示词**
+
+- `skill-forge update` 检测到 user-config.md 有本地修改时，自动对比 local vs upstream 的 yaml 字段差异
+- 控制台输出差异清单（+ 新增 / ~ 修改 / - 删除），让用户明确知道哪些字段变了
+- 生成 `user-config.merge-prompt.md` 文件（AI 合并提示词），用户复制给 AI 帮合并配置
+- 不做自动合并（怕出错），但明确告知差异点 + 提供 AI 提示词
+
+## 1.3.30（2026-12-13）
+
+**fix update 多目录支持**
+
+- `resolveTarget` 支持逗号分隔多目录（用户输 `1,3` 时同时升级 trae-cn 和 qoder-cn）
+- 之前 `parseInt("1,3")` 只取第一个数字，qoder-cn 被静默丢弃
+- 确认提示按目录分组显示
+
+## 1.3.29（2026-12-13）
+
+**星港产物架动态扫描 + 推荐市场 + 引导页补全**
+
+- **星港产物架动态扫描**：`LAUNCH: artifact` 字段自动挂卡片，不再硬编码
+- **推荐市场**：12 个未安装 skill 带截图 + 玻璃拟态弹框 + 复制安装命令
+- **25 个 skill 全有 LAUNCH 字段**（skill/artifact/none）
+- **去掉 OUTPUT_TYPE**：只留 LAUNCH，语义更简洁
+- **引导页补全**：install 别名 + 批量安装 + 星港发射台介绍
+- **memory-recap 补回炉机制**：版本戳 + 主动提示 + 备份滚动上限
+
 ## 1.3.26（2026-12-12）
 
 **memory-recap 技能完整重设计（3 层渐进披露 + MD/HTML 双产物）+ 星港发射台启动自检 + 14 目录适配**
