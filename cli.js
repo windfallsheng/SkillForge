@@ -338,23 +338,27 @@ async function selectInstalledInteractive(installed) {
 }
 
 // 解析目标技能目录（--target 优先，否则自动探测；失败返回 null）
+// 支持逗号分隔多目录：用户输 "1,3" 时返回 [dir1, dir3]；单目录返回 [dir1]
 async function resolveTarget(argv, cmd) {
-  if (argv.target) return expandHome(argv.target);
+  if (argv.target) return [expandHome(argv.target)];
   const detected = detectTargetDirs();
   if (detected.length === 1) {
     console.log(`检测到技能目录：${detected[0]}`);
-    return detected[0];
+    return [detected[0]];
   }
   if (detected.length > 1 && process.stdin.isTTY) {
-    console.log("检测到多个技能目录：");
+    console.log("检测到多个技能目录（可输多个编号逗号分隔，如 1,3）：");
     detected.forEach((d, i) => console.log(`  [${i + 1}] ${d}`));
     const ans = await ask("选择目标目录编号（回车取第一个）：");
-    const i = parseInt(ans, 10) - 1;
-    return detected[isNaN(i) || i < 0 || i >= detected.length ? 0 : i];
+    const picked = ans.split(",").map((x) => parseInt(x.trim(), 10) - 1).filter(
+      (i) => !isNaN(i) && i >= 0 && i < detected.length
+    );
+    if (picked.length === 0) return [detected[0]];
+    return [...new Set(picked.map((i) => detected[i]))];
   }
   if (detected.length > 1) {
     console.log(`检测到多个技能目录，非交互环境取第一个：${detected[0]}`);
-    return detected[0];
+    return [detected[0]];
   }
   console.log("未检测到常见 AI 助手的技能目录。");
   console.log(`请用 --target 指定，例如：skill-forge ${cmd} --target ~/.claude/skills`);
@@ -444,9 +448,9 @@ async function cmdInit(argv) {
     return;
   }
 
-  // 1. 目标目录
-  const target = await resolveTarget(argv, "init");
-  if (!target) return;
+  // 1. 目标目录（支持多目录，返回数组）
+  const targets = await resolveTarget(argv, "init");
+  if (!targets) return;
 
   // 2. 选择技能
   let chosen;
@@ -458,7 +462,7 @@ async function cmdInit(argv) {
       process.exit(1);
     }
   } else if (process.stdin.isTTY) {
-    chosen = await selectSkillsInteractive(skills, target);
+    chosen = await selectSkillsInteractive(skills, targets[0]);
     if (chosen.length === 0) {
       console.log("未选择任何技能，退出。");
       return;
@@ -469,46 +473,48 @@ async function cmdInit(argv) {
   }
 
   // 3. 确认（已装技能分组提示：默认升级保留本地配置，可 s 跳过已装只装新）
-  const already = chosen.filter((s) => fs.existsSync(path.join(target, s.dir, "SKILL.md")));
-  if (!argv.yes) {
-    console.log(`\n将安装 ${chosen.length} 件技能到：${target}`);
-    chosen.filter((s) => !already.includes(s)).forEach((s) => console.log(`  ＋ ${s.name}`));
-    if (already.length > 0) {
-      already.forEach((s) => console.log(`  ↻ ${s.name}（已装，将升级到官方最新）`));
-      console.log("   升级保留你的 user-config.md 等本地文件；配置结构变化时自动备份后询问。");
-    }
-    if (process.stdin.isTTY) {
+  for (const target of targets) {
+    const already = chosen.filter((s) => fs.existsSync(path.join(target, s.dir, "SKILL.md")));
+    if (!argv.yes) {
+      console.log(`\n将安装 ${chosen.length} 件技能到：${target}`);
+      chosen.filter((s) => !already.includes(s)).forEach((s) => console.log(`  ＋ ${s.name}`));
       if (already.length > 0) {
-        const ans = await ask("确认安装？（y=全部 / s=跳过已装只装新 / N=取消）：");
-        if (/^s$/i.test(ans)) {
-          chosen = chosen.filter((s) => !already.includes(s));
-          if (chosen.length === 0) {
-            console.log("已装技能全部跳过，没有新技能可装。");
+        already.forEach((s) => console.log(`  ↻ ${s.name}（已装，将升级到官方最新）`));
+        console.log("   升级保留你的 user-config.md 等本地文件；配置结构变化时自动备份后询问。");
+      }
+      if (process.stdin.isTTY) {
+        if (already.length > 0) {
+          const ans = await ask("确认安装？（y=全部 / s=跳过已装只装新 / N=取消）：");
+          if (/^s$/i.test(ans)) {
+            chosen = chosen.filter((s) => !already.includes(s));
+            if (chosen.length === 0) {
+              console.log("已装技能全部跳过，没有新技能可装。");
+              return;
+            }
+            console.log(`已跳过 ${already.length} 件已装技能，仅安装 ${chosen.length} 件新技能。`);
+          } else if (!/^y/i.test(ans)) {
+            console.log("已取消。");
             return;
           }
-          console.log(`已跳过 ${already.length} 件已装技能，仅安装 ${chosen.length} 件新技能。`);
-        } else if (!/^y/i.test(ans)) {
-          console.log("已取消。");
-          return;
-        }
-      } else {
-        const ans = await ask("确认安装？（y/N）：");
-        if (!/^y/i.test(ans)) {
-          console.log("已取消。");
-          return;
+        } else {
+          const ans = await ask("确认安装？（y/N）：");
+          if (!/^y/i.test(ans)) {
+            console.log("已取消。");
+            return;
+          }
         }
       }
     }
-  }
 
-  // 4. 复制（已存在的走版本感知升级）
-  for (const s of chosen) {
-    const src = path.join(PKG_DIR, s.dir);
-    const dest = path.join(target, s.dir);
-    const note = await upgradeSkill(src, dest, argv, fs.existsSync(dest));
-    console.log(`${note}：${s.name} → ${dest}`);
+    // 4. 复制（已存在的走版本感知升级）
+    for (const s of chosen) {
+      const src = path.join(PKG_DIR, s.dir);
+      const dest = path.join(target, s.dir);
+      const note = await upgradeSkill(src, dest, argv, fs.existsSync(dest));
+      console.log(`${note}：${s.name} → ${dest}`);
+    }
   }
-  console.log(`\n完成。共 ${chosen.length} 件技能。`);
+  console.log(`\n完成。共 ${chosen.length} 件技能，${targets.length} 个目标目录。`);
 }
 
 // ---------- update ----------
@@ -520,57 +526,78 @@ async function cmdUpdate(argv) {
     return;
   }
 
-  // 1. 目标目录
-  const target = await resolveTarget(argv, "update");
-  if (!target) return;
+  // 1. 目标目录（支持多目录，返回数组）
+  const targets = await resolveTarget(argv, "update");
+  if (!targets) return;
 
-  // 2. 已安装技能 = 目标目录下存在同名目录且带 SKILL.md
-  let installed = [];
-  for (const s of skills) {
-    if (fs.existsSync(path.join(target, s.dir, "SKILL.md"))) installed.push(s);
+  // 2. 收集所有目标目录里已安装的 skill（按目录分组）
+  //    targetInstalled = { "/path1": [skillObj...], "/path2": [skillObj...] }
+  const targetInstalled = {};
+  for (const target of targets) {
+    const installed = [];
+    for (const s of skills) {
+      if (fs.existsSync(path.join(target, s.dir, "SKILL.md"))) installed.push(s);
+    }
+    targetInstalled[target] = installed;
+    if (installed.length === 0) {
+      console.log(`提示：${target} 没有已安装的 SkillForge 技能，跳过。`);
+    }
   }
+
+  // 合并去重后的 skill 列表（用于交互选择）
+  const allInstalled = [...new Set(
+    Object.values(targetInstalled).flat()
+      .map((s) => s.name)
+  )].map((name) => skills.find((s) => s.name === name));
+
+  if (allInstalled.length === 0) {
+    console.log("所有目标目录都没有已安装的 SkillForge 技能，请先 init。");
+    return;
+  }
+
   if (argv.skills) {
     const wanted = argv.skills.split(",").map((x) => x.trim());
     const unknown = wanted.filter((n) => !skills.some((s) => s.name === n));
-    const notInstalled = wanted.filter(
-      (n) =>
-        skills.some((s) => s.name === n) && !installed.some((s) => s.name === n)
-    );
     if (unknown.length) {
       console.log(
         `错误：仓库中不存在这些技能：${unknown.join(", ")}。可用技能：${skills.map((s) => s.name).join(", ")}`
       );
       process.exit(1);
     }
-    if (notInstalled.length) {
-      console.log(`提示：以下技能尚未安装到目标目录，本次跳过：${notInstalled.join(", ")}`);
+    // 过滤：只保留在至少一个目标目录里已安装的 skill
+    for (const target of targets) {
+      targetInstalled[target] = targetInstalled[target].filter((s) => wanted.includes(s.name));
     }
-    installed = installed.filter((s) => wanted.includes(s.name));
-    if (installed.length === 0) {
-      console.log(`错误：目标目录没有已安装的指定技能。可用 --skills 仅限已装技能，请先 init。`);
-      process.exit(1);
-    }
-  }
-  if (installed.length === 0) {
-    console.log(`目标目录没有已安装的 SkillForge 技能，请先 init。`);
-    return;
   }
 
   // 2.5 无 --skills 且交互环境：列出已装清单，a=全部 / 编号挑部分升级
   let picked = false;
   if (!argv.skills && !argv.yes && process.stdin.isTTY) {
-    installed = await selectInstalledInteractive(installed);
-    if (installed.length === 0) {
+    const pickedSkills = await selectInstalledInteractive(allInstalled);
+    if (pickedSkills.length === 0) {
       console.log("已取消。");
       return;
     }
-    picked = true; // 清单选定即确认，不再重复询问
+    const pickedNames = pickedSkills.map((s) => s.name);
+    for (const target of targets) {
+      targetInstalled[target] = targetInstalled[target].filter((s) => pickedNames.includes(s.name));
+    }
+    picked = true;
   }
 
   // 3. 确认
+  const totalCount = Object.values(targetInstalled).reduce((sum, arr) => sum + arr.length, 0);
+  if (totalCount === 0) {
+    console.log("没有需要升级的技能。");
+    return;
+  }
   if (!argv.yes && !picked) {
-    console.log(`\n将升级 ${installed.length} 件技能：`);
-    installed.forEach((s) => console.log(`  - ${s.name}`));
+    console.log(`\n将升级 ${totalCount} 件技能（跨 ${targets.length} 个目录）：`);
+    for (const target of targets) {
+      if (targetInstalled[target].length === 0) continue;
+      console.log(`  📁 ${target}`);
+      targetInstalled[target].forEach((s) => console.log(`    - ${s.name}`));
+    }
     if (process.stdin.isTTY) {
       const ans = await ask("确认升级？（y/N）：");
       if (!/^y/i.test(ans)) {
@@ -580,14 +607,18 @@ async function cmdUpdate(argv) {
     }
   }
 
-  // 4. 逐个升级（配置版本感知）
-  for (const s of installed) {
-    const src = path.join(PKG_DIR, s.dir);
-    const dest = path.join(target, s.dir);
-    const note = await upgradeSkill(src, dest, argv, true);
-    console.log(`${note}：${s.name} → ${dest}`);
+  // 4. 逐个目录逐个升级（配置版本感知）
+  let upgradedCount = 0;
+  for (const target of targets) {
+    for (const s of targetInstalled[target]) {
+      const src = path.join(PKG_DIR, s.dir);
+      const dest = path.join(target, s.dir);
+      const note = await upgradeSkill(src, dest, argv, true);
+      console.log(`${note}：${s.name} → ${dest}`);
+      upgradedCount++;
+    }
   }
-  console.log(`\n完成。共升级 ${installed.length} 件技能。`);
+  console.log(`\n完成。共升级 ${upgradedCount} 件技能，${targets.length} 个目标目录。`);
 }
 
 // ---------- 入口 ----------
