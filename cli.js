@@ -208,9 +208,11 @@ function generateMergePrompt(skillName, localFile, upstreamFile, diff) {
   prompt += `【合并规则（重要）】\n`;
   prompt += `1. **保护用户自定义字段**：DIR/PORT/PAGES_DIR/SERVER_DIR/HTML_DIR/HOST/AUTO_OPEN/THEME/LOGO/LAUNCH 等字段，必须保留你的本地值，不要用官方默认值覆盖\n`;
   prompt += `2. **使用官方版本字段**：CONFIG_VERSION 必须用官方新版的值（这是版本钥匙，不能保留旧版）\n`;
-  prompt += `3. **合并新增字段**：upstream 新增的字段，合并进来（用官方默认值）\n`;
-  prompt += `4. **冲突处理**：如果同一个字段你和官方都改了（local 和 upstream 都不同），优先保留你的本地值，但在输出末尾列出冲突项让我确认\n`;
-  prompt += `5. **禁止操作**：不要动「📝 自定义说明」节的任何内容；不要删除你已有的字段；不要改你的目录路径\n\n`;
+  prompt += `3. **合并新增字段**：upstream 新增的字段，合并进来（用官方默认值），但提示你「新增了 xxx 字段，默认值 yyy，是否需要改成你的值」\n`;
+  prompt += `4. **删除字段**：upstream 已删除的字段（你本地有但 upstream 没有），直接删除，并在输出末尾告知你「已删除 xxx 字段」\n`;
+  prompt += `5. **同一字段形式变化**：upstream 修改了字段的默认值或格式（如注释更新、可选值变化），按官方新版修改，但在输出末尾告知你「字段 xxx 的形式已按官方更新：旧值 → 新值」\n`;
+  prompt += `6. **冲突处理**：如果同一个自定义字段你和官方都改了（local 和 upstream 都不同），优先保留你的本地值，但在输出末尾列出冲突项让你确认\n`;
+  prompt += `7. **禁止操作**：不要动「📝 自定义说明」节的任何内容；不要改你的目录路径\n\n`;
 
   prompt += `【字段差异明细】\n`;
   if (diff.added.length > 0) {
@@ -222,22 +224,22 @@ function generateMergePrompt(skillName, localFile, upstreamFile, diff) {
     }
   }
   if (diff.removed.length > 0) {
-    prompt += `\n▼ 删除字段（你有，upstream 没有，保留你的）：\n`;
+    prompt += `\n▼ 删除字段（你有，upstream 没有，直接删除并告知）：\n`;
     for (const f of diff.removed) {
       const isCustom = USER_CUSTOM_FIELDS.has(f.key);
-      const tag = isCustom ? ` [✅ 自定义字段：必须保留]` : ``;
+      const tag = isCustom ? ` [⚠️ 自定义字段：但 upstream 已删除，按规则直接删，告知你]` : ` [🗑️ upstream 已废弃，直接删除]`;
       prompt += `  - ${f.key}: ${f.value}${tag}\n`;
     }
   }
   if (diff.changed.length > 0) {
-    prompt += `\n◆ 修改字段（双方都有但值不同，冲突）：\n`;
+    prompt += `\n◆ 修改字段（双方都有但值不同，按规则处理）：\n`;
     for (const f of diff.changed) {
       const isCustom = USER_CUSTOM_FIELDS.has(f.key);
       const isOfficial = OFFICIAL_VERSION_FIELDS.has(f.key);
       let rule;
       if (isOfficial) rule = ` [🔒 官方版本字段：必须用官方值 ${f.new}]`;
       else if (isCustom) rule = ` [⚠️ 自定义字段：优先保留你的 ${f.old}，但列出让你确认]`;
-      else rule = ` [❓ 未知字段：优先保留你的 ${f.old}]`;
+      else rule = ` [📝 形式变化：按官方新版修改为 ${f.new}，告知你]`;
       prompt += `  ~ ${f.key}: ${f.old} → ${f.new}${rule}\n`;
     }
   }
@@ -245,7 +247,11 @@ function generateMergePrompt(skillName, localFile, upstreamFile, diff) {
   prompt += `\n【输出要求】\n`;
   prompt += `1. 读取两个文件的完整内容\n`;
   prompt += `2. 按上述规则合并，输出合并后的完整 user-config.md（不是 diff）\n`;
-  prompt += `3. 如果有冲突项（自定义字段双方都改了），在输出末尾列出「⚠️ 冲突项，请确认：字段名 = 你的本地值 / 官方值」\n`;
+  prompt += `3. 在输出末尾列出「📋 合并摘要」：\n`;
+  prompt += `   - ✅ 新增字段：xxx（默认值 yyy，你可以手动改）\n`;
+  prompt += `   - 🗑️ 删除字段：xxx（upstream 已废弃）\n`;
+  prompt += `   - 📝 形式变化：xxx（旧值 → 新值）\n`;
+  prompt += `   - ⚠️ 冲突项（请确认）：xxx = 你的本地值 / 官方值\n`;
   prompt += `4. 不要动「📝 自定义说明」节的任何内容\n`;
   return prompt;
 }
