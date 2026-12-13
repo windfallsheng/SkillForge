@@ -25,9 +25,13 @@ allowed-tools: Read, Write, Bash, Grep, Glob
 
 ### 任务① 初始化（建工作台）
 
-1. 确认目标目录：默认 user-config 的 `DIR`；目录不存在时回退用户主目录；用户口头指定目录永远优先。
-2. 生成壳页面与内置模块：拷 `resources/reference.html` → `<DIR>/dock.html`、`resources/modules/` → `<DIR>/modules/`、`resources/assets/` → `<DIR>/assets/`；用 Bash 在 dock.html `<head>` 内注入全局唯一内嵌 ID `<meta name="dock-id" content="<UUID>">`（UUID 用 `python3 -c "import uuid;print(uuid.uuid4())"` 生成标准 v4，禁止手写；落盘前顺扫 `<DIR>/` 下 dock 命名的 html 读 id meta 查重，撞号重掷）。
-3. 建数据：`<DIR>/data/dock.json`（主配置，含 `active_workbench` + `workbenches` 索引）、`<DIR>/data/registry.json`（全局模块目录，内置 todo/notes/daily/collector/links/habits/invest/budget/crm/design + 可选集成 mentor/pouch）、拷 `resources/templates/` → `<DIR>/data/templates/`（内置职业模板 11 份）、`<DIR>/data/user-templates/`（空目录）、`<DIR>/data/workbenches/default.json`（默认工作台实例）。字段与默认值见 resources/registry-spec.md、resources/template-spec.md。
+1. **问清部署模式（3 选 1）**：AskUserQuestion 问「你想怎么组织工作台目录？」——① **聚合模式**（推荐个人使用）：一个 DIR，壳共享，多工作台数据隔离（现状）；② **子目录模式**：每个工作台一个子目录，壳共享但数据独立；③ **独立目录模式**：每个工作台完全独立目录（壳+数据全独立），适合给不同人用/跨电脑迁移。用户已明说「建在同目录」则跳过本步。
+2. 确认目标目录：默认 user-config 的 `DIR`；目录不存在时回退用户主目录；用户口头指定目录永远优先。
+3. 生成壳页面与内置模块：拷 `resources/reference.html` → `<DIR>/dock.html`、`resources/modules/` → `<DIR>/modules/`、`resources/assets/` → `<DIR>/assets/`；用 Bash 在 dock.html `<head>` 内注入全局唯一内嵌 ID `<meta name="dock-id" content="<UUID>">`（UUID 用 `python3 -c "import uuid;print(uuid.uuid4())"` 生成标准 v4，禁止手写；落盘前顺扫 `<DIR>/` 下 dock 命名的 html 读 id meta 查重，撞号重掷）。
+4. 建数据：`<DIR>/data/dock.json`（主配置，含 `active_workbench` + `workbenches` 索引）、`<DIR>/data/registry.json`（全局模块目录，内置 todo/notes/daily/collector/links/habits/invest/budget/crm/design + 可选集成 mentor/pouch）、拷 `resources/templates/` → `<DIR>/data/templates/`（内置职业模板 11 份）、`<DIR>/data/user-templates/`（空目录）、`<DIR>/data/workbenches/default.json`（默认工作台实例）。字段与默认值见 resources/registry-spec.md、resources/template-spec.md。
+   - **聚合模式**：多工作台数据放 `<DIR>/data/workbenches/<uuid>/`，壳共享
+   - **子目录模式**：多工作台数据放 `<DIR>/<workbench-name>/data/`，壳共享但每个子目录独立
+   - **独立目录模式**：多工作台完全独立目录 `<DIR>/<workbench-name>/`（含 dock.html + modules/ + data/），完全隔离
 4. 起服务并打开：`python3 scripts/serve.py <DIR> <PORT>`（默认 8777，占用则顺延；默认 127.0.0.1 仅本机，用户要手机/局域网多设备直连时传 `0.0.0.0` 并设 `DOCK_TOKEN=<令牌>` 环境变量开鉴权）→ 按平台打开浏览器访问 `http://localhost:<PORT>/dock.html`。
 5. 收尾告知：告诉用户「点右上角『新建』走向导一步步搭工作台（向导内置职业模板一键预选，或说『新建工作台 / 帮我搭个工作台』由我引导搭建）；每个工作台的数据独立存放（data/workbenches/<key>/），多台互不混淆」；并说明 file:// 直开会被浏览器拦 JSON 读取，务必走 HTTP 服务。
 

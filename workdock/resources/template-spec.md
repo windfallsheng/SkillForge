@@ -149,3 +149,99 @@ AI 引导新建工作台时，不只套模板默认值，按「场景情绪」�
 > 混合布局：上 top 放常用模块（3-4 个快速切），左 side 放分类导航（工作/生活分组），主区放核心模块。适合模块 ≥6 个的复杂场景。
 
 > 预装清单里的 key 须存在于 registry（内置模块 + 可选集成 mentor/pouch）；registry 持续扩展时，模板可随之增删，不必改代码。
+
+## 部署模式（3 种，初始化时问用户）
+
+### 模式 1：聚合模式（推荐个人使用）
+
+```
+~/MyWork/workbench/               ← DIR
+├── dock.html                     ← 壳（唯一）
+├── modules/                       ← 模块（共享）
+├── assets/                         ← 主题（共享）
+└── data/
+    ├── dock.json                  ← 主配置
+    ├── registry.json              ← 全局模块目录
+    ├── workbenches/
+    │   ├── default.json          ← 默认工作台
+    │   ├── a1b2c3.json           ← 研发台（壳配置）
+    │   ├── a1b2c3/               ← 研发台数据
+    │   │   ├── todo.json
+    │   │   └── notes.json
+    │   ├── d4e5f6.json           ← 健身台（壳配置）
+    │   └── d4e5f6/               ← 健身台数据
+    │       ├── habits.json
+    │       └── todo.json
+```
+
+**特点**：壳共享，数据按 UUID 隔离。个人使用最方便，一个端口跑所有工作台。
+
+---
+
+### 模式 2：子目录模式
+
+```
+~/MyWork/workbench/               ← DIR（壳共享）
+├── dock.html
+├── modules/
+├── assets/
+├── data/
+│   ├── dock.json
+│   └── registry.json
+├── 研发台/                        ← 工作台子目录（数据独立）
+│   └── data/
+│       └── workbenches/
+│           └── default/           ← 壳配置复用
+│               ├── todo.json
+│               └── notes.json
+└── 健身台/                        ← 另一工作台
+    └── data/
+        └── workbenches/
+            └── default/
+                ├── habits.json
+                └── todo.json
+```
+
+**特点**：壳共享，但按目录物理区分。适合「想按目录看，不想混在 data/workbenches/ 里」。
+
+---
+
+### 模式 3：独立目录模式（跨电脑迁移/给不同人用）
+
+```
+~/MyWork/workbench/
+├── 研发台/                        ← 完全独立目录
+│   ├── dock.html
+│   ├── modules/
+│   ├── assets/
+│   └── data/
+│       ├── dock.json
+│       ├── registry.json
+│       └── workbenches/
+│           └── default/
+│               ├── todo.json
+│               └── notes.json
+└── 健身台/                        ← 完全独立目录
+    ├── dock.html
+    ├── modules/
+    ├── assets/
+    └── data/
+        ├── dock.json
+        ├── registry.json
+        └── workbenches/
+            └── default/
+                ├── habits.json
+                └── todo.json
+```
+
+**特点**：每个工作台完全独立（壳+数据全独立），可以单独打包迁移到其他电脑。适合「给不同人用」或「跨电脑同步」。
+
+---
+
+### 推荐选择
+
+| 场景 | 推荐模式 |
+|:---|:---|
+| 个人使用（1-3 个工作台） | 聚合模式 |
+| 想按目录物理区分 | 子目录模式 |
+| 跨电脑迁移 / 给不同人用 | 独立目录模式 |
