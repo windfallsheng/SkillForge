@@ -4,6 +4,21 @@
 
 SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forge`）版本变更记录。
 
+## 1.3.73（2026-12-18）
+
+**谋定 mentor @93→@97 移动端触摸链修复全集 + 云部署包 deploy@1.55.0 + 密钥纪律**
+
+- **@93/@94 AI 悬浮球真实手机拖不动/点不开两轮修复**：跟手阈值 5px 过敏感吞点击 → 双阈值（跟手 10px + 位移 12px）；iOS Safari setPointerCapture 抛错 → try/catch + touch 回退；真实手机 PointerEvent 实现参差（iOS Safari / 微信 XWeb / 鸿蒙 ArkWeb，模拟器验不出）→ 触摸设备走 touch 事件主链（touchstart 不 preventDefault 保 click 合成、位移 <12px 不接管、pointer 链仅收鼠标）
+- **@95 AI 会话抽屉手机端满宽 + 调宽手柄触摸链**：手机打开抽屉默认满宽、拖窄仅当次会话临时；手柄同 @94 重构 touch 主链（热区 10→26px、宽度下限钳视口）；双击满宽仅桌面
+- **@96 双修复（加载期假死 + 手柄拖不满宽）**：aiLoad 改主线程空闲再跑（requestIdleCallback 优先 + 800ms 兜底）；resMove 贴边吸满（手指进拖宽方向屏缘 24px 内直接吸满）
+- **@97 根治（加载期假死 + 把手贴内缘）**：假死真凶 = 事件绑定窗口（fab 球渲染到主 script 尾部绑定间数秒 + mermaid defer 拖后 DOMContentLoaded）→ fab 拖拽/点击全量改 document 捕获阶段委托并前移到主 script 开头（§0.5），signals 到达后 10 区块 setTimeout(0) 分片渲染让位（longtask 数百 ms → ~140ms）；把手满宽态贴抽屉内缘（回退 @96 内移 17px 的几何妥协）+ resMove 拖宽方向判定
+- **deploy@1.55.0 密钥纪律**：新增 .env.example（空模板）+ .gitignore（.env/.auth/logs 等不入库不打包）；API Key 只走环境变量（api_key_env），config.yaml 绝不写明文；serve.py 全 HTML 响应补 no-store 防手机缓存旧页面
+- 回归：触摸 14/14 + 桌面 6/6 + 6x CPU 节流慢机模拟窗口期拖拽 875ms 生效全程跟手
+
+## 1.3.72（2026-12-18）
+
+**fix**：deploy 打包纪律——web/.mentor-id 不再随包分发（服务器首跑自动生成），gitignore 排除
+
 ## 1.3.71（2026-12-18）
 
 **谋定 mentor @90→@92 两个体验修复 + 云部署包 deploy@1.48.0→1.50.0**

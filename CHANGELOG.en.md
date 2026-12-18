@@ -4,6 +4,21 @@
 
 Version history of the SkillForge npm package `skill-forge-hub` (command name `skill-forge`).
 
+## 1.3.73 (2026-12-18)
+
+**Mentor @93→@97 mobile touch-chain fixes + cloud deploy package deploy@1.55.0 + key discipline**
+
+- **@93/@94 AI fab undraggable/unopenable on real phones (two rounds)**: 5px follow threshold too sensitive swallowing clicks → dual thresholds (10px follow + 12px total displacement); iOS Safari setPointerCapture throws → try/catch + touch fallback; real-phone PointerEvent implementations diverge (iOS Safari / WeChat XWeb / Harmony ArkWeb — simulators can't catch) → touch devices use a touch-event main chain (touchstart without preventDefault keeps click synthesis, <12px displacement never takes over, pointer chain handles mouse only)
+- **@95 full-width AI drawer on phones + resizer touch chain**: drawer opens full-width on phones by default, narrowing is session-temporary; resizer rebuilt on the touch chain like @94 (hot zone 10→26px, width floor clamped to viewport); double-click toggle desktop-only
+- **@96 dual fix (startup freeze + resizer can't reach full width)**: aiLoad deferred to idle (requestIdleCallback first, 800ms fallback); edge-snap-to-full in resMove (finger within 24px of the screen edge in the widening direction snaps to innerWidth)
+- **@97 root fix (startup freeze + handle flush to inner edge)**: real culprit = event-binding window (fab rendered seconds before the script-tail bindings + mermaid defer delaying DOMContentLoaded) → fab drag/click fully switched to document capture-phase delegation, moved to the top of the main script (§0.5); 10 blocks render in setTimeout(0) shards after signals.json arrives (longtask hundreds of ms → ~140ms); full-width resizer handle flush against the drawer inner edge (reverts the @96 17px inset compromise) + widening-direction detection in resMove
+- **deploy@1.55.0 key discipline**: added .env.example (empty template) + .gitignore (.env/.auth/logs never committed or packaged); API keys read from environment variables only (api_key_env), never written into config.yaml; serve.py serves all HTML responses with no-store to defeat phone caching
+- Regressions: touch 14/14 + desktop 6/6 + 6x CPU throttling slow-machine simulation (drag responsive at 875ms within the binding window, fully smooth)
+
+## 1.3.72 (2026-12-18)
+
+**fix**: deploy packaging discipline — web/.mentor-id no longer distributed with the package (auto-generated on first server run), gitignore updated
+
 ## 1.3.71 (2026-12-18)
 
 **Mentor @90→@92 two UX fixes + cloud deploy package deploy@1.48.0→1.50.0**
