@@ -1255,6 +1255,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")  # @95 页面级防缓存：手机 WebView 不复用旧页面
         self.end_headers()
         self.wfile.write(data)
 
@@ -1447,6 +1448,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-cache")  # 手机 WebView 防旧页面缓存
         self.end_headers()
         self.wfile.write(data)
 

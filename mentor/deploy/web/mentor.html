@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@92">
+<meta name="sf-template" content="mentor@97">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -296,7 +296,8 @@ main.grid > section { scroll-margin-top: 132px; }
 }
 .preset-preview b { color: var(--px-accent-2); font-weight: 700; }
 /* AI 抽屉宽度拖拽手柄 */
-.ai-resizer { position: absolute; top: 0; left: -5px; width: 10px; height: 100%; cursor: ew-resize; z-index: 3; }
+.ai-resizer { position: absolute; top: 0; left: -5px; width: 10px; height: 100%; cursor: ew-resize; z-index: 3;
+  touch-action: none; }   /* @95 手柄禁止浏览器滚动手势（iOS 13+/现代内核），老内核靠 touchstart preventDefault */
 /* @58 拖拽把手精致化：默认小尺寸低调（12×34 细纹）不抢内容，
    hover 放大方便抓取（20×52 抓纹加长、accent 高亮、光环保留），尺寸/抓纹位置均平滑过渡 */
 .ai-resizer::before {
@@ -1557,9 +1558,13 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
 .ai-drawer.left .ai-resizer { left: auto; right: -5px; }
 .ai-drawer.left .ai-resizer::after { left: auto; right: 4px; }
 .ai-drawer.left .ai-resizer::before { left: auto; right: 5px; }   /* @52 把手镜像：左侧态贴抽屉右缘内侧 */
-/* @49 满宽态：手柄移入抽屉内侧（贴屏缘 -5px 会在视口外不可拖回） */
-.ai-drawer.full .ai-resizer { left: 12px; }
-.ai-drawer.left.full .ai-resizer { left: auto; right: 12px; }
+/* @49 满宽态：手柄移入抽屉内侧（贴屏缘 -5px 会在视口外不可拖回）
+   @97 贴内缘：热区从抽屉左缘起（0 起全在屏内可抓），把手竖条贴边缘 4px 处——
+   不再「向里缩一段距离」像脱离弹框边缘 */
+.ai-drawer.full .ai-resizer { left: 0; }
+.ai-drawer.left.full .ai-resizer { left: auto; right: 0; }
+.ai-drawer.full .ai-resizer::before { left: 4px; }
+.ai-drawer.left.full .ai-resizer::before { left: auto; right: 4px; }
 .ai-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 12px 14px; border-bottom: 1px solid var(--px-border); background: var(--px-side); }
 .ai-hd-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
@@ -1882,6 +1887,21 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
   .mm-grid { grid-template-columns: 1fr; }
 }
 
+/* @95 手柄触摸热区放大 10→26px（视觉竖条位置不变，仍贴抽屉内缘）；满宽态竖条偏内 30px 好抓。
+   阈值 1024 与 JS aiMobileUI 同宽：覆盖手机横屏与 iPad 竖屏 */
+@media (max-width: 1024px) {
+  .ai-resizer { width: 26px; left: -13px; }
+  .ai-resizer::before { left: 13px; }
+  .ai-drawer.left .ai-resizer { left: auto; right: -13px; }
+  .ai-drawer.left .ai-resizer::before { left: auto; right: 13px; }
+  /* @97 满宽态把手贴抽屉内缘：容器 left:0 热区 0~26 全屏内可抓，
+     竖条贴边 4px（不再向里 30px 像脱离弹框边缘） */
+  .ai-drawer.full .ai-resizer { left: 0; }
+  .ai-drawer.left.full .ai-resizer { left: auto; right: 0; }
+  .ai-drawer.full .ai-resizer::before { left: 4px; }
+  .ai-drawer.left.full .ai-resizer::before { left: auto; right: 4px; }
+}
+
 </style>
   <link rel="stylesheet" href="assets/vendor/katex.min.css">
   <!-- AI 会话渲染五件套（本地化，零 CDN；mermaid 体积大 defer 加载，用时检测就绪） -->
@@ -2020,7 +2040,7 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
   <footer class="site-foot">
     <span class="bd flat" id="st-src">—</span>
     <span class="foot-note">行情：新浪 + BaoStock 备源 · 因子：乐咕乐股 · 分时：腾讯。页面仅供个人记录与决策参考，不构成投资建议；投资有风险，入市需谨慎。</span>
-    <span class="foot-ver">谋定 mentor@92</span>
+    <span class="foot-ver">谋定 mentor@97</span>
   </footer>
 </div>
 
@@ -2385,6 +2405,101 @@ if (!UUID_RE.test(ID)) {
   console.warn("[mentor] mentor-id 缺失或非法，已按路径键自愈为", ID);
 }
 var NS = "mentor:" + ID + "-";   // localStorage 键命名空间（多份产物互不串台）
+
+/* ── 0.5 fab 悬浮球拖拽/点击：document 捕获委托提前绑定（@97 提前绑定加固）
+   fab DOM 在本文档 2063 行、本 script 从 2385 行开始——@97 原绑定在 script 尾部，
+   慢机/慢网下「球已渲染可见但监听器未挂」的窗口长达数秒（mermaid defer 还把
+   DOMContentLoaded 拖后，@96 及以前的 aiInit 绑定因此长期失效：拖不动、点不开）。
+   本块零依赖立即执行：NS/AI_TOUCH/aiOpenDrawer 只在事件回调里求值，彼时必已就绪。
+   @28 AI 球拖拽：自由拖动 + 松手吸附左右边缘（不能停中间）+ 位置记忆（NS 命名空间）
+   @93 移动端修复：点击 vs 拖拽双阈值判定；pointer capture 容错；onDown 复位吞 click 残留
+   @94 移动端主链切 touch 事件：真实手机浏览器 PointerEvent 实现参差（iOS Safari 无 capture、
+       微信 XWeb/鸿蒙 ArkWeb 旧内核行为异常），触摸设备改走全浏览器最稳的 touchstart/move/end 链；
+       touchstart 不 preventDefault（iOS 上会阻断 click 合成），touchmove 在总位移越过 12px 才
+       preventDefault 接管手势（阈值内保持 click 可合成）；pointer 链仅留给鼠标（桌面/混合设备） */
+var fabJustDragged = false;
+var aiFabDrag = { drag: null, moved: false };
+var FAB_EDGE = 22;                     /* 吸附边距（左/右统一） */
+var FAB_TAP_SLOP = 10;                 /* @93 鼠标跟手判定阈值 */
+var FAB_TAP_MAX = 12;                  /* @93/@94 点击 vs 拖拽：松手时总位移 >= 12px 才算拖拽 */
+var AI_TOUCH = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
+function aiFabApply(fab, x, y, remember) {
+  fab.style.left = x + "px"; fab.style.top = y + "px";
+  fab.style.right = "auto"; fab.style.bottom = "auto";
+  if (remember) {
+    var leftSide = x + fab.offsetWidth / 2 < innerWidth / 2;
+    try { localStorage.setItem(NS + "ai-fab-pos", JSON.stringify({ side: leftSide ? "l" : "r", y: y })); } catch (e) {}
+  }
+}
+function aiFabDown(fab, id, x, y) {
+  fabJustDragged = false;   /* 新交互开始：上一次拖拽的吞 click 义务作废（触摸真拖拽后浏览器不合成 click，
+                               若不复位，下一次点按会被残留的 true 吞掉——「拖完第一次点按打不开」） */
+  aiFabDrag.moved = false;
+  aiFabDrag.drag = { id: id, sx: x, sy: y, ox: fab.offsetLeft, oy: fab.offsetTop, w: fab.offsetWidth, h: fab.offsetHeight };
+  fab.classList.add("dragging");
+}
+function aiFabMove(x, y) {
+  var drag = aiFabDrag.drag;
+  var fab = document.getElementById("aiFab");
+  if (!drag || !fab) return;
+  aiFabApply(fab,
+    Math.max(FAB_EDGE, Math.min(drag.ox + (x - drag.sx), innerWidth - drag.w - FAB_EDGE)),
+    Math.max(FAB_EDGE, Math.min(drag.oy + (y - drag.sy), innerHeight - drag.h - FAB_EDGE)), false);
+}
+function aiFabEnd() {
+  var drag = aiFabDrag.drag;
+  if (!drag) return;
+  var fab = document.getElementById("aiFab");
+  if (!fab) { aiFabDrag.drag = null; aiFabDrag.moved = false; return; }
+  var dx = fab.offsetLeft - drag.ox, dy = fab.offsetTop - drag.oy;
+  if (aiFabDrag.moved && Math.abs(dx) + Math.abs(dy) >= FAB_TAP_MAX) {
+    /* 真拖拽：松手吸附——先摘 dragging 恢复 left/top 过渡，再落点 → 球丝滑滑入边缘
+       （回弹曲线 .42s，轻微过冲）；中心在哪半屏吸哪边；y 保留并钳位视口内 */
+    fab.classList.remove("dragging");
+    var w = fab.offsetWidth, h = fab.offsetHeight;
+    var leftSide = fab.offsetLeft + w / 2 < innerWidth / 2;
+    aiFabApply(fab, leftSide ? FAB_EDGE : innerWidth - w - FAB_EDGE,
+          Math.max(FAB_EDGE, Math.min(fab.offsetTop, innerHeight - h - FAB_EDGE)), true);
+    fabJustDragged = true;            /* 拖拽收尾的 click 不打开抽屉 */
+  } else {
+    /* @93 微动（手指点按的自然抖动）视为点击：球滑回原位，click 正常打开抽屉 */
+    fab.classList.remove("dragging");
+    aiFabApply(fab, drag.ox, drag.oy, false);
+  }
+  aiFabDrag.drag = null; aiFabDrag.moved = false;
+}
+if (AI_TOUCH) {
+  document.addEventListener("touchstart", function (ev) {
+    if (!(ev.target.closest && ev.target.closest("#aiFab"))) return;
+    if (ev.touches.length !== 1 || aiFabDrag.drag) return;
+    var fab = document.getElementById("aiFab");
+    if (fab) aiFabDown(fab, null, ev.touches[0].clientX, ev.touches[0].clientY);
+  }, { passive: true, capture: true });
+  /* @94 语义保留：touchmove 总位移 < 12px 不接管（tap 可合成 click），越阈值起 preventDefault
+     阻滚动 + 球跟手（iOS 老内核拦截靠首次越阈值的 preventDefault） */
+  document.addEventListener("touchmove", function (ev) {
+    if (!aiFabDrag.drag) return;
+    var t = ev.touches[0]; if (!t) return;
+    var dx = t.clientX - aiFabDrag.drag.sx, dy = t.clientY - aiFabDrag.drag.sy;
+    var total = Math.abs(dx) + Math.abs(dy);
+    if (!aiFabDrag.moved && total < FAB_TAP_MAX) return;
+    if (ev.cancelable) { try { ev.preventDefault(); } catch (err) {} }
+    aiFabDrag.moved = true;
+    aiFabMove(t.clientX, t.clientY);
+  }, { passive: false, capture: true });
+  document.addEventListener("touchend", function () { if (aiFabDrag.drag) aiFabEnd(); }, { capture: true });
+  document.addEventListener("touchcancel", function () {
+    aiFabDrag.drag = null; aiFabDrag.moved = false;
+    var fab = document.getElementById("aiFab");
+    if (fab) fab.classList.remove("dragging");
+  }, { capture: true });
+}
+/* click 同样委托：fab 可见即可点开抽屉，不等 aiInit 绑定 */
+document.addEventListener("click", function (ev) {
+  if (!(ev.target.closest && ev.target.closest("#aiFab"))) return;
+  if (fabJustDragged) { fabJustDragged = false; return; }
+  aiOpenDrawer();
+}, { capture: true });
 
 /* ── 1. 主题与换肤坞 ────────────────────────────────────── */
 var THEMES = [
@@ -2837,10 +2952,17 @@ function loadAll() {
   }).catch(function () { state.sims = { version: 1, list: [] }; });
   jget("outputs/signals.json").then(function (v) {
     state.sig = v;
-    renderStatus(); renderSignals(); renderAI();
-    renderPortfolio(); renderQuotes(); renderLevels(); renderCB(); renderHealth(); renderMarket(); renderFactors();
-    markEmptyAndPulse();
-    clearPending();
+    /* @97 渲染分片让位：10 区块连渲在弱 CPU 手机上占主线程 1-3s，期间触摸/点击
+       事件排队（「刚打开拖不动，过一会自己动了」）；每区块渲染后 setTimeout 0
+       让出主线程，事件插队执行，fab/抽屉加载期即响应 */
+    var rSteps = [renderStatus, renderSignals, renderAI, renderPortfolio, renderQuotes,
+                  renderLevels, renderCB, renderHealth, renderMarket, renderFactors];
+    var rIdx = 0;
+    (function rNext() {
+      if (rIdx >= rSteps.length) { markEmptyAndPulse(); clearPending(); return; }
+      rSteps[rIdx++]();
+      setTimeout(rNext, 0);
+    })();
   }).catch(function () {
     console.warn("[mentor] signals.json 加载失败——请先刷新信号");
     document.getElementById("st-gen").textContent = "暂无信号——请先刷新信号";
@@ -5617,12 +5739,21 @@ function aiShareMsg(i) {
 }
 
 /* ── 抽屉开关 ── */
+/* @95 触摸设备全局判定（悬浮球 @94 与抽屉宽度 @95 共用）
+   @97 定义已前移至 §0.5（fab 提前绑定需要），此处不再重复声明 */
+/* @95 手机窄屏 UI 模式：抽屉默认满宽、手柄拖窄临时不落盘（≤1024 覆盖手机横屏与 iPad 竖屏） */
+function aiMobileUI() { return AI_TOUCH && innerWidth <= 1024; }
 function aiOpenDrawer() {
   var d = aiEl("aiDrawer"), fab = aiEl("aiFab");
   /* @46 抽屉跟随悬浮球所在侧：球中心在左半屏则从左滑入，否则从右滑入 */
   var leftSide = fab.offsetLeft + fab.offsetWidth / 2 < innerWidth / 2;
   d.classList.toggle("left", leftSide);
   d.classList.add("on");
+  /* @95 手机打开即满宽：撑开手机宽度（手柄拖窄仅当次会话临时，下次打开重新撑满） */
+  if (aiMobileUI()) {
+    d.style.width = innerWidth + "px";
+    d.classList.add("full");
+  }
   d.setAttribute("aria-hidden", "false");
   aiEl("aiMask").classList.add("on");
   /* @71 锁主页面滚动：抽屉打开时滚轮只作用于抽屉内消息区（与弹框 openMask 同模式） */
@@ -6583,113 +6714,136 @@ function aiAutoGrow() {
 }
 
 /* ── 事件绑定 + 初始化 ── */
-/* @41 AI 抽屉宽度拖拽；@49 上限放开到满宽（近满宽吸附，满宽态手柄内置 + 双击切换）：localStorage 记忆 */
+/* @41 AI 抽屉宽度拖拽；@49 上限放开到满宽（近满宽吸附，满宽态手柄内置 + 双击切换）：localStorage 记忆
+   @95 手机端重构：touch 事件主链（pointer 链仅服务鼠标——真实手机 PointerEvent 实现参差，
+       与 @94 悬浮球同病）；手机（触摸 + 窄屏 ≤1024px）默认满宽、拖窄不落盘（每次打开重新撑满）；
+       双击满宽↔480 仅桌面（手机双击易触发页面缩放）；下限钳到视口宽（320px 小屏不溢出） */
 function aiResizerInit() {
   var d = aiEl("aiDrawer"), rz = aiEl("aiResizer");
   if (!d || !rz) return;
+  var MOBILE = aiMobileUI();            /* @95 手机模式：默认满宽 + 拖窄不记忆 */
+  var res = null;                       /* @95 touch/pointer 共用拖拽态 {kind,sx,sw} */
   var W = 480;
-  try { W = parseInt(localStorage.getItem(NS + "aiW"), 10) || 480; } catch (e) {}
-  W = Math.max(340, Math.min(innerWidth, W));
+  if (!MOBILE) { try { W = parseInt(localStorage.getItem(NS + "aiW"), 10) || 480; } catch (e) {} }
+  W = Math.max(Math.min(340, innerWidth), Math.min(innerWidth, W));
   applyW(W);
   function applyW(w) {
     d.style.width = w + "px";
     d.classList.toggle("full", w >= innerWidth - 2);
   }
   function limit(w) {
-    w = Math.max(340, Math.min(innerWidth, w));
+    w = Math.max(Math.min(340, innerWidth), Math.min(innerWidth, w));   /* @95 下限不超视口宽 */
     if (w >= innerWidth * .98) w = innerWidth;   /* 近满宽吸附满宽 */
     return w;
   }
-  rz.addEventListener("pointerdown", function (ev) {
-    ev.preventDefault();
-    var startX = ev.clientX, startW = d.offsetWidth;
+  function resStart(kind, x) { res = { kind: kind, sx: x, sw: d.offsetWidth }; }
+  function resMove(x) {
+    if (!res) return;
     var leftMode = d.classList.contains("left");   /* @46 左侧抽屉拖拽方向镜像：向右拖变宽 */
-    function mv(e2) {
-      var dx = leftMode ? (e2.clientX - startX) : (startX - e2.clientX);
-      applyW(limit(startW + dx));
+    /* @96 贴边吸满：手指进入拖宽方向的屏幕边缘 24px 内直接满宽。
+       旧逻辑 dx = 手指位移 - 手柄初始偏移，满宽态手柄在屏内 17px + 热区半宽，
+       手指先到屏缘时 dx 最多 ~30px，从窄宽一次拖不到边缘，98% 吸附阈值也够不着
+       @97 仅拖宽方向生效：把手贴抽屉内缘（屏内 4~16px）后，拖窄起步阶段
+       手指还在边缘 24px 内，无方向判定会被误吸满——拖窄出现「死区」 */
+    if (leftMode ? x >= innerWidth - 24 : x <= 24) {
+      var widening = leftMode ? (x > res.sx) : (x < res.sx);
+      if (widening) { applyW(innerWidth); return; }
     }
-    function up() {
-      document.removeEventListener("pointermove", mv);
-      document.removeEventListener("pointerup", up);
-      document.removeEventListener("pointercancel", up);
-      try { localStorage.setItem(NS + "aiW", String(d.offsetWidth)); } catch (err) {}
-    }
-    document.addEventListener("pointermove", mv);
-    document.addEventListener("pointerup", up);
-    document.addEventListener("pointercancel", up);
+    var dx = leftMode ? (x - res.sx) : (res.sx - x);
+    applyW(limit(res.sw + dx));
+  }
+  function resEnd() {
+    if (!res) return;
+    res = null;
+    /* @95 手机拖窄仅当次会话临时（下次打开默认满宽）；桌面才记忆 */
+    if (!MOBILE) { try { localStorage.setItem(NS + "aiW", String(d.offsetWidth)); } catch (err) {} }
+  }
+  if (AI_TOUCH) {
+    /* @95 手机触摸主链：手柄纯拖拽无 click 语义，touchstart 即 preventDefault
+       （直接阻断页面滚动，不需保 click 合成）；move/end 挂 window 手指滑出仍跟手 */
+    rz.addEventListener("touchstart", function (ev) {
+      if (ev.touches.length !== 1 || res) return;
+      if (ev.cancelable) { try { ev.preventDefault(); } catch (err) {} }
+      resStart("touch", ev.touches[0].clientX);
+    }, { passive: false });
+    window.addEventListener("touchmove", function (ev) {
+      if (!res || res.kind !== "touch") return;
+      if (ev.cancelable) { try { ev.preventDefault(); } catch (err) {} }
+      resMove(ev.touches[0].clientX);
+    }, { passive: false });
+    window.addEventListener("touchend", function () { if (res && res.kind === "touch") resEnd(); });
+    window.addEventListener("touchcancel", function () { if (res && res.kind === "touch") resEnd(); });
+  }
+  /* pointer 链仅服务鼠标（触摸已由 touch 链接管，互不干扰） */
+  rz.addEventListener("pointerdown", function (ev) {
+    if (ev.pointerType !== "mouse" || ev.button !== 0) return;
+    ev.preventDefault();
+    resStart("mouse", ev.clientX);
   });
-  /* @49 双击手柄：满宽 ↔ 480 快速切换 */
-  rz.addEventListener("dblclick", function () {
-    applyW(d.classList.contains("full") ? 480 : innerWidth);
-    try { localStorage.setItem(NS + "aiW", String(d.offsetWidth)); } catch (err) {}
+  window.addEventListener("pointermove", function (ev) {
+    if (!res || res.kind !== "mouse") return;
+    resMove(ev.clientX);
+  });
+  window.addEventListener("pointerup", function () { if (res && res.kind === "mouse") resEnd(); });
+  window.addEventListener("pointercancel", function () { if (res && res.kind === "mouse") resEnd(); });
+  if (!AI_TOUCH) {
+    /* @49 双击手柄：满宽 ↔ 480 快速切换（@95 仅桌面：手机双击易触发缩放，且手机默认满宽） */
+    rz.addEventListener("dblclick", function () {
+      applyW(d.classList.contains("full") ? 480 : innerWidth);
+      try { localStorage.setItem(NS + "aiW", String(d.offsetWidth)); } catch (err) {}
+    });
+  }
+  /* @95 视口尺寸变化：手机抽屉保持满宽（横竖屏切换）；桌面重新钳位不溢出 */
+  window.addEventListener("resize", function () {
+    if (aiMobileUI()) { applyW(innerWidth); return; }
+    applyW(limit(d.offsetWidth));
   });
 }
-/* @28 AI 球拖拽：自由拖动 + 松手吸附左右边缘（不能停中间）+ 位置记忆（NS 命名空间） */
-var fabJustDragged = false;
 function aiFabDragInit() {
-  var fab = aiEl("aiFab"), drag = null, moved = false;
-  var EDGE = 22;                       /* 吸附边距（左/右统一） */
-  function apply(x, y, remember) {
-    fab.style.left = x + "px"; fab.style.top = y + "px";
-    fab.style.right = "auto"; fab.style.bottom = "auto";
-    if (remember) {
-      var leftSide = x + fab.offsetWidth / 2 < innerWidth / 2;
-      try { localStorage.setItem(NS + "ai-fab-pos", JSON.stringify({ side: leftSide ? "l" : "r", y: y })); } catch (e) {}
-    }
-  }
+  var fab = aiEl("aiFab");
+  if (!fab) return;
   /* 恢复记忆位置：贴边 + 视口内钳位；历史值异常则放弃（保持默认右下）
      @43 恢复时挂 .no-anim 零过渡，下一帧摘除——避免页面加载时从默认位置滑到记忆位置 */
   try {
     var p = JSON.parse(localStorage.getItem(NS + "ai-fab-pos") || "null");
     if (p && (p.side === "l" || p.side === "r") && typeof p.y === "number") {
       var w0 = fab.offsetWidth || 54, h0 = fab.offsetHeight || 54;
-      var y0 = Math.max(EDGE, Math.min(p.y, innerHeight - h0 - EDGE));
+      var y0 = Math.max(FAB_EDGE, Math.min(p.y, innerHeight - h0 - FAB_EDGE));
       fab.classList.add("no-anim");
-      apply(p.side === "l" ? EDGE : innerWidth - w0 - EDGE, y0, false);
+      aiFabApply(fab, p.side === "l" ? FAB_EDGE : innerWidth - w0 - FAB_EDGE, y0, false);
       requestAnimationFrame(function () { requestAnimationFrame(function () { fab.classList.remove("no-anim"); }); });
     }
   } catch (e) {}
+  /* @94/@97 pointer 链仅服务鼠标（桌面 + 混合设备的鼠标）：触摸已由全局委托接管，互不干扰 */
   fab.addEventListener("pointerdown", function (e) {
-    if (e.button !== 0) return;
-    moved = false;
-    drag = { sx: e.clientX, sy: e.clientY, ox: fab.offsetLeft, oy: fab.offsetTop, w: fab.offsetWidth, h: fab.offsetHeight };
-    fab.classList.add("dragging");
-    fab.setPointerCapture(e.pointerId);
-    e.preventDefault();
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    if (e.cancelable) { try { e.preventDefault(); } catch (err) {} }
+    aiFabDown(fab, e.pointerId, e.clientX, e.clientY);
+    try { fab.setPointerCapture(e.pointerId); } catch (err) {}
   });
-  fab.addEventListener("pointermove", function (e) {
-    if (!drag) return;
-    var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
-    if (!moved && Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
-    moved = true;
-    apply(Math.max(EDGE, Math.min(drag.ox + dx, innerWidth - drag.w - EDGE)),
-          Math.max(EDGE, Math.min(drag.oy + dy, innerHeight - drag.h - EDGE)), false);
+  window.addEventListener("pointermove", function (e) {
+    if (!aiFabDrag.drag || e.pointerId !== aiFabDrag.drag.id) return;
+    var dx = e.clientX - aiFabDrag.drag.sx, dy = e.clientY - aiFabDrag.drag.sy;
+    if (!aiFabDrag.moved && Math.abs(dx) < FAB_TAP_SLOP && Math.abs(dy) < FAB_TAP_SLOP) return;
+    aiFabDrag.moved = true;
+    aiFabMove(e.clientX, e.clientY);
   });
-  function endDrag() {
-    if (!drag) return;
-    if (moved) {
-      /* 松手吸附：先摘 dragging 恢复 left/top 过渡，再落点 → 球丝滑滑入边缘
-         （回弹曲线 .42s，轻微过冲）；中心在哪半屏吸哪边；y 保留并钳位视口内 */
-      fab.classList.remove("dragging");
-      var w = fab.offsetWidth, h = fab.offsetHeight;
-      var leftSide = fab.offsetLeft + w / 2 < innerWidth / 2;
-      apply(leftSide ? EDGE : innerWidth - w - EDGE,
-            Math.max(EDGE, Math.min(fab.offsetTop, innerHeight - h - EDGE)), true);
-      fabJustDragged = true;            /* 拖拽收尾的 click 不打开抽屉 */
-    } else {
-      fab.classList.remove("dragging");
-    }
-    drag = null;
-  }
-  fab.addEventListener("pointerup", endDrag);
-  fab.addEventListener("pointercancel", function () { drag = null; fab.classList.remove("dragging"); });
+  window.addEventListener("pointerup", function (e) {
+    if (!aiFabDrag.drag || e.pointerId !== aiFabDrag.drag.id) return;
+    aiFabEnd();
+  });
+  window.addEventListener("pointercancel", function (e) {
+    if (!aiFabDrag.drag || e.pointerId !== aiFabDrag.drag.id) return;
+    aiFabDrag.drag = null; aiFabDrag.moved = false;
+    fab.classList.remove("dragging");
+  });
   /* 窗口尺寸变化：贴边与纵向位置重新钳位（不改变所在侧） */
   window.addEventListener("resize", function () {
     if (!fab.style.left || fab.style.left === "auto") return;
     var w = fab.offsetWidth, h = fab.offsetHeight;
     var leftSide = parseFloat(fab.style.left) + w / 2 < innerWidth / 2;
-    apply(leftSide ? EDGE : innerWidth - w - EDGE,
-          Math.max(EDGE, Math.min(parseFloat(fab.style.top), innerHeight - h - EDGE)), true);
+    aiFabApply(fab, leftSide ? FAB_EDGE : innerWidth - w - FAB_EDGE,
+          Math.max(FAB_EDGE, Math.min(parseFloat(fab.style.top), innerHeight - h - FAB_EDGE)), true);
   });
 }
 function aiInit() {
@@ -6699,8 +6853,7 @@ function aiInit() {
     var ft = document.querySelector(".ai-foot");
     if (ft) ft.textContent = "回复由服务端配置的大模型生成，仅供参考，不构成投资建议";
   }
-  aiEl("aiFab").addEventListener("click", function () { if (fabJustDragged) { fabJustDragged = false; return; } aiOpenDrawer(); });
-  aiFabDragInit();
+  aiFabDragInit();   /* @97 fab click 已由 document 捕获委托接管（提前绑定） */
   aiEl("aiMask").addEventListener("click", aiCloseDrawer);
   aiEl("aiNewChatBtn").addEventListener("click", aiNewChat);
   aiEl("aiCloseBtn").addEventListener("click", aiCloseDrawer);
@@ -6847,7 +7000,15 @@ var m = aiEl("aiMsgs");
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && aiEl("aiModelsModal").classList.contains("on")) aiCloseModels();
   });
-  aiLoad();
+  /* @96 首屏交互优先：数据加载与区块渲染延后到主线程空闲再跑。
+     手机弱网/弱 CPU 时 4 个同步 vendor + aiLoad 渲染抢占主线程，
+     刚打开页面拖不动、点不开，渲染完「自己动了」才恢复——
+     空闲回调（Safari/iOS 无 requestIdleCallback 走 setTimeout 兜底）让输入事件先跑 */
+  if (typeof requestIdleCallback === "function") {
+    requestIdleCallback(function () { aiLoad(); }, { timeout: 800 });
+  } else {
+    setTimeout(aiLoad, 350);
+  }
 }
 document.addEventListener("DOMContentLoaded", function () { aiInit(); });
 window.addEventListener("load", function () { aiEnsureMmd(); });

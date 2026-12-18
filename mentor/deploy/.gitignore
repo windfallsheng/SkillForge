@@ -1,0 +1,7 @@
+# 密钥与运行时敏感产物：绝不入库、绝不打包
+.env
+.auth/
+logs/
+__pycache__/
+.venv/
+*.pyc

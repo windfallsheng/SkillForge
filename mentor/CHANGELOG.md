@@ -2,6 +2,60 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N`  写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（deploy/）独立记 `## deploy@X.Y.Z` 条目（版本戳见 deploy/VERSION）。
 
+## @97（2026-12-18）加载期假死根治：fab 提前绑定前移 + 渲染分片 + 把手贴内缘
+- 问题①回顾：@96 的 aiLoad 空闲延后没根治「刚打开拖不动，过一会自己动了」——真凶是事件绑定窗口：fab 球渲染可见（文档中部）到主 script 尾部才挂监听器，慢机慢网下窗口数秒；mermaid defer 还把 DOMContentLoaded 拖后，@96 及以前的 aiInit 绑定长期失效
+- 修复①：fab 拖拽/点击全量改 document 捕获阶段委托（@97），再加固：绑定块前移到主 script 开头（§0.5，IIFE 内 NS 定义后）——script 一执行监听器即挂，窗口只剩 fab DOM 到 script 标签的几行 HTML 解析；回调依赖（NS/AI_TOUCH/aiOpenDrawer）均延迟求值零依赖
+- 修复①b：signals.json 到达后 10 区块连渲改 setTimeout(0) 逐区块分片让位，渲染期间触摸/点击及时响应（longtask 从数百 ms 降到 2 段共 ~140ms）
+- 问题②：满宽态拖宽把手不在弹框边缘、向里缩 30px——@96 贴边吸满的几何妥协：满宽态把手刻意内移 17px+热区半宽，手指先到屏缘时 dx 不够一次拖满
+- 修复②：满宽态把手贴抽屉内缘（容器 left:0 热区 0~26 全屏内可抓 + 竖条 4~16px 贴边缘），resMove 贴边吸满加拖宽方向判定（widening）——拖窄起步手指仍在边缘 24px 内不会误吸满死区
+- 回归：手机 14/14（把手贴边 F1、方向判定 E1b、阈值 E1c/d、贴边吸满双模式、加载期 T0 立即拖跟手 + tap 点开）+ 桌面 6/6；6x CPU 节流慢机模拟下窗口期拖拽事件 875ms 生效全程跟手、点开即开
+- 版本戳 @96→@97；四处回炉：reference.html 模板、deploy/web、Pyxis 仓库、华为云
+
+## deploy@1.55.0
+- 同 @97：fab 提前绑定前移 + 渲染分片 + 满宽态把手贴内缘（把手在弹框边缘不再内缩）
+
+## @96（2026-12-18）加载期假死 + 手柄拖不满宽：双修复
+- 问题①：手机刚打开页面拖不动、点不开，过一会「自己动了」才正常——弱网弱 CPU 时 4 个同步 vendor + aiLoad 数据渲染抢占主线程，触摸事件排队，渲染完积压手势补执行才恢复
+- 修复①：aiInit 末尾的 aiLoad() 改为主线程空闲再跑（requestIdleCallback 优先、timeout 800 兜底；Safari/iOS 无此 API 走 setTimeout 350），事件绑定早于渲染，首屏拖拽点按先响应
+- 问题②：抽屉拖到最大到不了屏幕边缘——几何限制：满宽态手柄在屏内 ~30px，手指先到屏缘时 dx 最多约 30px，从窄宽一次拖不到 innerWidth、98% 吸附阈值也够不着
+- 修复②：resMove 开头加贴边吸满——手指进入拖宽方向的屏幕边缘 24px 内直接满宽（left/right 双模式镜像），26px 不误吸（阈值精确）
+- 回归：手机 13/13（含刚加载立即 tap、贴边吸满双模式、阈值对照）+ 桌面 6/6
+- 版本戳 @95→@96；四处回炉：reference.html 模板、本机 ~/mentor、发射台实例 ~/MyWork/mentor、deploy/web、Pyxis 仓库、华为云
+
+## deploy@1.54.0
+- 同 @96：手柄贴边吸满 + aiLoad 空闲延后
+
+## @95（2026-12-18）AI 会话抽屉手机端满宽 + 拖拽手柄触摸链
+- 手机（触摸 + ≤1024px，含横屏/iPad 竖屏）打开抽屉默认满宽（撑开手机宽度），手柄拖窄仅当次会话临时不落盘，关掉重开/横竖屏旋转自动恢复满宽
+- 抽屉调宽手柄与 @94 同病（pointer 链真实手机不可用），重构为 touch 事件主链（手柄纯拖拽无 click 语义，touchstart 即 preventDefault 阻断页面滚动，move/end 挂 window），pointer 链仅服务鼠标
+- 手柄触摸热区放大 10→26px（≤1024px 媒体查询，视觉竖条位置不变）；宽度下限钳到视口宽（320px 小屏不再溢出）；双击满宽↔480 仅桌面（手机双击易触发缩放）
+- 桌面行为不变（默认 480/拖宽记忆/双击切换全过）；回归：手机 6/6 + 桌面 6/6 + 悬浮球核心 5/5
+- 版本戳 @94→@95；四处回炉：reference.html 模板、deploy/web、Pyxis 仓库、华为云
+- 收尾补漏：mentor.html 响应走 _html_bytes 而非 _serve_file，@94 的 no-cache 只覆盖静态资源——主页面长期无缓存头，手机浏览器复用旧页面导致「拖不动/点不开」时好时坏；全部 HTML 响应补 Cache-Control: no-store
+
+## deploy@1.53.0
+- 同 @95：抽屉手机满宽 + 手柄 touch 链；serve.py HTML 响应（mentor/login/admin/share）补 Cache-Control: no-store
+
+## @94（2026-12-18）AI 悬浮球真实手机仍拖不动/点不开：touch 主链重构
+- @93 的 pointer 链方案 Chromium 模拟下全绿、真实手机依旧失效（iOS Safari 无 setPointerCapture、微信 XWeb/鸿蒙 ArkWeb 旧内核行为异常，模拟器验证不出）
+- 重构：触摸设备（ontouchstart/maxTouchPoints 检测）走 touch 事件主链——touchstart 不 preventDefault（passive:true，iOS 上 preventDefault 会阻断 click 合成导致点不开）；touchmove 总位移 <12px 不接管（tap 语义、click 可合成），越过 12px 才 preventDefault 接管手势阻滚动 + 球跟手；touchend/touchcancel 收尾；pointer 链仅收鼠标，touch/pointer 互斥不打架
+- 桌面鼠标行为回归不变（点击/微动 7px/拖拽吸附吞 click/拖后点按/右键忽略全过）；触摸回归 10/10 + 桌面鼠标 6/6
+- serve.py 静态响应补 Cache-Control: no-cache（手机 WebView 不再缓存旧页面）
+- 版本戳 @93→@94；四处回炉：reference.html 模板、deploy/web、Pyxis 仓库、华为云
+
+## deploy@1.52.0
+- 同 @94：悬浮球 touch 主链重构；serve.py 静态响应补 Cache-Control: no-cache
+
+## @93（2026-12-18）AI 悬浮球移动端拖不动/点不开：双阈值判定
+- 点不开根因：跟手阈值 5px 过敏感，手机手指点按的自然微动（>5px）触发拖拽态 → fabJustDragged 吞掉 click，抽屉永远打不开；改双阈值——跟手 10px + 松手总位移 >=12px 才判定拖拽，微动视为点击
+- 拖不动根因：iOS Safari 无 setPointerCapture，调用抛 TypeError 中断 preventDefault → 页面滚动接管手势；capture 包 try/catch + preventDefault 前置，pointermove/up/cancel 挂 window，pointerId 过滤多指
+- 触摸真拖拽后浏览器不合成 click，fabJustDragged 残留会吞掉下一次点按——onDown 新交互开始时复位
+- 无 PointerEvent 老浏览器（iOS 12-/旧 WebView）补 touch 回退（passive:false 阻滚动）；桌面鼠标行为不变
+- 版本戳 @92→@93；四处回炉：reference.html 模板、deploy/web、Pyxis 仓库、华为云
+
+## deploy@1.51.0
+- 同 @93：悬浮球双阈值 + capture 容错 + touch 回退
+
 ## @92（2026-12-18）搜索按钮文字色跟随主题：修深色 accent 主题下文字背景不协调
 - 问题：@90「搜索」按钮文字色写死 #0b1120 深色（按夜空金主题金底深字设计），paper 主题（accent 深蓝 #2563eb）下深字配深蓝底对比度极差，「文字和背景不协调」
 - 修复：`.ai-search-go` 的 color 改 `var(--px-btn-fg, #101827)`，与 @84 主按钮 .btn 体系统一——深色 accent 主题（paper 蓝/mint 绿/bull-red 红）白字、亮色 accent 主题（夜空金/青/琥珀/橙）深字
