@@ -4,6 +4,14 @@
 
 Version history of the SkillForge npm package `skill-forge-hub` (command name `skill-forge`).
 
+## 1.3.71 (2026-12-18)
+
+**Mentor @90→@92 two UX fixes + cloud deploy package deploy@1.48.0→1.50.0**
+
+- **@91 AI zone hint no longer truncated**: folded-card hints were single-line nowrap + ellipsis, cutting the AI zone's long hint down to "点模型解读让已配…" — switched to -webkit-line-clamp 3 lines so the full text shows (long hints fully visible, short-hint cards unaffected); footer version stamp also bumped from the previously missed @88→@91
+- **@92 search button text color follows theme**: the search button's text color was hard-coded #0b1120 (designed for the night-gold theme), clashing with dark-accent themes (paper blue / mint / bull-red) — now var(--px-btn-fg), unified with the @84 .btn system (white text on dark accents, dark text on bright accents)
+- Four-site propagation (reference.html template / local instance / launchpad instance / deploy/web) + browser verification
+
 ## 1.3.70 (2026-12-18)
 
 **Mentor skill @44→@90 fully synced into repo + cloud deploy package deploy@1.48.0 + prompt-coach @18→@19 + prompt-prep v4→v6**

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@90">
+<meta name="sf-template" content="mentor@92">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -699,7 +699,7 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
 }
 .card.folded .fold-arw { transform: rotate(-90deg); }
 .card.folded .card-body { display: none; }
-.card.folded .hint { margin-bottom: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card.folded .hint { margin-bottom: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .card-body { max-height: 560px; overflow-y: auto; animation: fold-in .3s cubic-bezier(.4,0,.2,1); }
 .card-body::-webkit-scrollbar { width: 6px; }
 .card-body::-webkit-scrollbar-thumb { background: var(--px-border); border-radius: 3px; }
@@ -1605,7 +1605,7 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
 .ai-search-nav { display: flex; gap: 3px; }
 .ai-search-move, .ai-search-close { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; background: var(--px-card); border: 1px solid var(--px-border); border-radius: 8px; color: var(--px-sub); font-size: .64rem; cursor: pointer; line-height: 1; }
 /* @90 搜索按钮：执行搜索并定位第一条命中（放大镜只做显隐切换） */
-.ai-search-go { display: inline-flex; align-items: center; justify-content: center; height: 26px; padding: 0 10px; background: var(--px-accent); border: 1px solid var(--px-accent); border-radius: 8px; color: #0b1120; font-size: .72rem; font-weight: 700; cursor: pointer; line-height: 1; }
+.ai-search-go { display: inline-flex; align-items: center; justify-content: center; height: 26px; padding: 0 10px; background: var(--px-accent); border: 1px solid var(--px-accent); border-radius: 8px; color: var(--px-btn-fg, #101827); font-size: .72rem; font-weight: 700; cursor: pointer; line-height: 1; }
 .ai-search-go:hover { filter: brightness(1.1); }
 .ai-search-move:hover, .ai-search-close:hover { color: var(--px-accent); border-color: var(--px-accent); }
 .ai-srch-info { text-align: center; font-size: .72rem; color: var(--px-muted); padding: 6px 0; }
@@ -2020,7 +2020,7 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
   <footer class="site-foot">
     <span class="bd flat" id="st-src">—</span>
     <span class="foot-note">行情：新浪 + BaoStock 备源 · 因子：乐咕乐股 · 分时：腾讯。页面仅供个人记录与决策参考，不构成投资建议；投资有风险，入市需谨慎。</span>
-    <span class="foot-ver">谋定 mentor@88</span>
+    <span class="foot-ver">谋定 mentor@92</span>
   </footer>
 </div>
 

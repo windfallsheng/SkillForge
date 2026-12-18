@@ -4,6 +4,14 @@
 
 SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forge`）版本变更记录。
 
+## 1.3.71（2026-12-18）
+
+**谋定 mentor @90→@92 两个体验修复 + 云部署包 deploy@1.48.0→1.50.0**
+
+- **@91 隔离区提示不再截断**：卡片折叠态 hint 原为单行 nowrap + ellipsis，AI 隔离区的长提示被截成「点模型解读让已配…」——改 -webkit-line-clamp 三行完整显示（长提示全文可见、短提示卡片只占实际行数）；页脚版本戳补升 @88→@91
+- **@92 搜索按钮文字色跟随主题**：「搜索」按钮文字色原写死 #0b1120 深色（按夜空金主题设计），paper 深蓝底 / mint 绿 / bull-red 红等深色 accent 主题下文字与背景混成一片——改 var(--px-btn-fg) 与 @84 主按钮 .btn 体系统一（深色 accent 白字、亮色 accent 深字）
+- 四处回炉（reference.html 模板 / 本机实例 / 发射台实例 / deploy/web）+ 浏览器实测验证
+
 ## 1.3.70（2026-12-18）
 
 **谋定 mentor 技能版 @44→@90 全量进仓 + 云部署工程包 deploy@1.48.0 + 教练 prompt-coach @18→@19 + 预检 prompt-prep v4→v6**

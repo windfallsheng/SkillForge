@@ -2,6 +2,23 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N`  写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（deploy/）独立记 `## deploy@X.Y.Z` 条目（版本戳见 deploy/VERSION）。
 
+## @92（2026-12-18）搜索按钮文字色跟随主题：修深色 accent 主题下文字背景不协调
+- 问题：@90「搜索」按钮文字色写死 #0b1120 深色（按夜空金主题金底深字设计），paper 主题（accent 深蓝 #2563eb）下深字配深蓝底对比度极差，「文字和背景不协调」
+- 修复：`.ai-search-go` 的 color 改 `var(--px-btn-fg, #101827)`，与 @84 主按钮 .btn 体系统一——深色 accent 主题（paper 蓝/mint 绿/bull-red 红）白字、亮色 accent 主题（夜空金/青/琥珀/橙）深字
+- 版本戳 @91→@92；四处回炉：reference.html 模板、本机 ~/mentor、发射台实例 ~/MyWork/mentor、deploy/web
+
+## deploy@1.50.0
+- 同 @92：搜索按钮文字色跟随主题按钮体系
+
+## @91（2026-12-18）隔离区提示不再截断：折叠态 hint 改三行完整显示
+- 问题：卡片折叠态 hint 走单行 nowrap + ellipsis，AI 隔离区的长提示被截成「点模型解读让已配…」，后半句关键信息（失败不阻塞、仅供参考）看不见
+- 修复：`.card.folded .hint` 改 -webkit-line-clamp: 3（display:-webkit-box + -webkit-box-orient:vertical），折叠态最多显示三行——隔离区长提示全文可见，短提示卡片（持仓等）只占实际行数不受影响
+- 页脚版本戳补升 @88→@91（此前 meta 升了 foot-ver 漏升）
+- 版本戳 @90→@91；四处回炉：reference.html 模板、本机 ~/mentor、发射台实例 ~/MyWork/mentor、deploy/web
+
+## deploy@1.49.0
+- 同 @91：隔离区提示不再截断（折叠态 hint 三行完整显示）
+
 ## @90（2026-12-18）搜索条交互重构：放大镜变显隐开关 + 滑出动画 + 独立搜索按钮
 - 放大镜改为纯显隐切换（开→关、关→开），不再承担搜索职责；点击「搜索」按钮才执行搜索并定位第一条命中（scrollIntoView 居中）；Enter 保留：从第一条命中起逐条往下切换（原有上下翻页按钮不动）
 - 显隐从 hidden 属性改为 `.open` 类 + max-height/padding/border-bottom-width 过渡动画（0.3s 缓出，向下弹出/向上收起）；收尾判断四处（关抽屉/开历史弹框/Esc/切会话）同步改 `.open` 类判断；@89 的 `[hidden]` 规则保留作兑底
