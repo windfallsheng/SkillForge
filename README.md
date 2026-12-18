@@ -40,6 +40,10 @@
   <img src="docs/images/prompt-pouch.png" alt="锦囊提示词管理台" width="100%"/><br/>
   <sub>锦囊提示词管理台（分组 / 搜索 / 收藏 / 标签 / 导入导出）</sub>
 </td>
+<td align="center" width="50%">
+  <img src="docs/images/prompt-coach.png" alt="提示词教练台" width="100%"/><br/>
+  <sub>提示词教练台（学习进度 / 模板库 / 画像 / 案例库，与预检共享）</sub>
+</td>
 </tr>
 <tr>
 <td align="center" width="50%">
@@ -64,7 +68,7 @@
 | 工程提效 | 基于 Pandoc 的文档 ↔ 规格互转（需求文档切片 / 规格导出 Word·PDF），Pandoc 机械转换 + AI 校对防错；发版说明与 CHANGELOG 生成 | spec-doc2spec、spec-spec2doc、release-notes |
 | 演示汇演 | 从内容到演示：HTML 形态的魔法幻灯（放映 + 模板 + 主题）与 .pptx 登台文稿（原生可编辑页 + 封面截图） | magic-deck、deck-stage |
 | 数据整备 | Excel / CSV / JSON 清洗结构化（清洗项明示、每步留痕、概览报告）、git 提交热力图与通用数据采集器（git/file/remote 三通道 → 标准 JSON，五报表技能统一数据源） | data-prepper、commit-heatmap、report-collector |
-| 沟通协作 | 会议纪要（行动项带负责人与截止时间，汇报链源头）、提示词管理（锦囊本地管理台）、决策日志与会话交接（记忆回顾） | meeting-minutes、prompt-pouch、decision-log、memory-recap |
+| 沟通协作 | 会议纪要（行动项带负责人与截止时间，汇报链源头）、提示词管理（锦囊本地管理台）、提示词教练与预检（学习 + 优化执行）、决策日志与会话交接（记忆回顾） | meeting-minutes、prompt-pouch、prompt-coach、prompt-prep、decision-log、memory-recap |
 | 投资辅助 | 个人投资罗盘看板：单文件 HTML（行情/信号/持仓/网格阶梯/转债/健康八区块）+ 本地 JSON 数据契约 + Python 计算链一键刷新 + 锚定网格回测（独立 HTML 报告：回撤/净值/分年收益/风险事件账本） | mentor |
 | 技能自造 | 锻造技能本身的元技能（创建技能 / 插件）与技能体检 | meta-forge、skill-doctor |
 | 本地工作台 | 多工作台标签页 + 模块市场的个人工作台，与把全部技能页面/自托管 HTML 统一到一个 dashboard 的本地服务星港（双击启动器即启动服务，不依赖 AI） | workdock、launchpad |
@@ -90,13 +94,15 @@
 | data-prepper | 数据整备 | [data-prepper/](data-prepper/) | Excel / CSV / JSON 散装数据清洗为结构化数据：格式探测 → 清洗（清洗项明示、逐条留痕、不猜不编）→ JSON/CSV 落盘 → 数据概览报告（字段画像 / 分布 / 异常值 / 清洗清单） |
 | commit-heatmap | 数据整备 | [commit-heatmap/](commit-heatmap/) | git 近一年提交 → GitHub 风格提交热力图 HTML（53 周×7 天格子五档深浅 + 总提交数/最长连续天数/活跃占比/最活跃日统计卡），离线零依赖、三主题切换 |
 | report-collector | 数据整备 | [report-collector/](report-collector/) | 通用数据采集器：git（提交聚合/增删行数/日周月分布/里程碑，内置生成物剔除表）/ file（要点提取）/ remote（网络源拉取）三通道 → 标准 JSON + report-state.json 增量缓存 + 采集摘要反馈；日报/周报/月报/季报/年报五技能的 DATA_SOURCES 唯一真相源 |
-| meta-forge | 技能自造 | [meta-forge/](meta-forge/) | 元技能：从需求出发锻造完整技能包（薄入口 + resources 拆分 + user-config），自动植入八大机制（CONFIG_VERSION 钥匙 / user-config 抽离 / reference 双轨 / 自检纪律 / preserve 保护清单 / 多文件隔离 / 零侵权脱敏离线 / 产物升级回炉），入仓库时自动登记 README 分类表、cli.js CATEGORIES 与 package.json files（npm 包内容不遗漏） |
+| meta-forge | 技能自造 | [meta-forge/](meta-forge/) | 元技能：从需求出发锻造完整技能包（薄入口 + resources 拆分 + user-config），自动植入八大机制（CONFIG_VERSION 钥匙 / user-config 抽离 / reference 双轨 / 自检纪律 / preserve 保护清单 / 多文件隔离 / 零侵权脱敏离线 / 产物升级回炉 + 页面族参考——含 HTML 输出时按页面族默认生成），入仓库时自动登记 README 分类表、cli.js CATEGORIES 与 package.json files（npm 包内容不遗漏） |
 | skill-doctor | 技能自造 | [skill-doctor/](skill-doctor/) | 技能体检：对技能目录跑静态检查（frontmatter 与目录名一致 / 资源引用可达 / 配置版本 / 占位符残留 / HTML 技能字体脱敏与多文件隔离与版本戳），三段式体检报告带文件行级定位 |
 | meeting-minutes | 沟通协作 | [meeting-minutes/](meeting-minutes/) | 多源材料生成会议纪要（五段式：会议信息/会议结论/议题讨论/决议与行动项/下次会议）：行动项带负责人与截止时间（汇报链源头，可被日报/周报/月报/季报引用）；内置 12 类会议类型词典 + 六维画像推断，支持自定义模板 |
 | prompt-pouch | 沟通协作 | [prompt-pouch/](prompt-pouch/) | 锦囊提示词管理台：生成并维护本地 HTML 管理页面（分组侧栏/搜索/拖拽与按钮排序/收藏/{变量}插值/一键复制/标签全交互/导入导出 JSON 备份/分组 emoji 快捷面板），数据存 data/prompts.json、滚动备份在 backup/ 子目录，页面与数据分离，双笔协作（页面直写 + AI 代笔） |
+| prompt-coach | 沟通协作 | [prompt-coach/](prompt-coach/) | 提示词教练：7 概念学习路径（说清目标/给足上下文/补约束边界/指定输出格式/给示例引导/拆复杂任务/迭代反馈）+ 用用户自己的真实输入做教材（改写示范 + 微练习即时反馈）+ 苏格拉底式提问 + 掌握门控推进，进度落盘断点续学；配套教练台 HTML 页面（学习路径进度/模板库/画像/案例库，本地 serve.py 服务、写前备份；标题栏滚动隐藏——下滑滑出/上滑呼出/回顶强制显示）；诊断时消费预检沉淀信号（edited/存了就忘的模板 → 针对性练习选题） |
+| prompt-prep | 沟通协作 | [prompt-prep/](prompt-prep/) | 提示词预检：仅手动触发（/prompt-prep）把口语化/模糊输入优化成结构化提示词——四维评估（目标/上下文/约束/格式）+ 分层门控 CLARITY_GATE（relaxed/balanced/strict 三档）→ 节制追问（每轮 ≤3 问、选项式、「你帮我定」默认假设）→ 三段改写（优化稿/改动对照/待确认假设）+ 场景路由显式化 → 执行或存为可复用模板；执行行为可配置（展示后询问/直接执行 + --go/--ask 临时覆盖），与教练共享画像与模板库 |
 | decision-log | 沟通协作 | [decision-log/](decision-log/) | 重要决策四元组日志（结论 / 取舍权衡 / 被否方案 / 适用与失效条件）：按主题聚合落盘、INDEX 索引、随时检索复盘 |
-| mentor | 投资辅助 | [mentor/](mentor/) | 个人投资罗盘看板：单文件 HTML（换肤坞 + 三区弹框表单 + ECharts 阶梯图 + 芯片墙）+ 本地 JSON 三件套（config/holdings/signals）+ Python 计算链挂载 Pyxis 引擎（拉数→信号→落盘），页面只读数据、表单 PUT 写回；回测模块：锚定网格规则重放 + 风控闸门同源，产出独立 HTML 报告（回撤/净值/分年收益/风险事件账本） |
-| workdock | 本地工作台 | [workdock/](workdock/) | 个人工作台（船坞）：引导创建多个互不干扰的本地工作台（职业模板预选、主题/布局可选），模块市场装卸标签页，数据按工作台隔离（UUID 主键）；写前自动备份 + 数据包/整目录导出导入 + 局域网共享（DOCK_TOKEN 鉴权） |
+| mentor | 投资辅助 | [mentor/](mentor/) | 个人投资罗盘看板：单文件 HTML（七套主题换肤坞 + 九数据区块含大盘行情/因子打分卡 + AI 隔离区会话搜索 + 信号色块/仓位进度条/环形图）+ 本地 JSON 数据契约（config/holdings/presets/watchlist/simulations/ai/risk-presets 七份）+ Python 计算链一键刷新（拉数→信号→落盘）+ 锚定网格回测独立 HTML 报告（回撤/净值/分年收益/风险事件账本）+ 云部署工程包 deploy/（认证外壳 + 计算链 + 部署版页面） |
+| workdock | 本地工作台 | [workdock/](workdock/) | 个人工作台（船坞）：引导创建多个互不干扰的本地工作台（职业模板预选、主题/布局可选），模块市场装卸标签页，数据按工作台隔离（UUID 主键）；说「搭个 XX」按场景库生成新模块（示例数据预填、先看效果再改）；写前自动备份 + 数据包/整目录导出导入 + 局域网共享（DOCK_TOKEN 鉴权） |
 | launchpad | 本地工作台 | [launchpad/](launchpad/) | 星港：零依赖本地服务统一入口，dashboard 一页开完全部技能页面（锦囊直挂 / 船坞·谋定一键委派拉起 / 产物目录自动收录）+ 收藏架 ~/forge-pages 丢任意 HTML 即开 + 自定义目录；双击桌面启动器即启动服务不依赖 AI，PUT 写回自动备份，DOCK_TOKEN 鉴权 |
 | memory-recap | 沟通协作 | [memory-recap/](memory-recap/) | 记忆回顾：会话收尾/开头把「主要思想 / 意图 / 重要提示词 / 下一步」提炼成交接快照 HANDOFF.md 落盘，可复用提示词分发到锦囊、关键决策分发到决策日志 |
 
@@ -120,10 +126,11 @@ skill-forge update              # 升级已安装技能（配置版本感知，�
 |:---|:---|
 | [docs/install.md](docs/install.md) | 安装与升级详解：两种安装方式、命令参考、升级与配置保护机制、维护者约定（CONFIG_VERSION 递增规则）。英文版 [docs/install.en.md](docs/install.en.md) |
 | [docs/architecture.md](docs/architecture.md) | 架构与规范：目录结构、技能形态（薄入口 + resources）、八大机制、拆分规范、通用原则。英文版 [docs/architecture.en.md](docs/architecture.en.md) |
-| [docs/designs/](docs/designs/) | 各技能独立设计文档（26 份）：每个技能的定位、设计理念、架构、工作流、关键文件与真相源、升级保护与后续路线 |
+| [docs/designs/](docs/designs/) | 各技能独立设计文档（28 份）：每个技能的定位、设计理念、架构、工作流、关键文件与真相源、升级保护与后续路线 |
 | [docs/usage-examples.md](docs/usage-examples.md) | 技能使用场景示例：日报 / 锦囊 / PPT 两形态 / 会议纪要的安装到回炉全链路。英文版 [docs/usage-examples.en.md](docs/usage-examples.en.md) |
 | [skillforge-guide](https://windfallsheng.github.io/SkillForge/) | 内置使用指引（每个技能 resources/ 均含 txt + html 双版）：对 AI 说「skillforge 怎么用」即朗读指引并打开排版页；在线引导页见 GitHub Pages 公网地址（长期有效） |
-| [SKILLS_CATALOG.md](SKILLS_CATALOG.md) | 技能目录简介册：26 技能逐条中英双语独立简介（每技能一段可直接摘录），供 skills.sh / awesome-claude-skills 等目录收录 与文章引用时锚点链接 |
+| [llms.txt](llms.txt) | AI 检索入口（llmstxt.org 标准）：仓库双语结构化站点地图，AI 爬虫/搜索引擎可直接解析本仓库全貌与 28 个技能入口；GitHub Pages 同步发布 |
+| [SKILLS_CATALOG.md](SKILLS_CATALOG.md) | 技能目录简介册：28 技能逐条中英双语独立简介（每技能一段可直接摘录），供 skills.sh / awesome-claude-skills 等目录收录 与文章引用时锚点链接 |
 | [docs/articles/](docs/articles/) | 实操文章：《用 AI 技能包管提示词》《AI 写日报的正确姿势》《谋定而后动：给你的投资上一道风控闸门》（[mentor-intro.md](mentor-intro.md)）；[docs/directory-submission.md](docs/directory-submission.md) 目录收录素材包（awesome-claude-skills PR 素材与步骤 / skills.sh 发布指引 / gh 登录指引） |
 | [CHANGELOG.md](CHANGELOG.md) | 版本变更记录。英文版 [CHANGELOG.en.md](CHANGELOG.en.md) |
 

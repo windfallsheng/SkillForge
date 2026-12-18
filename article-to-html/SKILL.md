@@ -41,13 +41,13 @@ Turn any Word/Markdown/plain-text article into a standalone styled HTML page and
 2. **安装 Skill**：将 `article-to-html/` 目录放入 `~/.qoder-cn/skills/`（个人全局，推荐）或项目 `.qoder/skills/`，重启 Qoder 即可被识别
 3. **Python 3（可选，非硬依赖）**：脚本依赖，macOS 验证 `python3 --version`，缺失则 `xcode-select --install`（Windows 到 python.org 安装）。没有 Python 时用 Bash 降级路径：docx 解析 `unzip` + Read XML、字体内嵌 `base64 -i xxx.woff2`、字体检测 `ls` 字体目录、下载 `curl`、解压 `unzip`、安装 `cp`
 4. **思源黑体（自动检测安装）**：执行时先运行 `python3 scripts/install_sourcehan.py` 检测系统是否已装；缺失则自动从 Adobe Fonts 官方 release（2.005R，OFL 免费可商用）下载并安装到用户字体目录（macOS `~/Library/Fonts` / Windows 用户字体目录），含 SHA-256 校验与 ghfast.top 镜像兜底。安装失败或未装时，浏览器会 fallback 到苹方（macOS）/ 微软雅黑（Windows），同为免费可商用黑体风格，观感接近
-5. **网络**：Roboto woff2 在执行时自动从 cdn.jsdelivr.net 下载到 `assets/fonts/`，需能访问该 CDN
+5. **网络**：Roboto woff2 与 OFL 许可证在执行时自动从 cdn.jsdelivr.net 下载到 `assets/fonts/`，需能访问该 CDN
 6. **无需安装**：Roboto（自动下载）、浏览器（系统自带）、HTTP 服务器（python3 内置）、截图能力（Browser 子代理提供）
 
 ## Fonts (mandatory, free for commercial use)
 
 - 中文：思源黑体，字体栈**绝对纯粹**——`--sans` 仅 `'Roboto','Source Han Sans SC'`，`--mono` 仅 `'Source Han Sans SC'`（代码块也强制思源黑体）；别名（Noto Sans SC/思源黑体）与兜底（苹方/雅黑/系统字体/sans-serif）一律清除；SVG 内 font-family 同样仅此两字体。未装思源黑体时宁可缺字（截图抽检必发现），不可静默回退
-- 英文/数字：Roboto，self-hosted woff2（400/500/700/900），从 `https://cdn.jsdelivr.net/npm/@fontsource/roboto@5.2.6/files/roboto-latin-{w}-normal.woff2` 下载到 `assets/fonts/`（每个约 20KB）
+- 英文/数字：Roboto，self-hosted woff2（400/500/700/900），从 `https://cdn.jsdelivr.net/npm/@fontsource/roboto@5.2.6/files/roboto-latin-{w}-normal.woff2` 下载到 `assets/fonts/`（每个约 20KB）；下载脚本同时随附同版本的 `LICENSE-Roboto-OFL.txt` 许可证全文（SIL OFL 分发要求随字体附许可）
 - 两者均为 SIL Open Font License，免费可商用
 
 ## Workflow
@@ -80,11 +80,11 @@ Turn any Word/Markdown/plain-text article into a standalone styled HTML page and
 
 ### 2. Prepare fonts
 
-- 下载 4 个 Roboto 字重：`python3 scripts/download_roboto.py <目标目录>/assets/fonts`（脚本自动跳过已存在的文件）
+- 下载 4 个 Roboto 字重 + OFL 许可证：`python3 scripts/download_roboto.py <目标目录>/assets/fonts`（脚本自动跳过已存在的文件，并随附 `LICENSE-Roboto-OFL.txt`）
 - 思源黑体：先运行 `python3 scripts/install_sourcehan.py` 检测（已装则直接跳过，无任何动作）
 - **缺失时用 AskUserQuestion 询问，并完整告知**：①不安装则无法使用思源黑体，中文将 fallback 到苹方/微软雅黑（观感接近但不是思源黑体）；②字体白名单锁死为 Roboto + 思源黑体，无任何替代字体
 - 询问选项：「自动安装思源黑体（推荐）/ 跳过用系统 fallback」——字体白名单锁死为 Roboto + 思源黑体，不接受第三方字体；默认不擅自修改用户系统，除非用户明确要求全自动
-- 自动安装细节：脚本内置 ghfast.top 镜像兜底 + SHA-256 校验，装完提示用户重启浏览器生效
+- 自动安装细节：脚本内置 ghfast.top 镜像兜底 + SHA-256 校验，装完提示用户重启浏览器生效；安装时把官方包内的 OFL 许可证一并解压到字体目录（`SourceHanSansSC-LICENSE-OFL.txt`），满足 SIL OFL 随字体分发许可的要求
 - 严禁执行 `atsutil databases -removeUser`（会破坏 macOS 字体数据库，用 `killall fontd` 刷新缓存）
 
 ### 2.5 按气质选版式（构建前）

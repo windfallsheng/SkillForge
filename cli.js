@@ -26,7 +26,7 @@ const CATEGORIES = [
   { name: "工程提效", en: "Engineering", skills: ["spec-doc2spec", "spec-spec2doc", "release-notes"] },
   { name: "演示汇演", en: "Slides", skills: ["magic-deck", "deck-stage"] },
   { name: "数据整备", en: "Data", skills: ["data-prepper", "commit-heatmap", "report-collector"] },
-  { name: "沟通协作", en: "Communication", skills: ["meeting-minutes", "prompt-pouch", "decision-log", "memory-recap"] },
+  { name: "沟通协作", en: "Communication", skills: ["meeting-minutes", "prompt-pouch", "prompt-coach", "prompt-prep", "decision-log", "memory-recap"] },
   { name: "投资辅助", en: "Investing", skills: ["mentor"] },
   { name: "技能自造", en: "Meta", skills: ["meta-forge", "skill-doctor"] },
   { name: "本地工作台", en: "Workspace", skills: ["workdock", "launchpad"] },
@@ -170,8 +170,13 @@ function parseUserConfigYaml(file) {
   const fields = {};
   for (const line of block.split("\n")) {
     const m = line.match(/^(\w+):\s*(.*)$/);
-    // 去掉行尾注释（"值   # 说明"），避免注释改动被误判为配置变化
-    if (m) fields[m[1]] = m[2].replace(/\s+#.*$/, "").trim();
+    // 去掉行尾注释（"值   # 说明"），避免注释改动被误判为配置变化；
+    // 值以 # 开头（色值，如 THEME: #2e2e2e）不按注释截断
+    if (m) {
+      let v = m[2].trim();
+      if (!v.startsWith("#")) v = v.replace(/\s+#.*$/, "").trim();
+      fields[m[1]] = v;
+    }
   }
   return fields;
 }
@@ -261,7 +266,15 @@ function copyDir(src, dest, preserve, hits, upstreams, genUpstream, rel, files) 
     const s = path.join(src, entry);
     const d = path.join(dest, entry);
     const r = rel ? rel + "/" + entry : entry;
-    if (fs.statSync(s).isDirectory()) copyDir(s, d, preserve, hits, upstreams, genUpstream, r, files);
+    if (fs.statSync(s).isDirectory()) {
+      // .preserve 声明的目录（如 user-templates）：目标已存在时整体跳过（用户完全接管，
+      // 官方同名文件不覆盖、官方新增文件不进入）；新安装（目标不存在）时正常复制
+      if (preserve.has(entry.toLowerCase()) && fs.existsSync(d)) {
+        hits.push(d);
+        continue;
+      }
+      copyDir(s, d, preserve, hits, upstreams, genUpstream, r, files);
+    }
     else {
       files.push(r);
       if (preserve.has(entry.toLowerCase()) && fs.existsSync(d)) {
@@ -271,13 +284,13 @@ function copyDir(src, dest, preserve, hits, upstreams, genUpstream, rel, files) 
         if (sData !== dData) {
           hits.push(d); // 仅在内容确实不同时报「保留你的本地修改」，避免未改也提示
           if (genUpstream !== false) {
-            const upFile = d.replace(/\.md$/i, "") + ".upstream.md"; // 保留 .md 结尾，双击即开
+            const upFile = /\.\w+$/.test(d) ? d.replace(/(\.\w+)$/, ".upstream$1") : d + ".upstream"; // 保留原扩展名，双击即开
             fs.writeFileSync(upFile, sData);
             upstreams.push(upFile);
           }
         } else {
           // 内容已一致（用户已手动合并或本就相同），旧对照文件已无意义
-          try { fs.unlinkSync(d.replace(/\.md$/i, "") + ".upstream.md"); } catch (e) {}
+          try { fs.unlinkSync(/\.\w+$/.test(d) ? d.replace(/(\.\w+)$/, ".upstream$1") : d + ".upstream"); } catch (e) {}
         }
       }
       else fs.copyFileSync(s, d);
@@ -448,7 +461,11 @@ async function selectInstalledInteractive(installed) {
 // 解析目标技能目录（--target 优先，否则自动探测；失败返回 null）
 // 支持逗号分隔多目录：用户输 "1,3" 时返回 [dir1, dir3]；单目录返回 [dir1]
 async function resolveTarget(argv, cmd) {
-  if (argv.target) return [expandHome(argv.target)];
+  if (argv.target) {
+    const p = expandHome(argv.target);
+    if (!fs.existsSync(p)) console.log(`提示：--target 目录不存在（${p}），将自动创建。`);
+    return [p];
+  }
   const detected = detectTargetDirs();
   if (detected.length === 1) {
     console.log(`检测到技能目录：${detected[0]}`);
@@ -508,7 +525,7 @@ async function upgradeSkill(src, dest, argv, existed) {
 
   if (mode === "official") {
     fs.unlinkSync(localCfg); // 备份已做，移除后 copyDir 正常覆盖
-    try { fs.unlinkSync(localCfg.replace(/\.md$/i, "") + ".upstream.md"); } catch (e) {} // 旧对照已无意义，清理
+    try { fs.unlinkSync(/\.\w+$/.test(localCfg) ? localCfg.replace(/(\.\w+)$/, ".upstream$1") : localCfg + ".upstream"); } catch (e) {} // 旧对照已无意义，清理
   }
   const preserve = loadPreserveSet(src);
   const manifest = loadManifest(dest);
@@ -564,7 +581,7 @@ async function upgradeSkill(src, dest, argv, existed) {
     }
     if (upstreams.length > 0) {
       const names = upstreams.map((u) => path.basename(u)).join("、");
-      note += `；官方配置有更新，已另存对照文件：${names}（可手动合并新配置点）`;
+      note += `；官方版与你的本地版有差异，已另存对照文件：${names}（可手动合并新配置点）`;
     }
     // 智能 diff：自动对比 local vs upstream 的 yaml 字段，输出差异 + AI 提示词
     if (upstreams.length > 0 && fs.existsSync(localCfg)) {
@@ -861,9 +878,15 @@ function parseArgs(args) {
   const rest = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
-    if (a === "--target" || a === "-t") argv.target = args[++i];
+    if (a === "--target" || a === "-t") {
+      argv.target = args[++i];
+      if (!argv.target) { console.error("错误：--target 需要跟目录路径，例如 --target ~/.claude/skills"); process.exit(1); }
+    }
     else if (a.startsWith("--target=")) argv.target = a.slice(9);
-    else if (a === "--skills" || a === "-s") argv.skills = args[++i];
+    else if (a === "--skills" || a === "-s") {
+      argv.skills = args[++i];
+      if (!argv.skills) { console.error("错误：--skills 需要跟技能名列表，例如 --skills daily-report,weekly-report"); process.exit(1); }
+    }
     else if (a.startsWith("--skills=")) argv.skills = a.slice(9);
     else if (a === "--yes" || a === "-y") argv.yes = true;
     else if (a === "--check") argv.check = true;

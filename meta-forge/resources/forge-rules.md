@@ -10,7 +10,7 @@
 2. **触发场景**：用户说什么话会触发？写进 description 的触发词；是否只在特定关键词出现时使用（如某内部平台专属技能）
 3. **产出形态**：对话输出？落盘文件（哪些格式）？HTML？截图？浏览器打开？
 4. **可配置项**：哪些行为用户会想改？→ 全部进 user-config.md
-5. **是否含 HTML 输出**：是 → 必须建 reference 双轨机制（机制三）；模板路径默认 `resources/reference.html`，沿用历史别名（launch.html / cover-template.html / handoff-template.html）必须在 SKILL.md frontmatter 声明 `artifact-template: <路径>`——未声明的别名，体检与回炉均按缺模板处理；否 → 无此要求
+5. **是否含 HTML 输出**：是 → 必须建 reference 双轨机制（机制三）；模板路径默认 `resources/reference.html`，沿用历史别名（launch.html / cover-template.html / handoff-template.html）必须在 SKILL.md frontmatter 声明 `artifact-template: <路径>`——未声明的别名，体检与回炉均按缺模板处理；否 → 无此要求。**是 → 必做页面族选择**：按产出形态从「六、页面设计系统」选族，页面效果按族默认生成，用户不必重新描述页面效果
 6. **页面是否有 localStorage 记忆**（含 HTML 时必问：主题/偏好/用户数据等）：是 → 机制六（多文件隔离）必植入
 7. **产物类型**（含 HTML 时必问）：工具型——固定页面反复打开、数据累积（如提示词管理台），升级提示是体验关键；快照型/生成型——生成即归档（如日报/文章页），旧产物不再改。工具型 → 机制八「工具型产物版本自检」必植入
 8. **归属**：入 SkillForge 仓库（需登记）还是独立技能（不登记）？
@@ -189,3 +189,69 @@
 4. README「目录结构」图：按需补新技能目录
 5. 登记后跑 `skill-forge ls` 验证技能出现在正确分类下
 6. package.json 的 files 数组：补技能目录名——npm 包内容遗漏教训（1.0.5 曾漏 monthly-report/meeting-minutes/quarterly-report 三技能，装包却无技能）；登记后跑 `npm pack --dry-run` 验证新技能目录出现在包内容清单中
+
+
+## 六、页面设计系统（页面族参考）
+
+含 HTML 输出的新技能，页面效果默认按「页面族」生成：族内视觉风格、布局骨架、交互组件默认生效，用户不必每次重新描述页面效果。澄清清单第 5 项确认含 HTML 输出时必做页面族选择——按产出形态对号入座；拿不准时列 2-4 族候选（附一句话气质描述）用 AskUserQuestion 问用户，不替用户做有风格争议的决定。
+
+### 页面族总览
+
+| 页面族 | 代表技能（真相源） | 适用形态 | 核心特征 |
+|:---|:---|:---|:---|
+| 报告卡片族 | daily/weekly/monthly/quarterly/annual-report、meeting-minutes、team-report-collector（真相源 annual-report 的 reference.html） | 汇报类内容页（日报/周报/月报/季报/年报/会议纪要） | 四层科技氛围背景 + 内容卡片带细纹 + 右下角主题换肤坞 + 顶部大标题区（hero 式，非 sticky 管理栏） |
+| 管理台族 | launchpad、prompt-pouch、prompt-coach、workdock（标题栏交互真相源 launchpad 的 launch.html；滚动隐藏+锚点导航完整范例 prompt-coach 的 reference.html） | 工具台/管理台/仪表盘（高频操作、需快速跳转） | sticky 标题栏 + 滚动隐藏/呼出 + 锚点导航 + 回顶按钮 + 主题换肤坞 + 页面与数据分离 |
+| 长文排版族 | article-to-html | 文章/文档排版页 | 思源黑体+Roboto 双字体白名单锁死（零侵权纪律）+ 封面 hero + 章节 section 730px 统一宽 |
+| 海报族 | one-pager | 一页纸海报/金句卡 | 一屏纵向排版 + 32 布局模板 + 25 配色 + ?shot PNG 截图 |
+| 数据看板族 | mentor | 行情/监控/数据密集看板 | 多主题换肤坞 + 多区块锚点导航 + 表单写回 JSON + 响应式手机端 |
+
+特殊产物（commit-heatmap 热力图、deck-stage/magic-deck 幻灯片、memory-recap 交接快照）不归族，按各自 reference.html 生成。
+
+### 族内通用组件规格（跨族复用，生成时照搬）
+
+**1. 标题栏滚动隐藏/呼出（管理台族标配；真相源 launchpad @92，prompt-coach @6 已实测）**
+
+CSS：
+
+```css
+header{position:sticky;top:0;z-index:30;transition:transform .28s cubic-bezier(.4,0,.2,1)}
+header.hd-hide{transform:translateY(-100%)}
+@media (prefers-reduced-motion:reduce){header{transition:none}}
+```
+
+JS：
+
+```js
+(function(){
+  var hd = document.querySelector('header');   /* 按页面实际标题栏选择器改（如 .top） */
+  if (!hd) return;
+  var lastY = 0, ticking = false;
+  function update(){
+    var y = window.scrollY || document.documentElement.scrollTop;
+    if (y <= 16){ hd.classList.remove('hd-hide'); }                    /* 回顶强制显示 */
+    else if (y > lastY + 6 && y > 80){ hd.classList.add('hd-hide'); }  /* 下滑滑出 */
+    else if (y < lastY - 6){ hd.classList.remove('hd-hide'); }         /* 上滑呼出 */
+    lastY = y; ticking = false;
+  }
+  window.addEventListener('scroll', function(){
+    if (!ticking){ ticking = true; requestAnimationFrame(update); }
+  }, { passive: true });
+})();
+```
+
+行为规格：下滑连续超 6px 且页面已滚过 80px → 滑出；上滑（<lastY-6）→ 立即呼出；回顶（y≤16）→ 强制显示；rAF 节流 + passive 监听；reduced-motion 降级关闭过渡。
+
+**2. 回顶按钮（管理台族标配）**：右下角悬浮圆钮；scrollY>600 显示；点击平滑滚回顶部。
+
+**3. 主题换肤坞（报告卡片族/管理台族标配）**：右下角 4-5 个色点；点击切 html[data-theme]；localStorage 记忆（键带内嵌 ID 命名空间，机制六）；页面内置多套主题时坞点只放常用 4-5 个。
+
+**4. 四层科技氛围背景（报告卡片族标配，管理台族可选）**：grid 网格 + stars 星点 + scanlines 扫描线 + beams 光带；固定定位铺满视口；正文容器 z-index 置上。
+
+**5. 锚点导航（管理台族区块多时标配）**：标题栏 nav.anchors 区块快跳；scroll 监听高亮当前区块（.on）；跳转后区块顶部留出标题栏高度余量。
+
+### 生成纪律
+
+- 选定页面族后：先 Read 该族真相源 reference.html + 对应技能 SKILL.md 与样式文档，以真相源为骨架逐处替换数据（机制三流程不变）
+- 族内交互组件照搬规格代码、选择器按页面实际结构改；改完 Playwright 实测交互（验证环 B 不变）
+- 用户点名「参考 XX 页面」时直接以该页面为真相源，不受族默认约束
+- 页面族与 LAUNCH 字段联动：报告卡片族/长文排版族/海报族 → `LAUNCH: artifact`；管理台族/数据看板族 → `LAUNCH: skill`

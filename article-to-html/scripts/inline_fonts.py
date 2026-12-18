@@ -15,6 +15,11 @@ WEIGHTS = ['400', '500', '700', '900']
 
 def main(src, dst, fontdir):
     html = open(src, encoding='utf-8').read()
+    # 内嵌字体的许可声明：Roboto 以 SIL OFL 1.1 分发（@fontsource 包），
+    # 许可证全文见下载脚本随附的 LICENSE-Roboto-OFL.txt
+    license_note = "/* Fonts: Roboto (SIL OFL 1.1, free for commercial use) — " \
+                   "self-hosted via @fontsource/roboto; see LICENSE-Roboto-OFL.txt */\n"
+    html = html.replace("</style>", license_note + "</style>", 1)
     for w in WEIGHTS:
         path = f"{fontdir.rstrip('/')}/roboto-latin-{w}-normal.woff2"
         data = 'data:font/woff2;base64,' + base64.b64encode(open(path, 'rb').read()).decode()

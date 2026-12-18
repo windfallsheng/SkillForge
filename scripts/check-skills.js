@@ -74,8 +74,10 @@ function parseConfigFields(text) {
   for (const line of block.split("\n")) {
     const m = line.match(/^([A-Za-z_][A-Za-z0-9_]*):\s*(.*)$/);
     if (!m) continue;
-    // 去行尾注释与引号，避免把说明文字当值
-    fields[m[1]] = m[2].replace(/\s+#.*$/, "").trim().replace(/^["']|["']$/g, "");
+    // 去行尾注释与引号，避免把说明文字当值；值以 # 开头（色值，如 THEME: #2e2e2e）不按注释截断
+    let v = m[2].trim();
+    if (!v.startsWith("#")) v = v.replace(/\s+#.*$/, "").trim();
+    fields[m[1]] = v.replace(/^["']|["']$/g, "");
   }
   return fields;
 }
@@ -196,9 +198,26 @@ function checkHygiene() {
 // 真实事故：launchpad/launchpad.local.json（本机绝对路径）与 backup/ 进过包，别人装上即预置失效目录
 const RUNTIME_MARKERS = [/\.local\.json$/i, /\.recent\.json$/i, /^backup$/i, /^logs$/i, /^__pycache__$/i, /\.bak-/i, /\.upstream\.md$/i, /\.merge-prompt\.md$/i];
 
+// files 排除条目（"!xxx"）的简化 glob → 正则：** 跨任意层级，* 单段内任意字符；
+// 用于判断运行态路径是否已被排除条目覆盖（npm 顺序敏感：! 条目须位于 include 之后，
+// 本检查只管「覆盖与否」，顺序问题靠 package.json 维护纪律）
+function globToRe(g) {
+  let re = "";
+  for (let i = 0; i < g.length; i++) {
+    const c = g[i];
+    if (c === "*" && g[i + 1] === "*") { re += ".*"; i++; }
+    else if (c === "*") { re += "[^/]*"; }
+    else { re += c.replace(/[.+?^${}()|[\]\\]/g, "\\$&"); }
+  }
+  return new RegExp("^" + re + "(?:/|$)");
+}
+
 function checkPackaging(dirs) {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   const whitelisted = new Set((pkg.files || []).filter((f) => !f.startsWith("!")));
+  const excludes = (pkg.files || []).filter((f) => f.startsWith("!"))
+    .map((f) => globToRe(f.slice(1).replace(/\/+$/, "")));
+  const excluded = (rel) => excludes.some((re) => re.test(rel));
   for (const d of dirs) {
     if (!whitelisted.has(d)) continue; // 已按子目录显式声明，不在检查范围
     const found = [];
@@ -214,9 +233,10 @@ function checkPackaging(dirs) {
       }
     };
     walk(path.join(ROOT, d), d);
-    if (found.length > 0) {
-      fail(d, `files 用整目录白名单，会把运行态文件打进 npm 包：${found.slice(0, 3).join("、")}` +
-        `${found.length > 3 ? ` 等 ${found.length} 项` : ""}（改为显式子目录，或加 "!<路径>" 排除）`);
+    const real = found.filter((f) => !excluded(f)); // 已被 files 排除条目覆盖的不算漏网
+    if (real.length > 0) {
+      fail(d, `files 用整目录白名单，会把运行态文件打进 npm 包：${real.slice(0, 3).join("、")}` +
+        `${real.length > 3 ? ` 等 ${real.length} 项` : ""}（改为显式子目录，或加 "!<路径>" 排除）`);
     }
   }
 }

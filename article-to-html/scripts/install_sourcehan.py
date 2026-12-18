@@ -64,11 +64,20 @@ def main():
         sys.exit(1)
     with zipfile.ZipFile(zip_path) as z:
         for n in z.namelist():
-            if n.lower().endswith('.otf') and 'license' not in n.lower():
-                base = os.path.basename(n)
-                with z.open(n) as f, open(os.path.join(target, base), 'wb') as out:
-                    out.write(f.read())
-                print('installed:', base)
+            name = os.path.basename(n)
+            if not name:
+                continue
+            low = name.lower()
+            if low.endswith('.otf') and 'license' not in low:
+                base = name
+            elif low.endswith(('.txt', '.pdf')) and 'license' in low:
+                # OFL 许可证全文随字体文件一并落盘（SIL OFL 分发要求）
+                base = 'SourceHanSansSC-LICENSE-OFL' + os.path.splitext(name)[1]
+            else:
+                continue
+            with z.open(n) as f, open(os.path.join(target, base), 'wb') as out:
+                out.write(f.read())
+            print('installed:', base)
     shutil.rmtree(tmp, ignore_errors=True)
     print('DONE: 思源黑体已安装到', target, '— 重启浏览器后生效')
     print('NOTE: 严禁执行 atsutil databases -removeUser（会破坏字体数据库）')

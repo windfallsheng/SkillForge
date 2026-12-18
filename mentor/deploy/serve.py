@@ -1,0 +1,1950 @@
+#!/usr/bin/env python3
+"""谋定 · 部署版 HTTP 服务：认证外壳 + 统一页面 + 数据桥 + 刷新链。
+
+页面与本地版（skill 版 serve.py）共享同一份 mentor.html 与 signals.json 数据契约；
+部署版独有：登录（主密码 admin / 访客通行码 guest 只读）、防爆破锁、单槽互踢、
+管理页（通行码 / 登录历史 / 会话）、config.yaml + holdings.csv 数据桥、一键刷新。
+
+用法：<venv>/python serve.py [端口，默认 8511]
+刷新链：POST api/refresh 立即返回 202 后台跑，GET api/refresh-status 查询状态（admin）
+依赖：PyYAML（pip install pyyaml）
+"""
+import base64
+import csv
+import hashlib
+import json
+import os
+import random
+import re
+import secrets
+import shutil
+import ssl
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
+import uuid
+from functools import partial
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+try:
+    import yaml
+except ImportError:
+    print("[serve] 缺少 PyYAML，请先安装：pip install pyyaml", file=sys.stderr)
+    sys.exit(1)
+
+import core.auth as auth
+import core.geoip as geoip
+
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8511
+WEB_DIR = ROOT / "web"                 # 页面源 mentor.html（与本地版同源）
+DATA_DIR = ROOT / "data"
+OUT_DIR = ROOT / "outputs"
+BACKUP_KEEP = 3
+BT_HISTORY_KEEP = 20  # 回测历史快照上限（outputs/backtest-history/，清单 outputs/backtest-history.json）
+ALLOWED_PUT = {"data/config.json", "data/holdings.json", "data/presets.json",
+               "data/watchlist.json", "data/simulations.json", "data/risk-presets.json",
+               "outputs/signals.json"}
+
+# ── 滑动拼图验证（防机刷：本地 SVG 缺口拼图 + 轨迹启发式，通过后签发一次性 pass token 供登录消费） ──
+_SLIDERS: dict = {}             # slider_id -> (gap_x, expires)   gap_x = 缺口槽中心 x（SVG 坐标）
+_SLIDER_PASS: dict = {}         # pass_token -> (ip, expires)     登录时消费，防重放/跨机复用
+_SLIDER_MAX = 500
+_SLIDER_TTL = 300
+_SLIDER_PASS_TTL = 120
+_SLIDER_TOL = 6                 # 缺口中心对齐容差（SVG 坐标）
+_BG_W, _BG_H, _PIECE = 320, 160, 44
+
+_STAR = ("M0,-10 L2.9,-3.1 L10,-3.1 L4.7,1.2 L6.8,9.5 L0,4.8 L-6.8,9.5 L-4.7,1.2 "
+         "L-10,-3.1 L-2.9,-3.1 Z")
+
+
+def _slider_bg_svg(gap_x: float, gap_y: float) -> str:
+    """拼图背景 320×160：暗底 + 装饰圆点/弧线 + 缺口槽（虚线框 + 暗星）。"""
+    deco = []
+    for _ in range(7):
+        deco.append(f'<circle cx="{random.uniform(10, 310):.1f}" cy="{random.uniform(10, 150):.1f}" '
+                    f'r="{random.uniform(3, 9):.1f}" fill="#22304f"/>')
+    for _ in range(3):
+        cx = random.uniform(40, 280)
+        cy = random.uniform(20, 140)
+        r = random.uniform(14, 30)
+        deco.append(f'<path d="M {cx - r:.1f} {cy:.1f} A {r:.1f} {r:.1f} 0 0 1 {cx + r:.1f} {cy:.1f}" '
+                    f'stroke="#22304f" stroke-width="2" fill="none" opacity=".8"/>')
+    gx = gap_x - _PIECE / 2
+    gy = gap_y - _PIECE / 2
+    slot = (f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{_PIECE}" height="{_PIECE}" rx="4" fill="#16203a"/>'
+            f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{_PIECE}" height="{_PIECE}" rx="4" fill="none" '
+            f'stroke="#f0b90b" stroke-dasharray="5 4" stroke-opacity=".55"/>'
+            f'<path d="{_STAR}" transform="translate({gap_x:.1f} {gap_y:.1f})" fill="#f0b90b" fill-opacity=".3"/>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{_BG_W}" height="{_BG_H}" '
+            f'viewBox="0 0 {_BG_W} {_BG_H}" preserveAspectRatio="none">'
+            f'<rect width="{_BG_W}" height="{_BG_H}" fill="#101a2f"/>'
+            + "".join(deco) + slot + "</svg>")
+
+
+def _slider_piece_svg() -> str:
+    """拼图块 44×44：亮底 + 金色实线框 + 金星。"""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{_PIECE}" height="{_PIECE}" '
+            f'viewBox="0 0 {_PIECE} {_PIECE}">'
+            f'<rect x=".75" y=".75" width="{_PIECE - 1.5}" height="{_PIECE - 1.5}" rx="4" fill="#22304f" '
+            f'stroke="#f0b90b" stroke-width="1.5"/>'
+            f'<path d="{_STAR}" transform="translate(22 22)" fill="#f9dd7d"/>'
+            "</svg>")
+
+
+def _issue_slider() -> tuple[str, float, float]:
+    """签发一次性拼图 → (slider_id, gap_x, gap_y)。过期与超量条目顺手清理。"""
+    global _SLIDERS
+    now = time.time()
+    for k in [k for k, (_, exp) in _SLIDERS.items() if exp < now]:
+        _SLIDERS.pop(k, None)
+    if len(_SLIDERS) > _SLIDER_MAX:
+        for k in sorted(_SLIDERS, key=lambda k: _SLIDERS[k][1])[:100]:
+            _SLIDERS.pop(k, None)
+    sid = secrets.token_hex(16)
+    gap_x = random.uniform(62, 258)     # 槽中心 x：块左缘可停在 40~236，两端留余量
+    gap_y = random.uniform(34, 126)     # 槽中心 y：块高 44，上下各留 ≥12
+    _SLIDERS[sid] = (gap_x, now + _SLIDER_TTL)
+    return sid, gap_x, gap_y
+
+
+def _trace_sane(trace) -> bool:
+    """轨迹启发式：≥4 个采样点且总时长 ≥300ms（机器瞬移式拖动会被拦）。"""
+    if not isinstance(trace, list) or len(trace) < 4:
+        return False
+    try:
+        t0 = float(trace[0][0])
+        t1 = float(trace[-1][0])
+    except (TypeError, ValueError, IndexError):
+        return False
+    return (t1 - t0) >= 300
+
+
+def _check_slider_pass(ip: str, token: str) -> bool:
+    """消费一次性 pass token（对错皆销毁 + IP 匹配，防重放/跨机复用）。"""
+    if not token:
+        return False
+    ent = _SLIDER_PASS.pop(token, None)
+    if not ent or ent[1] < time.time():
+        return False
+    return ent[0] == ip
+
+
+# 后台刷新任务状态（异步化：页面点刷新不阻塞，跑完页面自动重载）
+_REFRESH_LOCK = threading.Lock()
+_REFRESH = {"running": False, "started_at": None, "finished_at": None, "ok": None, "detail": ""}
+
+
+def _run_refresh_job() -> None:
+    """后台线程跑刷新链（单槽互斥，_REFRESH 状态驱动页面轮询）。"""
+    try:
+        _sync_json_from_yaml()
+        py = sys.executable
+        venv_py = ROOT / ".venv" / "bin" / "python"
+        if venv_py.exists():
+            py = str(venv_py)
+        refresh = ROOT / "scripts" / "refresh.py"
+        if not refresh.exists():
+            ok, detail = False, "scripts/refresh.py 缺失（请从 skill 版同步）"
+        else:
+            proc = subprocess.run([py, str(refresh), "--dir", str(ROOT), "--core", str(ROOT)],
+                                  capture_output=True, text=True, timeout=3600)
+            if proc.returncode != 0:
+                tail = (proc.stderr or proc.stdout or "")[-400:]
+                ok, detail = False, f"刷新链失败：{tail}"
+            else:
+                ok, detail = True, (proc.stdout or "").strip()[-200:]
+    except subprocess.TimeoutExpired:
+        ok, detail = False, "刷新超时（3600s）"
+    except Exception as e:
+        ok, detail = False, f"刷新失败: {e}"
+    with _REFRESH_LOCK:
+        _REFRESH.update(running=False,
+                        finished_at=time.strftime("%Y-%m-%d %H:%M:%S"), ok=ok, detail=detail)
+
+
+# 后台回测任务状态（照刷新模式：POST 立即 202，跑完页面打开报告）
+_BACKTEST_LOCK = threading.Lock()
+_BACKTEST = {"running": False, "started_at": None, "finished_at": None, "ok": None, "detail": ""}
+
+
+def _run_backtest_job() -> None:
+    """后台线程跑网格回测（单槽互斥，_BACKTEST 状态驱动页面轮询）。"""
+    try:
+        py = sys.executable
+        venv_py = ROOT / ".venv" / "bin" / "python"
+        if venv_py.exists():
+            py = str(venv_py)
+        proc = subprocess.run(
+            [py, "-m", "core.backtest", "--config", "config.yaml",
+             "--html", "--out", "outputs/backtest_report.html"],
+            cwd=str(ROOT), capture_output=True, text=True, timeout=900)
+        if proc.returncode != 0:
+            tail = (proc.stderr or proc.stdout or "")[-400:]
+            ok, detail = False, f"回测失败：{tail}"
+        else:
+            ok, detail = True, (proc.stdout or "").strip()[-200:]
+            _archive_backtest_history(proc.stdout or "")  # 回测成功才留档，失败不覆盖历史
+    except subprocess.TimeoutExpired:
+        ok, detail = False, "回测超时（900s）"
+    except Exception as e:
+        ok, detail = False, f"回测失败: {e}"
+    with _BACKTEST_LOCK:
+        _BACKTEST.update(running=False,
+                         finished_at=time.strftime("%Y-%m-%d %H:%M:%S"), ok=ok, detail=detail)
+
+_LOGO = (
+    '<svg viewBox="0 0 48 48" width="76" height="76" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+    '<defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">'
+    '<stop offset="0" stop-color="#f9dd7d"/><stop offset="1" stop-color="#c98a12"/></linearGradient></defs>'
+    '<circle cx="24" cy="24" r="22" fill="none" stroke="#f0b90b" stroke-opacity=".9" stroke-width="1.6"/>'
+    '<circle cx="24" cy="24" r="16.5" fill="none" stroke="#f0b90b" stroke-opacity=".28" stroke-width="1"/>'
+    '<circle cx="24" cy="4.2" r="1.7" fill="#f0b90b"/>'
+    '<circle cx="24" cy="43.8" r="1.1" fill="#f0b90b" opacity=".5"/>'
+    '<circle cx="4.2" cy="24" r="1.1" fill="#f0b90b" opacity=".5"/>'
+    '<circle cx="43.8" cy="24" r="1.1" fill="#f0b90b" opacity=".5"/>'
+    '<path d="M10 33 Q14 30 18 33 T26 33 T34 33" fill="none" stroke="#f0b90b" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/>'
+    '<path d="M12.5 37.5 Q16.5 34.5 20.5 37.5 T28.5 37.5 T35.5 37.5" fill="none" stroke="#f0b90b" stroke-opacity=".26" stroke-width="1.2" stroke-linecap="round"/>'
+    '<text x="24" y="21.5" text-anchor="middle" dominant-baseline="central" font-size="16.5" font-weight="800" fill="url(#lg)">谋</text>'
+    '</svg>'
+)
+
+# ══════════════════ 数据桥：yaml/csv ↔ JSON 契约 ══════════════════
+
+def _yaml_val(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return str(v)
+    return '"' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _patch_config_yaml(top: dict, sections: dict, targets: list | None = None) -> bool:
+    """行级更新 config.yaml：只替换目标键的值行，注释与其余结构原样保留（与 app.py 同款逻辑）。"""
+    path = ROOT / "config.yaml"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    out = []
+    section = None
+    in_targets = False
+    for ln in lines:
+        stripped = ln.strip()
+        if not stripped or stripped.startswith("#"):
+            out.append(ln)
+            continue
+        indent = len(ln) - len(ln.lstrip())
+        if indent == 0:
+            key = stripped.split(":")[0].strip()
+            section = key
+            if key in top:
+                out.append(f"{key}: {_yaml_val(top[key])}")
+                continue
+            out.append(ln)
+            continue
+        if indent == 4 and stripped.startswith("targets:"):
+            out.append(ln)
+            if targets is not None:
+                for t in targets:
+                    la = t.get("level_amount")
+                    extra = f", level_amount: {int(la)}" if la else ""
+                    out.append(f'    - {{symbol: "{t["symbol"]}", name: {_yaml_val(t["name"])}, type: "{t["type"]}"{extra}}}')
+                in_targets = True
+            continue
+        if in_targets:
+            if indent <= 2:
+                in_targets = False
+            else:
+                continue
+        if indent == 2 and section in sections and stripped.split(":")[0].strip() in sections[section]:
+            key = stripped.split(":")[0].strip()
+            out.append(f"  {key}: {_yaml_val(sections[section][key])}")
+            continue
+        out.append(ln)
+    shutil.copy2(path, path.with_suffix(".yaml.bak"))
+    path.write_text("\n".join(out) + "\n", encoding="utf-8")
+    try:
+        yaml.safe_load(path.read_text(encoding="utf-8"))
+    except Exception:
+        shutil.copy2(path.with_suffix(".yaml.bak"), path)
+        return False
+    return True
+
+
+def _cfg_to_json(cfg: dict) -> dict:
+    """config.yaml dict → 页面 JSON 契约（grid 去掉部署版专属 cash_ratio）。"""
+    g = {k: v for k, v in cfg.get("grid", {}).items() if k != "cash_ratio"}
+    return {
+        "capital": int(cfg.get("capital", 50000)),
+        "grid": g,
+        "risk": dict(cfg.get("risk", {})),
+        "convertible_bond": dict(cfg.get("convertible_bond", {})),
+    }
+
+
+def _json_to_sections(data: dict) -> tuple[dict, dict, list | None]:
+    """页面 JSON 契约 → patch 参数（top/sections/targets）。"""
+    g = dict(data.get("grid", {}))
+    targets = g.pop("targets", None)
+    base = float(g.get("base_ratio", 0.4))
+    top = {"capital": int(data.get("capital", 50000))}
+    sections = {
+        "grid": dict(g, cash_ratio=round(1.0 - base, 4)),
+        "risk": dict(data.get("risk", {})),
+        "convertible_bond": dict(data.get("convertible_bond", {})),
+    }
+    return top, sections, targets
+
+
+def _sync_json_from_yaml() -> None:
+    """启动/写回后：yaml/csv/presets → 三份 JSON 落盘（引擎与页面共同只读它们）。"""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8")) or {}
+    (DATA_DIR / "config.json").write_text(
+        json.dumps(_cfg_to_json(cfg), ensure_ascii=False, indent=2), encoding="utf-8")
+    _sync_holdings_json()
+    _sync_presets_json(cfg)
+
+
+def _sync_holdings_json() -> None:
+    hf = ROOT / "data" / "holdings.csv"
+    positions = []
+    if hf.exists():
+        with hf.open(encoding="utf-8-sig", newline="") as f:
+            for r in csv.DictReader(f):
+                positions.append({
+                    "type": r.get("type", "stock"),
+                    "code": str(r.get("code", "")).strip(),
+                    "name": r.get("name", "").strip(),
+                    "quantity": int(float(r.get("quantity", 0) or 0)),
+                    "cost_price": float(r.get("cost_price", 0) or 0),
+                    "note": r.get("note", ""),
+                    "current_price": float(r.get("current_price", 0) or 0),
+                })
+    (DATA_DIR / "holdings.json").write_text(
+        json.dumps({"positions": positions, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S+08:00")},
+                   ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _sync_presets_json(cfg: dict) -> None:
+    presets = {}
+    pdir = ROOT / "presets"
+    if pdir.exists():
+        for p in sorted(pdir.glob("*.yaml")):
+            d = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+            presets[p.stem] = _cfg_to_json(d)
+    active = cfg.get("preset", "default")
+    if active not in presets:
+        active = "default" if "default" in presets else next(iter(presets), "default")
+    (DATA_DIR / "presets.json").write_text(
+        json.dumps({"active": active, "presets": presets}, ensure_ascii=False, indent=2),
+        encoding="utf-8")
+
+
+def _write_json_to_yaml(rel: str, data) -> None:
+    """页面写回 JSON 后，反向同步权威文件（config.yaml / holdings.csv / presets/*.yaml）。"""
+    if rel == "data/config.json":
+        top, sections, targets = _json_to_sections(data)
+        _patch_config_yaml(top, sections, targets)
+    elif rel == "data/holdings.json":
+        rows = []
+        for p in data.get("positions", []):
+            rows.append({
+                "type": p.get("type", "stock"), "code": p.get("code", ""), "name": p.get("name", ""),
+                "quantity": int(p.get("quantity", 0)), "cost_price": float(p.get("cost_price", 0) or 0),
+                "note": p.get("note", ""),
+            })
+        hf = ROOT / "data" / "holdings.csv"
+        hf.parent.mkdir(parents=True, exist_ok=True)
+        with hf.open("w", encoding="utf-8-sig", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=["type", "code", "name", "quantity", "cost_price", "note"])
+            w.writeheader()
+            w.writerows(rows)
+    elif rel == "data/presets.json":
+        pdir = ROOT / "presets"
+        pdir.mkdir(parents=True, exist_ok=True)
+        for name, cfg in data.get("presets", {}).items():
+            if not name or "/" in name or name.startswith("_"):
+                continue
+            full = _cfg_to_yaml_full(cfg, name)
+            (pdir / f"{name}.yaml").write_text(full, encoding="utf-8")
+        active = data.get("active")
+        if active:
+            _patch_config_yaml({"preset": active}, {}, None)
+    _sync_json_from_yaml()
+
+
+def _cfg_to_yaml_full(cfg: dict, name: str) -> str:
+    """JSON 契约 → 完整方案 yaml（继承部署版结构：grid.cash_ratio + 空 ai/data/outputs 段）。"""
+    g = dict(cfg.get("grid", {}))
+    g.pop("targets", None)
+    base = float(g.get("base_ratio", 0.4))
+    g["cash_ratio"] = round(1.0 - base, 4)
+    lines = [
+        f"# 谋定方案「{name}」· 由页面写回生成",
+        "preset: " + _yaml_val(name),
+        "capital: " + str(int(cfg.get("capital", 50000))),
+        "",
+        "grid:",
+    ]
+    for k in ["grid_step", "base_ratio", "cash_ratio", "levels", "level_amount",
+              "max_position_ratio", "stop_loss_ratio", "floor_buffer", "lookback_days"]:
+        lines.append(f"  {k}: {_yaml_val(g.get(k, 0))}")
+    lines.append("  targets:")
+    for t in cfg.get("grid", {}).get("targets", []):
+        la = t.get("level_amount")
+        extra = f", level_amount: {int(la)}" if la else ""
+        lines.append(f'    - {{symbol: "{t["symbol"]}", name: {_yaml_val(t["name"])}, type: "{t["type"]}"{extra}}}')
+    lines += ["", "convertible_bond:"]
+    for k in ["max_holdings", "per_amount", "max_position_ratio", "double_low_top",
+              "buy_price_max", "buy_premium_max", "sell_price_gt", "sell_premium_gt",
+              "sell_double_low_pct", "combo_stop_loss"]:
+        lines.append(f"  {k}: {_yaml_val(cfg.get('convertible_bond', {}).get(k, 0))}")
+    lines += ["", "risk:"]
+    for k in ["reserve_liquidity", "max_total_position", "single_side_down_days"]:
+        lines.append(f"  {k}: {_yaml_val(cfg.get('risk', {}).get(k, 0))}")
+    lines += ["", "ai:", "  enabled: false", "", "data:", "  market_dir: \"data/market\"",
+              "  cb_file: \"data/cb.parquet\"", "  holdings_file: \"data/holdings.csv\"",
+              "  stale_days: 4", "", "outputs:", "  dir: \"outputs\"",
+              '  signal_prefix: "signals_RULE"', '  ai_prefix: "ai_review_AI"', ""]
+    return "\n".join(lines)
+
+
+# ══════════════════ 校验（与本地版 serve.py 同款契约） ══════════════════
+
+def _validate_config(data, prefix="config.json") -> str | None:
+    if not isinstance(data, dict) or "capital" not in data:
+        return f"{prefix} 必须含 capital 字段"
+    for key in ("grid", "risk", "convertible_bond"):
+        if not isinstance(data.get(key), dict):
+            return f"{prefix} 缺少 {key} 段"
+    if not isinstance(data.get("grid", {}).get("targets"), list):
+        return "grid.targets 必须是数组"
+    for i, t in enumerate(data["grid"]["targets"]):
+        if not isinstance(t, dict) or not str(t.get("symbol", "")).isdigit() or len(str(t.get("symbol", ""))) != 6:
+            return f"标的第 {i + 1} 行：symbol 应为 6 位数字"
+    return None
+
+
+def _validate(rel: str, data) -> str | None:
+    if rel == "data/config.json":
+        err = _validate_config(data, "config.json")
+        if err:
+            return err
+    if rel == "data/presets.json":
+        if not isinstance(data, dict) or not isinstance(data.get("presets"), dict):
+            return "presets.json 的 presets 必须是对象"
+        if data.get("active") and data.get("active") not in data["presets"]:
+            return "active 必须指向 presets 中存在的方案名"
+        for name, cfg in data["presets"].items():
+            if not isinstance(name, str) or not name.strip():
+                return "方案名必须是非空字符串"
+            err = _validate_config(cfg, f"方案「{name}」")
+            if err:
+                return err
+    if rel == "data/risk-presets.json":
+        if not isinstance(data, dict) or not isinstance(data.get("presets"), dict):
+            return "risk-presets.json 的 presets 必须是对象"
+        if data.get("active") and data.get("active") not in data["presets"]:
+            return "active 必须指向 presets 中存在的风控模板名"
+        for name, rk in data["presets"].items():
+            if not isinstance(name, str) or not name.strip():
+                return "风控模板名必须是非空字符串"
+            if not isinstance(rk, dict):
+                return f"风控模板「{name}」必须是对象"
+            for key in ("reserve_liquidity", "max_total_position", "single_side_down_days"):
+                if not isinstance(rk.get(key), (int, float)):
+                    return f"风控模板「{name}」缺少数值字段 {key}"
+    if rel == "data/holdings.json":
+        if not isinstance(data, dict) or not isinstance(data.get("positions"), list):
+            return "holdings.json 的 positions 必须是数组"
+        for i, p in enumerate(data["positions"]):
+            if not isinstance(p, dict) or not p.get("code") or not p.get("name"):
+                return f"持仓第 {i + 1} 行：code 与 name 不能为空"
+    if rel == "outputs/signals.json":
+        if not isinstance(data, dict) or "generated_at" not in data or not isinstance(data.get("signals"), list):
+            return "signals.json 必须含 generated_at 与 signals 数组"
+    return None
+
+
+def _backup(target: Path) -> None:
+    if not target.exists():
+        return
+    bdir = ROOT / "backup"
+    bdir.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    dst = bdir / f"{target.name}.bak-{stamp}"
+    n = 1
+    while dst.exists():
+        dst = bdir / f"{target.name}.bak-{stamp}-{n}"
+        n += 1
+    shutil.copy2(target, dst)
+    olds = sorted(bdir.glob(f"{target.name}.bak-*"), key=lambda p: p.name, reverse=True)
+    for old in olds[BACKUP_KEEP:]:
+        old.unlink()
+
+
+
+def _archive_backtest_history(stdout: str) -> None:
+    """回测成功后把报告快照滚动存档 outputs/backtest-history/，维护 outputs/backtest-history.json 清单（留 BT_HISTORY_KEEP 份）。
+    清单条目 file/at/range/ret：区间与总收益从回测 stdout 解析（解析不到留空）；报告页「📜 历史」下拉与管理页区块读同一清单。"""
+    rep_path = OUT_DIR / "backtest_report.html"
+    if not rep_path.exists():
+        return
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    hdir = OUT_DIR / "backtest-history"
+    hdir.mkdir(parents=True, exist_ok=True)
+    hist_json = OUT_DIR / "backtest-history.json"
+    lst: list = []
+    if hist_json.exists():
+        try:
+            lst = json.loads(hist_json.read_text(encoding="utf-8")).get("list", [])
+        except Exception:
+            lst = []
+    dst = hdir / f"backtest-{stamp}.html"
+    shutil.copy2(rep_path, dst)
+    rng, ret = "", ""
+    k = stdout.find("区间 ")
+    if k >= 0:
+        e = stdout.find("（", k)
+        rng = stdout[k + 3:e].strip()
+    k = stdout.find("总收益 ")
+    if k >= 0:
+        e = stdout.find("%", k)
+        ret = stdout[k + 4:e + 1].strip()
+    lst.insert(0, {"file": dst.name, "at": time.strftime("%Y-%m-%d %H:%M"), "range": rng, "ret": ret})
+    keep = lst[:BT_HISTORY_KEEP]
+    for item in lst[BT_HISTORY_KEEP:]:  # 清理超限旧档
+        p = hdir / item["file"]
+        if p.exists():
+            p.unlink()
+    hist_json.write_text(json.dumps({"list": keep}, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _list_bt_history() -> list:
+    """管理页回测历史清单：读 outputs/backtest-history.json（新→旧），坏文件返回空。"""
+    try:
+        return json.loads((OUT_DIR / "backtest-history.json").read_text(encoding="utf-8")).get("list", [])
+    except Exception:
+        return []
+
+
+def _list_backups() -> list:
+    """管理页数据备份清单：backup/ 目录按名倒序（新→旧）。"""
+    bdir = ROOT / "backup"
+    if not bdir.exists():
+        return []
+    return sorted((p.name for p in bdir.glob("*.bak-*")), reverse=True)
+
+# ══════════════════ 页面实例 ID ══════════════════
+
+def _page_instance_id() -> str:
+    idf = WEB_DIR / ".mentor-id"
+    if idf.exists():
+        v = idf.read_text(encoding="utf-8").strip()
+        if len(v) == 36:
+            return v
+    v = str(uuid.uuid4())
+    WEB_DIR.mkdir(parents=True, exist_ok=True)
+    idf.write_text(v, encoding="utf-8")
+    return v
+
+
+def _serve_mentor_html(role: str) -> bytes:
+    p = WEB_DIR / "mentor.html"
+    if not p.exists():
+        return "页面缺失：web/mentor.html 不存在（请从 skill 版 reference.html 生成）".encode("utf-8")
+    s = p.read_text(encoding="utf-8")
+    if "REPLACE-WITH-INSTANCE-ID" in s:
+        s = s.replace('<meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">',
+                      f'<meta name="mentor-id" content="{_page_instance_id()}">', 1)
+    if role in ("admin", "guest"):
+        # 部署模式标记：页面据此切云模式（AI 会话走服务端模型清单与多用户会话存储）
+        s = s.replace("</head>", f'<meta name="mentor-role" content="{role}">\n</head>', 1)
+    return s.encode("utf-8")
+
+
+# ══════════════════ 登录 / 管理页 HTML ══════════════════
+
+def _page(title: str, inner: str) -> bytes:
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title}</title>
+<style>
+:root {{ --bg:#0b1120; --card:#111a2e; --border:#1e2b47; --text:#e6edf7; --sub:#8b98b3; --accent:#f0b90b; --accent-2:#fbbf24; --ok:#4ade80; --warn:#fbbf24; --danger:#f87171; }}
+* {{ box-sizing:border-box; }}
+body {{ margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  background-image:linear-gradient(rgba(240,185,11,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(240,185,11,.03) 1px,transparent 1px);
+  background-size:32px 32px; min-height:100vh; }}
+.wrap {{ max-width:460px; margin:0 auto; padding:56px 20px 40px; }}
+.brand {{ text-align:center; margin-bottom:28px; animation:brandIn .6s cubic-bezier(.22,1,.36,1) both; }}
+@keyframes brandIn {{ from {{ opacity:0; transform:translateY(-8px); }} }}
+.brand h1 {{ font-size:2rem; margin:10px 0 0; letter-spacing:2px; }}
+.brand .slogan {{ color:var(--sub); font-size:.92rem; margin-top:6px; }}
+.brand .en {{ color:var(--accent); font-size:.85rem; letter-spacing:3px; margin-left:8px; }}
+/* @38 卡片语义色条（登录/管理 = 决策核心金）+ 入场动效 */
+.card {{ background:var(--card); border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:14px; padding:26px 24px; box-shadow:0 8px 32px rgba(0,0,0,.4); animation:cardIn .5s .08s cubic-bezier(.22,1,.36,1) both; }}
+@keyframes cardIn {{ from {{ opacity:0; transform:translateY(14px); }} to {{ opacity:1; transform:none; }} }}
+label {{ display:block; color:var(--sub); font-size:.85rem; margin-bottom:8px; }}
+input[type=password] {{ width:100%; padding:12px 14px; border-radius:9px; border:1px solid var(--border);
+  background:#0d1526; color:var(--text); font-size:.98rem; outline:none; transition:border-color .15s, box-shadow .2s; }}
+input[type=password]:focus {{ border-color:var(--accent); box-shadow:0 0 0 3px rgba(240,185,11,.15); }}
+/* @43 密码可见性切换：眼睛按钮嵌在输入框右侧（不抢按钮全局样式） */
+.pwd-wrap{{position:relative;}}
+.pwd-wrap input{{padding-right:42px;}}
+.pwd-eye{{position:absolute;right:5px;top:50%;width:32px;height:32px;margin:0;padding:0;border:none;background:none;
+  display:flex;align-items:center;justify-content:center;border-radius:7px;cursor:pointer;color:var(--sub);
+  transform:translateY(-50%);transition:color .15s, background .15s, transform .15s;}}
+.pwd-eye:hover{{color:var(--accent);background:rgba(240,185,11,.1);box-shadow:none;filter:none;transform:translateY(-50%);}}
+.pwd-eye .eye-slash{{display:none;}}
+.pwd-eye.on .eye{{display:none;}}
+.pwd-eye.on .eye-slash{{display:block;}}
+.slider-wrap{{margin-top:14px;}}
+.sl-box{{position:relative;aspect-ratio:2/1;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#101a2f;}}
+.sl-bg{{position:absolute;inset:0;width:100%;height:100%;display:block;}}
+.sl-piece{{position:absolute;top:0;left:0;width:13.75%;height:27.5%;pointer-events:none;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.5);transition:left .12s ease;}}
+.sl-piece.ok{{opacity:0;transform:scale(1.15);transition:opacity .25s, transform .25s;}}
+.sl-track{{position:relative;margin-top:10px;height:48px;border-radius:9px;border:1px solid var(--border);background:#0d1526;touch-action:none;overflow:hidden;}}
+.sl-fill{{position:absolute;top:0;left:0;height:100%;width:0;border-radius:8px 0 0 8px;background:linear-gradient(90deg,rgba(240,185,11,.18),rgba(240,185,11,.42));pointer-events:none;}}
+.sl-fill.ok{{background:linear-gradient(90deg,rgba(74,222,128,.16),rgba(74,222,128,.38));}}
+.sl-knob{{position:absolute;top:0;left:0;height:100%;width:13.75%;border-radius:8px;cursor:grab;display:flex;align-items:center;justify-content:center;color:#201a05;background:linear-gradient(135deg,#f9dd7d,#c98a12);user-select:none;-webkit-user-select:none;touch-action:none;}}
+.sl-knob:active{{cursor:grabbing;}}
+.sl-knob:focus-visible{{outline:none;box-shadow:inset 0 0 0 2px rgba(240,185,11,.55);}}
+.sl-knob.ok{{background:linear-gradient(135deg,#86efac,#16a34a);}}
+.sl-knob.bad{{background:linear-gradient(135deg,#fca5a5,#dc2626);}}
+.sl-hint{{color:var(--sub);font-size:.75rem;margin-top:8px;min-height:1.2em;}}
+.sl-hint.drag{{color:var(--accent);}}
+.sl-hint.ok{{color:var(--ok);}}
+.sl-hint.bad{{color:var(--danger);}}
+.sl-box.bad{{animation:slShake .4s;}}
+.sl-box.ok{{border-color:rgba(74,222,128,.55);}}
+.sl-box.ok .sl-bg{{opacity:.55;transition:opacity .3s;}}
+.sl-box.loading::after{{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(240,185,11,.14) 50%,transparent 60%);animation:slScan 1.2s linear infinite;}}
+@keyframes slShake{{0%,100%{{transform:translateX(0)}}20%{{transform:translateX(-6px)}}40%{{transform:translateX(6px)}}60%{{transform:translateX(-4px)}}80%{{transform:translateX(4px)}}}}
+@keyframes slScan{{0%{{transform:translateX(-100%)}}100%{{transform:translateX(100%)}}}}
+input[type=text] {{ width:100%; padding:12px 14px; border-radius:9px; border:1px solid var(--border);
+  background:#0d1526; color:var(--text); font-size:.98rem; letter-spacing:3px; outline:none; text-transform:uppercase; transition:border-color .15s, box-shadow .2s; }}
+input[type=text]:focus {{ border-color:var(--accent); box-shadow:0 0 0 3px rgba(240,185,11,.15); }}
+button {{ width:100%; margin-top:16px; padding:12px; border:none; border-radius:9px; cursor:pointer;
+  background:linear-gradient(135deg,#f9dd7d,#c98a12); color:#201a05; font-size:1rem; font-weight:700;
+  transition:transform .15s, box-shadow .2s, filter .2s; }}
+button:hover {{ transform:translateY(-1px); filter:brightness(1.07); box-shadow:0 6px 18px rgba(201,138,18,.35); }}
+button.ghost {{ background:transparent; border:1px solid var(--border); color:var(--text); font-weight:400; }}
+button.ghost:hover {{ border-color:var(--accent); color:var(--accent); filter:none; box-shadow:none; }}
+button.danger {{ background:transparent; border:1px solid rgba(248,113,113,.4); color:var(--danger); }}
+button.danger:hover {{ background:rgba(248,113,113,.12); filter:none; box-shadow:none; }}
+.msg {{ margin-top:14px; font-size:.88rem; border-radius:8px; padding:10px 12px; display:none; }}
+.msg.show {{ display:block; animation:msgIn .3s ease both; }}
+@keyframes msgIn {{ from {{ opacity:0; transform:translateY(-4px); }} }}
+.msg.err {{ background:rgba(248,113,113,.12); color:#fca5a5; border:1px solid rgba(248,113,113,.3); }}
+.msg.warn {{ background:rgba(251,191,36,.12); color:#fcd34d; border:1px solid rgba(251,191,36,.3); }}
+.msg.ok {{ background:rgba(74,222,128,.12); color:#86efac; border:1px solid rgba(74,222,128,.3); }}
+.tip {{ color:var(--sub); font-size:.8rem; text-align:center; margin-top:18px; }}
+table {{ width:100%; border-collapse:collapse; font-size:.88rem; }}
+th,td {{ text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); }}
+table tr:nth-child(even) td {{ background: rgba(127,140,160,.08); }}
+th {{ color:var(--sub); font-weight:500; font-size:.8rem; }}
+.code {{ font-family:ui-monospace,Menlo,monospace; color:var(--accent); letter-spacing:1px; }}
+h2 {{ font-size:1.05rem; margin:26px 0 10px; color:var(--accent-2); }}
+h2:first-of-type {{ margin-top:0; }}
+a {{ color:var(--accent); }}
+.actions {{ display:flex; gap:10px; }}
+.actions button {{ width:auto; flex:1; }}
+.actions a:hover {{ transform:translateY(-1px); transition:transform .15s; }}
+/* @44 管理页分区折叠：h2 可点，分区默认展开，箭头随状态旋转 */
+h2.fold {{ cursor:pointer; display:flex; align-items:center; gap:8px; }}
+h2.fold .fold-arw {{ margin-left:4px; flex:0 0 auto; width:1em; height:1em; display:inline-flex; align-items:center; justify-content:center; opacity:.55; transition:transform .3s cubic-bezier(.4,0,.2,1); }}
+h2.fold .fold-arw::before {{ content:""; width:.5em; height:.5em; margin-top:-.2em; border-right:1.6px solid currentColor; border-bottom:1.6px solid currentColor; transform:rotate(45deg); }}
+h2.fold.off .fold-arw {{ transform:rotate(-90deg); }}
+.fold-sec {{ transition:opacity .2s; }}
+.fold-sec.off {{ display:none; }}
+@media (prefers-reduced-motion: reduce) {{
+  .brand, .card, .msg.show, .sl-box.bad, .sl-box.loading::after {{ animation:none; }}
+  button:hover, .actions a:hover {{ transform:none; }}
+  .sl-piece {{ transition:none; }}
+}}
+</style></head><body><div class="wrap">
+<div class="brand">{_LOGO}<h1>谋定 <span class="en">MENTOR</span></h1>
+<div class="slogan">先胜而后求战 · Win before you fight.</div></div>
+{inner}
+</div>
+<script>
+/* @44 管理页分区折叠：h2 点击收起/展开相邻分区 */
+document.querySelectorAll('h2.fold').forEach(function (h) {{
+  h.addEventListener('click', function () {{
+    var sec = h.nextElementSibling;
+    var off = false;
+    if (sec && sec.classList) {{ sec.classList.toggle('off'); off = sec.classList.contains('off'); }}
+    h.classList.toggle('off', off);
+  }});
+}});
+</script>
+</body></html>""".encode("utf-8")
+
+
+_SLIDER_BLOCK = """<div class="slider-wrap">
+<div class="sl-box" id="sl-box" title="点图换一张"><img class="sl-bg" id="sl-bg" alt="拼图背景">
+<img class="sl-piece" id="sl-piece" alt="拼图块"></div>
+<div class="sl-track" id="sl-track"><div class="sl-fill" id="sl-fill"></div><div class="sl-knob" id="sl-knob" title="按住拖动 · 聚焦后可用 ←→ 微调" tabindex="0" role="slider" aria-label="滑块验证" aria-valuemin="0" aria-valuemax="320" aria-valuenow="0"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div></div>
+<div class="sl-hint" id="sl-hint">按住滑块，拖到缺口位置对齐</div>
+<input type="hidden" name="slider_pass" id="slider-pass" value="">
+</div>
+<script>
+(function () {
+  var box = document.getElementById('sl-box'), bg = document.getElementById('sl-bg'),
+      piece = document.getElementById('sl-piece'), track = document.getElementById('sl-track'),
+      knob = document.getElementById('sl-knob'), hint = document.getElementById('sl-hint'),
+      fill = document.getElementById('sl-fill'), pass = document.getElementById('slider-pass');
+  var ok = false, dragging = false, trace = [], kActive = false;
+  function setX(nx) {
+    var range = track.clientWidth - knob.clientWidth;
+    nx = Math.min(Math.max(nx, 0), range);
+    knob.style.left = nx + 'px';
+    piece.style.left = nx + 'px';
+    fill.style.width = (nx + knob.clientWidth / 2) + 'px';
+    knob.setAttribute('aria-valuenow', Math.round(nx));
+  }
+  function load() {
+    ok = false; pass.value = ''; kActive = false;
+    box.classList.remove('ok'); box.classList.remove('bad');
+    knob.classList.remove('ok'); knob.classList.remove('bad');
+    fill.classList.remove('ok'); piece.classList.remove('ok');
+    box.classList.add('loading');
+    hint.textContent = '按住滑块，拖到缺口位置对齐（点图可换新）';
+    hint.className = 'sl-hint';
+    fetch('/api/slider').then(function (r) { return r.json(); }).then(function (d) {
+      box.classList.remove('loading');
+      bg.src = 'data:image/svg+xml;base64,' + d.bg;
+      piece.src = 'data:image/svg+xml;base64,' + d.piece;
+      piece.style.top = (d.piece_top * box.clientWidth / 320) + 'px';
+      setX(0);
+    }).catch(function () {
+      box.classList.remove('loading');
+      hint.textContent = '加载失败，点图重试';
+    });
+  }
+  knob.addEventListener('pointerdown', function (e) {
+    if (ok) { return; }
+    dragging = true; kActive = false;
+    try { knob.setPointerCapture(e.pointerId); } catch (err) {}
+    trace = [[performance.now(), e.clientX]];
+    hint.className = 'sl-hint drag';
+    e.preventDefault();
+  });
+  knob.addEventListener('pointermove', function (e) {
+    if (!dragging) { return; }
+    var t = performance.now();
+    if (!trace.length || t - trace[trace.length - 1][0] >= 20) { trace.push([t, e.clientX]); }
+    var rect = track.getBoundingClientRect();
+    setX(e.clientX - rect.left - knob.clientWidth / 2);
+  });
+  function submit(x, tr) {
+    fetch('/api/slider/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ x: x, box_w: box.clientWidth, trace: tr })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.ok) {
+        ok = true;
+        pass.value = d.pass;
+        hint.textContent = '✓ 拼图验证通过';
+        hint.className = 'sl-hint ok';
+        knob.classList.add('ok');
+        fill.classList.add('ok');
+        piece.classList.add('ok');
+        box.classList.add('ok');
+      } else {
+        hint.textContent = (d.msg || '没对齐') + '，自动换新…';
+        hint.className = 'sl-hint bad';
+        knob.classList.add('bad');
+        box.classList.add('bad');
+        setTimeout(load, 650);
+      }
+    });
+  }
+  function finish(e) {
+    if (!dragging) { return; }
+    dragging = false;
+    var t = performance.now();
+    if (!trace.length || t - trace[trace.length - 1][0] >= 20) { trace.push([t, e.clientX]); }
+    hint.classList.remove('drag');
+    submit(parseFloat(piece.style.left) || 0, trace);
+  }
+  knob.addEventListener('pointerup', finish);
+  knob.addEventListener('pointercancel', finish);
+  /* 键盘微调：Tab 聚焦后 ←→ 每次 ±4px，Enter/Space 提交。
+     轨迹合成：真实按键时刻逐点记录；提交时不足 4 点以 20ms 间隔补足、
+     总时长不足 300ms 补末点（启发式仅区分机器瞬移，键盘为离散人类操作）。 */
+  knob.addEventListener('keydown', function (e) {
+    if (ok) { return; }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      var dx = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 4 : -4;
+      if (!kActive) { kActive = true; trace = [[performance.now(), 0]]; }
+      trace.push([performance.now(), 0]);
+      setX((parseFloat(piece.style.left) || 0) + dx);
+      hint.className = 'sl-hint drag';
+      hint.textContent = '键盘微调中，按 Enter 确认位置';
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!kActive) { kActive = true; trace = [[performance.now(), 0]]; }
+      while (trace.length < 4) { trace.push([trace[trace.length - 1][0] + 20, 0]); }
+      if (performance.now() - trace[0][0] < 300) { trace.push([trace[0][0] + 320, 0]); }
+      hint.classList.remove('drag');
+      kActive = false;
+      submit(parseFloat(piece.style.left) || 0, trace);
+    }
+  });
+  knob.addEventListener('blur', function () {
+    if (!kActive) { return; }
+    kActive = false;
+    hint.classList.remove('drag');
+    hint.textContent = '按住滑块，拖到缺口位置对齐（点图可换新）';
+    hint.className = 'sl-hint';
+  });
+  box.addEventListener('click', function () { if (!ok && !dragging) { load(); } });
+  load();
+})();
+</script>"""
+
+
+_PWD_EYE = ('<button type="button" class="pwd-eye" aria-label="显示/隐藏密码" tabindex="-1">'
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+            'stroke-linecap="round" stroke-linejoin="round"><path class="eye" d="M2.5 12S5.7 6 12 6s9.5 6 9.5 6-3.2 6-9.5 6S2.5 12 2.5 12z"/>'
+            '<circle class="eye" cx="12" cy="12" r="2.7"/><path class="eye-slash" d="M4.5 4.5l15 15"/></svg></button>')
+_PWD_EYE_SCRIPT = """<script>
+(function () {
+  document.querySelectorAll('.pwd-eye').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var i = b.parentElement.querySelector('input');
+      var show = i.type === 'password';
+      i.type = show ? 'text' : 'password';
+      b.classList.toggle('on', show);
+      i.focus();
+    });
+  });
+})();
+</script>"""
+
+
+def _login_page(err: str = "", kind: str = "err", locked: str = "", last_fail: str = "", setup: bool = False) -> bytes:
+    msg_html = ""
+    if locked:
+        msg_html = f'<div class="msg show warn">{locked}</div>'
+    elif err:
+        msg_html = f'<div class="msg show {kind}">{err}</div>'
+    fail_html = f'<div class="tip">⚠️ 最近一次失败登录：{last_fail}</div>' if last_fail else ""
+    if setup:
+        inner = f"""<div class="card">
+<h2 style="margin-top:0">首次启动 · 设置主密码</h2>
+<form method="post" action="/api/login">
+<label>主密码（至少 6 位，只存哈希不落明文）</label>
+<span class="pwd-wrap"><input type="password" name="password" required autofocus minlength="6">{_PWD_EYE}</span>
+<label style="margin-top:14px">再输一遍</label>
+<span class="pwd-wrap"><input type="password" name="password2" required minlength="6">{_PWD_EYE}</span>
+{_SLIDER_BLOCK}
+<button>创建并进入罗盘</button></form>{msg_html}
+{_PWD_EYE_SCRIPT}
+</div>"""
+    else:
+        inner = f"""<div class="card">
+<form method="post" action="/api/login">
+<label>主密码 / 访客通行码</label>
+<span class="pwd-wrap"><input type="password" name="password" required autofocus>{_PWD_EYE}</span>
+{_SLIDER_BLOCK}
+<button><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg> 进入罗盘</button></form>{msg_html}
+<div class="tip">朋友来访请向管理员索取 30 分钟通行码（只读）。</div>{fail_html}
+{_PWD_EYE_SCRIPT}
+</div>"""
+    return _page("谋定 · 登录", inner)
+
+
+def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, msg: str = "", kind: str = "ok") -> bytes:
+    # @sec 安全态势区块（默认实时聚合，无需调用方传参）
+    security = auth.attack_summary()
+    sec_rows = ""
+    seen_ips = set()
+    for t in security.get("top_ips", []):
+        lock_until = int(t.get("locked_until", 0))
+        lock_cell = ('<span style="color:var(--danger)">已锁定</span>' if lock_until > time.time()
+                     else '<span style="color:var(--sub)">—</span>')
+        ip = str(t.get("ip", "—"))
+        seen_ips.add(ip)
+        sec_rows += (f"<tr><td>{ip}</td><td>{t.get('region','—')}</td><td>{t.get('fails')}</td>"
+                     f"<td>{time.strftime('%m-%d %H:%M', time.localtime(int(t.get('last_ts',0))))}</td>"
+                     f"<td>{lock_cell}</td>"
+                     f"<td><form method='post' action='/api/admin/unlock_ip' style='margin:0'>"
+                     f"<input type='hidden' name='ip' value='{ip}'>"
+                     f"<button style='margin:0;padding:4px 10px;font-size:.78rem;width:auto'>解锁</button></form></td></tr>")
+    # @sec 被锁但 24h 内无失败记录的 IP（如跨窗口锁残留）也列出，主人必须看得到「谁被锁」
+    for lk in auth.locked_ips():
+        lk_ip = str(lk.get("ip", ""))
+        if lk_ip in seen_ips:
+            continue
+        sec_rows += (f"<tr><td>{lk_ip}</td><td>—</td><td>0</td><td>—</td>"
+                     f"<td><span style='color:var(--danger)'>已锁定</span></td>"
+                     f"<td><form method='post' action='/api/admin/unlock_ip' style='margin:0'>"
+                     f"<input type='hidden' name='ip' value='{lk_ip}'>"
+                     f"<button style='margin:0;padding:4px 10px;font-size:.78rem;width:auto'>解锁</button></form></td></tr>")
+    mode_cell = ('<span style="color:var(--danger);font-weight:700">⚠ 保护模式</span>'
+                 if security.get("mode") == "alert" else '<span style="color:var(--ok)">正常</span>')
+    sec_hint = " · 建议核对来源并加强主密码" if security.get("mode") == "alert" else ""
+    sec_block = f"""<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 3.5 19.5 7v5c0 4.6-3.2 7.6-7.5 9-4.3-1.4-7.5-4.4-7.5-9V7z"/><path d="M12 8v4.2M12 15.6v.2"/></svg> 安全态势<span class="fold-arw"></span></h2>
+<div class="fold-sec">
+<div style="margin-bottom:10px">最近 24 小时失败登录 <b>{security.get('fails_24h', 0)}</b> 次 · {mode_cell}{sec_hint}</div>
+<table><tr><th>来源 IP</th><th>位置</th><th>失败次数</th><th>最近时间</th><th>锁定</th><th></th></tr>{sec_rows or "<tr><td colspan='6' style='color:var(--sub)'>近期无失败登录，一切平静</td></tr>"}</table>
+</div>
+"""
+    msg_html = f'<div class="msg show {kind}">{msg}</div>' if msg else ""
+    codes_rows = ""
+    for c in codes:
+        exp = float(c.get("expires_at", 0))
+        status = "生效中" if time.time() < exp else "已过期"
+        codes_rows += (f"<tr><td class='code'>•••• {c.get('suffix','??')}</td><td>{status}</td>"
+                       f"<td>{time.strftime('%m-%d %H:%M', time.localtime(exp))}</td>"
+                       f"<td><form method='post' action='/api/admin/revoke_guest' style='margin:0'>"
+                       f"<input type='hidden' name='code_id' value='{c.get('id','')}'>"
+                       f"<button class='danger' style='margin:0;padding:5px 12px;font-size:.8rem;width:auto'>吊销</button>"
+                       f"</form></td></tr>")
+    _REASON_TXT = {"bad-password": "密码错", "bad-slider": "拼图未过"}
+    hist_rows = ""
+    for e in history[:30]:
+        t = time.strftime("%m-%d %H:%M", time.localtime(int(float(e.get("ts", 0)))))
+        role = {"admin": "主密码", "guest": "访客", "failed": "失败"}.get(e.get("role", ""), e.get("role", ""))
+        ok = '<span style="color:var(--ok)">✓</span>' if e.get("success") else '<span style="color:var(--danger)">✗</span>'
+        hist_rows += (f"<tr><td>{t}</td><td>{ok} {role}</td><td>{e.get('region','—')}</td>"
+                      f"<td>{e.get('ip','—')}</td><td>{_REASON_TXT.get(e.get('reason',''), '—')}</td></tr>")
+    sess_rows = ""
+    for s in sessions:
+        t = time.strftime("%m-%d %H:%M", time.localtime(int(float(s.get("created_at", 0)))))
+        sess_rows += (f"<tr><td>{t}</td><td>访客</td><td>{s.get('region','—')}</td>"
+                      f"<td>{s.get('ip','—')}</td></tr>")
+    share_rows = ""
+    for s in shares:
+        sid = str(s.get("id", ""))
+        who = "AI" if s.get("role") == "assistant" else "用户"
+        share_rows += (f"<tr><td><a href='/share/{sid}' target='_blank' rel='noopener'>/share/{sid}</a></td>"
+                       f"<td>{s.get('chat_title','')}</td><td>{who}</td><td>{s.get('created_at','')}</td>"
+                       f"<td><form method='post' action='/api/share/revoke' style='margin:0'>"
+                       f"<input type='hidden' name='id' value='{sid}'>"
+                       f"<button class='danger' style='margin:0;padding:5px 12px;font-size:.8rem;width:auto'>撤销</button>"
+                       f"</form></td></tr>")
+    bt_rows = ""
+    for x in (bt_hist or [])[:20]:
+        fname = str(x.get("file", ""))
+        bt_rows += (f"<tr><td>{x.get('at','—')}</td>"
+                    f"<td>{x.get('range','') or '—'}</td><td>{x.get('ret','') or '—'}</td>"
+                    f"<td><a href='/outputs/backtest-history/{fname}' target='_blank' rel='noopener'>打开</a></td>"
+                    f"<td><form method='post' action='/api/backtest-history/delete' style='margin:0'>"
+                    f"<input type='hidden' name='file' value='{fname}'>"
+                    f"<button class='danger' style='margin:0;padding:5px 12px;font-size:.8rem;width:auto'>删除</button>"
+                    f"</form></td></tr>")
+    bak_rows = "".join(f"<tr><td>{b}</td></tr>" for b in (backups or []))
+    inner = f"""<div class="card">
+{sec_block}<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="8" cy="15.5" r="4.2"/><path d="M11 12.5 20.5 3"/><path d="m15.5 6 2.5 2.5M18.5 3l2.5 2.5"/></svg> 访客通行码<span class="fold-arw"></span></h2>
+<div class="fold-sec">
+<form method="post" action="/api/admin/issue_guest" style="margin:0">
+<button style="margin:0 0 14px">签发 30 分钟通行码（只读）</button></form>
+{msg_html}
+<table>{codes_rows or "<tr><td colspan='4' style='color:var(--sub)'>暂无通行码</td></tr>"}</table>
+</div>
+<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></svg> 最近登录<span class="fold-arw"></span></h2>
+<div class="fold-sec"><table><tr><th>时间</th><th>结果</th><th>位置</th><th>IP</th><th>原因</th></tr>{hist_rows}</table></div>
+<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M8.4 8.4a5.1 5.1 0 0 0 0 7.2M15.6 8.4a5.1 5.1 0 0 1 0 7.2M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13"/></svg> 活跃会话<span class="fold-arw"></span></h2>
+<div class="fold-sec"><table><tr><th>登录时间</th><th>角色</th><th>位置</th><th>IP</th></tr>{sess_rows}</table></div>
+<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="m8.9 10.8 6.2-3.6M8.9 13.2l6.2 3.6"/></svg> 分享链接<span class="fold-arw"></span></h2>
+<div class="fold-sec"><table><tr><th>链接</th><th>会话</th><th>角色</th><th>创建时间</th><th></th></tr>{share_rows or "<tr><td colspan='5' style='color:var(--sub)'>暂无分享（在会话消息上点「分享」生成）</td></tr>"}</table></div>
+<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 3.5V9H9"/><path d="M12 8v4.2l3 1.8"/></svg> 回测历史<span class="fold-arw"></span></h2>
+<div class="fold-sec"><table><tr><th>生成时间</th><th>回测区间</th><th>总收益</th><th></th><th></th></tr>{bt_rows or "<tr><td colspan='5' style='color:var(--sub)'>暂无回测历史（管理端跑过一次回测后自动留档 20 份）</td></tr>"}</table></div>
+<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3.5" y="4" width="17" height="5" rx="1.2"/><path d="M5.5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13.5h4"/></svg> 数据备份<span class="fold-arw"></span></h2>
+<div class="fold-sec"><table><tr><th>备份文件（backup/ 每类最多 3 份，不对外暴露）</th></tr>{bak_rows or "<tr><td style='color:var(--sub)'>暂无备份（修改数据后自动生成）</td></tr>"}</table></div>
+<div class="actions" style="margin-top:20px">
+<a href="/mentor.html" style="flex:1;text-align:center;padding:12px;border:1px solid var(--border);border-radius:9px;text-decoration:none">← 回到罗盘</a>
+<a href="/api/logout" style="flex:1;text-align:center;padding:12px;border:1px solid rgba(248,113,113,.4);border-radius:9px;text-decoration:none;color:var(--danger)">退出登录</a>
+</div></div>"""
+    return _page("谋定 · 管理", inner)
+
+
+# ══════════════════ AI 会话（云部署：服务端模型清单 + 多用户会话存储） ══════════════════
+# 模型清单在 config.yaml ai.models（顺序 = 自动降级顺序），API Key 只从环境变量读、绝不外发；
+# 会话历史按登录主体分文件存 data/ai_chats/（admin 一份 / 每个 guest 槽一份，不出静态服务）。
+AI_CHAT_DIR = DATA_DIR / "ai_chats"
+AI_CHAT_MAX = 30          # 每主体最多会话数（超出裁最旧）
+AI_CHAT_MSG_MAX = 400     # 每会话最多消息条数（超出裁最旧）
+_CHAT_MAX_INPUT = 1 * 1024 * 1024
+_CHAT_MAX_OUTPUT = 2 * 1024 * 1024
+_CHAT_TIMEOUT = 25        # 上游连接/单次读超时（秒）
+_CHAT_IDLE = 180          # 流式空闲超时（秒）
+SHARE_DIR = ROOT / "outputs" / "share"   # 消息分享快照（匿名只读页数据源，撤销即删）
+
+
+def _ai_models_from_yaml():
+    """读 config.yaml ai 段模型清单；兼容旧单模型平铺字段。"""
+    try:
+        cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8")) or {}
+    except Exception:
+        return []
+    ai = cfg.get("ai") or {}
+    models = ai.get("models")
+    if not isinstance(models, list) or not models:
+        if ai.get("model"):
+            return [{"name": str(ai.get("provider") or ai["model"]), "model": str(ai["model"]),
+                     "base_url": str(ai.get("base_url", "")),
+                     "api_key_env": str(ai.get("api_key_env", "")),
+                     "enabled": bool(ai.get("enabled", True))}]
+        return []
+    out = []
+    for m in models:
+        if not isinstance(m, dict) or not m.get("model"):
+            continue
+        out.append({"name": str(m.get("name") or m["model"]), "model": str(m["model"]),
+                    "base_url": str(m.get("base_url", "")),
+                    "api_key_env": str(m.get("api_key_env", "")),
+                    "enabled": bool(m.get("enabled", True))})
+    return out
+
+
+def _chat_endpoint(m):
+    """拼接 OpenAI 兼容端点：base_url 已以 /chat/completions 结尾则直用，否则补全。"""
+    bu = str(m.get("base_url", "")).rstrip("/")
+    return bu if bu.endswith("/chat/completions") else bu + "/chat/completions"
+
+
+def _ssl_context():
+    """系统 CA 链补全：macOS framework Python 的默认 CA 常缺失中间证书，导致上游
+    TLS 验证失败；探测系统证书捆绑文件加载（保持证书验证开启，不禁用校验）。"""
+    for caf in ("/etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt"):
+        if os.path.exists(caf):
+            return ssl.create_default_context(cafile=caf)
+    return ssl.create_default_context()
+
+
+def _try_model_stream(m, payload):
+    """向单个模型发流式请求，产出 delta 文本；失败抛异常。"""
+    headers = {"Content-Type": "application/json"}
+    key = os.environ.get(m.get("api_key_env", ""), "")
+    if key.strip():
+        headers["Authorization"] = "Bearer " + key.strip()
+    req = urllib.request.Request(_chat_endpoint(m), data=json.dumps(payload).encode("utf-8"),
+                                 headers=headers, method="POST")
+    resp = urllib.request.urlopen(req, timeout=_CHAT_TIMEOUT, context=_ssl_context())
+    last_active = time.time()
+    for raw in resp:
+        last_active = time.time()
+        line = raw.decode("utf-8", "replace").strip()
+        if not line.startswith("data:"):
+            continue
+        body = line[5:].strip()
+        if body == "[DONE]":
+            return
+        try:
+            obj = json.loads(body)
+        except json.JSONDecodeError:
+            continue
+        choices = obj.get("choices") or []
+        if not choices:
+            continue
+        delta = (choices[0].get("delta") or {}).get("content")
+        if delta:
+            yield delta
+        if time.time() - last_active > _CHAT_IDLE:
+            raise TimeoutError("上游流式空闲超时")
+
+
+def _ai_chat_file(role, sid):
+    """按登录主体定位会话文件：admin 一份；guest 每登录槽一份（token hash 隔离）。"""
+    if role == "admin":
+        return AI_CHAT_DIR / "admin.json"
+    h = hashlib.sha256(sid.encode("utf-8")).hexdigest()[:16]
+    return AI_CHAT_DIR / f"guest-{h}.json"
+
+
+def _trim_chats(chats):
+    """容量裁剪：会话数与消息数超限裁最旧，防无限膨胀。"""
+    out = []
+    for c in chats[:AI_CHAT_MAX]:
+        if not isinstance(c, dict):
+            continue
+        msgs = c.get("messages")
+        if isinstance(msgs, list) and len(msgs) > AI_CHAT_MSG_MAX:
+            c = dict(c)
+            c["messages"] = msgs[-AI_CHAT_MSG_MAX:]
+        out.append(c)
+    return out
+
+
+def _load_chats_file(path):
+    try:
+        d = json.loads(path.read_text(encoding="utf-8"))
+        return d.get("chats") if isinstance(d, dict) else []
+    except Exception:
+        return []
+
+
+# ══════════════════ 消息分享（选中单条消息生成匿名只读链接，仅 admin 可创建/撤销） ══════════════════
+# 快照存 outputs/share/{id}.json：运行时产物（不随包分发），撤销即删、链接立即 404。
+_SHARE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
+
+
+def _list_shares():
+    """管理页分享清单：读 outputs/share/*.json（新→旧），坏文件跳过。"""
+    out = []
+    if not SHARE_DIR.exists():
+        return out
+    for p in SHARE_DIR.glob("*.json"):
+        try:
+            rec = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(rec, dict) and rec.get("id"):
+                out.append(rec)
+        except Exception:
+            continue
+    out.sort(key=lambda r: str(r.get("created_at", "")), reverse=True)
+    return out
+
+
+def _share_escape(s):
+    return (str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;"))
+
+
+def _share_para(seg):
+    """非代码段：还原行内 `code`，按空行分段，段内换行转 <br>。"""
+    seg = re.sub(r"`([^`]*)`", r"<code>\1</code>", seg)
+    blocks = []
+    for chunk in seg.split("\n\n"):
+        if not chunk.strip():
+            continue
+        blocks.append("<p>" + chunk.replace("\n", "<br>") + "</p>")
+    return "".join(blocks)
+
+
+def _share_body(text):
+    """轻量 Markdown 渲染（无第三方库）：先全转义，再按 ``` 围栏切块——围栏内容进
+    <pre><code>，其余走 _share_para；未闭合围栏按代码块处理。"""
+    escaped = _share_escape(text)
+    out, buf, fence = [], [], False
+    for seg in re.split(r"(```)", escaped):
+        if seg == "```":
+            if fence:
+                out.append("<pre><code>" + "".join(buf) + "</code></pre>")
+                buf, fence = [], False
+            else:
+                if buf:
+                    out.append(_share_para("".join(buf)))
+                    buf = []
+                fence = True
+        else:
+            buf.append(seg)
+    tail = "".join(buf)
+    if fence:
+        out.append("<pre><code>" + tail + "</code></pre>")
+    elif tail:
+        out.append(_share_para(tail))
+    return "".join(out)
+
+
+SHARE_PAGE_TMPL = """<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>__TITLE__ · 谋定分享</title>
+<style>
+:root{--bg:#0b1020;--card:#121a30;--border:#223052;--tx:#e8ecf8;--sub:#8ea0c9;--acc:#f0b45a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;padding:32px 16px 48px}
+.wrap{max-width:760px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:.85rem;margin-bottom:20px}
+.brand .dot{width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:26px 28px}
+.head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.head .who{font-weight:700;font-size:1.05rem}
+.head .who.user{color:#7fb7ff}
+.head .who.bot{color:var(--acc)}
+.head .model{font-size:.78rem;color:var(--sub);background:rgba(255,255,255,.05);border:1px solid var(--border);padding:2px 10px;border-radius:999px}
+.head .time{margin-left:auto;font-size:.75rem;color:var(--sub)}
+.body{margin-top:16px;line-height:1.75;font-size:.98rem;word-break:break-word}
+.body p{margin:0 0 12px}
+.body code{background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:6px;padding:1px 7px;font-size:.88em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#cfe3ff}
+.body pre{background:#080d1a;border:1px solid var(--border);border-radius:10px;padding:14px 16px;overflow-x:auto;margin:0 0 14px}
+.body pre code{background:none;border:none;padding:0;font-size:.88rem;color:#c8d4f0}
+.foot{text-align:center;color:var(--sub);font-size:.75rem;margin-top:26px;line-height:1.8}
+.foot a{color:var(--sub)}
+@media (max-width:560px){.card{padding:20px 16px}body{padding:20px 10px 40px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="brand"><span class="dot"></span>谋定 · 消息分享</div>
+<div class="card">
+<div class="head"><span class="who __ROLE_CLS__">__ROLE_NAME__</span>__MODEL__<span class="time">__TIME__</span></div>
+<div class="body">__BODY__</div>
+</div>
+<div class="foot">此页为该条消息的只读快照 · 来自会话「__TITLE__」<br><a href="/">打开「谋定」投资罗盘查看完整会话</a></div>
+</div>
+</body>
+</html>
+"""
+
+
+def _share_page(rec) -> bytes:
+    """独立分享页：夜主题深色卡片 + 消息快照，匿名只读、无外部资源依赖。"""
+    title = _share_escape(rec.get("chat_title") or "谋定会话")
+    role_name = "谋定 AI" if rec.get("role") == "assistant" else "提问者"
+    role_cls = "bot" if rec.get("role") == "assistant" else "user"
+    model = _share_escape(rec.get("model_name") or "")
+    model_html = f"<span class='model'>{model}</span>" if model.strip() else ""
+    t = _share_escape(rec.get("at") or "")
+    body = _share_body(rec.get("content", ""))
+    html = (SHARE_PAGE_TMPL.replace("__TITLE__", title).replace("__ROLE_NAME__", role_name)
+            .replace("__ROLE_CLS__", role_cls).replace("__MODEL__", model_html)
+            .replace("__TIME__", t).replace("__BODY__", body))
+    return html.encode("utf-8")
+
+
+def _share_missing() -> bytes:
+    """分享 404 页：链接不存在或已被撤销。"""
+    html = """<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>分享不存在 · 谋定</title>
+<style>
+body{background:#0b1020;color:#8ea0c9;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0}
+.box{text-align:center;line-height:2}
+.big{font-size:3rem;color:#e8ecf8}
+.sub{font-size:.9rem}
+.sub a{color:#f0b45a}
+</style>
+</head>
+<body>
+<div class="box"><div class="big">404</div>
+<div>分享不存在或已被撤销</div>
+<div class="sub">如需查看，请向分享人索取新的链接</div></div>
+</body>
+</html>
+"""
+    return html.encode("utf-8")
+
+
+# ══════════════════ HTTP Handler ══════════════════
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "mentor-deploy/1.0"
+
+    # ---- 工具 ----
+    def _json(self, data, code=200):
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json_err(self, code, msg):
+        self._json({"ok": False, "error": msg}, code)
+
+    def _html_bytes(self, data: bytes, code=200):
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _redirect(self, loc):
+        self.send_response(302)
+        self.send_header("Location", loc)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _cookie(self, name):
+        for part in self.headers.get("Cookie", "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == name and v:
+                return v
+        return ""
+
+    def _role(self):
+        sid = self._cookie("px_sid")
+        if not sid:
+            return None
+        try:
+            return auth.validate_session(sid)
+        except Exception:
+            return None
+
+    def _ip(self):
+        try:
+            return self.client_address[0]
+        except Exception:
+            return ""
+
+    def _ua(self):
+        return self.headers.get("User-Agent", "") or ""
+
+    def _region(self, ip):
+        try:
+            return geoip.ip_region(ip) or ""
+        except Exception:
+            return ""
+
+    def _body_json(self) -> dict | None:
+        length = int(self.headers.get("Content-Length", 0))
+        if length <= 0 or length > 2 * 1024 * 1024:
+            self._json_err(400, "空请求体或超过 2MB")
+            return None
+        try:
+            return json.loads(self.rfile.read(length).decode("utf-8"))
+        except Exception as e:
+            self._json_err(400, f"JSON 解析失败: {e}")
+            return None
+
+    def _body_form(self) -> dict:
+        length = int(self.headers.get("Content-Length", 0))
+        raw = self.rfile.read(length).decode("utf-8") if length > 0 else ""
+        return dict(urllib.parse.parse_qsl(raw))
+
+    # ---- 守卫 ----
+    def _require(self, role: str | None) -> bool:
+        """role=None 表示任意登录用户；'admin' 表示仅管理员。未通过则发 302/JSON 拒绝。"""
+        r = self._role()
+        if not r:
+            self._redirect("/login")
+            return False
+        if role == "admin" and r != "admin":
+            self._json_err(403, "访客只读，无此权限")
+            return False
+        return True
+
+    # ---- 路由 ----
+    def do_GET(self):
+        rel = self.path.split("?")[0].lstrip("/")
+        if rel.startswith("backup/"):
+            self._json_err(404, "备份目录不对 HTTP 暴露")
+            return
+        if rel == "api/slider":
+            sid, gap_x, gap_y = _issue_slider()
+            body = json.dumps({"ok": True,
+                               "bg": base64.b64encode(_slider_bg_svg(gap_x, gap_y).encode("utf-8")).decode("ascii"),
+                               "piece": base64.b64encode(_slider_piece_svg().encode("utf-8")).decode("ascii"),
+                               "piece_top": gap_y - _PIECE / 2}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Set-Cookie", f"px_slider={sid}; path=/api/slider; max-age={_SLIDER_TTL}; SameSite=Lax")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if rel == "login":
+            self._serve_login()
+            return
+        if rel.startswith("share/"):
+            # 消息分享页：匿名可看（不要求登录），仅该条消息快照
+            self._serve_share_page(rel[6:])
+            return
+        if rel == "mentor.html" or rel == "":
+            if not self._require(None):
+                return
+            self._html_bytes(_serve_mentor_html(self._role()))
+            return
+        if rel == "admin":
+            if not self._require("admin"):
+                return
+            self._serve_admin()
+            return
+        if rel == "api/logout":
+            sid = self._cookie("px_sid")
+            if sid:
+                try:
+                    auth.revoke_session(sid)
+                except Exception:
+                    pass
+            self.send_response(302)
+            self.send_header("Location", "/login")
+            self.send_header("Set-Cookie", "px_sid=; path=/; max-age=0; SameSite=Lax")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if rel == "api/health":
+            self._json({"ok": True, "auth": bool(self._role()), "ts": time.time()})
+            return
+        if rel == "api/security-summary":
+            if not self._require("admin"):
+                return
+            self._json({"ok": True, "summary": auth.attack_summary()})
+            return
+        if rel == "api/ai/models":
+            if not self._require(None):
+                return
+            self._json({"ok": True, "models": [
+                {"name": m["name"], "model": m["model"], "enabled": m["enabled"]}
+                for m in _ai_models_from_yaml()]})
+            return
+        if rel == "api/ai/chats":
+            if not self._require(None):
+                return
+            f = _ai_chat_file(self._role(), self._cookie("px_sid"))
+            self._json({"ok": True, "chats": _load_chats_file(f)})
+            return
+        if rel == "api/refresh-status":
+            if not self._require("admin"):
+                return
+            with _REFRESH_LOCK:
+                self._json({"ok": True, "refresh": dict(_REFRESH)})
+            return
+        if rel == "api/backtest-status":
+            if not self._require("admin"):
+                return
+            with _BACKTEST_LOCK:
+                self._json({"ok": True, "backtest": dict(_BACKTEST),
+                            "report_url": "outputs/backtest_report.html"})
+            return
+        if rel.startswith("assets/"):
+            if not self._require(None):
+                return
+            # AI 会话渲染五件套（vendor 库 + KaTeX fonts 等静态资源按扩展名服务）
+            ext = os.path.splitext(rel)[1].lower()
+            ctype = {
+                ".css": "text/css; charset=utf-8",
+                ".js": "application/javascript",
+                ".woff2": "font/woff2",
+                ".ttf": "font/ttf",
+                ".json": "application/json; charset=utf-8",
+            }.get(ext, "application/octet-stream")
+            self._serve_file(ROOT / rel, ctype)
+            return
+        if rel == "favicon.png":
+            self._serve_file(ROOT / "favicon.png", "image/png")
+            return
+        if rel.startswith("data/") or rel.startswith("outputs/"):
+            if not self._require(None):
+                return
+            if rel.startswith("outputs/assets/"):
+                self._serve_file(ROOT / rel, "application/javascript")
+                return
+            if rel.startswith("outputs/") and rel.endswith(".html"):
+                self._serve_file(ROOT / rel, "text/html; charset=utf-8")
+                return
+            if rel in ("data/config.json", "data/holdings.json", "data/presets.json",
+                       "data/watchlist.json", "data/simulations.json", "data/risk-presets.json", "outputs/signals.json",
+                       "outputs/backtest-history.json"):
+                self._serve_file(ROOT / rel, "application/json; charset=utf-8")
+                return
+        self._json_err(404, "不存在")
+
+    def _serve_file(self, path: Path, ctype: str):
+        if not path.exists():
+            self._json_err(404, "文件不存在")
+            return
+        data = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _serve_login(self):
+        if self._role():
+            self._redirect("/mentor.html")
+            return
+        err = urllib.parse.unquote(self.path.split("err=", 1)[1]) if "err=" in self.path else ""
+        kind = "err"
+        if "locked=" in self.path:
+            err = "尝试过多，本 IP 已锁定。" + urllib.parse.unquote(self.path.split("locked=", 1)[1]) + " 后再试。"
+            kind = "warn"
+        # @sec 保护模式：24h 全站失败过多时强警示（不锁任何人，仅提示主人检查）
+        if not err and auth.security_mode() == "alert":
+            err = "检测到大量失败登录尝试（24 小时内 30+ 次），已进入保护模式。如非你本人操作，建议登录后到管理页查看安全态势。"
+            kind = "warn"
+        last_fail = ""
+        try:
+            e = auth.last_failed_login()
+            if e:
+                t = time.strftime("%m-%d %H:%M", time.localtime(int(float(e.get("ts", 0)))))
+                last_fail = f"{t} · {e.get('region','')} · {e.get('ip','')}"
+        except Exception:
+            pass
+        # @sec 本 IP 未锁定的失败计数（提醒是自己在输错还是有人在撞）
+        my_fails = auth.ip_fails(self._ip())
+        if my_fails > 0:
+            last_fail = (last_fail + " · " if last_fail else "") + f"本 IP 已失败 {my_fails} 次（再错 {auth.MAX_FAILS - my_fails} 次将锁定 10 分钟）"
+        setup = not auth.admin_exists()
+        self._html_bytes(_login_page(err=err, kind=kind, last_fail=last_fail, setup=setup))
+
+    def _serve_admin(self):
+        msg = urllib.parse.unquote(self.path.split("msg=", 1)[1]) if "msg=" in self.path else ""
+        codes, history, sessions, shares = [], [], [], []
+        try:
+            codes = auth.guest_status()
+        except Exception:
+            pass
+        try:
+            history = auth.login_history()
+        except Exception:
+            pass
+        try:
+            sessions = auth.guest_sessions()
+        except Exception:
+            pass
+        try:
+            shares = _list_shares()
+        except Exception:
+            pass
+        self._html_bytes(_admin_page(codes, history, sessions, shares, _list_bt_history(), _list_backups(),
+                                     msg=msg, kind="ok"))
+
+    def do_POST(self):
+        rel = self.path.split("?")[0].lstrip("/")
+        if rel == "api/slider/check":
+            self._post_slider_check()
+            return
+        if rel == "api/login":
+            self._post_login()
+            return
+        if not self._require(None):
+            return
+        if rel == "api/admin/unlock_ip":
+            if not self._require("admin"):
+                return
+            auth.reset_lock(self._body_form().get("ip", ""))
+            self._redirect("/admin?msg=" + urllib.parse.quote("已解锁该 IP"))
+            return
+        if rel == "api/refresh":
+            if not self._require("admin"):
+                return
+            self._post_refresh()
+            return
+        if rel == "api/backtest":
+            if not self._require("admin"):
+                return
+            self._post_backtest()
+            return
+        if rel == "api/chat":
+            # AI 会话：登录即可（admin + guest；只读性质对话，不写业务数据）
+            self._post_chat()
+            return
+        if rel == "api/ai/chats":
+            self._post_chats()
+            return
+        if rel == "api/share":
+            if not self._require("admin"):
+                return
+            self._post_share()
+            return
+        if rel == "api/share/revoke":
+            if not self._require("admin"):
+                return
+            self._revoke_share()
+            return
+        if rel == "api/admin/issue_guest":
+            if not self._require("admin"):
+                return
+            self._issue_guest()
+            return
+        if rel == "api/admin/revoke_guest":
+            if not self._require("admin"):
+                return
+            self._revoke_guest()
+            return
+        if rel == "api/backtest-history/delete":
+            if not self._require("admin"):
+                return
+            self._delete_bt_history()
+            return
+        self._json_err(404, "未知接口")
+
+    def do_PUT(self):
+        rel = self.path.split("?")[0].lstrip("/")
+        if rel not in ALLOWED_PUT:
+            self._json_err(403, "PUT 仅允许白名单文件（data/*.json 与 outputs/signals.json）")
+            return
+        if not self._require("admin"):
+            return
+        data = self._body_json()
+        if data is None:
+            return
+        err = _validate(rel, data)
+        if err:
+            self._json_err(422, err)
+            return
+        target = (ROOT / rel).resolve()
+        if not str(target).startswith(str(ROOT)):
+            self._json_err(403, "路径越界")
+            return
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_suffix(target.suffix + ".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        _backup(target)
+        os.replace(tmp, target)
+        if rel != "outputs/signals.json":
+            _write_json_to_yaml(rel, data)   # 反向同步权威文件（yaml/csv）
+        self._json({"ok": True, "path": rel})
+
+    # ---- AI 会话（云部署） ----
+    def _sse(self, event, data):
+        """写一条 SSE 事件（data 需为 dict，自动 JSON 化）。"""
+        body = f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n".encode("utf-8")
+        self.wfile.write(body)
+        self.wfile.flush()
+
+    def _post_chat(self):
+        """POST /api/chat：SSE 流式对话（与本地版同协议）。
+
+        请求 {modelId:"auto"|name, messages:[{role,content}], temperature?}；
+        事件 start/delta/done/error；模型清单服务端（config.yaml），Key 不出服务端。
+        """
+        length = int(self.headers.get("Content-Length", 0))
+        if length <= 0 or length > _CHAT_MAX_INPUT:
+            self._json_err(400, "空请求体或超过 1MB")
+            return
+        try:
+            req = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as e:
+            self._json_err(400, f"JSON 解析失败: {e}")
+            return
+        msgs = req.get("messages")
+        if not isinstance(msgs, list) or not msgs:
+            self._json_err(422, "messages 必须是非空数组")
+            return
+        for i, msg in enumerate(msgs):
+            if not isinstance(msg, dict) or msg.get("role") not in ("user", "assistant", "system") \
+                    or not isinstance(msg.get("content"), str):
+                self._json_err(422, f"消息第 {i + 1} 条：role/content 不合法")
+                return
+        models = [m for m in _ai_models_from_yaml() if m.get("enabled")]
+        if not models:
+            self._json_err(501, "服务端未配置可用模型：请在 config.yaml 的 ai.models 段配置（API Key 走环境变量）")
+            return
+        pick = req.get("modelId") or "auto"
+        if pick == "auto":
+            queue = models
+        else:
+            hit = [m for m in models if m.get("name") == pick]
+            if not hit:
+                self._json_err(404, "所选模型不存在或已停用")
+                return
+            queue = hit
+        payload = {
+            "model": queue[0].get("model"),
+            "messages": msgs,
+            "stream": True,
+            "temperature": float(req.get("temperature", 0.7)),
+        }
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+        tried, out_total = [], 0
+        final_error = ""
+        for m in queue:
+            tried.append(m.get("name") or m.get("model") or "?")
+            payload["model"] = m.get("model")
+            try:
+                self._sse("start", {"model": m.get("model"), "modelName": m.get("name"),
+                                     "fallback": len(tried) > 1})
+                got = False
+                for delta in _try_model_stream(m, payload):
+                    got = True
+                    out_total += len(delta.encode("utf-8"))
+                    if out_total > _CHAT_MAX_OUTPUT:
+                        self._sse("error", {"msg": "上游输出超过 2MB 上限，已截断"})
+                        return
+                    self._sse("delta", {"text": delta})
+                if not got:
+                    raise RuntimeError("上游无输出")
+                self._sse("done", {"modelName": m.get("name"), "fallback": len(tried) > 1})
+                return
+            except urllib.error.HTTPError as e:
+                final_error = f"HTTP {e.code}"
+            except urllib.error.URLError as e:
+                final_error = f"连接失败: {e.reason}"
+            except TimeoutError as e:
+                final_error = str(e)
+            except Exception as e:
+                final_error = str(e)[:200]
+        self._sse("error", {"msg": f"所有模型均不可用（已试 {len(tried)} 个）",
+                            "tried": tried, "last": final_error})
+
+    def _post_chats(self):
+        """POST /api/ai/chats：整体保存当前主体的会话历史（容量裁剪 + 轻校验）。"""
+        data = self._body_json()
+        if data is None:
+            return
+        chats = data.get("chats")
+        if not isinstance(chats, list):
+            self._json_err(422, "chats 必须是数组")
+            return
+        for i, c in enumerate(chats):
+            if not isinstance(c, dict) or not isinstance(c.get("id"), str) \
+                    or not isinstance(c.get("messages"), list):
+                self._json_err(422, f"会话第 {i + 1} 条：结构不合法")
+                return
+        f = _ai_chat_file(self._role(), self._cookie("px_sid"))
+        AI_CHAT_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(f.suffix + ".tmp")
+        tmp.write_text(json.dumps({"chats": _trim_chats(chats)}, ensure_ascii=False, indent=2),
+                       encoding="utf-8")
+        os.replace(tmp, f)
+        self._json({"ok": True, "saved": len(chats)})
+
+    def _post_share(self):
+        """POST /api/share：admin 从服务端会话存档取指定消息生成匿名只读快照。
+        正文以服务端存档为准（不信任前端提交的内容），返回 /share/{id} 链接。"""
+        data = self._body_json()
+        if not isinstance(data, dict):
+            self._json_err(422, "参数缺失")
+            return
+        chat_id = data.get("chat")
+        idx = data.get("index")
+        if not isinstance(chat_id, str) or not isinstance(idx, int):
+            self._json_err(422, "参数格式不对")
+            return
+        chats = _load_chats_file(_ai_chat_file("admin", self._cookie("px_sid")))
+        chat = next((c for c in chats if isinstance(c, dict) and c.get("id") == chat_id), None)
+        if chat is None:
+            self._json_err(404, "会话不存在")
+            return
+        msgs = chat.get("messages")
+        if not isinstance(msgs, list) or not (0 <= idx < len(msgs)):
+            self._json_err(404, "消息不存在")
+            return
+        msg = msgs[idx]
+        content = msg.get("content") if isinstance(msg, dict) else None
+        if not isinstance(content, str) or not content.strip():
+            self._json_err(422, "这条消息没有可分享的内容")
+            return
+        share_id = secrets.token_urlsafe(9)
+        rec = {
+            "v": 1,
+            "id": share_id,
+            "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "chat_title": str(chat.get("title") or "未命名会话")[:60],
+            "role": str(msg.get("role") or "user")[:12],
+            "content": content[:20000],
+            "at": str(msg.get("at") or "")[:40],
+            "model_name": str(msg.get("modelName") or "")[:40],
+        }
+        SHARE_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = SHARE_DIR / (share_id + ".json.tmp")
+        tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(tmp, SHARE_DIR / (share_id + ".json"))
+        self._json({"ok": True, "id": share_id, "url": "/share/" + share_id})
+
+    def _revoke_share(self):
+        """POST /api/share/revoke：删除分享快照，链接立即失效（404）。JSON 或表单均可。"""
+        if "json" in self.headers.get("Content-Type", ""):
+            data = self._body_json()
+        else:
+            data = self._body_form()
+        sid = data.get("id") if isinstance(data, dict) else None
+        if not isinstance(sid, str) or not _SHARE_ID_RE.match(sid):
+            self._json_err(422, "分享 ID 不合法")
+            return
+        try:
+            (SHARE_DIR / (sid + ".json")).unlink(missing_ok=True)
+        except OSError:
+            self._json_err(500, "撤销失败")
+            return
+        self._json({"ok": True, "revoked": sid})
+
+    def _serve_share_page(self, sid):
+        """GET /share/{id}：匿名只读快照页（不经登录）；id 白名单防路径穿越，失效则 404 页。"""
+        if not _SHARE_ID_RE.match(sid):
+            self._html_bytes(_share_missing(), 404)
+            return
+        try:
+            rec = json.loads((SHARE_DIR / (sid + ".json")).read_text(encoding="utf-8"))
+        except Exception:
+            self._html_bytes(_share_missing(), 404)
+            return
+        self._html_bytes(_share_page(rec))
+
+    # ---- 动作 ----
+    def _post_slider_check(self):
+        """校验拼图：一次性消费 + 坐标/轨迹校验，通过签发一次性 pass token（存 IP，登录时消费）。"""
+        sid = self._cookie("px_slider")
+        ent = _SLIDERS.pop(sid, None) if sid else None
+        if not ent or ent[1] < time.time():
+            self._json({"ok": False, "msg": "拼图已失效，请刷新重试"})
+            return
+        data = self._body_json()
+        if not isinstance(data, dict):
+            self._json({"ok": False, "msg": "参数缺失"})
+            return
+        try:
+            x = float(data.get("x", 0))
+            box_w = float(data.get("box_w", 0))
+        except (TypeError, ValueError):
+            self._json({"ok": False, "msg": "参数格式不对"})
+            return
+        if not (100 <= box_w <= 2000):
+            self._json({"ok": False, "msg": "参数越界"})
+            return
+        gap_user = x * _BG_W / box_w + _PIECE / 2    # 块中心换算回 SVG 坐标
+        if abs(gap_user - ent[0]) > _SLIDER_TOL or not _trace_sane(data.get("trace")):
+            self._json({"ok": False, "msg": "没对齐，再试一次"})
+            return
+        ip = self._ip()
+        now = time.time()
+        for k in [k for k, (_, exp) in _SLIDER_PASS.items() if exp < now]:
+            _SLIDER_PASS.pop(k, None)
+        token = secrets.token_hex(16)
+        _SLIDER_PASS[token] = (ip, now + _SLIDER_PASS_TTL)
+        self._json({"ok": True, "pass": token})
+
+    def _post_login(self):
+        form = self._body_form()
+        pwd = form.get("password", "")
+        pwd2 = form.get("password2", "")
+        ip, ua, region = self._ip(), self._ua(), self._region(self._ip())
+        cap_ok = _check_slider_pass(ip, form.get("slider_pass", ""))
+        if not auth.admin_exists():
+            if len(pwd) < 6 or pwd != pwd2:
+                self._redirect("/login?err=" + urllib.parse.quote("两次输入不一致或长度不足 6 位，请重设"))
+                return
+            if not cap_ok:
+                # 拼图未过：只记审计（reason=bad-slider），不计防爆破失败数（可能是真人拖动失误）
+                auth.record_login("failed", ip, ua, False, region, reason="bad-slider")
+                self._redirect("/login?err=" + urllib.parse.quote("拼图验证未通过，请重新拖动滑块"))
+                return
+            auth.set_admin(pwd)
+            auth.record_login("admin", ip, ua, True, region)
+            sid = auth.issue_session("admin", auth.SESSION_TTL, ip, ua, region)
+            self._set_sid(sid, auth.SESSION_TTL)
+            self._redirect("/mentor.html")
+            return
+        if not cap_ok:
+            auth.record_login("failed", ip, ua, False, region, reason="bad-slider")
+            self._redirect("/login?err=" + urllib.parse.quote("拼图验证未通过，请重新拖动滑块"))
+            return
+        # @sec 主密码正确者优先放行并清锁：锁定期主人照常能进（密码已对的人就是主人）；
+        # per-IP 锁只挡「密码还没试对」的撞库尝试，不影响同 IP 的合法登录
+        if pwd and auth.verify_admin(pwd):
+            auth.reset_lock(ip)
+            auth.record_login("admin", ip, ua, True, region)
+            sid = auth.issue_session("admin", auth.SESSION_TTL, ip, ua, region)
+            self._set_sid(sid, auth.SESSION_TTL)
+            self._redirect("/mentor.html")
+            return
+        # @sec per-IP 锁：只拦失败来源 IP 的继续尝试（主人密码对时已在上一步放行）
+        lock_rem = auth.lock_remaining(ip)
+        if lock_rem:
+            self._redirect("/login?locked=" + urllib.parse.quote(f"{lock_rem // 60} 分 {lock_rem % 60} 秒"))
+            return
+        ttl = auth.verify_guest_ttl(pwd) if pwd else None
+        if ttl:
+            auth.reset_lock(ip)
+            auth.record_login("guest", ip, ua, True, region)
+            sid = auth.issue_session("guest", ttl, ip, ua, region)
+            self._set_sid(sid, ttl)
+            self._redirect("/mentor.html")
+            return
+        rem = auth.record_failure(ip)
+        auth.record_login("failed", ip, ua, False, region, reason="bad-password")
+        if rem > 0:
+            self._redirect("/login?locked=" + urllib.parse.quote(f"{rem // 60} 分 {rem % 60} 秒"))
+        else:
+            self._redirect("/login?err=" + urllib.parse.quote("密码不对，再想想。"))
+
+    def _set_sid(self, sid, ttl):
+        self.send_response(302)
+        self.send_header("Location", "/mentor.html")
+        self.send_header("Set-Cookie", f"px_sid={sid}; path=/; max-age={ttl}; SameSite=Lax; HttpOnly")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _post_refresh(self):
+        with _REFRESH_LOCK:
+            if _REFRESH["running"]:
+                self._json({"ok": False, "code": "busy", "started_at": _REFRESH["started_at"]}, 409)
+                return
+            _REFRESH.update(running=True, started_at=time.strftime("%Y-%m-%d %H:%M:%S"),
+                            finished_at=None, ok=None, detail="")
+            started = _REFRESH["started_at"]
+        threading.Thread(target=_run_refresh_job, daemon=True).start()
+        self._json({"ok": True, "code": "started", "started_at": started}, 202)
+
+    def _post_backtest(self):
+        with _BACKTEST_LOCK:
+            if _BACKTEST["running"]:
+                self._json({"ok": False, "code": "busy", "started_at": _BACKTEST["started_at"]}, 409)
+                return
+            _BACKTEST.update(running=True, started_at=time.strftime("%Y-%m-%d %H:%M:%S"),
+                             finished_at=None, ok=None, detail="")
+            started = _BACKTEST["started_at"]
+        threading.Thread(target=_run_backtest_job, daemon=True).start()
+        self._json({"ok": True, "code": "started", "started_at": started}, 202)
+
+    def _issue_guest(self):
+        code = auth.issue_guest()
+        if not code:
+            self._json_err(500, "签发失败")
+            return
+        codes = auth.guest_status()
+        history = auth.login_history()
+        sessions = auth.guest_sessions()
+        self._html_bytes(_admin_page(codes, history, sessions, _list_shares(), _list_bt_history(), _list_backups(),
+                                     msg=f"通行码已签发：{code}（30 分钟有效）", kind="ok"))
+
+    def _revoke_guest(self):
+        form = self._body_form()
+        auth.revoke_guest(form.get("code_id", ""))
+        codes = auth.guest_status()
+        history = auth.login_history()
+        sessions = auth.guest_sessions()
+        self._html_bytes(_admin_page(codes, history, sessions, _list_shares(), _list_bt_history(), _list_backups(), msg="已吊销", kind="ok"))
+
+
+    def _delete_bt_history(self):
+        """删除单份回测历史快照并同步清单（文件名白名单校验，防穿越）。"""
+        name = self._body_form().get("file", "")
+        msg, kind = "已删除回测历史快照", "ok"
+        if not re.fullmatch(r"backtest-\d{8}-\d{6}\.html", name):
+            msg, kind = "非法文件名，未删除", "err"
+        else:
+            hist_json = OUT_DIR / "backtest-history.json"
+            lst = [x for x in _list_bt_history() if x.get("file") != name]
+            hist_json.write_text(json.dumps({"list": lst}, ensure_ascii=False, indent=2), encoding="utf-8")
+            p = OUT_DIR / "backtest-history" / name
+            if p.exists():
+                p.unlink()
+        self._html_bytes(_admin_page(auth.guest_status(), auth.login_history(), auth.guest_sessions(),
+                                     _list_shares(), _list_bt_history(), _list_backups(), msg=msg, kind=kind))
+
+    def log_message(self, fmt, *args):
+        sys.stderr.write("[serve] %s\n" % (fmt % args))
+
+
+def main() -> None:
+    auth.ensure_admin_from_env()
+    WEB_DIR.mkdir(parents=True, exist_ok=True)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    _sync_json_from_yaml()
+    handler = partial(Handler)
+    for offset in range(5):
+        try:
+            httpd = ThreadingHTTPServer(("0.0.0.0", PORT + offset), handler)
+            break
+        except OSError:
+            httpd = None
+    if httpd is None:
+        print(f"[serve] 端口 {PORT}-{PORT + 4} 全部被占", file=sys.stderr)
+        sys.exit(1)
+    print(f"[serve] 谋定部署版: http://localhost:{PORT + offset}/ （Ctrl+C 停止）")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\n[serve] 已停止")
+
+
+if __name__ == "__main__":
+    main()

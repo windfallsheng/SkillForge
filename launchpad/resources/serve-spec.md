@@ -55,10 +55,10 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 | GET | `/` `/launch.html` | 发射台首页（resources/launch.html）；旧名 `/dashboard.html` 301 兼容 |
 | GET | `/api/services` | 服务清单 JSON（实时扫描，目录变化即时反映）：`extra_dirs` 条目带 `entry`（入口页，未配置时默认 index.html）、递归扫描的 `pages` 与 `display` 显示名（主目录前缀 `~` 缩写） |
 | GET/POST | `/login` | 鉴权登录：GET 带 `?token=` 302 跳 launch.html；POST JSON `{token}` 返回 ok；均 Set-Cookie `dock_auth=<TOKEN>` |
-| POST | `/api/start/<key>` | 拉起委派服务：探测空闲端口（默认端口起 +20 内）→ 子进程 `python serve.py <dir> <port> 127.0.0.1` → 就绪探测（TCP 连接，最多 5s）→ 返回 `{ok, url}`。日志显示端口冲突（`Address already in use` / `Errno 48/98`）时自动换下一个端口重试，最多 3 次；仍失败则附日志尾部返回 |
+| POST | `/api/start/<key>` | 拉起委派服务：探测空闲端口（默认端口起 +20 内）→ 子进程 `python serve.py <dir> <port> 127.0.0.1` → 就绪探测（TCP 连接，最多 5s）→ 返回 `{ok, url}`；失败返回 500 + `{ok:false, error}`（@1.3.63 由 404 改 500，语义对齐「启动失败」）。日志显示端口冲突（`Address already in use` / `Errno 48/98`）时自动换下一个端口重试，最多 3 次；仍失败则附日志尾部返回 |
 | POST | `/api/stop/<key>` | 停止委派子进程（terminate）；同时清除该 key 的失败记录 |
 | GET | `/api/logs?key=<key>&tail=<N>` | 读委派服务日志：key 须在委派清单内（否则 404），`tail` 默认 40、夹在 1..200 → `{ok, key, path, log, archives}`（archives 为该 key 的归档日志，最近 5 份，按 mtime 倒序） |
-| GET | `/api/backup-all` | 全量备份打包下载：配置 + 全部托管目录（技能 data/**、自定义目录）打成 zip（多目录整体迁移用） |
+| GET | `/api/backup-all` | 全量备份打包下载：配置 + 全部托管目录（技能 data/**、自定义目录）打成 zip（多目录整体迁移用）；文件数超 4000 时截断并附 `_INCOMPLETE_BACKUP.txt` + 响应头 `X-Truncated: 1`（@1.3.63 不再静默截断） |
 | GET | `/api/delegate-log/<key>` | 兼容接口（页面「日志」按钮在用）：返回该委派/自定义卡片的 `{ok, key, log(尾部 64KB 全文), running}`；新代码与 AI 排障优先用 `/api/logs`（带行数控制与归档清单） |
 | GET | `/api/card-browsers` | 卡片级浏览器映射 `{mapping: {卡片key: 浏览器id}}`（页面渲染卡片徽标用） |
 | GET | `/api/recommended` | 推荐未安装的技能清单（页面「推荐安装」区数据源） |
@@ -86,7 +86,7 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 | POST | `/api/shutdown` | 一键停止（.app 无终端窗口的停止方式）：0.6s 后停靠全部委派进程 → 清理状态文件 → 进程退出（供页面「⏻ 停止」调用） |
 | GET | `/static/<key>/<rel>` | 静态类技能文件（防目录穿越） |
 | GET | `/artifact/<key>/<rel>` `/pages/<rel>` `/external-N/<rel>` | 产物目录 / 收藏架 / 自定义目录文件 |
-| PUT | 上述挂载下 `data/*.json` | 写回：JSON 校验 → 写前备份 `backup/<name>.<ts>`（@91 毫秒 3 位后缀）→ 滚动留 10 份 → 原子写 |
+| PUT | 上述挂载下 `data/*.json` | 写回：JSON 校验 → 写前备份 `backup/<name>.<ts>`（@91 毫秒 3 位后缀）→ 滚动留 10 份（@1.3.63 排序改文件名时间戳——copy2 保留 mtime，st_mtime 排序会错乱）→ 原子写 |
 
 ## 鉴权规则
 
@@ -111,11 +111,11 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 
 - 静态文件按 `st_mtime_ns + st_size` 生成弱 `ETag` 并回 `Last-Modified`，命中 `If-None-Match` 返回 `304`（`Cache-Control: no-cache` 保留：文件变即换新）。
 - 目录扫描（`_scan_html` / 产物扫描）带 2 秒 TTL 缓存，避免一次页面加载触发数十次遍历。
-- `/api/services` 额外返回 `server_version`（服务代码版本）与 `page_stamp`（当前页面 `sf-template` 版本戳），每条委派另带 `failed_at`（失败时间戳或 null）与 `last_error`（失败原因，无则空串）——排障先看这四个字段。
+- `/api/services` 额外返回 `server_version`（服务代码版本）、`code_fp`（服务代码指纹，sha256 前 8 位——`server_version` 手写易漏 bump，升级后看它确认部署目录代码是否真的更新，@1.3.63）与 `page_stamp`（当前页面 `sf-template` 版本戳），每条委派另带 `failed_at`（失败时间戳或 null）与 `last_error`（失败原因，无则空串）——排障先看这四个字段。
 
 ## 委派声明（service.json，加技能不改代码）
 
-委派技能在自己根目录放一份 `service.json`，星港启动/请求时扫描 `DEPLOY_DIR.parent` 下每个子目录读取它：
+委派技能在自己根目录放一份 `service.json`，星港启动/请求时扫描全部助手技能目录（`~/.trae-cn/skills`、`~/.qoder-cn/skills` 等）与 `DEPLOY_DIR.parent` 下每个子目录读取它：
 
 ```json
 {"key": "dock", "name": "船坞 · 个人工作台", "script": "scripts/serve.py",

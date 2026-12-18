@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""谋定 · 刷新信号：挂载 Pyxis 计算核心，拉数 → 引擎计算 → 聚合落 outputs/signals.json。
+"""谋定 · 刷新信号：挂载计算核心仓库，拉数 → 引擎计算 → 聚合落 outputs/signals.json。
 
-用法：python3 refresh.py --dir <看板目录> --pyxis <Pyxis仓库路径>
-原则：只做编排，不拷贝引擎逻辑（引擎单一真相源在 Pyxis 仓库 pyxis/ 包内）；
+用法：python3 refresh.py --dir <看板目录> --core <计算核心仓库路径>
+原则：只做编排，不拷贝引擎逻辑（引擎单一真相源在计算核心仓库包内，包名 core/pyxis 自动探测）；
       signals.json 全量覆写、tmp+rename 原子落盘；覆写前旧档滚动备份到 <看板>/backup/
       （只留最近 3 份，与 serve.py 同一约定）。
 """
@@ -69,6 +69,78 @@ def _last_close(market_dir: Path, symbol: str):
         return None, None, None
 
 
+def _factor_for(sym: str):
+    """单只个股基本面因子（@22 起）：akshare 乐咕乐股历史 PE/PB → 当前值自身历史分位 + 最新股息率。
+
+    免 cookie、免登录（与转债 JSL 无关）；失败返回 None，不阻塞刷新主链。
+    """
+    try:
+        import akshare as ak
+        import pandas as pd
+        full = ("sh" if str(sym).startswith(("5", "6", "9")) else "sz") + str(sym)
+        df = ak.stock_a_indicator_lg(symbol=full)
+        if df is None or not len(df):
+            return None
+        last = df.iloc[-1]
+        pe_ttm = float(last["pe_ttm"]) if pd.notna(last.get("pe_ttm")) else None
+        pb = float(last["pb"]) if pd.notna(last.get("pb")) else None
+        dy = float(last["dv_ttm"]) if pd.notna(last.get("dv_ttm")) else None
+
+        def pct_of(col):
+            if col not in df.columns or pd.isna(last.get(col)):
+                return None
+            vals = df[col].dropna()
+            if not len(vals):
+                return None
+            return round(float((vals < last[col]).mean()), 4)
+
+        return {"pe_ttm": pe_ttm, "pb": pb, "dy": dy,
+                "pe_pct_self": pct_of("pe_ttm"), "pb_pct_self": pct_of("pb")}
+    except Exception:
+        return None
+
+
+def _load_factors(fetch_list: list):
+    """并发拉个股基本面因子并打分（@22 起）：估值分位越低分越高，PE/PB 双因子平均。
+
+    失败只告警不阻塞——因子卡无数据时页面提示「本次未取到因子」。
+    """
+    out: dict = {}
+    warns: list = []
+    stocks = [t for t in fetch_list if t.get("type") == "stock"]
+    if not stocks:
+        return out, warns
+
+    def one(t):
+        return str(t["symbol"]), t.get("name", str(t["symbol"])), _factor_for(str(t["symbol"]))
+
+    if len(stocks) > 1:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(4, len(stocks))) as ex:
+            res = list(ex.map(one, stocks))
+    else:
+        res = [one(stocks[0])]
+    for sym, name, f in res:
+        if not f:
+            warns.append(f"[{sym}] 基本面因子拉取失败（免费源限流或代码非个股）")
+            continue
+        legs = []
+        if f["pe_pct_self"] is not None:
+            legs.append((1 - f["pe_pct_self"]) * 100)
+        if f["pb_pct_self"] is not None:
+            legs.append((1 - f["pb_pct_self"]) * 100)
+        if not legs:
+            warns.append(f"[{sym}] PE/PB 数据缺失，未打分")
+            continue
+        score = round(sum(legs) / len(legs))
+        grade = "S" if score >= 80 else "A" if score >= 65 else "B" if score >= 50 else "C" if score >= 35 else "D"
+        out[sym] = {"symbol": sym, "name": name, "pe_ttm": f["pe_ttm"], "pb": f["pb"], "dy": f["dy"],
+                    "pe_pct_self": f["pe_pct_self"], "pb_pct_self": f["pb_pct_self"],
+                    "score": score, "grade": grade,
+                    "note": "自身历史分位打分（估值越低分越高，PE/PB 双因子平均）"}
+    return out, warns
+
+
 def _backup(wd, target) -> None:
     """落盘前把旧档滚动存入 <DIR>/backup/，同名前缀按时间戳只留最近 BACKUP_KEEP 份。"""
     if not target.exists():
@@ -89,17 +161,34 @@ def _backup(wd, target) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="谋定 · 刷新信号（拉数→引擎→落 signals.json）")
     parser.add_argument("--dir", default=str(Path.home() / "mentor"), help="看板落盘根目录")
-    parser.add_argument("--pyxis", default=str(Path.home() / "Pyxis"), help="Pyxis 计算核心仓库路径")
+    parser.add_argument("--core", default=str(Path.home() / "Pyxis"), help="计算核心仓库路径（对应 user-config.md 的 CORE_HOME）")
     args = parser.parse_args()
 
     wd = Path(args.dir).expanduser()
-    px = Path(args.pyxis).expanduser()
-    if not (px / "pyxis").is_dir():
-        print(f"[谋定] 错误：计算核心不在 {px}，请检查 user-config.md 的 PYXIS_HOME（绝不内置副本硬跑）",
+    px = Path(args.core).expanduser()
+    # 计算核心包名自动探测：core 优先（部署包）、pyxis 兼容（私有仓库）——挂载目录不感知包名
+    if (px / "core").is_dir():
+        pkg_name = "core"
+    elif (px / "pyxis").is_dir():
+        pkg_name = "pyxis"
+    else:
+        print(f"[谋定] 错误：计算核心不在 {px}，请检查 user-config.md 的 CORE_HOME（绝不内置副本硬跑）",
               file=sys.stderr)
         return 1
 
-    # 引擎依赖 pandas/akshare/baostock：当前解释器缺失且 Pyxis 自带 .venv 时，切到 venv 重跑自身
+    # JSL_COOKIE 双通道（@21 起）：环境变量优先；缺失时从技能 user-config.md 读并透传给计算核心 fetch_cb
+    # （集思录全量双低数据需 cookie，免 cookie 仅约 30 行不足以全市场排序）
+    if not os.environ.get("JSL_COOKIE"):
+        _ucfg = Path(__file__).resolve().parent.parent / "user-config.md"
+        try:
+            import re as _re_cfg
+            _cm = _re_cfg.search(r"JSL_COOKIE:\s*(\S+)", _ucfg.read_text(encoding="utf-8"))
+            if _cm and _cm.group(1):
+                os.environ["JSL_COOKIE"] = _cm.group(1)
+        except Exception:
+            pass  # 读不到 cookie 时不阻塞：fetch_cb 会按免 cookie 受限模式告警
+
+    # 引擎依赖 pandas/akshare/baostock：当前解释器缺失且计算核心仓库自带 .venv 时，切到 venv 重跑自身
     # （venv python3 是指向基础解释器的 symlink，不能用 resolve 比较；venv 内运行时 sys.prefix 指向 venv 目录）
     venv_py = px / ".venv" / "bin" / "python3"
     if venv_py.is_file() and sys.prefix != str(px / ".venv"):
@@ -114,13 +203,14 @@ def main() -> int:
     except ModuleNotFoundError:
         print("[谋定] 依赖缺失：pandas。请 pip3 install pandas akshare baostock requests", file=sys.stderr)
         return 2
+    import importlib
     try:
-        import pyxis.fetch_market as fetch_market
-        import pyxis.fetch_cb as fetch_cb
-        import pyxis.fetch_indices as fetch_indices
-        import pyxis.grid_engine as grid_engine
-        import pyxis.cb_engine as cb_engine
-        import pyxis.risk_gate as risk_gate
+        fetch_market = importlib.import_module(f"{pkg_name}.fetch_market")
+        fetch_cb = importlib.import_module(f"{pkg_name}.fetch_cb")
+        fetch_indices = importlib.import_module(f"{pkg_name}.fetch_indices")
+        grid_engine = importlib.import_module(f"{pkg_name}.grid_engine")
+        cb_engine = importlib.import_module(f"{pkg_name}.cb_engine")
+        risk_gate = importlib.import_module(f"{pkg_name}.risk_gate")
     except ModuleNotFoundError as e:
         print(f"[谋定] 依赖缺失：{e.name}。请 pip3 install akshare baostock", file=sys.stderr)
         return 2
@@ -133,6 +223,11 @@ def main() -> int:
         cfg = DEFAULT_CFG
         warnings.append("config.json 缺失/损坏，用默认参数")
     hd = _load_json(wd / "data" / "holdings.json", {"positions": []})
+    # 关注池（@22 起）：盯着的、还没纳入网格的标的——行情与因子一并拉，阶梯预览由页面算
+    wl = _load_json(wd / "data" / "watchlist.json", {"watch": []})
+    watch_items = [{"symbol": str(w.get("symbol", "")), "name": w.get("name", ""),
+                    "type": w.get("type", "stock")} for w in wl.get("watch", [])
+                   if isinstance(w, dict) and str(w.get("symbol", "")).isdigit()]
     try:
         positions = [
             {"type": p.get("type", "stock"), "code": str(p.get("code", "")), "name": p.get("name", ""),
@@ -155,6 +250,9 @@ def main() -> int:
     # ── 3/4/5. 拉行情与转债（并发 4 路：akshare 慢时总耗时≈单标的 × 批数，不再串行累加） ──
     health_markets: dict = {}
     targets = cfg["grid"].get("targets", [])
+    # @22：关注池标的并入拉取（行情/因子全覆盖；与 targets 同代码去重，不重复拉）
+    fetch_list = list(targets) + [w for w in watch_items
+                                  if not any(str(t.get("symbol")) == w["symbol"] for t in targets)]
 
     def _fetch_one(t):
         symbol, mtype = str(t["symbol"]), t.get("type", "etf")
@@ -173,6 +271,13 @@ def main() -> int:
         for t in targets:
             symbol, status = _fetch_one(t)
             health_markets[symbol] = status
+    # @22：关注池标的（仅新增部分）同样并发拉行情
+    if len(fetch_list) > len(targets):
+        extra = fetch_list[len(targets):]
+        from concurrent.futures import ThreadPoolExecutor as _TPE
+        with _TPE(max_workers=min(4, len(extra))) as ex:
+            for symbol, status in ex.map(_fetch_one, extra):
+                health_markets[symbol] = status
     for symbol, status in health_markets.items():
         for w in status.get("warnings", []):
             warnings.append(f"[{symbol}] {w}")
@@ -190,6 +295,10 @@ def main() -> int:
     except Exception as e:
         idx_list, idx_warns = [], [f"指数拉取失败：{e}"]
     warnings.extend(f"[index] {w}" for w in idx_warns)
+
+    # ── 5.6 基本面因子打分卡（@22 起）：akshare 免费源，免 cookie；个股才有 PE/PB 因子 ──
+    factors, factor_warns = _load_factors(fetch_list)
+    warnings.extend(f"[factor] {w}" for w in factor_warns)
 
     # ── 6. 引擎计算 ───────────────────────────────────────
     levels, grid_sigs = grid_engine.run(cfg, market_dir, holdings)
@@ -228,7 +337,7 @@ def main() -> int:
         return out
 
     quotes = {}
-    for t in cfg["grid"].get("targets", []):
+    for t in fetch_list:
         symbol = str(t["symbol"])
         close, date_str, pct = _last_close(market_dir, symbol)
         if close is not None:
@@ -248,9 +357,12 @@ def main() -> int:
               and bool(health_cb.get("ok")),
         "markets": {sym: {"source": st.get("source", "unknown"),
                           "stale": bool(st.get("stale")),
+                          "last_success": st.get("last_success"),   # @44 最近成功拉取时间 HH:MM:SS
                           "warnings": st.get("warnings", [])}
                     for sym, st in health_markets.items()},
-        "cb": {"source": health_cb.get("source", "unknown"), "warnings": health_cb.get("warnings", [])},
+        "cb": {"source": health_cb.get("source", "unknown"),
+               "last_success": health_cb.get("last_success"),
+               "warnings": health_cb.get("warnings", [])},
     }
     if warnings:
         health_payload.setdefault("global_warnings", warnings)
@@ -263,6 +375,7 @@ def main() -> int:
                    "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")},
         "signals": _records(signals),
         "levels": _records(levels),
+        "factors": {"items": list(factors.values()), "warnings": factor_warns},
         "portfolio": snap,
         "risk_gate": {"market_status": market_status,
                       "blocked": risk_statuses.count("blocked"),

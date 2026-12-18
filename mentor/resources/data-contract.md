@@ -1,6 +1,6 @@
 # 谋定数据契约（data-contract）
 
-四份 JSON 的字段级契约。页面表单 PUT 写回 data/ 下三份（config/holdings/presets）；outputs/signals.json 由 refresh.py 落盘、页面只读（仅「导入备份」经白名单 PUT 恢复）。所有 JSON 均为 UTF-8、2 空格缩进。
+六份 JSON 的字段级契约。页面表单 PUT 写回 data/ 下五份（config/holdings/presets/watchlist/risk-presets）；outputs/signals.json 由 refresh.py 落盘、页面只读（仅「导入备份」经白名单 PUT 恢复）；outputs/history/ 由 serve.py 刷新成功后自动留档、页面只读。所有 JSON 均为 UTF-8、2 空格缩进。
 
 ## 4.1 data/config.json —— 参数配置（页面表单 ↔ 计算参数）
 
@@ -103,7 +103,11 @@
   "risk_gate": {"market_status": "normal", "single_side_down_days": 0},
   "cb": {"candidates": [], "sells": []},
   "health": {"ok": true, "markets": {"510888": {"source": "baostock", "stale": false,
-              "warnings": ["AkShare 主源超时，BaoStock 接棒"]}}},
+              "last_success": "09:41:22", "warnings": ["AkShare 主源超时，BaoStock 接棒"]}}},
+  "factors": {"items": [{"symbol": "600000", "name": "示例银行", "pe_ttm": 5.2, "pb": 0.6,
+              "dy": 4.8, "pe_pct_self": 0.12, "pb_pct_self": 0.08, "score": 90, "grade": "S",
+              "note": "自身历史分位打分（估值越低分越高，PE/PB 双因子平均）"}],
+              "warnings": []},
   "ai_review": "（可选）AI 审查附注全文"
 }
 ```
@@ -118,8 +122,11 @@
 | portfolio | 3 组合总览 | 总资产/现金/网格市值/转债市值/仓位比/单标最大/组合盈亏 |
 | risk_gate | 0 状态栏 | market_status ∈ normal/observe/blocked；single_side_down_days 连续下跌天数 |
 | cb | 5 转债轮动 | candidates 候选池、sells 卖出清单 |
-| health | 6 数据健康 | ok 布尔；markets 逐标的源/新鲜度/警告 |
+| health | 6 数据健康 | ok 布尔；markets 逐标的源/新鲜度/警告/最近成功时间（last_success HH:MM:SS，缓存兜底不写） |
+| factors | 0.6 因子打分卡 | items[] 逐标的估值分（pe_ttm/pb/dy 当前值 + pe_pct_self/pb_pct_self 自身历史分位 + score/grade 打分）；warnings[] 拉取受阻清单。标的池 + 关注池中 type=stock 的标的参评（ETF/指数无市盈率不参评） |
 | ai_review | 2 AI 附注 | 可空字符串；永不与 signals 混排 |
+
+**factors 打分口径**（@22）：PE/PB 取乐咕乐股历史序列（akshare `stock_a_indicator_lg`，免费源免登录，JSL_COOKIE 只用于转债不用于因子），各自计算「当前值在自身历史中的分位」，分位越低估值越低、得分越高：`legs = [(1-pe_pct_self)×100, (1-pb_pct_self)×100]`，`score = round(mean(legs))`，双因子缺一按单因子；`grade`：S≥80 / A≥65 / B≥50 / C≥35 / D<35。拉不到序列的标的记入 warnings，不参评。
 
 ## 4.4 备份与恢复（backup/ + 页面导出导入）
 
@@ -134,7 +141,7 @@
 
 - 备份命名：`<原名>.bak-YYYYMMDD-HHMMSS`（同秒多次写回追加 `-1`/`-2`）；滚动上限：每文件只留最近 3 份，超出自动删旧
 - backup/ 目录不对 HTTP 暴露（serve.py 一律 404），历史数据只在本地磁盘
-- 导出文件结构：`{exported_at, config, holdings, signals, presets}`（signals/presets 可空，旧备份无 presets 段导入时跳过）
+- 导出文件结构：`{exported_at, config, holdings, signals, presets, watchlist, simulations, risk_presets}`（signals/presets/watchlist/simulations/risk_presets 可空，旧备份缺段时导入跳过）
 - 导入本身就是写回，写回前旧档同样自动留档——导入前状态永远可找回，可反悔
 
 ## 4.5 data/presets.json —— 方案匣（多套参数快照的保存/切换/删除）
@@ -240,6 +247,172 @@
 - **删除** = 只删快照，不影响 config.json；删除的是 active 时 active 指回 default
 - presets.json 不参与 refresh.py 计算链——引擎永远只读当前生效的 config.json
 - 页面写回走 serve.py PUT（白名单第四文件），备份/导出导入与其他三份同规则
+
+## 4.6 data/watchlist.json —— 关注池（页面表单 ↔ 行情/因子/阶梯预览）
+
+@22 新增：三级标的体系「持仓 positions ⊂ 关注池 watchlist ⊂ 标的池 targets」。关注池 = 盯着还没买的标的，refresh.py 把它们并入行情快照 / 因子打分卡 / 网格阶梯（可预览）但**不触发买入提醒**（信号只在标的池内出）。想动手时把标的加进 config.grid.targets 即可。初始化模板 `watch: []`。
+
+```json
+{
+  "version": 1,
+  "watch": [
+    {"symbol": "600519", "name": "示例白酒", "type": "stock", "note": "等回调到 1500 再看"}
+  ],
+  "updated_at": "2026-12-16T10:00:00+08:00"
+}
+```
+
+| 字段 | 含义 | 说明 |
+|:---|:---|:---|
+| version | 契约版本 | 恒为 1（升级时 +1 并做迁移） |
+| watch[].symbol | 6 位代码 | 必填；serve.py 校验 6 位数字 |
+| watch[].name | 显示名 | 必填；页面行情快照用它显示 |
+| watch[].type | 类型 ∈ stock/etf/index/cb | 因子打分只评 stock；cb 走转债引擎预览 |
+| watch[].note | 备注（为什么关注/什么价位想买） | 可选 |
+| updated_at | 最近修改时间 | 页面写回时自动刷新 |
+
+语义：
+
+- **去重**：refresh.py 拉数时 fetch_list = targets ∪ watch（同 symbol 去重，以 targets 为准）——已在标的池的标的无需再进关注池
+- **不产生信号**：关注池标的只出现在 quotes/levels/factors 里，signals[] 不含它们
+- **页面入口**：右下角「关注」按钮；行情快照表格对关注池标的打「👁 关注」徽章
+- 页面写回走 serve.py PUT（白名单第五文件），备份/导出导入同规则
+
+## 4.7 outputs/history.json + history/ —— 信号历史与复盘（@22）
+
+每次「刷新信号」成功后，serve.py 自动把 signals.json 快照滚动留档 `outputs/history/signals-<YYYYMMDD-HHMMSS>.json`（HISTORY_KEEP=20 份，超出删最旧），并更新清单 `outputs/history.json`。同一次刷新（generated_at 相同）不重复留档。
+
+```json
+{
+  "list": [
+    {"file": "signals-20261210-153500.json", "at": "2026-12-10T15:35:00+08:00"}
+  ]
+}
+```
+
+| 字段 | 含义 |
+|:---|:---|
+| list[] | 快照清单（新在前或后不保证，页面按 at 排序展示） |
+| list[].file | 快照文件名（outputs/history/ 下） |
+| list[].at | 留档时间 |
+
+**快照结构**：signals.json 全量副本（signals + quotes + levels 等），页面复盘助手直接 fetch 对比。
+
+**复盘命中率口径**（页面「信号复盘」弹窗 + 助手对话复盘同源）：
+
+- 取每份快照 signals[] 里 action=buy 的信号，参考价 = 快照 quotes[target_code].price
+- 与当前最新 quotes[target_code].price 对比：现价 > 参考价 = 赚、< = 亏、= = 平（不计入分母）
+- 命中率 = 赚 / (赚 + 亏)；按标的与全局两层汇总
+- 网格策略赚的是波动档差，命中率只反映「跟买点有没有跟对方向」，非收益预测
+
+## 4.8 data/simulations.json —— 试算快照（@23，情景试算器「存为快照」留档）
+
+情景试算器底部「💾 存为快照」把本次试算（买入价/每档金额/间距/档位 + 推导出的止损价与往返均值）留档一份，快照对比工具里横向看历史试算、可删除。纯本地计算产物，不参与 refresh.py 计算链。无种子文件：缺失/损坏时页面用空清单兜底（`{version: 1, list: []}`）。
+
+```json
+{
+  "version": 1,
+  "list": [
+    {
+      "at": "2026-12-16 10:30:00",
+      "symbol": "510888",
+      "price": 3.25,
+      "amount": 4000,
+      "stepPct": 0.025,
+      "levels": 5,
+      "stop": 2.925,
+      "avgRt": 3.4
+    }
+  ]
+}
+```
+
+| 字段 | 含义 | 说明 |
+|:---|:---|:---|
+| version | 契约版本 | 恒为 1 |
+| list[] | 试算快照清单（新存追加在末尾） | 页面快照对比工具按序展示 |
+| list[].at | 存快照时间 | 本地时间 YYYY-MM-DD HH:mm:ss |
+| list[].symbol | 标的代码 | 试算时选的标的 |
+| list[].price | 买入价 | 元 |
+| list[].amount | 每档金额 | 元 |
+| list[].stepPct | 网格间距 | 小数（0.025 = 2.5%） |
+| list[].levels | 档位数 | 整数 |
+| list[].stop | 止损价（price × (1 − stop_loss_ratio)，取当前 config.grid） | 元 |
+| list[].avgRt | 档位往返收益均值（%） | 存时快照值，非实时 |
+
+语义：
+
+- 页面写回走 serve.py PUT（白名单第六文件），写前自动备份（规则同其余 data/ 文件）
+- 快照删除只从 list 中移除条目；导出/导入备份时 simulations 随包导出（可空）
+
+## 4.9 data/ai.json —— AI 会话（多模型清单 + 会话历史，@24）
+
+页面右下角悬浮球 → AI 会话抽屉的数据文件；PUT 白名单第七文件（校验 + 写前备份同其余 data/ 文件）。首次打开页面不存在时由前端创建（版本 1 空结构）。
+
+```json
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "uuid",
+      "name": "显示名（如 DeepSeek 主力）",
+      "baseUrl": "http(s)://…（OpenAI 兼容 Base URL）",
+      "model": "模型名（如 deepseek-chat）",
+      "apiKey": "可选，本机明文存储",
+      "enabled": true
+    }
+  ],
+  "activeModelId": "auto | 模型 id",
+  "chats": [
+    {
+      "id": "uuid",
+      "title": "会话名（首条消息前 24 字自动命名，可手动改名）",
+      "createdAt": 1730000000000,
+      "messages": [
+        { "role": "user | assistant", "content": "正文（Markdown）", "at": "HH:mm",
+          "modelName": "可选，assistant 消息的模型名", "fallback": false }
+      ]
+    }
+  ]
+}
+```
+
+语义：
+
+- **models 数组顺序 = 自动降级顺序**：`activeModelId: "auto"` 时服务端按序尝试 enabled 模型，某模型不可用（连接失败/HTTP 错误/超时）自动切下一个，全部失败返回 error 事件；`activeModelId` 指向某模型 id 时只试该模型。
+- apiKey 只存本机 data/ai.json，仅在对话时经本机 serve.py 转发到上游，不出本机；模型管理弹框可一键套用常用预设（OpenAI/DeepSeek/Kimi/通义千问/智谱/Ollama 本地/硅基流动）。
+- chats 为会话历史（多会话）；消息内容为 Markdown 原文（前端渲染后展示），上下文注入（持仓/信号/行情摘要）由前端拼装、不出本机。
+- /api/chat 为 POST 接口：请求 `{modelId:"auto"|id, messages:[{role,content}], temperature?}`，响应为 SSE（text/event-stream）：`event: start {model,modelName,fallback}` → 多条 `event: delta {text}` → `event: done {modelName,fallback}`；失败 `event: error {msg,tried,last}`（tried=已试模型名列表）。
+
+## 4.10 data/risk-presets.json —— 风控模板库（@35，页面表单 ↔ 风控中心）
+
+风控参数模板库：多套 risk 段快照（只含风控三参数），与方案匣（4.5 完整参数快照）相互独立。切换模板只覆盖 config.risk 段，不动 grid/convertible_bond；切方案仍会带方案内 risk 段，与任一风控模板都对不上时顶部徽章显示「自定义风控」。
+
+```json
+{
+  "version": 1,
+  "active": "均衡",
+  "presets": {
+    "保守": { "reserve_liquidity": 0.30, "max_total_position": 0.50, "single_side_down_days": 4 },
+    "稳健": { "reserve_liquidity": 0.25, "max_total_position": 0.60, "single_side_down_days": 3 },
+    "均衡": { "reserve_liquidity": 0.12, "max_total_position": 0.88, "single_side_down_days": 3 },
+    "进取": { "reserve_liquidity": 0.08, "max_total_position": 0.90, "single_side_down_days": 2 }
+  }
+}
+```
+
+| 字段 | 说明 |
+|:---|:---|
+| version | 恒为 1 |
+| active | 最近应用过的模板名（展示用，可空） |
+| presets | 模板名 → risk 段快照（三个字段语义与 config.risk 完全一致，见 4.1） |
+
+语义：
+
+- **内置四套**（保守/稳健/均衡/进取，选中样式与 config.risk 匹配时标记「当前」），不可删除；用户「另存当前风控为模板」追加到 presets（同名覆盖）。
+- **应用模板** = 深拷贝模板 → 覆盖 config.json 的 risk 段（serve.py 写前自动备份）→ 写回本文件 active；切换后需重新刷新信号才生效。
+- 文件缺失时页面用内置种子兜底展示（不自动落盘），首次应用/另存时才 PUT 写回；删除只删模板不影响当前生效参数。
+- 导出导入：包含在 mentor-backup JSON 的 `risk_presets` 段（可空，旧备份缺段跳过）。
 
 ## 兼容承诺
 

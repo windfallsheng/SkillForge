@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta name="sf-template" content="dock@8">
+<meta name="sf-template" content="dock@36">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>新建工作台 · Dock</title>
@@ -83,6 +83,7 @@
       <div class="seg" id="layoutSeg">
         <button class="btn" data-l="top">顶栏</button>
         <button class="btn" data-l="side">侧边栏</button>
+        <button class="btn" data-l="right">右侧栏</button>
       </div>
     </div>
   </div>
@@ -264,7 +265,7 @@ function renderSummary() {
   var rows = box.querySelectorAll(".row");
   rows[0].querySelector(".v").textContent = document.getElementById("wbName").value.trim() || "我的工作台";
   rows[1].querySelector(".v").textContent = themeLabel;
-  rows[2].querySelector(".v").textContent = layout === "side" ? "侧边栏" : "顶栏";
+  rows[2].querySelector(".v").textContent = layout === "side" ? "侧边栏" : layout === "right" ? "右侧栏" : "顶栏";
   rows[3].querySelector(".v").innerHTML = '<div class="chips">' + names.map(function (n) { return '<span class="chip">' + esc(n) + "</span>"; }).join("") + "</div>";
 }
 

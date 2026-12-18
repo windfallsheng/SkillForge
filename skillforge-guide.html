@@ -181,11 +181,22 @@ footer{text-align:center;font-size:10px;color:var(--muted);letter-spacing:1px;pa
 @keyframes fadeDown{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
 @keyframes riseIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 .theme-dock{
-  position:fixed; right:18px; bottom:18px; z-index:1001;
   display:flex; gap:8px; padding:8px 10px; border-radius:999px;
   background:var(--panel-solid); border:1px solid var(--border);
   box-shadow:0 4px 18px rgba(0,0,0,.3);
 }
+/* 右下角堆叠坞：回到顶部 + 换肤坞垂直堆叠（参考发射台 @81）——fixed 定位上移到本容器，
+   回顶按钮与换肤坞同轴对齐、各占一行，右侧 18px 由容器统一管 */
+.corner-stack{ position:fixed; right:18px; bottom:18px; z-index:1001;
+  display:flex; flex-direction:column; align-items:center; gap:10px; }
+.to-top{ width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  background:var(--panel-solid); border:1px solid var(--border); color:var(--muted); cursor:pointer;
+  opacity:0; visibility:hidden; transform:translateY(6px);
+  transition:opacity .25s ease, transform .25s ease, visibility .25s, color .15s ease, border-color .15s ease;
+  box-shadow:0 4px 14px rgba(0,0,0,.3); }
+.to-top.show{ opacity:1; visibility:visible; transform:none; }
+.to-top:hover{ border-color:var(--accent); color:var(--accent); }
+.to-top svg{ width:16px; height:16px; }
 .theme-dock .th-dot{
   width:22px; height:22px; border-radius:50%; cursor:pointer;
   border:2px solid transparent; padding:0;
@@ -198,7 +209,7 @@ footer{text-align:center;font-size:10px;color:var(--muted);letter-spacing:1px;pa
 .theme-dock .th-dot[data-theme="mono"]{ background:#1e1f22; }
 .theme-dock .th-dot[data-theme="light"]{ background:#ffffff; }
 .theme-dock .th-dot[data-theme="warm"]{ background:#d97706; }
-@media print{ .theme-dock{ display:none; } }
+@media print{ .corner-stack{ display:none; } }
 @media (max-width:680px){
   body{ padding:24px 12px 32px; }
   .wrap{ width:100%; max-width:none; }
@@ -209,6 +220,70 @@ footer{text-align:center;font-size:10px;color:var(--muted);letter-spacing:1px;pa
 html.theming, html.theming *, html.theming *::before, html.theming *::after{ transition: background .45s cubic-bezier(.4,0,.2,1), background-color .45s cubic-bezier(.4,0,.2,1), color .45s cubic-bezier(.4,0,.2,1), border-color .45s cubic-bezier(.4,0,.2,1), box-shadow .45s cubic-bezier(.4,0,.2,1), fill .45s cubic-bezier(.4,0,.2,1), stroke .45s cubic-bezier(.4,0,.2,1) !important; }
 @media (prefers-reduced-motion: reduce){ html.theming, html.theming *{ transition: none !important; } }
 
+/* ═══ 锚点导航：sticky 顶栏快速定位各版块，滚动时自动高亮（scrollspy） ═══ */
+.anchor-nav{position:sticky;top:0;z-index:950;padding:10px 16px;
+  background:color-mix(in srgb, var(--panel-solid) 84%, transparent);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);box-shadow:0 6px 22px rgba(0,0,0,.28)}
+.anchor-nav-in{width:clamp(640px,60%,1200px);margin:0 auto;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.anchor-nav-in::-webkit-scrollbar{display:none}
+.a-nav-item{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;
+  font:inherit;font-size:12.5px;letter-spacing:.5px;color:var(--muted);
+  background:transparent;border:1px solid transparent;border-radius:999px;
+  padding:5px 13px 5px 9px;cursor:pointer;white-space:nowrap;
+  transition:color .15s,border-color .15s,background .15s,box-shadow .15s}
+.a-nav-item:hover{color:var(--text);background:var(--tag-bg);border-color:var(--border)}
+.a-nav-item.on{color:var(--accent);border-color:var(--glow);background:var(--tag-bg);box-shadow:0 0 12px var(--glow-soft)}
+.a-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 6px currentColor}
+.a-dot.d-ov{background:linear-gradient(135deg,var(--accent2),var(--accent))}
+.a-dot.d-ms{background:linear-gradient(135deg,#5eead4,#14b8a6)}
+.a-dot.d-gw{background:linear-gradient(135deg,#a5b4fc,#6366f1)}
+.a-dot.d-rf{background:linear-gradient(135deg,#fda4af,#e11d48)}
+.a-dot.d-xf{background:linear-gradient(135deg,#fde68a,#f59e0b)}
+.a-dot.d-pl{background:linear-gradient(135deg,#fdba74,#f97316)}
+.section{scroll-margin-top:80px}
+
+/* ═══ 命令复制：hover 出现复制按钮，点击写入剪贴板并短暂 ✓ 反馈 ═══ */
+.cmd{position:relative;padding:3px 74px 3px 8px}
+.cmd .cp{position:absolute;right:5px;top:50%;transform:translateY(-50%);
+  display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:11px;letter-spacing:.5px;
+  color:var(--accent);background:var(--panel-solid);border:1px solid var(--border);border-radius:4px;
+  padding:2px 7px;cursor:pointer;opacity:0;white-space:nowrap;
+  transition:opacity .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease}
+.cmd:hover .cp{opacity:1}
+.cmd .cp:hover{color:var(--accent2);border-color:var(--glow);box-shadow:0 0 10px var(--glow-soft)}
+.cmd .cp.ok{color:var(--green);border-color:var(--green);opacity:1}
+.cmd .cp .cp-copy,.cmd .cp .cp-ok{display:none;align-items:center;gap:4px}
+.cmd .cp .cp-copy{display:inline-flex}
+.cmd .cp.ok .cp-copy{display:none}
+.cmd .cp.ok .cp-ok{display:inline-flex}
+.cmd .cp svg{width:12px;height:12px;flex:0 0 auto}
+.cmd .cp i{font-style:normal}
+.cmd-in{display:inline-flex;align-items:center}
+.cmd-in .cp{display:inline-flex;align-items:center;justify-content:center;width:0;height:14px;margin:0;
+  padding:0;border:0;background:none;cursor:pointer;vertical-align:middle;overflow:hidden;
+  color:var(--accent);opacity:0;transition:width .18s ease,margin .18s ease,opacity .18s ease}
+.cmd-in .cp svg{width:13px;height:13px;flex:0 0 auto}
+.cmd-in:hover .cp,.cmd-in .cp.ok{width:14px;margin-left:3px;opacity:1}
+.cmd-in .cp .cp-copy,.cmd-in .cp .cp-ok{display:inline-flex}
+.cmd-in .cp .cp-ok{display:none}
+.cmd-in .cp.ok .cp-copy{display:none}
+.cmd-in .cp.ok .cp-ok{display:inline-flex}
+.cmd-in .cp.ok{color:var(--green)}
+
+/* ═══ 复制反馈 toast（底部居中轻提示） ═══ */
+.toast{position:fixed;left:50%;bottom:36px;transform:translateX(-50%) translateY(10px);z-index:2000;
+  background:var(--panel-solid);border:1px solid var(--glow);color:var(--text);
+  font-size:12px;letter-spacing:.5px;padding:8px 16px;border-radius:6px;
+  opacity:0;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.4);
+  transition:opacity .22s ease,transform .22s ease}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+@media print{ .corner-stack,.anchor-nav,.toast{ display:none; } .cmd .cp{ display:none; } }
+@media (max-width:680px){
+  .anchor-nav{ padding:8px 10px; }
+  .anchor-nav-in{ width:100%; }
+}
+
 </style>
 </head>
 <body>
@@ -216,6 +291,16 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
 <div class="stars"></div>
 <div class="scanband"></div>
 <div class="scanlines"></div>
+<nav class="anchor-nav" id="anchorNav" aria-label="版块快速导航">
+  <div class="anchor-nav-in">
+    <button type="button" class="a-nav-item on" data-target="sec-ov"><i class="a-dot d-ov"></i>是什么</button>
+    <button type="button" class="a-nav-item" data-target="sec-ms"><i class="a-dot d-ms"></i>命令速查</button>
+    <button type="button" class="a-nav-item" data-target="sec-gw"><i class="a-dot d-gw"></i>使用流程</button>
+    <button type="button" class="a-nav-item" data-target="sec-rf"><i class="a-dot d-rf"></i>典型链路</button>
+    <button type="button" class="a-nav-item" data-target="sec-xf"><i class="a-dot d-xf"></i>星港发射台</button>
+    <button type="button" class="a-nav-item" data-target="sec-pl"><i class="a-dot d-pl"></i>通用小抄</button>
+  </div>
+</nav>
 <div class="wrap">
   <header class="header-card" id="headerCard">
     <span class="scanline-el scan-x"></span>
@@ -225,19 +310,19 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
     <div class="card-glow"></div>
     <h1>SkillForge 使用指引</h1>
     <div class="header-sub">技能锻造坊 · 个人技能仓库与命令行分发器</div>
-    <span class="header-badge">npm 包 skill-forge-hub · 命令 skill-forge · 26 技能</span>
+    <span class="header-badge">npm 包 skill-forge-hub · 命令 skill-forge · 28 技能</span>
   </header>
 
-  <section class="section sec-ov">
+  <section class="section sec-ov" id="sec-ov">
     <div class="sec-bar"></div>
     <div class="card-glow"></div>
     <div class="sec-head">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15l4-5M8 15l4-5"/><circle cx="12" cy="14" r="8"/><path d="M12 14l4-5"/></svg>
       <h2>一、SkillForge 是什么</h2>
     </div>
-    <div class="lead"><b>SkillForge</b> 是一套个人技能仓库 + 命令行分发器：把 26 个技能打包分发，一条命令装进你的 AI 助手技能目录；升级时配置版本感知，你的本地个性化配置永不丢失。</div>
+    <div class="lead"><b>SkillForge</b> 是一套个人技能仓库 + 命令行分发器：把 28 个技能打包分发，一条命令装进你的 AI 助手技能目录；升级时配置版本感知，你的本地个性化配置永不丢失。</div>
     <div class="kw">
-      <div class="kw-item"><div class="kw-num">26</div><div class="kw-label">技能 · 九类：报表汇演 / 文档装裱 / 工程提效 / 演示汇演 / 数据整备 / 沟通协作 / 投资辅助 / 技能自造 / 本地工作台</div></div>
+      <div class="kw-item"><div class="kw-num">28</div><div class="kw-label">技能 · 九类：报表汇演 / 文档装裱 / 工程提效 / 演示汇演 / 数据整备 / 沟通协作 / 投资辅助 / 技能自造 / 本地工作台</div></div>
       <div class="kw-item"><div class="kw-num">ls · init · update</div><div class="kw-label">命令 skill-forge：只读浏览 / 交互安装 / 配置版本感知升级</div></div>
       <div class="kw-item"><div class="kw-num">永不覆盖</div><div class="kw-label">用户配置出站 user-config.md，升级不丢个性化；结构变化先备份再三选一</div></div>
     </div>
@@ -248,14 +333,14 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
       <tr><td>工程提效</td><td>spec-doc2spec · spec-spec2doc · release-notes</td><td>「把这个文档转成需求规格 / 导出 Word·PDF」/「写发版说明」</td></tr>
       <tr><td>演示汇演</td><td>magic-deck · deck-stage</td><td>「做个 PPT」（HTML 幻灯 / .pptx 可编辑）</td></tr>
       <tr><td>数据整备</td><td>data-prepper · commit-heatmap · report-collector</td><td>「整理这份数据」/「生成提交热力图」/「采集 git 提交数据」</td></tr>
-      <tr><td>沟通协作</td><td>meeting-minutes · prompt-pouch · decision-log · memory-recap</td><td>「记会议」/「做一个锦囊管理页面」/「记决策」/「做会话交接」</td></tr>
+      <tr><td>沟通协作</td><td>meeting-minutes · prompt-pouch · prompt-coach · prompt-prep · decision-log · memory-recap</td><td>「记会议」/「做一个锦囊管理页面」/「教我写提示词」/「/prompt-prep 优化这次输入」/「记决策」/「做会话交接」</td></tr>
       <tr><td>投资辅助</td><td>mentor</td><td>「打开谋定投资看板 / 刷新信号」</td></tr>
       <tr><td>技能自造</td><td>meta-forge · skill-doctor</td><td>「帮我创建一个新技能」/「给技能体检」</td></tr>
-      <tr><td>本地工作台</td><td>workdock · launchpad</td><td>「打开船坞工作台」/「打开星港发射台」</td></tr>
+      <tr><td>本地工作台</td><td>workdock · launchpad</td><td>「打开船坞工作台」「搭个 XX 功能」/「打开星港发射台」</td></tr>
     </table>
   </section>
 
-  <section class="section sec-ms">
+  <section class="section sec-ms" id="sec-ms">
     <div class="sec-bar"></div>
     <div class="card-glow"></div>
     <div class="sec-head">
@@ -279,7 +364,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
     <div class="scn"><div class="scn-title">--yes（-y）</div><p>跳过确认直接执行；配置版本变化时默认「保留我的 + 官方版另存 .upstream 对照」</p></div>
   </section>
 
-  <section class="section sec-gw">
+  <section class="section sec-gw" id="sec-gw">
     <div class="sec-bar"></div>
     <div class="card-glow"></div>
     <div class="sec-head">
@@ -303,14 +388,14 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
       <p>新环境重新 <span class="cmd-in">npm install -g skill-forge-hub@latest &amp;&amp; skill-forge init</span>；保留个人配置就把旧机器技能目录里的 user-config.md 一并拷过去（升级永不覆盖，覆盖安装时也保留）。</p></div>
   </section>
 
-  <section class="section sec-rf">
+  <section class="section sec-rf" id="sec-rf">
     <div class="sec-bar"></div>
     <div class="card-glow"></div>
     <div class="sec-head">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fda4af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
       <h2>四、典型技能使用链路</h2>
     </div>
-    <div class="lead">统一节奏：<b>安装 → 首次生成 → 修改配置 → 官方升级后 → 旧产物回炉</b>。四个代表，其余同构。</div>
+    <div class="lead">统一节奏：<b>安装 → 首次生成 → 修改配置 → 官方升级后 → 旧产物回炉</b>。五个代表，其余同构。</div>
         <ol class="chain">
       <li><span class="idx rf"><b>1</b></span><div class="entry">
         <div class="entry-title">日报 daily-report（报表族代表）</div>
@@ -352,10 +437,21 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
           <li><b>官方升级后</b>：同报表族——配置三选一保护 + 说「把旧纪要升级成新样式」回炉</li>
         </ul>
       </div></li>
+      <li><span class="idx rf"><b>5</b></span><div class="entry">
+        <div class="entry-title">船坞 workdock（本地工作台 + 搭功能）</div>
+        <ul class="steps">
+          <li><b>安装</b>：<span class="cmd-in">skill-forge init --skills workdock</span></li>
+          <li><b>打开</b>：「打开船坞」→ 起本地服务打开工作台</li>
+          <li><b>加/卸模块</b>：「加个模块」从模块市场选装；「卸个模块」或在市场卸载</li>
+          <li><b>搭功能</b>：「搭个 XX」（如「搭个藏书功能」）→ 场景库推荐方案；说「直接生成 / 看看效果 / 随便 / 你定 / 默认的」→ 按默认方案生成（示例数据预填、起服务定位新模块边看边改）；定稿方案沉淀回场景库</li>
+          <li><b>新建工作台</b>：「新建工作台」选职业模板（默认 / 研发 / 产品 / 写作 / 投资 / 运营 / 市场 / 销售 / 人事 / 财务 / 设计）预装标签页</li>
+          <li><b>官方升级后</b>：版本戳升了打开时自动询问升级（页面换新、数据不动）；旧产物回炉说「升级船坞页面」</li>
+        </ul>
+      </div></li>
     </ol>
   </section>
 
-  <section class="section sec-xf">
+  <section class="section sec-xf" id="sec-xf">
     <div class="sec-bar"></div>
     <div class="card-glow"></div>
     <div class="sec-head">
@@ -378,7 +474,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
       以后新加产物类 skill 只要在 user-config.md 加一行 <span class="cmd-in">LAUNCH: artifact</span>，星港重启自动挂卡片，不用改任何代码。</p></div>
   </section>
 
-  <section class="section sec-pl">
+  <section class="section sec-pl" id="sec-pl">
     <div class="sec-bar"></div>
     <div class="card-glow"></div>
     <div class="sec-head">
@@ -408,12 +504,16 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
   <footer>GENERATED BY SKILLFORGE TEAM</footer>
 </div>
 
-<div class="theme-dock" id="themeDock">
-  <button class="th-dot" type="button" data-theme="tech" title="深蓝科技"></button>
-  <button class="th-dot" type="button" data-theme="biz" title="浅色商务"></button>
-  <button class="th-dot" type="button" data-theme="mono" title="IDEA 黑亮"></button>
-  <button class="th-dot" type="button" data-theme="light" title="IDEA 白亮"></button>
-  <button class="th-dot" type="button" data-theme="warm" title="温暖渐变"></button>
+<div class="toast" id="toast" role="status"></div>
+<div class="corner-stack">
+  <button class="to-top" id="btnTop" title="回到顶部" aria-label="回到顶部"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
+  <div class="theme-dock" id="themeDock">
+    <button class="th-dot" type="button" data-theme="tech" title="深蓝科技"></button>
+    <button class="th-dot" type="button" data-theme="biz" title="浅色商务"></button>
+    <button class="th-dot" type="button" data-theme="mono" title="IDEA 黑亮"></button>
+    <button class="th-dot" type="button" data-theme="light" title="IDEA 白亮"></button>
+    <button class="th-dot" type="button" data-theme="warm" title="温暖渐变"></button>
+  </div>
 </div>
 
 <script>
@@ -436,6 +536,103 @@ if (location.search.indexOf('shot=') !== -1) {
   if (saved && THEMES.indexOf(saved) !== -1 && saved !== cur){ apply(saved); }
   else{ dock.querySelectorAll('.th-dot').forEach(function(d){ d.classList.toggle('on', d.getAttribute('data-theme') === (cur || 'tech')); }); }
   dock.querySelectorAll('.th-dot').forEach(function(d){ d.addEventListener('click', function(){ var r = document.documentElement; r.classList.add('theming'); clearTimeout(r.__sfThT); r.__sfThT = setTimeout(function(){ r.classList.remove('theming'); }, 650); apply(d.getAttribute('data-theme')); }); });
+})();
+
+/* ═══ 锚点导航：点击平滑定位 + 滚动自动高亮（scrollspy） ═══ */
+(function(){
+  var nav = document.getElementById('anchorNav');
+  if (!nav) return;
+  var items = Array.prototype.slice.call(nav.querySelectorAll('.a-nav-item'));
+  var map = {};
+  items.forEach(function(it){ map[it.getAttribute('data-target')] = it; });
+  var sections = [];
+  Array.prototype.forEach.call(document.querySelectorAll('.section[id]'), function(sec){
+    if (map[sec.id]) sections.push(sec);
+  });
+  if (!sections.length) return;
+  function setActive(id){
+    items.forEach(function(it){ it.classList.toggle('on', it.getAttribute('data-target') === id); });
+  }
+  items.forEach(function(it){
+    it.addEventListener('click', function(){
+      var sec = document.getElementById(it.getAttribute('data-target'));
+      if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+  var ticking = false;
+  function spy(){
+    ticking = false;
+    var pos = window.scrollY + 96;
+    var cur = sections[0].id;
+    for (var i = 0; i < sections.length; i++){
+      var top = sections[i].getBoundingClientRect().top + window.scrollY;
+      if (top <= pos) cur = sections[i].id;
+    }
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 6) cur = sections[sections.length-1].id;
+    setActive(cur);
+  }
+  window.addEventListener('scroll', function(){
+    if (!ticking){ ticking = true; requestAnimationFrame(spy); }
+  }, { passive: true });
+  spy();
+})();
+
+/* ═══ 回到顶部：滚动超过一屏淡入（与换肤坞堆叠在右下角），点击平滑回顶（参考发射台 @81） ═══ */
+(function(){
+  var btnTop = document.getElementById('btnTop');
+  if (!btnTop) return;
+  function onScrollTop(){ btnTop.classList.toggle('show', window.scrollY > 600); }
+  window.addEventListener('scroll', onScrollTop, { passive: true });
+  onScrollTop();
+  btnTop.addEventListener('click', function(){ window.scrollTo({ top: 0, behavior: 'smooth' }); });
+})();
+
+/* ═══ 命令复制：块级 .cmd 与行内 .cmd-in hover 出复制钮，点击写入剪贴板（clipboard API + execCommand 降级） ═══ */
+(function(){
+  var COPY_ICON = '<span class="cp-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></span>';
+  var OK_ICON = '<span class="cp-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>';
+  var toast = null;
+  function showToast(msg){
+    if (!toast) toast = document.getElementById('toast');
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.classList.add('on');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(function(){ toast.classList.remove('on'); }, 1700);
+  }
+  function legacyCopy(text){
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly','');
+    ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false; try{ ok = document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function doCopy(text, btn){
+    var done = function(ok){
+      if (ok){ btn.classList.add('ok'); showToast('已复制：' + (text.length > 40 ? text.slice(0,40) + '…' : text)); }
+      else { showToast('复制失败，请手动选择复制'); }
+      clearTimeout(btn.__t);
+      btn.__t = setTimeout(function(){ btn.classList.remove('ok'); }, 1600);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ done(legacyCopy(text)); });
+    } else { done(legacyCopy(text)); }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.cmd, .cmd-in'), function(el){
+    if (el.querySelector('.cp')) return;
+    var text = (el.textContent || '').trim();
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cp';
+    btn.setAttribute('aria-label', '复制命令');
+    btn.innerHTML = el.classList.contains('cmd')
+      ? ('<span class="cp-copy">' + COPY_ICON + '<i>复制</i></span><span class="cp-ok">' + OK_ICON + '<i>已复制</i></span>')
+      : (COPY_ICON + OK_ICON);
+    el.appendChild(btn);
+    btn.addEventListener('click', function(ev){ ev.stopPropagation(); doCopy(text, btn); });
+  });
 })();
 </script>
 </body>

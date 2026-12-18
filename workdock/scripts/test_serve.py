@@ -59,7 +59,7 @@ def seed(root: Path):
     (root / "data/workbenches/k2").mkdir(parents=True)
     (root / "modules").mkdir()
     (root / "assets").mkdir()
-    (root / "dock.html").write_text('<meta name="sf-template" content="dock@8">')
+    (root / "dock.html").write_text('<meta name="sf-template" content="dock@10">')
     (root / "data/dock.json").write_text(json.dumps({"workbenches": [{"key": "k1", "name": "A"}, {"key": "k2", "name": "B"}], "active_workbench": "k1"}))
     (root / "data/workbenches/k1.json").write_text(json.dumps({"name": "A", "theme": "gold"}))
     (root / "data/workbenches/k2.json").write_text(json.dumps({"name": "B", "theme": "mint"}))
@@ -180,6 +180,20 @@ class NoToken(Base):
     def test_instance_backup_dir(self):
         call(self.port, "/data/dock.json", "PUT", {"workbenches": [], "active_workbench": ""})
         self.assertTrue(list((self.root / "backup/_instance").glob("dock.json.*")))
+
+    def test_restore_instance(self):
+        # W1 回归：backup/_instance/dock.json.<ts> 必须恢复到 data/dock.json
+        # （旧逻辑误落到 data/workbenches/_instance/dock.json，页面读不到，恢复静默无效）
+        call(self.port, "/data/dock.json", "PUT", {"workbenches": [{"key": "k1", "name": "A"}], "active_workbench": "k1"})
+        time.sleep(0.01)
+        backups = sorted((self.root / "backup/_instance").glob("dock.json.*"))
+        self.assertTrue(backups, "应有实例级备份")
+        s, j, _, _ = call(self.port, "/restore", "POST", {"path": f"_instance/{backups[0].name}"})
+        self.assertEqual(s, 200)
+        self.assertEqual(j.get("restored"), "data/dock.json")
+        self.assertFalse((self.root / "data/workbenches/_instance").exists(), "不得产生 workbenches/_instance")
+        restored = json.loads((self.root / "data/dock.json").read_text())
+        self.assertEqual(len(restored.get("workbenches", [])), 2, "恢复出的是种子期双台原值")
 
 
 class WithToken(Base):

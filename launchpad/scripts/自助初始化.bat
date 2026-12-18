@@ -6,6 +6,7 @@ REM       然后自动修改 user-config.md + 跑安装器
 REM 用法：双击本文件
 REM ────────────────────────────────────────────────────────────
 setlocal enabledelayedexpansion
+chcp 65001 >nul
 
 set "LP_DIR=%~dp0.."
 set "CONFIG=%LP_DIR%\user-config.md"
@@ -75,13 +76,15 @@ echo   收藏架:   !NEW_PAGES!
 echo   页面文件: !NEW_HTML!
 echo.
 
-REM 写入 user-config.md（用 PowerShell 替换）
-powershell -Command "(Get-Content '!CONFIG!') -replace '^SERVER_DIR:.*', 'SERVER_DIR: !NEW_SERVER!  # 服务代码落盘目录（自助初始化）' | Set-Content '!CONFIG!'"
-powershell -Command "(Get-Content '!CONFIG!') -replace '^PAGES_DIR:.*', 'PAGES_DIR: !NEW_PAGES!  # 收藏架目录（自助初始化）' | Set-Content '!CONFIG!'"
-powershell -Command "(Get-Content '!CONFIG!') -replace '^HTML_DIR:.*', 'HTML_DIR: !NEW_HTML!  # 页面文件落盘目录（自助初始化）' | Set-Content '!CONFIG!'"
+REM 写入 user-config.md（@1.3.65 与安装器同款：写前备份滚动留 3 + [IO.File] UTF-8 无 BOM，
+REM 旧版 Get-Content|Set-Content 默认 ANSI 会把中文注释写成乱码）
+powershell -Command "$f='!CONFIG!'; Copy-Item $f "$f.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss-fff')"; Get-ChildItem "$f.bak-*" | Sort-Object Name -Descending | Select-Object -Skip 3 | Remove-Item -Force"
+powershell -Command "$f='!CONFIG!'; $t=[IO.File]::ReadAllText($f,[Text.Encoding]::UTF8); $t=$t -replace '^SERVER_DIR:.*', 'SERVER_DIR: !NEW_SERVER!  # 服务代码落盘目录（自助初始化）'; [IO.File]::WriteAllText($f,$t,(New-Object Text.UTF8Encoding($false)))"
+powershell -Command "$f='!CONFIG!'; $t=[IO.File]::ReadAllText($f,[Text.Encoding]::UTF8); $t=$t -replace '^PAGES_DIR:.*', 'PAGES_DIR: !NEW_PAGES!  # 收藏架目录（自助初始化）'; [IO.File]::WriteAllText($f,$t,(New-Object Text.UTF8Encoding($false)))"
+powershell -Command "$f='!CONFIG!'; $t=[IO.File]::ReadAllText($f,[Text.Encoding]::UTF8); $t=$t -replace '^HTML_DIR:.*', 'HTML_DIR: !NEW_HTML!  # 页面文件落盘目录（自助初始化）'; [IO.File]::WriteAllText($f,$t,(New-Object Text.UTF8Encoding($false)))"
 
 echo ✅ 已更新 !CONFIG!
 echo.
 
-REM 跑安装器
-call "%~dp0install.bat"
+REM 跑安装器（@1.3.65 --yes：目录刚填过并已写进 user-config，安装器跟随已配置值、不再重复弹三次框）
+call "%~dp0install.bat" --yes

@@ -8,6 +8,7 @@
 import io
 import json
 import os
+import re
 import shutil
 import socket
 import sys
@@ -129,6 +130,46 @@ def _lan_ip() -> str:
     return ip
 
 
+
+def _local_ips() -> set:
+    """收集本机全部 IPv4 地址：多网段 UDP connect 探测——各网卡出口网段不同，
+    connect 只做本地路由决策并绑定源地址、不实际发包；VPN/虚拟网卡各有出口，逐一命中。
+    gethostbyname_ex 兜底（hostname 未映射 /etc/hosts 的机器上它拿不到，不能只靠它）。"""
+    ips = set()
+    for probe in ("10.255.255.255", "172.31.255.255", "192.168.255.255",
+                  "100.64.255.255", "169.254.255.255"):
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.connect((probe, 1))
+            ips.add(s.getsockname()[0])
+        except OSError:
+            pass
+        finally:
+            s.close()
+    try:
+        _, _, hs = socket.gethostbyname_ex(socket.gethostname())
+        ips.update(hs)
+    except OSError:
+        pass
+    return {str(ip).strip().lower() for ip in ips if ip}
+
+
+def _allowed_hosts() -> set:
+    """写请求允许的 Host/Origin 主机名集合：本机回环 + 本机全部 IPv4 地址。
+    多网段探测把 VPN/多网卡/虚拟网卡地址一并收进来——
+    只放行单张网卡的 LAN IP 时，换网段（连 VPN/插网线）后本机访问会莫名 403。"""
+    hosts = {"127.0.0.1", "localhost", "::1"}
+    try:
+        hosts.add((_lan_ip() or "").strip().lower())
+    except Exception:
+        pass
+    try:
+        hosts.update(_local_ips())
+    except Exception:
+        pass
+    return hosts
+
+
 def _host_name(value: str) -> str:
     """取 Host 头里的主机名：去端口、去掉 [::1] 的方括号"""
     v = (value or "").strip()
@@ -155,6 +196,125 @@ def _atomic_write(path: Path, data: bytes) -> None:
         except OSError:
             pass
         raise
+
+
+# ── 页面版本横幅：图标启动无 AI 参与，把「旧版检测」下沉到服务层 ──
+# 请求页面时读 <meta name="sf-template" content="dock@N"> 版本戳，与技能包
+# resources/reference.html 当前版比对（读前 4KB 头，零网络、只读不写、data/ 不碰），
+# 旧版在页面顶部注入一条升级横幅（提示对 AI 说「升级船坞页面」即可换新），
+# 用户点 ✕ 后本会话（sessionStorage）不再显示；DOCK_NO_UPGRADE_BANNER=1 整体关闭。
+# 升级动作本身仍由 AI 走 workdock 回炉流程完成（备份旧页 + data/ 不动），本服务只提示不代劳。
+
+_SKILL_ROOTS = [
+    # 各助手技能目录候选（星港把 serve.py 同步落盘到 <DIR>/scripts/ 后，
+    # __file__ 不再指向技能包，需按常见技能根扫描）
+    "~/.qoder-cn/skills", "~/.claude/skills", "~/.codebuddy/skills",
+    "~/.cursor/skills", "~/.trae/skills", "~/.windsurf/skills", "~/.workbuddy/skills",
+]
+
+
+def _ref_html():
+    """技能包 resources/reference.html：环境变量 → 脚本所在技能包 → 已安装技能目录；找不到返回 None"""
+    env = os.environ.get("DOCK_SKILL_DIR", "").strip()
+    if env:
+        cand = Path(env).expanduser() / "resources" / "reference.html"
+        if cand.is_file():
+            return cand
+    cand = Path(__file__).resolve().parent.parent / "resources" / "reference.html"
+    if cand.is_file():
+        return cand
+    for root in _SKILL_ROOTS:
+        cand = Path(root).expanduser() / "workdock" / "resources" / "reference.html"
+        if cand.is_file():
+            return cand
+    return None
+
+
+def _page_ver(p: Path) -> int:
+    """页面 sf-template 版本戳 dock@N → N；读不到/异常 → 0"""
+    try:
+        head = p.read_text(encoding="utf-8", errors="ignore")[:4096]
+        m = re.search(r'content=["\']dock@(\d+)["\']', head)
+        return int(m.group(1)) if m else 0
+    except OSError:
+        return 0
+
+
+def _module_vers() -> dict:
+    """<DIR>/modules/*.html → {name: ver}（目录不存在返回空）"""
+    out = {}
+    d = ROOT / "modules"
+    if not d.is_dir():
+        return out
+    for p in sorted(d.glob("*.html")):
+        v = _page_ver(p)
+        if v:
+            out[p.name] = v
+    return out
+
+
+def _banner_state() -> dict:
+    """当前版本状态（读 meta，零副作用）：cur=技能包最新版，dock=壳版本，modules=模块页版本表"""
+    ref = _ref_html()
+    cur = _page_ver(ref) if ref else 0
+    dock = _page_ver(ROOT / "dock.html")
+    mods = _module_vers()
+    outdated = bool(cur) and (dock < cur or any(v < cur for v in mods.values()))
+    return {"cur": cur, "dock": dock, "modules": mods, "outdated": outdated}
+
+
+def _inject_banner(html: str, msg: str) -> str:
+    """把升级横幅插到 </body> 前（无 </body> 则追加末尾）；文案只含数字与固定文字，无注入风险"""
+    banner = (
+        '<div id="dockUpgradeBanner" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;'
+        'background:#1a1a2e;color:#ffe9b3;border-bottom:1px solid rgba(255,200,80,.4);'
+        'box-shadow:0 2px 14px rgba(0,0,0,.4);'
+        'font:13px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;'
+        'padding:8px 48px 8px 14px;box-sizing:border-box;">'
+        '<span>' + msg + ' <span style="opacity:.65">· 点右侧 ✕ 本次会话不再显示</span></span>'
+        '<button onclick="sessionStorage.setItem(\'dockUpgradeBannerDismiss\',\'1\');'
+        'var e=document.getElementById(\'dockUpgradeBanner\');e&&e.remove();" '
+        'style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;'
+        'border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:5px;cursor:pointer;'
+        'padding:1px 9px;font:12px sans-serif;">✕</button>'
+        '</div>'
+        '<script>if(sessionStorage.getItem(\'dockUpgradeBannerDismiss\')===\'1\')'
+        '{var e=document.getElementById(\'dockUpgradeBanner\');e&&e.remove();}</script>'
+    )
+    if "</body>" in html:
+        return html.replace("</body>", banner + "</body>", 1)
+    return html + banner
+
+
+def _upgrade_banner_for(p: Path):
+    """p 是 html 页面且页面（或壳下模块）旧版 → 返回注入横幅后的完整页面字节；否则 None"""
+    if os.environ.get("DOCK_NO_UPGRADE_BANNER"):
+        return None  # 逃生舱：整体关闭横幅（部署方/用户显式要求时）
+    st = _banner_state()
+    cur = st["cur"]
+    if not cur or not st["outdated"]:
+        return None
+    name = p.name
+    if name == "dock.html":
+        if st["dock"] and st["dock"] < cur:
+            msg = (f"📦 船坞页面有新版（当前 @{st['dock']}，最新 @{cur}）"
+                   f"——对 AI 说「升级船坞页面」即可换新，数据不受影响")
+        else:
+            old = {n: v for n, v in st["modules"].items() if v < cur}
+            if not old:
+                return None
+            msg = (f"📦 有 {len(old)} 个模块页还是旧版（最新 @{cur}）"
+                   f"——对 AI 说「升级船坞页面」即可换新，数据不受影响")
+    elif name in st["modules"] and st["modules"][name] < cur:
+        msg = (f"📦 本模块页有新版（当前 @{st['modules'][name]}，最新 @{cur}）"
+               f"——对 AI 说「升级船坞页面」即可换新，数据不受影响")
+    else:
+        return None
+    try:
+        html = p.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return None
+    return _inject_banner(html, msg).encode("utf-8")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -205,13 +365,14 @@ class Handler(BaseHTTPRequestHandler):
         if rel not in ("import", "login") and not ctype.startswith("application/json"):
             self._err(400, "Content-Type 必须为 application/json")
             return False
-        allowed = {"127.0.0.1", "localhost", "::1", _lan_ip()}
+        allowed = _allowed_hosts()   # 本机回环 + 全部 IPv4 地址（VPN/多网卡场景不误伤）
         if _host_name(self.headers.get("Host")) not in allowed:
-            self._err(403, "Host 不被允许")
+            port = self.server.server_address[1]
+            self._err(403, f"Host 不被允许：仅本机地址可用（如 http://127.0.0.1:{port}）")
             return False
         origin = self.headers.get("Origin")
         if origin is not None and (urlparse(origin).hostname or "").lower() not in allowed:
-            self._err(403, "Origin 不被允许")
+            self._err(403, "Origin 不被允许：仅本机页面可写")
             return False
         return True
 
@@ -251,6 +412,20 @@ class Handler(BaseHTTPRequestHandler):
         if not p.is_file():
             self._err(404, "文件不存在")
             return
+        # 版本横幅：html 页面旧版 → 响应注入升级横幅（纯提示不写文件；注入失败回退原样输出）
+        if body and p.suffix.lower() == ".html":
+            try:
+                data = _upgrade_banner_for(p)
+            except Exception:
+                data = None
+            if data:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                self.wfile.write(data)
+                return
         self._send_file(p, body=body)
 
     # ── GET ──
@@ -436,8 +611,8 @@ class Handler(BaseHTTPRequestHandler):
                 if any(".bak-" in part for part in parts):
                     continue
                 zf.write(p, rel.as_posix())
-            # 服务脚本随包走：DIR 内不存第二份，导出时从当前运行的 serve.py 读入，
-            # 这样「解压即跑」，且升级后不会有两份代码漂移
+            # 服务脚本随包走：初始化时已随拷落盘（<DIR>/scripts/serve.py）直接带上；
+            # 老目录没有时从当前运行的 serve.py 读入嵌入，保证「解压即跑」
             if not (ROOT / "scripts" / "serve.py").is_file():
                 src = Path(__file__).resolve()
                 if src.is_file():
@@ -462,7 +637,9 @@ class Handler(BaseHTTPRequestHandler):
         items.sort(key=lambda x: x["mtime"], reverse=True)
         self._send_json(200, {"backups": items[:60]})
 
-    # ── 恢复单个备份文件：backup/<unit>/<name>.json.<ts> → data/workbenches/<unit>/<name>.json ──
+    # ── 恢复单个备份文件：backup/<unit>/<name>.json.<ts> → 原文件位置 ──
+    # <unit> 为工作台 key 时恢复到 data/workbenches/<unit>/<name>.json；
+    # <unit> 为 _instance（实例级文件，如 data/dock.json）时恢复到 data/<name>.json ──
     def _do_restore(self):
         length = int(self.headers.get("Content-Length", 0) or 0)
         raw = self.rfile.read(length) if length else b""
@@ -480,7 +657,9 @@ class Handler(BaseHTTPRequestHandler):
         if ".json." not in name:
             self._err(400, "无法识别的备份文件"); return
         target_name = name.split(".json.")[0] + ".json"
-        if len(parts) == 1:
+        if len(parts) == 1 or parts[0] == "_instance":
+            # 单层路径（backup/name.json.ts）与实例级（backup/_instance/name.json.ts）
+            # 都恢复到 data/ 根；否则恢复到对应工作台目录
             target = (ROOT / "data" / target_name).resolve()
         else:
             target = (ROOT / "data" / "workbenches" / parts[0] / target_name).resolve()
@@ -755,6 +934,17 @@ def main():
         print(f"[Dock] 起航失败：端口 {base}–{base + 19} 均被占用。")
         sys.exit(1)
     print(f"[Dock] 船坞已起航 → http://127.0.0.1:{port}/dock.html", flush=True)
+    st = _banner_state()
+    if st["outdated"]:
+        old = {n: v for n, v in st["modules"].items() if v < st["cur"]}
+        part = f"壳 @{st['dock']} 旧" if st["dock"] and st["dock"] < st["cur"] else ""
+        part += (("，" if part else "") + f"{len(old)} 个模块页旧") if old else ""
+        if os.environ.get("DOCK_NO_UPGRADE_BANNER"):
+            print(f"[Dock] 页面有新版本（{part}，最新 @{st['cur']}）——升级横幅已由 DOCK_NO_UPGRADE_BANNER 关闭", flush=True)
+        else:
+            print(f"[Dock] 页面有新版本（{part}，最新 @{st['cur']}）——已在旧页顶部注入升级横幅", flush=True)
+    elif st["cur"]:
+        print(f"[Dock] 页面版本已最新（@ {st['cur']}）", flush=True)
     if host not in ("127.0.0.1", "localhost"):
         lan = _lan_ip()
         if TOKEN:

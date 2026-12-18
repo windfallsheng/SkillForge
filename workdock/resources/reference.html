@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sf-template" content="dock@8">
+<meta name="sf-template" content="dock@45">
 <!-- 初始化时注入 dock-id：<meta name="dock-id" content="<UUID>"> -->
+<link rel="icon" href="data:,"><!-- 零请求内联 favicon：避免浏览器自动 /favicon.ico 产生 404 噪音 -->
 <title>Dock · 我的工作台</title>
 <style>
 /* ══ Dock 底座主题（19 套，按使用场景锚点：浅色护眼 / 浅色商务 / 海蓝清亮 / 墨绿办公 / 暖纸阅读 / 北欧原木 / 珊瑚橙 / 莫兰迪灰 / 深蓝科技 / 经典蓝 / IDEA 黑亮 / 翡翠绿 / 霓虹紫 / 玫瑰金 / 午夜金 / 暖橙夜读 / 深色专注 / 减蓝光夜读 / 高对比无障碍）══ */
 :root { --dock-tab-h: 64px; --dock-rail-w: 220px; }
-html[data-theme="night"] { --dock-bg:#0b1020; --dock-card:#131a2e; --dock-text:#e8ecf5; --dock-sub:#9aa4b2; --dock-accent:#60A5FA; --dock-accent2:#7dd3fc; --dock-border:#22304e; --dock-hover:#1a2440; --dock-shadow:0 8px 28px rgba(0,0,0,.35); }
+html[data-theme="night"] { --dock-bg:#0b1020; --dock-card:#131a2e; --dock-text:#e8ecf5; --dock-sub:#9aa4b2; --dock-accent:#e8b64c; --dock-accent2:#7dd3fc; --dock-border:#22304e; --dock-hover:#1a2440; --dock-shadow:0 8px 28px rgba(0,0,0,.35); }
 html[data-theme="paper"] { --dock-bg:#f6f1e7; --dock-card:#fffaf0; --dock-text:#3d3629; --dock-sub:#8a7f6b; --dock-accent:#b57f2f; --dock-accent2:#3f7d6b; --dock-border:#e3d9c4; --dock-hover:#f3ead6; --dock-shadow:0 8px 24px rgba(90,70,30,.12); }
 html[data-theme="mint"]  { --dock-bg:#eef7f2; --dock-card:#ffffff; --dock-text:#1f332b; --dock-sub:#6b877c; --dock-accent:#2f9e77; --dock-accent2:#0f766e; --dock-border:#cfe6da; --dock-hover:#e2f1e9; --dock-shadow:0 8px 24px rgba(20,60,45,.10); }
 html[data-theme="ink"]   { --dock-bg:#0d0d0f; --dock-card:#17171a; --dock-text:#ececec; --dock-sub:#8b8b91; --dock-accent:#f0b90b; --dock-accent2:#a1a1aa; --dock-border:#26262b; --dock-hover:#202024; --dock-shadow:0 8px 28px rgba(0,0,0,.5); }
@@ -25,7 +26,7 @@ html[data-theme="coral"]{ --dock-bg:#fff1ec; --dock-card:#ffffff; --dock-text:#4
 html[data-theme="mono"]{ --dock-bg:#1e1f22; --dock-card:#2b2d30; --dock-text:#dfe1e5; --dock-sub:#9aa0a6; --dock-accent:#3574f0; --dock-accent2:#5e9aff; --dock-border:#3c3f44; --dock-hover:#35383c; --dock-shadow:0 8px 28px rgba(0,0,0,.4); }
 html[data-theme="jade"]{ --dock-bg:#0c1f1a; --dock-card:#0d261f; --dock-text:#d1f0e2; --dock-sub:#5f8f7e; --dock-accent:#2dd4a7; --dock-accent2:#34d399; --dock-border:#1e4a3a; --dock-hover:#113a2e; --dock-shadow:0 8px 28px rgba(45,212,167,.18); }
 html[data-theme="rose"]{ --dock-bg:#2a1520; --dock-card:#301826; --dock-text:#fbd8e4; --dock-sub:#a56b80; --dock-accent:#f472b6; --dock-accent2:#fb7185; --dock-border:#4a2438; --dock-hover:#3a1d2e; --dock-shadow:0 8px 28px rgba(244,114,182,.2); }
-html[data-theme="midnight"]{ --dock-bg:#12100c; --dock-card:#1c1812; --dock-text:#f3e8d0; --dock-sub:#8d8168; --dock-accent:#60A5FA; --dock-accent2:#7dd3fc; --dock-border:#3a3226; --dock-hover:#262019; --dock-shadow:0 8px 28px rgba(96,165,250,.18); }
+html[data-theme="midnight"]{ --dock-bg:#12100c; --dock-card:#1c1812; --dock-text:#f3e8d0; --dock-sub:#8d8168; --dock-accent:#e3b341; --dock-accent2:#f59e0b; --dock-border:#3a3226; --dock-hover:#262019; --dock-shadow:0 8px 28px rgba(227,179,65,.18); }
 html[data-theme="violet"]{ --dock-bg:#140b26; --dock-card:#1c1034; --dock-text:#e4dcfb; --dock-sub:#8b7bb8; --dock-accent:#a78bfa; --dock-accent2:#e879f9; --dock-border:#34224f; --dock-hover:#24173e; --dock-shadow:0 8px 28px rgba(167,139,250,.22); }
 html[data-theme="classicblue"]{ --dock-bg:#0a2f52; --dock-card:#0f4c81; --dock-text:#e3f0fa; --dock-sub:#7fa8cc; --dock-accent:#7fb3d5; --dock-accent2:#f4c20d; --dock-border:#1d5a94; --dock-hover:#123d6b; --dock-shadow:0 8px 28px rgba(127,179,213,.2); }
 
@@ -33,12 +34,33 @@ html[data-theme="classicblue"]{ --dock-bg:#0a2f52; --dock-card:#0f4c81; --dock-t
 body {
   font-family:system-ui,'Source Han Sans SC','Noto Sans CJK SC',sans-serif;
   background:var(--dock-bg); color:var(--dock-text); min-height:100vh;
+  /* @44 四层科技氛围（与模块页 module.css / 锦囊同源、工具页淡半档不扰读）：网格 60px + 星点铺底，扫描线/光带由 body::before/::after 承担 */
   background-image:
-    linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px);
-  background-size:40px 40px;
+    linear-gradient(color-mix(in srgb, var(--dock-text) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--dock-text) 4%, transparent) 1px, transparent 1px),
+    radial-gradient(1px 1px at 12% 22%, color-mix(in srgb, var(--dock-text) 10%, transparent), transparent),
+    radial-gradient(1px 1px at 28% 68%, color-mix(in srgb, var(--dock-text) 8%, transparent), transparent),
+    radial-gradient(1.5px 1.5px at 45% 15%, color-mix(in srgb, var(--dock-text) 7%, transparent), transparent),
+    radial-gradient(1px 1px at 62% 78%, color-mix(in srgb, var(--dock-text) 9%, transparent), transparent),
+    radial-gradient(1px 1px at 78% 32%, color-mix(in srgb, var(--dock-text) 10%, transparent), transparent),
+    radial-gradient(1.5px 1.5px at 88% 58%, color-mix(in srgb, var(--dock-text) 7%, transparent), transparent),
+    radial-gradient(1px 1px at 8% 85%, color-mix(in srgb, var(--dock-text) 9%, transparent), transparent),
+    radial-gradient(1px 1px at 55% 45%, color-mix(in srgb, var(--dock-text) 6%, transparent), transparent);
+  background-size:60px 60px,60px 60px,auto,auto,auto,auto,auto,auto,auto,auto;
 }
-/* ══ 导航轨（顶栏 / 侧栏两种布局，body[data-layout] 切换） ══ */
+/* 扫描线：极淡横纹覆盖层（与模块页 module.css 同款，淡半档不扰读、不挡点） */
+body::before {
+  content:""; position:fixed; inset:0; z-index:999; pointer-events:none;
+  background:repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--dock-text) 2.5%, transparent) 3px 4px);
+}
+/* 光带：11s 循环从上到下缓移 */
+body::after {
+  content:""; position:fixed; left:0; right:0; height:150px; z-index:998; pointer-events:none;
+  background:linear-gradient(180deg, transparent, color-mix(in srgb, var(--dock-text) 3%, transparent) 50%, transparent);
+  animation:dockScanMove 11s linear infinite;
+}
+@keyframes dockScanMove { from { top:-22%; } to { top:112%; } }
+/* ══ 导航轨（顶栏 / 左侧栏 / 右侧栏三档布局，body[data-layout] 切换） ══ */
 .rail {
   position:sticky; top:0; z-index:50; height:var(--dock-tab-h);
   display:flex; align-items:center; gap:12px; padding:0 14px;
@@ -49,10 +71,16 @@ body {
   width:44px; height:44px; border-radius:12px;
   background:linear-gradient(135deg, var(--dock-accent), var(--dock-accent2));
   display:flex; align-items:center; justify-content:center;
-  box-shadow:0 0 16px rgba(96,165,250,.3);
-  overflow:visible; /* 灯塔动画可超出圆角框 */
+  position:relative; z-index:5; /* 去 overflow:hidden：小船绕标题一圈时溢出圆角框绘制在标题层之上（参考发射台 @109） */
+  cursor:zoom-in;
+  animation:logoGlow 3s ease-in-out infinite; /* 圆角框阴影发光呼吸 */
 }
-.brand svg { width:28px; height:28px; color:#fff; }
+/* 圆角框发光呼吸：box-shadow 随动画涨落（hover 不再单独改阴影，由呼吸动画接管，小船绕行经过时也不会抖动） */
+@keyframes logoGlow {
+  0%,100% { box-shadow:0 0 10px color-mix(in srgb, var(--dock-accent) 22%, transparent); }
+  50%     { box-shadow:0 0 22px color-mix(in srgb, var(--dock-accent) 52%, transparent); }
+}
+.brand svg { width:36px; height:36px; color:#fff; }
 .brand .nm { font-size:1.1rem; font-weight:800; letter-spacing:.5px; }
 .brand .nm b { color:var(--dock-accent); font-weight:800; }
 .brand .ws { font-size:.66rem; color:var(--dock-sub); line-height:1.1; }
@@ -98,6 +126,18 @@ body[data-layout="side"] .tabs {
 body[data-layout="side"] .tab { width:100%; justify-content:flex-start; }
 body[data-layout="side"] .rail-foot { margin-left:0; margin-top:auto; }
 body[data-layout="side"] #wbSelect { max-width:none; width:100%; }
+/* ══ 右侧栏布局（rail 镜像到右侧） ══ */
+body[data-layout="right"] .rail {
+  position:fixed; right:0; left:auto; top:0; bottom:0; width:var(--dock-rail-w); height:auto;
+  flex-direction:column; align-items:stretch; gap:6px; padding:14px 12px;
+  border-bottom:none; border-right:none; border-left:1px solid var(--dock-border);
+}
+body[data-layout="right"] .brand { margin-bottom:8px; }
+body[data-layout="right"] .tabs { flex:1 1 auto; flex-direction:column; overflow-y:auto; overflow-x:hidden; gap:3px; }
+body[data-layout="right"] .tab { width:100%; justify-content:flex-start; }
+body[data-layout="right"] .rail-foot { margin-left:0; margin-top:auto; }
+body[data-layout="right"] #wbSelect { max-width:none; width:100%; }
+body[data-layout="right"] main { margin-right:var(--dock-rail-w); height:100vh; max-width:calc(1440px - var(--dock-rail-w)); }
 /* ══ 主体：内容标题栏 + 模块区 ══ */
 main { display:flex; flex-direction:column; height:calc(100vh - var(--dock-tab-h)); }
 body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; max-width:calc(1440px - var(--dock-rail-w)); }
@@ -120,7 +160,7 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; ma
 }
 .theme-pop.on { display:block; }
 .data-pop {
-  position:fixed; top:calc(var(--dock-tab-h) + 64px); right:18px; z-index:72; display:none;
+  position:fixed; top:calc(var(--dock-tab-h) + 8px); right:18px; z-index:72; display:none;
   width:252px; padding:8px; border-radius:14px;
   background:var(--dock-card); border:1px solid var(--dock-border); box-shadow:0 18px 44px rgba(0,0,0,.38);
 }
@@ -128,14 +168,30 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; ma
 .data-pop .tip { padding:7px 10px 8px; font-size:.72rem; line-height:1.6; color:var(--dock-sub); }
 .data-pop .tip code { color:var(--dock-accent); font-size:.72rem; }
 .data-pop button {
-  display:flex; align-items:center; width:100%; padding:9px 10px; border:0; border-radius:8px;
+  display:flex; align-items:center; gap:8px; width:100%; padding:9px 10px; border:0; border-radius:8px;
   background:transparent; color:var(--dock-text); font:inherit; font-size:.8rem; text-align:left; cursor:pointer;
 }
+.data-pop button svg { width:15px; height:15px; flex:0 0 auto; color:var(--dock-sub); }
+.data-pop button:hover svg { color:var(--dock-accent); }
 .data-pop button:hover { background:var(--dock-hover); }
 .data-pop .sep { height:1px; margin:6px 6px; background:var(--dock-border); }
+.layout-pop {
+  position:fixed; top:calc(var(--dock-tab-h) + 8px); right:18px; z-index:72; display:none;
+  width:252px; padding:8px; border-radius:14px;
+  background:var(--dock-card); border:1px solid var(--dock-border); box-shadow:0 18px 44px rgba(0,0,0,.38);
+}
+.layout-pop.on { display:block; }
+.layout-pop .tip { padding:7px 10px 8px; font-size:.72rem; line-height:1.6; color:var(--dock-sub); }
+.layout-pop button {
+  display:flex; align-items:center; gap:8px; width:100%; padding:9px 10px; border:0; border-radius:8px;
+  background:transparent; color:var(--dock-text); font:inherit; font-size:.8rem; text-align:left; cursor:pointer;
+}
+.layout-pop button:hover { background:var(--dock-hover); }
+.layout-pop button.on { background:var(--dock-hover); color:var(--dock-accent); font-weight:700; }
+.layout-pop button.on::after { content:"\2713"; margin-left:auto; color:var(--dock-ok); }
 .bk-modal { position:fixed; inset:0; z-index:90; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(0,0,0,.52); }
 .bk-modal.on { display:flex; }
-.bk-card { width:min(560px,100%); max-height:76vh; display:flex; flex-direction:column; overflow:hidden; border-radius:16px; background:var(--dock-card); border:1px solid var(--dock-border); box-shadow:0 26px 64px rgba(0,0,0,.5); }
+.bk-card { width:min(560px,100%); max-height:76vh; display:flex; flex-direction:column; overflow:hidden; border-radius:16px; /* @44 卡片细纹（与模块页 .card 同款 8px 周期） */ background:repeating-linear-gradient(180deg, color-mix(in srgb, var(--dock-text) 4%, transparent) 0 1px, transparent 1px 8px), var(--dock-card); border:1px solid var(--dock-border); box-shadow:0 26px 64px rgba(0,0,0,.5); }
 .bk-head { display:flex; align-items:center; gap:8px; padding:14px 16px; border-bottom:1px solid var(--dock-border); font-size:.92rem; font-weight:700; }
 .bk-head button { margin-left:auto; width:26px; height:26px; border-radius:7px; border:1px solid transparent; background:transparent; color:var(--dock-sub); cursor:pointer; }
 .bk-head button:hover { color:var(--dock-text); background:var(--dock-hover); }
@@ -153,7 +209,11 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; ma
 .theme-item {
   display:flex; flex-direction:column; gap:6px; padding:8px 6px; border-radius:8px;
   cursor:pointer; font-family:inherit; color:var(--dock-text);
-  background:var(--dock-hover); border:1px solid var(--dock-border);
+  /* @44 卡片细纹（与模块页 .card 同款 8px 周期） */
+  background:
+    repeating-linear-gradient(180deg, color-mix(in srgb, var(--dock-text) 4%, transparent) 0 1px, transparent 1px 8px),
+    var(--dock-hover);
+  border:1px solid var(--dock-border);
 }
 .theme-item:hover { border-color:var(--dock-accent); }
 .theme-item.on { border-color:var(--dock-accent); box-shadow:inset 0 0 0 1px var(--dock-accent); }
@@ -169,6 +229,24 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; ma
   opacity:0; pointer-events:none; transition:opacity .25s; max-width:72vw;
 }
 .toast.on { opacity:1; }
+/* ══ Logo 放大预览（点击顶栏图标弹出；ESC / ✕ / 点遮罩关闭） ══ */
+.logo-modal { position:fixed; inset:0; z-index:9999; /* @44 抬到扫描线(999)/光带(998)之上：logo 放大预览不受氛围横纹覆盖 */ display:flex; align-items:center; justify-content:center; cursor:zoom-out; background:rgba(0,0,0,.55); backdrop-filter:blur(5px); opacity:0; pointer-events:none; transition:opacity .22s; } /* 遮罩统一淡入淡出；zoom-out 光标提示点击关闭（参考发射台） */
+.logo-modal.on { opacity:1; pointer-events:auto; }
+.logo-stage { position:relative; display:flex; flex-direction:column; align-items:center; gap:16px; }
+/* 两套独立动画（参考发射台 lp-in 思路）：打开 = 放大淡入 dock-zoom-in，关闭 = 缩小淡出 dock-zoom-out（JS 挂 .closing，animationend 后才移除 .on），互不共用 */
+.logo-modal.on .logo-stage { animation:dock-zoom-in .24s cubic-bezier(.2,.7,.3,1); }
+.logo-modal.on .logo-stage.closing { animation:dock-zoom-out .2s ease forwards; } /* 特异性压过 zoom-in，保证关闭动画生效 */
+@keyframes dock-zoom-in { from { opacity:0; transform:translateY(10px) scale(.9); } to { opacity:1; transform:none; } }
+@keyframes dock-zoom-out { from { opacity:1; transform:none; } to { opacity:0; transform:translateY(6px) scale(.92); } }
+.logo-big { width:180px; height:180px; border-radius:38px; background:linear-gradient(135deg, var(--dock-accent), var(--dock-accent2)); display:flex; align-items:center; justify-content:center; cursor:zoom-out; animation:logoGlowBig 3s ease-in-out infinite; } /* 弹层同样不裁剪：小船绕弹层大图一圈出框可见；zoom-out 光标提示点击关闭（参考发射台） */
+@keyframes logoGlowBig {
+  0%,100% { box-shadow:0 0 44px color-mix(in srgb, var(--dock-accent) 30%, transparent), 0 28px 64px rgba(0,0,0,.5); }
+  50%     { box-shadow:0 0 72px color-mix(in srgb, var(--dock-accent) 58%, transparent), 0 28px 64px rgba(0,0,0,.5); }
+}
+.logo-big svg { width:164px; height:164px; color:#fff; }
+.logo-close { position:absolute; top:-42px; right:2px; background:none; border:none; color:#fff; opacity:.6; font-size:15px; letter-spacing:1px; cursor:pointer; padding:6px 8px; line-height:1; }
+.logo-close:hover { opacity:1; }
+/* 弹层无 tip 文字（参考发射台：只有大图 + 关闭按钮，小船绕行不压文字） */
 /* ══ 汉堡菜单（仅手机端显示） ══ */
 .menu-btn { display:none; position:fixed; top:12px; left:12px; z-index:62; padding:8px 10px; border-radius:8px; background:var(--dock-card); border:1px solid var(--dock-border); color:var(--dock-text); cursor:pointer; }
 .menu-btn svg { width:18px; height:18px; display:block; }
@@ -202,6 +280,8 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; ma
   #wbSelect { max-width:none; width:100%; font-size:.76rem; padding:6px 8px; }
   main { height:100vh; margin-top:0; } /* 标题栏做移动端 app bar，汉堡按钮叠在栏内左侧 */
   body[data-layout="side"] main { margin-left:0; }
+  body[data-layout="right"] main { margin-right:0; }
+  body[data-layout="right"] .rail { left:auto; right:0; transform:translateX(102%); border-right:none; border-left:1px solid var(--dock-border); box-shadow:-8px 0 24px rgba(0,0,0,.28); }
   .cbar { padding:14px 12px 12px 52px; min-height:56px; }
   .cbar-sub { display:none; }
   .cbar h1 { font-size:.95rem; }
@@ -212,18 +292,19 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; ma
   .menu-btn { top:10px; left:10px; }
   .theme-pop { left:12px; right:12px; width:auto; top:12px; }
   .data-pop { left:12px; right:12px; width:auto; top:60px; }
+  .layout-pop { left:12px; right:12px; width:auto; top:108px; }
   .bk-modal { padding:12px; }
   .bk-card { max-height:84vh; }
 }
 </style>
 </head>
-<body data-layout="side">
+<body>
 <aside class="rail" id="rail">
   <button class="rail-close" id="railClose" aria-label="收起菜单">✕</button>
   <div class="brand">
     <div class="logo-box">
     <!-- 默认 Logo：灯塔归航（左侧灯塔 + 小船从右远外划回 + 光束连续扫海）；用户配置 LOGO: none 时移除本节点 -->
-    <svg class="dock-logo" viewBox="0 0 64 64" width="28" height="28" aria-label="船坞">
+    <svg class="dock-logo" viewBox="0 0 64 64" width="28" height="28" aria-label="船坞" style="overflow:visible">
       <defs>
         <radialGradient id="dockHalo" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stop-color="#fff" stop-opacity="1"/>
@@ -237,110 +318,458 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; ma
         </radialGradient>
         <linearGradient id="dockWaveFade" x1="0%" y1="0%" x2="100%" y2="0%">
           <stop offset="0%" stop-color="#fff" stop-opacity="0"/>
-          <stop offset="20%" stop-color="#fff" stop-opacity="1"/>
-          <stop offset="80%" stop-color="#fff" stop-opacity="1"/>
+          <stop offset="14%" stop-color="#fff" stop-opacity="1"/>
+          <stop offset="70%" stop-color="#fff" stop-opacity="1"/>
           <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
         </linearGradient>
+        <!-- 帆面渐变：主帆受光左亮右暗、前帆整体略暗（前后层次拉开） -->
+        <linearGradient id="dockMainSail" x1="7.5" y1="14.2" x2="-3.6" y2="35.4" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#fdf8ea"/>
+          <stop offset="55%" stop-color="#f2e6c8"/>
+          <stop offset="100%" stop-color="#ddcca0"/>
+        </linearGradient>
+        <linearGradient id="dockJibSail" x1="9.8" y1="15.8" x2="25.6" y2="35.9" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#f6eeda"/>
+          <stop offset="100%" stop-color="#d6c49c"/>
+        </linearGradient>
+        <!-- 光束径向渐变（灯室为光源）：近亮远暗模拟光柱纵深衰减；r=72 覆盖光束全长（最远端离灯室约 68），避免远端衰减被渐变半径截断成均匀色块；@41 远端停点微抬（.04→.08）配合亮度地板抬升，浅角远扫不再隐没 -->
+        <radialGradient id="dockBeamGlow" cx="10" cy="15" r="72" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#fff" stop-opacity=".58"/>
+          <stop offset="45%" stop-color="#fff" stop-opacity=".30"/>
+          <stop offset="100%" stop-color="#fff" stop-opacity=".08"/>
+        </radialGradient>
+        <radialGradient id="dockBeamCoreGlow" cx="10" cy="15" r="72" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#fff" stop-opacity=".76"/>
+          <stop offset="35%" stop-color="#fff" stop-opacity=".40"/>
+          <stop offset="100%" stop-color="#fff" stop-opacity=".10"/>
+        </radialGradient>
+        <!-- 弦月遮罩：月亮圆内挖掉右上圆 → 月牙开口朝右上 -->
+        <mask id="dockMoonCut">
+          <circle cx="48" cy="10" r="2.5" fill="#fff"/>
+          <circle cx="50.3" cy="8.9" r="2.15" fill="#000"/>
+        </mask>
       </defs>
       <style>
-        .dock-logo .boat { animation: dock-boat-sail 12s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-        @keyframes dock-boat-sail {
-          0%   { transform: translate(180px,10px) rotate(5deg); }
-          10%  { transform: translate(150px,7px) rotate(-3deg); }
-          20%  { transform: translate(120px,10px) rotate(3deg); }
-          30%  { transform: translate(90px,7px) rotate(-2deg); }
-          40%  { transform: translate(60px,10px) rotate(2deg); }
-          50%  { transform: translate(30px,8px) rotate(-1deg); }
-          60%  { transform: translate(14px,8px) rotate(0deg); }
-          70%  { transform: translate(40px,9px) rotate(2deg); }
-          80%  { transform: translate(90px,6px) rotate(-3deg); }
-          90%  { transform: translate(140px,10px) rotate(3deg); }
-          100% { transform: translate(180px,10px) rotate(5deg); }
-        }
-        .dock-logo .light-house { animation: dock-light-blink 2s ease-in-out infinite; }
+        .dock-logo .boat { transform-box: fill-box; transform-origin: center; } /* 位置/倾斜/大小由 JS 沿轨迹逐帧更新：倾斜角随轨迹切线钳制 ±45°（船身始终保持基本水平，绝不垂直倒立） */
+        .dock-logo .boat-turn { transform-box: fill-box; transform-origin: center; } /* 左右转身：切线越过 ±90° 的拐角处整船沿竖直轴转身 180°（真船水面调头，船身保持水平，转身瞬间呈正对观众的窄影），由 JS 逐帧驱动 rotateY 平滑完成 */
         @keyframes dock-light-blink { 0%,100% { opacity:.6; } 50% { opacity:1; } }
-        .dock-logo .star { animation: dock-star-breathe 2s ease-in-out infinite; }
+        .dock-logo .star { animation: dock-star-breathe 4.5s ease-in-out infinite; }
         @keyframes dock-star-breathe { 0%,100% { opacity:.2; } 50% { opacity:1; } }
-        @media (prefers-reduced-motion: reduce) {
-          .dock-logo .boat, .dock-logo .star, .dock-logo .light-house { animation: none; }
-        }
+        /* 灯室光晕呼吸：光环 1→1.5 倍放大 + 白亮 .55→1 同步起伏（3.4s 一轮，大小与亮度双呼吸） */
+        .dock-logo .lamp-halo { animation: dock-halo-breathe 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+        .dock-logo .light-house { animation: dock-light-blink 3.4s ease-in-out infinite; }
+        @keyframes dock-halo-breathe { 0%,100% { transform: scale(1); opacity:.55; } 50% { transform: scale(1.5); opacity:1; } }
+        /* 月晕呼吸：弦月外圈光晕 1→1.3 倍放大 + 柔光 .65→.95 同步起伏（3.8s 一轮，与灯塔 3.4s / 星星 4.5s 错开节奏） */
+        .dock-logo .moon-halo { animation: dock-moon-breathe 3.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+        @keyframes dock-moon-breathe { 0%,100% { transform: scale(1); opacity:.65; } 50% { transform: scale(1.3); opacity:.95; } }
+        /* @34 品牌动效（船坞 logo 全序列）全配置照跑不再禁用：系统「减少动态效果」
+           开启时动画与默认配置一致执行 */
       </style>
       <!-- 天空：弦月 + 星星 -->
-      <circle cx="48" cy="10" r="6" fill="url(#dockMoonHalo)"/>
-      <circle cx="48" cy="10" r="2.5" fill="#fff3c4"/>
-      <circle cx="49.5" cy="9.5" r="2.3" fill="currentColor" fill-opacity=".6"/>
-      <circle class="star" cx="35" cy="6" r=".8" fill="#fff"/>
-      <circle class="star" cx="55" cy="20" r=".5" fill="#fff" style="animation-delay:.5s"/>
-      <circle class="star" cx="28" cy="14" r=".6" fill="#fff" style="animation-delay:1s"/>
-      <path class="star" d="M 40 4 L 41 6 L 43 7 L 41 8 L 40 10 L 39 8 L 37 7 L 39 6 Z" fill="#fff" style="animation-delay:.7s"/>
-      <circle class="star" cx="20" cy="8" r="1.2" fill="#fff" style="animation-delay:.3s"/>
-      <!-- 水面波浪（5 条，JS 动态更新 path） -->
-      <path id="dockWave1" d="" stroke="url(#dockWaveFade)" stroke-width="1.5" fill="none"/>
-      <path id="dockWave2" d="" stroke="url(#dockWaveFade)" stroke-width="1.5" fill="none"/>
-      <path id="dockWave3" d="" stroke="url(#dockWaveFade)" stroke-width="1.5" fill="none"/>
-      <path id="dockWave4" d="" stroke="url(#dockWaveFade)" stroke-width="1.5" fill="none"/>
-      <path id="dockWave5" d="" stroke="url(#dockWaveFade)" stroke-width="1.5" fill="none"/>
-      <!-- 灯塔 -->
-      <path d="M 4 48 L 6 18 L 10 18 L 12 48 Z" fill="currentColor" fill-opacity=".85"/>
-      <rect x="5" y="32" width="6" height="3" fill="currentColor" fill-opacity=".3"/>
-      <rect x="5" y="24" width="6" height="3" fill="currentColor" fill-opacity=".3"/>
-      <rect x="5" y="12" width="6" height="6" fill="currentColor" fill-opacity=".9"/>
-      <path d="M 4 12 L 8 8 L 12 12 Z" fill="currentColor" fill-opacity=".95"/>
-      <circle cx="8" cy="15" r="8" fill="url(#dockHalo)"/>
-      <circle class="light-house" cx="8" cy="15" r="2" fill="#fff"/>
-      <!-- 灯塔光束（JS 动态更新终点） -->
-      <path id="dockBeam" d="" fill="#fff" fill-opacity=".5"/>
-      <!-- 小船 -->
+      <circle class="moon-halo" cx="48" cy="10" r="6" fill="url(#dockMoonHalo)"/>
+      <circle cx="48" cy="10" r="2.5" fill="#fff3c4" mask="url(#dockMoonCut)"/>
+      <circle class="star" cx="5" cy="4" r=".7" fill="#fff" style="animation-delay:.4s"/>
+      <circle class="star" cx="16" cy="13" r=".5" fill="#fff" style="animation-delay:1.2s"/>
+      <path class="star" d="M 24 4 L 25 6 L 27 7 L 25 8 L 24 10 L 23 8 L 21 7 L 23 6 Z" fill="#fff" style="animation-delay:2s"/>
+      <circle class="star" cx="33" cy="17" r=".45" fill="#fff" style="animation-delay:2.8s"/>
+      <circle class="star" cx="59" cy="5" r=".6" fill="#fff" style="animation-delay:3.6s"/>
+      <circle class="star" cx="62" cy="23" r=".5" fill="#fff" style="animation-delay:1.8s"/>
+      <!-- 水面波浪（6 条，JS 随机生成长短/波峰/明暗并动态更新 path，两端尖长渐隐、不越圆角框） -->
+      <path class="wave" d="" stroke="url(#dockWaveFade)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+      <path class="wave" d="" stroke="url(#dockWaveFade)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+      <path class="wave" d="" stroke="url(#dockWaveFade)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+      <path class="wave" d="" stroke="url(#dockWaveFade)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+      <path class="wave" d="" stroke="url(#dockWaveFade)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+      <path class="wave" d="" stroke="url(#dockWaveFade)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+      <!-- 灯塔：白塔身 + 红白五段等宽条纹（各 6px，白红白红白）+ 深蓝灯室 + 金窗 + 红屋顶（经典航海灯塔配色）；底座加高加宽不透明（塔基沉稳不悬浮）、灯室收窄与塔顶比例协调（不再头重脚轻） -->
+      <path d="M 4.2 48 L 15.8 48 L 14.6 44 L 5.4 44 Z" fill="#1c2b4a" fill-opacity=".88"/>
+      <path d="M 6 48 L 8 18 L 12 18 L 14 48 Z" fill="currentColor" fill-opacity=".92"/>
+      <path d="M 7.6 24 L 12.4 24 L 12.8 30 L 7.2 30 Z" fill="#e5484d" fill-opacity=".95"/>
+      <path d="M 6.8 36 L 13.2 36 L 13.6 42 L 6.4 42 Z" fill="#e5484d" fill-opacity=".95"/>
+      <rect x="7.7" y="12" width="4.6" height="6" fill="#123a63"/>
+      <rect x="8.15" y="12.9" width="3.7" height="4.2" fill="#ffd700"/>
+      <path d="M 6 12 L 10 7.5 L 14 12 Z" fill="#e5484d" fill-opacity=".96"/>
+      <line x1="10" y1="7.5" x2="10" y2="5" stroke="currentColor" stroke-width="1.1"/>
+      <circle class="lamp-halo" cx="10" cy="15" r="9.5" fill="url(#dockHalo)"/>
+      <circle class="light-house" cx="10" cy="15" r="1.7" fill="#fff"/>
+      <!-- 灯塔光束（JS 动态更新：@45 双层同构梯形光带——外层光晕 + 内层亮核 居中细锥，中心亮两侧淡自然过渡；灯室端微宽（金窗物理起点）、底边沿海面纵深带展开，天空段落点弧线扫过灯塔上方天空（左上角），宽度连续变化保留纵深） -->
+      <path class="beam" d="" fill="url(#dockBeamGlow)"/>
+      <path class="beam-core" d="" fill="url(#dockBeamCoreGlow)"/>
+      <ellipse class="beam-pool" cx="22" cy="48.4" rx="4" ry="0.9" fill="#fff" opacity="0"/>
+      <!-- 帆船（升级造型，稍大）：经典航海固定配色——奶油白帆 + 深海军蓝船壳 + 金边船舷线 + 木色桅杆/斜桅 + 红旗点缀，任何主题渐变底上清晰可辨；整船包在 .boat-turn 内，拐角处沿竖直轴左右转身（船身保持水平） -->
       <g class="boat">
-        <path d="M 0 40 L 18 40 L 15 46 L 3 46 Z" fill="currentColor" fill-opacity=".95"/>
-        <line x1="9" y1="40" x2="9" y2="24" stroke="currentColor" stroke-opacity=".85" stroke-width="2"/>
-        <path d="M 9 24 L 15 36 L 9 36 Z" fill="#ffd700" fill-opacity=".8"/>
+        <g class="boat-turn">
+        <!-- 尾迹（两条渐隐细线） -->
+        <path d="M -3.5 40.5 Q -8.5 41.6 -13.5 39.9" stroke="var(--dock-text)" stroke-opacity=".28" stroke-width=".9" fill="none" stroke-linecap="round"/>
+        <path d="M -13.5 39.9 Q -18.5 40.5 -23.5 38.6" stroke="var(--dock-text)" stroke-opacity=".13" stroke-width=".7" fill="none" stroke-linecap="round"/>
+        <!-- 船首斜桅（船头结构） -->
+        <line x1="18.0" y1="36.4" x2="25.6" y2="30.6" stroke="#8a5a33" stroke-opacity=".9" stroke-width=".7"/>
+        <!-- 帆组（桅杆/帆/旗随整船左右转身，无需单独翻面） -->
+        <g class="sails">
+          <!-- 前帆（jib）：斜桅尖 → 桅杆中上（顶升高与主帆呼应） → 船首甲板，鼓风弧 + 帆脚索细线连甲板（jib sheet） -->
+          <path d="M 25.6 30.6 Q 18.2 29.0 9.8 15.8 L 10.6 30.4 Q 18.0 35.2 21.4 35.9 Z" fill="url(#dockJibSail)" fill-opacity="1" stroke="#7d6748" stroke-opacity=".4" stroke-width=".3"/>
+          <line x1="17.5" y1="34.4" x2="16.5" y2="38.6" stroke="#6b5638" stroke-opacity=".6" stroke-width=".3"/>
+          <!-- 主帆：顶升高近桅顶、帆面向船尾鼓出（真实帆船主帆主体在桅杆后方：luff 贴杆、leech 向后甩）、底边舒展收平 + 三条帆面弧（束腰）+ 帆脚索细线连船身；帆面受光渐变右上亮左下暗 -->
+          <path d="M 7.5 14.2 Q -3.6 24.0 1.3 32.6 Q 5.4 34.8 8.6 35.4 Z" fill="url(#dockMainSail)" fill-opacity=".95" stroke="#7d6748" stroke-opacity=".4" stroke-width=".3"/>
+          <path d="M 7.8 20.2 Q 0.3 22.9 1.8 27.6" stroke="#8a7450" stroke-opacity=".3" stroke-width=".4" fill="none"/>
+          <path d="M 8.1 25.0 Q 0.2 27.4 1.6 31.2" stroke="#8a7450" stroke-opacity=".3" stroke-width=".4" fill="none"/>
+          <path d="M 8.3 29.8 Q 1.8 31.4 2.9 33.8" stroke="#8a7450" stroke-opacity=".3" stroke-width=".4" fill="none"/>
+          <line x1="1.3" y1="32.6" x2="0.7" y2="38.2" stroke="#6b5638" stroke-opacity=".6" stroke-width=".3"/>
+          <!-- 桅杆（向船尾后倾约 3°，真实帆船 rake 角：迎风时帆压前移、后倾稳帆形）+ 桅顶旗（骑杆顶、向后飘与帆同向） -->
+          <line x1="8.8" y1="38.8" x2="7.3" y2="10.6" stroke="#8a5a33" stroke-opacity=".95" stroke-width=".9"/>
+          <path d="M 7.3 10.6 L 2.8 11.9 L 7.3 13.2 Z" fill="#e5484d" fill-opacity=".95"/>
+        </g>
+        <!-- 船壳：双翘流线（船首尖翘、船尾上翘），吃水线微凸 -->
+        <path d="M -3 41.2 Q 2.5 42.9 9.5 42.3 Q 17.5 41.6 21.6 37.8 Q 22.9 36.3 21.9 35.2 Q 13 37.8 2 38.0 Q -2 37.7 -3 41.2 Z" fill="#1d3a5f" fill-opacity=".97" stroke="#d9a45b" stroke-width=".5" stroke-opacity=".8" stroke-linejoin="round"/>
+        <!-- 船舷线 -->
+        <path d="M -2.2 39.6 Q 8 40.7 19.6 36.8" stroke="#e9b75e" stroke-opacity=".7" stroke-width=".7" fill="none"/>
+        </g>
       </g>
     </svg>
     </div>
     <script>
-    (function(){
-      var waves=[
-        {id:'dockWave1',startX:-20,endX:80,y:46,amp:2.5,freq:0.15,speed:0.0003,phase:0,fadeCycle:8000,fadeOffset:0,opacity:0.7},
-        {id:'dockWave2',startX:0,endX:60,y:50,amp:2,freq:0.18,speed:0.0004,phase:1.2,fadeCycle:10000,fadeOffset:3000,opacity:0.5},
-        {id:'dockWave3',startX:20,endX:50,y:54,amp:1.5,freq:0.12,speed:0.0002,phase:2.5,fadeCycle:12000,fadeOffset:6000,opacity:0.4},
-        {id:'dockWave4',startX:10,endX:80,y:58,amp:1.2,freq:0.20,speed:0.0005,phase:0.8,fadeCycle:9000,fadeOffset:1500,opacity:0.3},
-        {id:'dockWave5',startX:-10,endX:40,y:62,amp:1,freq:0.16,speed:0.00035,phase:3.6,fadeCycle:11000,fadeOffset:4500,opacity:0.2}
-      ];
-      function updateWave(w,t){
-        var el=document.getElementById(w.id);if(!el)return;
-        var d='M '+w.startX+' '+w.y;
-        for(var x=w.startX;x<=w.endX;x+=4){
+    /* 灯塔 logo 动画工厂：小图标与 lightbox 大图各自实例化、作用域查询互不串扰；波浪随机 6 条（长短随机、长波顶满左右边，近粗亮/远细暗纵深分层）；小船 15s 一轮（起点停留 3s + 12s 行驶），船头朝向 = 水平分量（右/左）+ 倾斜角：拐角处沿竖直轴左右转身（船身保持水平），倾斜角随轨迹切线钳制 ±45°（绝不垂直倒立），深度随轨迹远近连续缩放（顶部远小而暗、底部近大而亮） */
+    function startLogoAnim(svg){
+      if(!svg)return;
+      var waves=svg.querySelectorAll('.wave');
+      /* 波浪随机化：6 条 y/波峰/频率/速度/相位/明暗周期 各自随机；长短随机（长波顶满左右边 x0≈0.4-1.2、x1≈62.6-64，短波中段漂浮），
+         按 y 分层（近浪粗亮浪高大、远浪细暗平缓）模拟海面纵深；明暗随时间正弦起落，哪条显眼不固定 */
+      var W=(function(){
+        var arr=[],ys=[],rnd=Math.random;
+        for(var i=0;i<6;i++){
+          var y=0;
+          for(var try2=0;try2<24;try2++){
+            var yy=44+rnd()*19;
+            var close=false;
+            for(var k=0;k<ys.length;k++){ if(Math.abs(ys[k]-yy)<2.2){ close=true; break; } }
+            if(!close){ y=yy; break; }
+            if(try2===23) y=yy;
+          }
+          ys.push(y);
+          var near=(y-44)/19;                 /* 0 远 → 1 近：近浪粗、亮、浪高大；远浪细、暗、平缓（海面纵深层次） */
+          arr.push({
+            y:y,
+            amp:(0.7+near*1.3)*(0.75+rnd()*0.5),
+            freq:0.11+rnd()*0.11,
+            speed:0.0002+rnd()*0.0003,
+            phase:rnd()*6.283,
+            fadeCycle:7000+Math.floor(rnd()*6000),
+            fadeOffset:Math.floor(rnd()*6000),
+            opacity:0.2+near*0.55,
+            sw:0.3+near*0.3,                  /* 粗细占位，下面按纵深重排 */
+            x0:0,x1:0
+          });
+        }
+        /* 按 y 从近到远重排（近浪后绘制压在上层、层次分明）：最近 2 条做代表性粗浪顶满左右边（sw 1.05~1.45），
+           其余 4 条细线（0.3~0.77）——2 条中长（26~40）、2 条短（12~20），位置左右随机交错 */
+        arr.sort(function(a,b){return b.y-a.y;});
+        for(var q=0;q<arr.length;q++){
+          var w=arr[q],nr=(w.y-44)/19;
+          if(q<2){
+            w.sw=1.05+q*0.22+rnd()*0.14;      /* 2 条代表性粗浪 */
+            w.x0=0.4+rnd()*0.8;
+            w.x1=q===0?(62+rnd()*2):(57+rnd()*4);
+          }else{
+            w.sw=0.3+nr*0.35+rnd()*0.12;      /* 其余细线，粗细按纵深微调 */
+            var st,len;
+            if(q===2){ st=2+rnd()*8;  len=26+rnd()*12; }
+            else if(q===3){ st=30+rnd()*10; len=26+rnd()*10; }
+            else if(q===4){ st=4+rnd()*26; len=12+rnd()*8; }
+            else { st=28+rnd()*22; len=12+rnd()*8; }
+            w.x0=st; w.x1=Math.min(63,st+len);
+          }
+        }
+        return arr;
+      })();
+      var beamEl=svg.querySelector('.beam');
+      var beamCore=svg.querySelector('.beam-core');
+      var beamPool=svg.querySelector('.beam-pool');
+      var lightX=10,lightY=15;
+      /* 光束纵深五件套：径向渐变近亮远暗（灯室为光源）+ 落点沿海面纵深带大幅升降（远端 26 上探到灯塔右上方、近端 62 压到近海波浪，行程 36px）+ 天空段落点弧线（@45 cur 从 5° 降到 -40° 时落点沿 (58.5,26)→(20,9) 抬进灯塔上方天空——真正扫过左上角区域，光束随落点抬高变短、夹角变小、变细=纵深扫掠形态）+ 梯形光带透视（灯室端微宽 wNear——光束从金窗射出物理起点有宽度，向落点展开，@45 整体收细约两成：浅角底宽 5.6、近端 9.0 宽大摆头，天空段再收 45%）+ 亮度随纵深非线性调制（近宽亮、远窄暗，浅角地板抬升到 0.55/0.60 保证远扫可见）+ 海面光斑随扫描滑动（近端斑大而亮、远端斑小而扁暗，落点未到水面时隐去） */
+      /* 游走窗口：扫描弧段本身也在缓慢漂移（12~20s 缓动换一次），只调制「全窗口随机」目标的可达范围；
+         @45 主巡游区直接锚定全局 30~65°（塔身右侧斜向下扫红圈，35% 概率），天空段/陡角档固定注入不依赖窗口 */
+      var BEAM_LOW=5,BEAM_HIGH=88;
+      var winCenter=47,winCenterFrom=47,winCenterTarget=47,winT0=0,winDur=12000;
+      var winHalf=22,winHalfFrom=22,winHalfTarget=22;
+      function pickWinTargets(t){
+        winCenterFrom=winCenter; winCenterTarget=20+Math.random()*55;
+        winHalfFrom=winHalf; winHalfTarget=10+Math.random()*30;
+        winT0=t; winDur=12000+Math.random()*8000;
+      }
+      var BEAM_MIN=5,BEAM_MAX=52;
+      var beamCur=30,beamFrom=30,beamTarget=30,beamMode='hold',beamT0=0,beamMoveDur=2000,beamHoldDur=500;
+      var midStreak=3,edgeSeq=[],edgePend=0,lastEdge=0; /* @44 端点两档轮换状态：midStreak 初值 3 让首轮端点扫约 10s 内登场（长期仍每 5~9 个常态目标轮换一次） */
+      function updateWave(el,w,t){
+        var d='M '+w.x0.toFixed(1)+' '+w.y.toFixed(1);
+        for(var x=w.x0;x<=w.x1;x+=3){
           d+=' L '+x+' '+(w.y+Math.sin(x*w.freq+t*w.speed+w.phase)*w.amp).toFixed(1);
         }
         el.setAttribute('d',d);
+        el.setAttribute('stroke-width',w.sw.toFixed(2));
         var f=((t+w.fadeOffset)%w.fadeCycle)/w.fadeCycle;
         el.setAttribute('opacity',(Math.sin(f*Math.PI)*w.opacity).toFixed(2));
       }
-      var beamEl=document.getElementById('dockBeam');
-      var lightX=8,lightY=15,seaY=48,height=seaY-lightY;
-      var cur=60,tgt=35,dir=-1,spd=0.005;
       function updateBeam(t,dt){
         if(!beamEl)return;
-        cur+=dir*spd*dt;
-        if((dir===-1&&cur<=tgt)||(dir===1&&cur>=tgt)){
-          dir=-dir;tgt=30+Math.random()*40;spd=0.003+Math.random()*0.004;
+        /* 游走窗口漂移：缓动逼近窗口新目标 → 到位后随机停留 6~12s 再换新目标；窗口一变，光束巡逻弧段随之迁移 */
+        if(t-winT0>=winDur) pickWinTargets(t);
+        var wfp=Math.min(1,(t-winT0)/winDur);
+        var wfe=wfp<.5?2*wfp*wfp:1-Math.pow(-2*wfp+2,2)/2;
+        winCenter=winCenterFrom+(winCenterTarget-winCenterFrom)*wfe;
+        winHalf=winHalfFrom+(winHalfTarget-winHalfFrom)*wfe;
+        BEAM_MIN=Math.max(BEAM_LOW,winCenter-winHalf);
+        BEAM_MAX=Math.min(BEAM_HIGH,winCenter+winHalf);
+        /* 随机巡游状态机（@45 五档轮换匀速版）：短停留（0.25~0.9s）→ 移动段匀速逼近目标（真实灯塔匀速转动，无加速减速的机械感）→ 到位后短暂停留再选新目标；
+           常态目标 35% 全局中角 30~65°（塔身右侧斜向下扫红圈）+ 20% 窗口随机（窗口漂移调制）+ 15% 窗口中部柔化过渡 +
+           18% 天空段 -40~5°（光束抬进灯塔上方天空扫左上角）+ 12% 陡角 70~87°（近海底部大摆头）——扫描位置更多元更随机；
+           端点两档确定性轮换：每 5~9 个常态目标后强制插一轮端点扫（天空档 -40~-22° 扫左上角天空、陡角档 78~87° 扫近海底部，两端交替，2 个端点目标后回常态）——
+           左上角/近海底部定期必达，不再依赖窗口概率（@43 窗口中心偏高时端点长期不可达，正是「光束总不去左上角」的根因） */
+        if(beamMode==='hold'){
+          if(t-beamT0>=beamHoldDur){ beamMode='move'; beamT0=t; beamFrom=beamCur;
+            if(edgePend>0){
+              beamTarget=edgeSeq.shift(); edgePend--;
+              beamMoveDur=1500+Math.random()*1200;
+            }else{
+              midStreak++;
+              var rp=Math.random();
+              if(rp<0.35)beamTarget=30+Math.random()*35;
+              else if(rp<0.55)beamTarget=BEAM_MIN+Math.random()*(BEAM_MAX-BEAM_MIN);
+              else if(rp<0.70)beamTarget=BEAM_MIN+(BEAM_MAX-BEAM_MIN)*(0.35+Math.random()*0.4);
+              else if(rp<0.88)beamTarget=-40+Math.random()*45;
+              else beamTarget=70+Math.random()*17;
+              if(midStreak>=5+Math.floor(Math.random()*5)){
+                midStreak=0;
+                lastEdge=(lastEdge===1)?2:1;
+                edgeSeq=lastEdge===1?[-40+Math.random()*18,-36+Math.random()*16]:[78+Math.random()*9,80+Math.random()*7];
+                edgePend=edgeSeq.length;
+              }
+              beamMoveDur=1800+Math.random()*1800;
+            }
+          }
+        }else{
+          var bfp=Math.min(1,(t-beamT0)/beamMoveDur);
+          beamCur=beamFrom+(beamTarget-beamFrom)*bfp;
+          if(bfp>=1){ beamMode='hold'; beamT0=t; beamHoldDur=250+Math.random()*650; }
         }
+                var cur=beamCur;
         var rad=cur*Math.PI/180;
-        var endX=lightX+height/Math.tan(rad);
-        var width=2+(70-cur)*0.3;
-        beamEl.setAttribute('d','M '+lightX+' '+lightY+' L '+endX+' '+seaY+' L '+(endX+width)+' '+seaY+' Z');
-        beamEl.setAttribute('fill-opacity',(0.4+Math.sin(t*0.001)*0.2).toFixed(2));
+        /* 纵深因子 dz：0=扫向画面纵深（远海面）→ 1=扫向观察者（近海面）。
+           @42 改全局归一化（5~88°）：dz 只随光束角度变化，游走窗口漂移不再引起底宽/落点跳变（连贯性修复）；
+           真实灯塔光束绕轴扫海：扫远时投影变短变窄变暗、落点抬向地平线；扫近时投影变长变宽变亮、落点垂向近海面 */
+        var dz=Math.max(0,Math.min(1,(cur-BEAM_LOW)/(BEAM_HIGH-BEAM_LOW)));
+        /* 天空段 skyF（@45）：cur 从 5° 降到 -40° 时 0→1——落点离开正切公式、沿左上弧线
+           (58.5,26)→(20,9) 抬进灯塔上方天空（旧版 endY 下限 26 钉死落点、endX 又被 62-半宽钳制，
+           左上角几何上永远到不了——「总不扫左上角」的根因）；落点抬高时光束自然变短、夹角变小、
+           变细（wNear/wFar 额外收窄），短细小的光柱掠过左上天空=纵深扫掠形态 */
+        var skyF=Math.max(0,Math.min(1,(5-cur)/45));
+        var endY=26+dz*36-skyF*17;                           /* 海面纵深带 26~62 + 天空段上探至 9 */
+        var hgt=endY-lightY;
+        /* 梯形光带（光源发散透视）：灯室端微宽 wNear（金窗射出的物理起点，@45 整体收细：浅角 1.4、近端 4.0）——
+           近灯区不再收成单点，浅角时左上区域有可见带宽掠过；向落点展开成不等边梯形（上边短下边长），
+           底边宽 wFar 随 dz 放大（浅角 5.6 可见带宽、近端 9.0 宽大摆头）+ 天空段再收 45% + 正弦慢波微脉动 */
+        var wPulse=0.9+0.1*Math.sin(t*0.00055);
+        var wNear=(1.4+dz*2.6)*(1-0.35*skyF);
+        var wFar=(5.6+Math.pow(dz,1.1)*3.4)*wPulse*(1-0.45*skyF);
+        var endX=cur>=5?Math.min(lightX+hgt/Math.tan(rad),62-wFar*0.5):58.5-(58.5-20)*skyF;
+        /* 内外双层同构梯形：外层光晕 + 内层亮核（42% 底宽、近端 0.8~1.9）居中细锥，
+           中心亮两侧淡自然过渡；两层近端同灯室窗口宽、远端同宽比 */
+        var midX=endX;
+        var nL=lightX-wNear*0.5,nR=lightX+wNear*0.5;
+        beamEl.setAttribute('d','M '+nL.toFixed(2)+' '+lightY+' L '+nR.toFixed(2)+' '+lightY+' L '+(midX+wFar*0.5)+' '+endY+' L '+(midX-wFar*0.5)+' '+endY+' Z');
+        var cwF=Math.max(1.9,wFar*0.42);
+        var cwN=0.8+dz*1.1;
+        var cnL=lightX-cwN*0.5,cnR=lightX+cwN*0.5;
+        beamCore.setAttribute('d','M '+cnL.toFixed(2)+' '+lightY+' L '+cnR.toFixed(2)+' '+lightY+' L '+(midX+cwF)+' '+endY+' L '+(midX-cwF)+' '+endY+' Z');
+        var breath=Math.sin(t*0.0009);
+        /* 亮度-距离非线性（平方反比 + 轴线能量集中 + 远端雾感）：
+           外层光晕 0.55+0.35·dz²——离灯稍远即变暗（平方反比），@42 浅角地板抬升到 0.55 保证左上区域远扫可见；
+           内层亮核 0.60+0.30·dz^0.85——衰减明显放缓（透镜轴线能量集中），远端仍见光柱；
+           两层远端亮度趋近（雾感朦胧一体）、中远段亮核与光晕分野最明显、近端整柱明亮；
+           外层呼吸幅度大于内层（光晕更易受空气扰动） */
+        var glowOut=(0.55+0.35*Math.pow(dz,2.0))*(0.84+0.16*breath);
+        var glowCore=(0.60+0.30*Math.pow(dz,0.85))*(0.90+0.10*breath);
+        beamEl.setAttribute('fill-opacity',glowOut.toFixed(2));
+        beamCore.setAttribute('fill-opacity',glowCore.toFixed(2));
+        /* 海面光斑：随纵深同步——近端斑大而亮，远端斑小而暗且更扁（透视压扁）；亮度也走非线性（0.10+0.42·dz^1.6）；
+           @41 与收细后的扇形底边同宽成长（近端约 7.4×1.5 铺近海、远端约 1.4×0.3 隐没开阔水域）；落点未到水面（endY<40，浅角远扫落天空）时隐去光斑 */
+        if(beamPool){
+          var cxp=endX;
+          var onWater=Math.max(0,Math.min(1,(endY-40)/8));   /* 浅角远扫落点未到水面（endY<40）时隐去海面光斑 */
+          beamPool.setAttribute('cx',cxp.toFixed(1));
+          beamPool.setAttribute('cy',(endY+0.5).toFixed(2));
+          beamPool.setAttribute('rx',(1.1+dz*4.8).toFixed(2));
+          beamPool.setAttribute('ry',(0.25+dz*0.9).toFixed(2));
+          beamPool.setAttribute('opacity',(((0.10+0.42*Math.pow(dz,1.6))*(0.70+0.30*breath))*onWater).toFixed(2));
+        }
       }
-      var t=0,last=0;
+
+      /* 帆船轨迹：控制点带时间/深度/纵深朝向（第 3-5 维），Catmull-Rom 对位置、深度与纵深朝向平滑采样；起点落在图标内右下（船身半入水）；远航段在标题带右上，右侧下潜与左侧攀爬全程不垂直倒立；
+         船头朝向 = 水平分量（右/左）+ 倾斜角：拐角处（切线越过 ±90°）整船沿竖直轴左右转身 180°（真船水面调头、船身保持水平），倾斜角随轨迹切线平滑追踪并钳制 ±45°，深度 = 轨迹位置（远端小暗、近端大明），纵深朝向 yaw（0 侧面对观众全宽 → 1 船头朝画面纵深、投影左右压窄）在远航段先于深度完成过渡、返航段先于深度恢复（先转身后游远、先转回后游近） */
+                  var PAGE_PTS=[
+        [28,8,0,1.02,0],[35,6.8,0.047,0.98,0.35],[45,5,0.095,0.91,0.7],[59,1.5,0.143,0.82,0.95],
+        [78,-3.5,0.190,0.72,1],[102,-9.5,0.238,0.64,1],[130,-13.5,0.285,0.60,1],[160,-15,0.332,0.60,1],
+        [192,-15.5,0.380,0.60,1],[224,-15,0.428,0.61,1],
+        [252,-10,0.475,0.64,1],[270,-2,0.523,0.68,0.98],[278,7,0.57,0.70,0.82],
+        [276,17,0.59,0.72,0.6],[268,27,0.625,0.76,0.35],[254,36,0.658,0.82,0.14],
+        [234,44,0.693,0.90,0],[208,51,0.727,0.98,0],[178,56,0.761,1.05,0],
+        [146,58.5,0.795,1.10,0],[114,59,0.830,1.12,0],[84,57.5,0.863,1.11,0],
+        [58,53,0.898,1.06,0],[42,46,0.932,0.99,0],[30,35,0.962,0.93,0],[24,23,0.983,0.88,0],[22,14,0.994,0.83,0],[25,9.5,0.997,0.79,0],
+        [28,8,1.0,1.02,0]
+      ];
+                  var BIG_PTS=[
+        [28,8,0,1.02,0],[36,6.6,0.049,0.97,0.45],[46,4.2,0.099,0.89,0.85],[60,-0.5,0.148,0.79,1],
+        [80,-7,0.198,0.69,1],[106,-14,0.247,0.61,1],[134,-19,0.298,0.60,1],
+        [154,-19.5,0.347,0.60,1],
+        [156,-16,0.384,0.61,1],[153,-9,0.421,0.63,1],[148,-2,0.458,0.66,1],[140,6,0.496,0.68,0.97],
+        [130,14,0.532,0.71,0.87],[118,22,0.57,0.75,0.68],[106,30,0.59,0.79,0.42],
+        [90,37,0.614,0.84,0.16],[70,44,0.639,0.90,0],[46,49.5,0.662,0.97,0],
+        [18,53,0.686,1.04,0],[-10,55,0.710,1.10,0],[-36,55.5,0.735,1.14,0],
+        [-50,53,0.759,1.15,0],
+        [-56,45,0.783,1.10,0],[-56,35,0.807,1.05,0],[-52,26,0.831,1.00,0],[-44,18,0.855,0.95,0],[-32,11,0.880,0.91,0],[-16,6,0.904,0.88,0],[2,3.5,0.936,0.87,0],
+        [28,8,1.0,1.02,0]
+      ];
+      function buildBoatPath(pts){
+        var n=pts.length,samp=[];
+        function cr(p0,p1,p2,p3,u){
+          var u2=u*u,u3=u2*u;
+          var x=.5*((2*p1[0])+(-p0[0]+p2[0])*u+(2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*u2+(-p0[0]+3*p1[0]-3*p2[0]+p3[0])*u3);
+          var y=.5*((2*p1[1])+(-p0[1]+p2[1])*u+(2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*u2+(-p0[1]+3*p1[1]-3*p2[1]+p3[1])*u3);
+          return [x,y];
+        }
+        for(var i=0;i<n;i++){
+          var p0=pts[(i-1+n)%n],p1=pts[i],p2=pts[(i+1)%n],p3=pts[(i+2)%n];
+          var t0=p1[2],t1=(i===n-1)?1.0:p2[2]; /* 闭合段终点时间=1.0（p2 是 pts[0]，其时间为 0） */
+          var m=Math.max(2,Math.round((t1-t0)*240));
+          for(var k=0;k<=m;k++){
+            var u=k/m,u2=u*u,u3=u2*u,c=cr(p0,p1,p2,p3,u);
+            var d=.5*((2*p1[3])+(-p0[3]+p2[3])*u+(2*p0[3]-5*p1[3]+4*p2[3]-p3[3])*u2+(-p0[3]+3*p1[3]-3*p2[3]+p3[3])*u3);
+            var yw=.5*((2*p1[4])+(-p0[4]+p2[4])*u+(2*p0[4]-5*p1[4]+4*p2[4]-p3[4])*u2+(-p0[4]+3*p1[4]-3*p2[4]+p3[4])*u3);
+            samp.push([c[0],c[1],t0+(t1-t0)*u,d,yw]);
+          }
+        }
+        return samp;
+      }
+      var isBig=!!(svg.closest&&svg.closest('.logo-big'));
+      var boatG=svg.querySelector('.boat');
+      var boatTurnG=svg.querySelector('.boat-turn');
+      var boatPath=buildBoatPath(isBig?BIG_PTS:PAGE_PTS);
+      var boatLastAng=0,boatLastT=0;
+      var tiltState=0; /* 船身倾斜角：平滑追踪轨迹切线，钳制 ±45°（船身始终保持基本水平） */
+      var flip={cur:0,from:0,to:0,at:0,dur:1600}; /* 左右朝向：0 船头朝右 / 1 船头朝左，拐角处沿竖直轴转身 180°（真船水面调头） */
+      var lastUv=-1; /* 上一帧 uv（0=停留段）：仅在 uv 从非 0 变为 0 的入泊首帧触发转正 */
+      /* 起点停留 3s 再起航：总周期 15s（12s 行驶 + 3s 停留），停留段船泊在起点朝右，光束/波浪照常动 */
+      var LOOP=15000,STAY_FRAC=3000/15000;
+      function updateBoat(t){
+        if(!boatG)return;
+        var u=(t%LOOP)/LOOP;
+        var uv=u<STAY_FRAC?0:(u-STAY_FRAC)/(1-STAY_FRAC); /* 停留段映射到行驶时间 0 */
+        var arr=boatPath,n=arr.length;
+        var lo=0,hi=n-1;
+        if(uv>=arr[n-1][2]){lo=n-1;hi=n-1;}
+        else{while(hi-lo>1){var mid=(lo+hi)>>1;if(arr[mid][2]<=uv)lo=mid;else hi=mid;}}
+        var t0=arr[lo][2],t1=arr[hi][2];
+        var f=t1>t0?(uv-t0)/(t1-t0):0;
+        var x=arr[lo][0]+(arr[hi][0]-arr[lo][0])*f;
+        var y=arr[lo][1]+(arr[hi][1]-arr[lo][1])*f;
+        var d=arr[lo][3]+(arr[hi][3]-arr[lo][3])*f; /* 深度：顶部远端小、底部近端大，轨迹上平滑连续变化 */
+        var yw=Math.min(1,Math.max(0,arr[lo][4]+(arr[hi][4]-arr[lo][4])*f)); /* 纵深朝向：0 侧面对观众（全宽），1 船头朝画面纵深（投影左右压窄），与深度叠加出「转身→游远」过程（钳制防 Catmull-Rom 过冲） */
+        var ang=Math.atan2(arr[hi][1]-arr[lo][1],arr[hi][0]-arr[lo][0]);
+        if(lo===n-1){ang=boatLastAng;}
+        boatLastAng=ang;
+        var th=ang*180/Math.PI;
+        /* 船头朝向 = 水平分量（右/左）+ 倾斜角：切线越过 ±90° 的拐角处整船沿竖直轴左右转身（真船水面调头、船身保持水平），倾斜角只取轨迹的上下分量并钳制 ±45°——船身始终保持基本水平，绝不垂直倒立 */
+        var ft=(th>90||th<-90)?1:0;
+        var tiltT=0;
+        if(uv===0){ft=0;tiltT=0;if(lastUv!==0&&flip.cur!==0){flip.from=flip.cur;flip.to=0;flip.at=t;flip.dur=450;}} /* 泊在起点：船头朝右、船身水平；绕行归来的转身按 0.45s 快速正位（泊港转正干脆利落），保证停留段完整静止——仅在入泊首帧触发一次（停留段每帧重置 at 会让转正永远无法推进） */
+        else{
+          var rel=((th-180)%360+540)%360-180; /* 船头朝左视角下的相对角（-180..180] */
+          tiltT=ft?Math.max(-45,Math.min(45,rel)):Math.max(-45,Math.min(45,((th%360+540)%360-180)));
+        }
+        if(ft!==flip.to){flip.from=flip.cur;flip.to=ft;flip.at=t;flip.dur=1600;}
+        var fp=Math.min(1,(t-flip.at)/flip.dur);
+        var fe=fp<.5?2*fp*fp:1-Math.pow(-2*fp+2,2)/2; /* easeInOutQuad：转身起停柔和（1.6s 从容转身，船身左右调头更慢更平稳） */
+        flip.cur=flip.from+(flip.to-flip.from)*fe;
+        var dd2=tiltT-tiltState;
+        while(dd2>180)dd2-=360;while(dd2<-180)dd2+=360;
+        tiltState+=dd2*Math.min(1,Math.max(0,t-boatLastT)/180); /* 0.18s 时间常数平滑：拐角处与转身同步摆动，其余段紧贴轨迹切线 */
+        boatLastT=t;lastUv=uv;
+        var sx=d*(1-0.5*yw),sy=d*(1-0.15*yw); /* 纵深转身：宽度 cosθ 压缩、高度轻微透视压缩 */
+        boatG.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px) rotate('+tiltState.toFixed(2)+'deg) scale('+sx.toFixed(3)+','+sy.toFixed(3)+')';
+        if(boatTurnG)boatTurnG.style.transform='perspective(80px) rotateY('+(flip.cur*180).toFixed(1)+'deg)';
+        boatG.style.opacity=(0.86+0.14*Math.min(1,Math.max(0,(d-0.6)/0.56))).toFixed(2); /* 远暗近亮 */
+      }
+      /* @34 品牌动效全配置照跑：海浪/光束/小船 rAF 循环不再因系统「减少动态效果」停用 */      var t=0,last=0;
       function animate(now){
         if(!now)now=0;var dt=now-last;last=now;t+=dt;
-        waves.forEach(function(w){updateWave(w,t);});
+        for(var i=0;i<waves.length;i++)updateWave(waves[i],W[i],t);
         updateBeam(t,dt);
+        updateBoat(t);
         requestAnimationFrame(animate);
       }
       requestAnimationFrame(animate);
-    })();
+    }
+    window.startDockLogoAnim=startLogoAnim;
+    /* lightbox 大图模板：defs id 加 big 前缀保证渐变/光晕全局唯一，结构与小图标同源 */
+    window.dockLogoMarkup=function(){
+      return '<svg viewBox="0 0 64 64" class="dock-logo" aria-hidden="true" style="overflow:visible">'
+      +'<defs>'
+      +'<radialGradient id="bigHalo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity="1"/><stop offset="30%" stop-color="#fff" stop-opacity=".6"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient>'
+      +'<radialGradient id="bigMoonHalo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff8dc" stop-opacity=".9"/><stop offset="40%" stop-color="#ffe9a8" stop-opacity=".45"/><stop offset="100%" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>'
+      +'<linearGradient id="bigWaveFade" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#fff" stop-opacity="0"/><stop offset="14%" stop-color="#fff" stop-opacity="1"/><stop offset="70%" stop-color="#fff" stop-opacity="1"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+      +'<linearGradient id="bigMainSail" x1="7.5" y1="14.2" x2="-3.6" y2="35.4" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fdf8ea"/><stop offset="55%" stop-color="#f2e6c8"/><stop offset="100%" stop-color="#ddcca0"/></linearGradient>'
+      +'<linearGradient id="bigJibSail" x1="9.8" y1="15.8" x2="25.6" y2="35.9" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#f6eeda"/><stop offset="100%" stop-color="#d6c49c"/></linearGradient>'
+      +'<radialGradient id="bigBeamGlow" cx="10" cy="15" r="72" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fff" stop-opacity=".58"/><stop offset="45%" stop-color="#fff" stop-opacity=".30"/><stop offset="100%" stop-color="#fff" stop-opacity=".08"/></radialGradient>'
+      +'<radialGradient id="bigBeamCoreGlow" cx="10" cy="15" r="72" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fff" stop-opacity=".76"/><stop offset="35%" stop-color="#fff" stop-opacity=".40"/><stop offset="100%" stop-color="#fff" stop-opacity=".10"/></radialGradient>'
+      +'<mask id="bigMoonCut"><circle cx="48" cy="10" r="2.5" fill="#fff"/><circle cx="50.3" cy="8.9" r="2.15" fill="#000"/></mask>'
+      +'</defs>'
+      +'<circle class="moon-halo" cx="48" cy="10" r="6" fill="url(#bigMoonHalo)"/>'
+      +'<circle cx="48" cy="10" r="2.5" fill="#fff3c4" mask="url(#bigMoonCut)"/>'
+      +'<circle class="star" cx="5" cy="4" r=".7" fill="#fff" style="animation-delay:.4s"/>'
+      +'<circle class="star" cx="16" cy="13" r=".5" fill="#fff" style="animation-delay:1.2s"/>'
+      +'<path class="star" d="M 24 4 L 25 6 L 27 7 L 25 8 L 24 10 L 23 8 L 21 7 L 23 6 Z" fill="#fff" style="animation-delay:2s"/>'
+      +'<circle class="star" cx="33" cy="17" r=".45" fill="#fff" style="animation-delay:2.8s"/>'
+      +'<circle class="star" cx="59" cy="5" r=".6" fill="#fff" style="animation-delay:3.6s"/>'
+      +'<circle class="star" cx="62" cy="23" r=".5" fill="#fff" style="animation-delay:1.8s"/>'
+      +'<path class="wave" d="" stroke="url(#bigWaveFade)" stroke-width="1.1" fill="none" stroke-linecap="round"/>'
+      +'<path class="wave" d="" stroke="url(#bigWaveFade)" stroke-width="1.1" fill="none" stroke-linecap="round"/>'
+      +'<path class="wave" d="" stroke="url(#bigWaveFade)" stroke-width="1.1" fill="none" stroke-linecap="round"/>'
+      +'<path class="wave" d="" stroke="url(#bigWaveFade)" stroke-width="1.1" fill="none" stroke-linecap="round"/>'
+      +'<path class="wave" d="" stroke="url(#bigWaveFade)" stroke-width="1.1" fill="none" stroke-linecap="round"/>'
+      +'<path class="wave" d="" stroke="url(#bigWaveFade)" stroke-width="1.1" fill="none" stroke-linecap="round"/>'
+      +'<path d="M 4.2 48 L 15.8 48 L 14.6 44 L 5.4 44 Z" fill="#1c2b4a" fill-opacity=".88"/>'
+      +'<path d="M 6 48 L 8 18 L 12 18 L 14 48 Z" fill="currentColor" fill-opacity=".92"/>'
+      +'<path d="M 7.6 24 L 12.4 24 L 12.8 30 L 7.2 30 Z" fill="#e5484d" fill-opacity=".95"/>'
+      +'<path d="M 6.8 36 L 13.2 36 L 13.6 42 L 6.4 42 Z" fill="#e5484d" fill-opacity=".95"/>'
+      +'<rect x="7.7" y="12" width="4.6" height="6" fill="#123a63"/>'
+      +'<rect x="8.15" y="12.9" width="3.7" height="4.2" fill="#ffd700"/>'
+      +'<path d="M 6 12 L 10 7.5 L 14 12 Z" fill="#e5484d" fill-opacity=".96"/>'
+      +'<line x1="10" y1="7.5" x2="10" y2="5" stroke="currentColor" stroke-width="1.1"/>'
+      +'<circle class="lamp-halo" cx="10" cy="15" r="9.5" fill="url(#bigHalo)"/>'
+      +'<circle class="light-house" cx="10" cy="15" r="1.7" fill="#fff"/>'
+      +'<path class="beam" d="" fill="url(#bigBeamGlow)"/>'
+      +'<path class="beam-core" d="" fill="url(#bigBeamCoreGlow)"/>'
+      +'<ellipse class="beam-pool" cx="22" cy="48.4" rx="4" ry="0.9" fill="#fff" opacity="0"/>'
+      +'<g class="boat">'
+      +'<g class="boat-turn">'
+      +'<path d="M -3.5 40.5 Q -8.5 41.6 -13.5 39.9" stroke="var(--dock-text)" stroke-opacity=".28" stroke-width=".9" fill="none" stroke-linecap="round"/>'
+      +'<path d="M -13.5 39.9 Q -18.5 40.5 -23.5 38.6" stroke="var(--dock-text)" stroke-opacity=".13" stroke-width=".7" fill="none" stroke-linecap="round"/>'
+      +'<line x1="18.0" y1="36.4" x2="25.6" y2="30.6" stroke="#8a5a33" stroke-opacity=".9" stroke-width=".7"/>'
+      +'<g class="sails">'
+      +'<path d="M 25.6 30.6 Q 18.2 29.0 9.8 15.8 L 10.6 30.4 Q 18.0 35.2 21.4 35.9 Z" fill="url(#bigJibSail)" fill-opacity="1" stroke="#7d6748" stroke-opacity=".4" stroke-width=".3"/>'
+      +'<line x1="17.5" y1="34.4" x2="16.5" y2="38.6" stroke="#6b5638" stroke-opacity=".6" stroke-width=".3"/>'
+      +'<path d="M 7.5 14.2 Q -3.6 24.0 1.3 32.6 Q 5.4 34.8 8.6 35.4 Z" fill="url(#bigMainSail)" fill-opacity=".95" stroke="#7d6748" stroke-opacity=".4" stroke-width=".3"/>'
+      +'<path d="M 7.8 20.2 Q 0.3 22.9 1.8 27.6" stroke="#8a7450" stroke-opacity=".3" stroke-width=".4" fill="none"/>'
+      +'<path d="M 8.1 25.0 Q 0.2 27.4 1.6 31.2" stroke="#8a7450" stroke-opacity=".3" stroke-width=".4" fill="none"/>'
+      +'<path d="M 8.3 29.8 Q 1.8 31.4 2.9 33.8" stroke="#8a7450" stroke-opacity=".3" stroke-width=".4" fill="none"/>'
+      +'<line x1="1.3" y1="32.6" x2="0.7" y2="38.2" stroke="#6b5638" stroke-opacity=".6" stroke-width=".3"/>'
+      +'<line x1="8.8" y1="38.8" x2="7.3" y2="10.6" stroke="#8a5a33" stroke-opacity=".95" stroke-width=".9"/>'
+      +'<path d="M 7.3 10.6 L 2.8 11.9 L 7.3 13.2 Z" fill="#e5484d" fill-opacity=".95"/>'
+      +'</g>'
+      +'<path d="M -3 41.2 Q 2.5 42.9 9.5 42.3 Q 17.5 41.6 21.6 37.8 Q 22.9 36.3 21.9 35.2 Q 13 37.8 2 38.0 Q -2 37.7 -3 41.2 Z" fill="#1d3a5f" fill-opacity=".97" stroke="#d9a45b" stroke-width=".5" stroke-opacity=".8" stroke-linejoin="round"/>'
+      +'<path d="M -2.2 39.6 Q 8 40.7 19.6 36.8" stroke="#e9b75e" stroke-opacity=".7" stroke-width=".7" fill="none"/>'
+      +'</g></g></svg>';
+    };
+    startLogoAnim(document.querySelector('.brand .dock-logo'));
     </script>
     <div>
       <div class="nm"><b>Dock</b> 工作台</div>
@@ -360,29 +789,29 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; ma
     </div>
     <div class="cbar-r">
       <button class="act" id="newBtn" title="新建工作台（向导）">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
         <span>新建</span>
       </button>
       <button class="act" id="marketBtn" title="模块市场：按需装卸模块">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8.5" cy="7" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9.5" cy="17" r="1.2" fill="currentColor" stroke="none"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>
         <span>市场</span>
       </button>
       <button class="act" id="themeBtn" title="主题">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2.2-.8 2.2-1.8 0-1.4-1-2-1-3.3 0-1.2 1-1.9 2.3-1.9h1.3a2.6 2.6 0 0 0 2.6-2.6c0-4.1-3.3-7.4-7.4-7.4z"/><circle cx="7.8" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="10.6" cy="7.4" r="1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="7.2" r="1" fill="currentColor" stroke="none"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75H13.5a2.25 2.25 0 0 1-2.25-2.25c0-.6.238-1.147.625-1.547.335-.346.63-.796.63-1.328 0-1.242-1.007-2.25-2.25-2.25H9.75A7.5 7.5 0 0 1 2.25 12Z"/><circle cx="7.6" cy="11" r="1.05" fill="currentColor" stroke="none"/><circle cx="10.9" cy="7.4" r="1.05" fill="currentColor" stroke="none"/><circle cx="15.4" cy="7.9" r="1.05" fill="currentColor" stroke="none"/></svg>
         <span>主题</span>
       </button>
       <button class="act" id="layoutBtn" title="切到侧边栏">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.6"/><path d="M9.4 4v16"/></svg>
         <span>布局</span>
       </button>
       <button class="act" id="dataBtn" title="数据：导出 / 导入 / 备份恢复">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="7" ry="2.6"/><path d="M5 5.5v6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-6"/><path d="M5 11.5v6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-6"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.6" rx="7.2" ry="2.7"/><path d="M4.8 5.6v6.2c0 1.5 3.2 2.7 7.2 2.7s7.2-1.2 7.2-2.7V5.6"/><path d="M4.8 11.8v6.2c0 1.5 3.2 2.7 7.2 2.7s7.2-1.2 7.2-2.7v-6.2"/></svg>
         <span>数据</span>
       </button>
     </div>
   </header>
   <div class="cbody">
-    <div class="cblank" id="cblank"><b>模块还没加载出来</b><span>若是首次打开，请确认已用本地服务启动：<code>python3 scripts/serve.py &lt;工作台目录&gt; 8777</code><br>若模块已安装仍空白，点标题栏「▦ 市场」检查挂载路径</span></div>
+    <div class="cblank" id="cblank"><b>模块还没加载出来</b><span>若是首次打开，请确认已用本地服务启动：<code>python3 scripts/serve.py &lt;工作台目录&gt; 8777</code><br>若模块已安装仍空白，点标题栏「市场」检查挂载路径</span></div>
     <iframe id="frame" title="模块内容"></iframe>
   </div>
 </main>
@@ -397,11 +826,17 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; ma
 </div>
 <div class="data-pop" id="dataPop">
   <div class="tip">数据都在 <code>data/</code>：换电脑整包搬走即可。</div>
-  <button id="expUnit">⬇ 导出当前工作台（.zip）</button>
-  <button id="expAll">⬇ 导出全部数据（壳 + 模块 + 数据）</button>
-  <button id="impBtn">⬆ 导入数据包（.zip，导入前自动备份）</button>
+  <button id="expUnit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.4"/><path d="M9.4 4.4V13m-2.6-2.4L9.4 13l2.6-2.4M9.4 16.8v-1.4"/></svg>导出当前工作台（.zip）</button>
+  <button id="expAll"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.6a2.2 2.2 0 0 1 2.2-2.2h11.6A2.2 2.2 0 0 1 20 7.6v9.6a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 17.2z"/><path d="M12 10.2v5.2m-2.4-2.4L12 15.4l2.4-2.4"/></svg>导出全部数据（壳 + 模块 + 数据）</button>
+  <button id="impBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.8v-9.4m-2.4 2.4L12 5.4l2.4 2.4"/><path d="M4.4 15.2v2.4a2.2 2.2 0 0 0 2.2 2.2h10.8a2.2 2.2 0 0 0 2.2-2.2v-2.4"/></svg>导入数据包（.zip，导入前自动备份）</button>
   <div class="sep"></div>
-  <button id="bkBtn">🕘 备份与恢复</button>
+  <button id="bkBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.4"/><path d="M12 9.6V13l2.6 1.6M4.8 5.4l2.1 2.1M19.2 5.4l-2.1 2.1"/></svg>备份与恢复</button>
+</div>
+<div class="layout-pop" id="layoutPop">
+  <div class="tip">导航布局（每个工作台各自记忆）</div>
+  <button data-l="top">顶栏 · 导航横排在顶部</button>
+  <button data-l="side">左侧栏 · 导航竖排在左侧</button>
+  <button data-l="right">右侧栏 · 导航竖排在右侧</button>
 </div>
 <input type="file" id="importFile" accept=".zip" hidden>
 <div class="bk-modal" id="bkModal">
@@ -411,6 +846,12 @@ body[data-layout="side"] main { margin-left:var(--dock-rail-w); height:100vh; ma
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<div class="logo-modal" id="logoModal">
+  <div class="logo-stage">
+    <button class="logo-close" id="logoClose" aria-label="关闭预览">✕</button>
+    <div class="logo-big" id="logoBig"></div>
+  </div>
+</div>
 
 <script src="assets/theme.js"></script>
 <script>
@@ -436,12 +877,20 @@ frame.addEventListener("load", function () {
   if (!b) return;
   var src = frame.getAttribute("src") || "";
   if (!src || src === "about:blank") return;
-  var txt = "";
-  try { txt = (frame.contentDocument && frame.contentDocument.body && frame.contentDocument.body.innerText) || ""; } catch (e) { txt = ""; }
+  var txt = null; // null = 跨源不可读，不判定（跨源 iframe 读 contentDocument 必抛 SecurityError）
+  try {
+    var cd = frame.contentDocument;
+    if (cd && cd.body) txt = cd.body.innerText || "";
+  } catch (e) { txt = null; }
+  if (txt === null) { // 跨源：同源策略读不到内容，不误杀，直接放行
+    frame.style.visibility = "visible";
+    b.style.display = "none";
+    return;
+  }
   var bad = /文件不存在|Not Found|Cannot GET/.test(txt) || txt.replace(/\s/g, "").length < 20;
   if (bad) {
     frame.style.visibility = "hidden"; // 错误页整页隐藏，避免 JSON / 404 白底盖住提示
-    showBlank("<b>这个模块没能载入</b><span>页面返回空白或 404。请确认已用本地服务打开工作台：<code>python3 scripts/serve.py &lt;工作台目录&gt; 8777</code><br>仍失败就点标题栏「▦ 市场」检查该模块的挂载路径。</span>");
+    showBlank("<b>这个模块没能载入</b><span>页面返回空白或 404。请确认已用本地服务打开工作台：<code>python3 scripts/serve.py &lt;工作台目录&gt; 8777</code><br>仍失败就点标题栏「市场」检查该模块的挂载路径。</span>");
   } else {
     frame.style.visibility = "visible";
     b.style.display = "none";
@@ -547,30 +996,88 @@ function renderThemePop() {
 }
 var themePop = document.getElementById("themePop");
 var popMask = document.getElementById("popMask");
-function openThemePop() { renderThemePop(); themePop.classList.add("on"); popMask.style.display = "block"; }
+/* 弹框锚定：跟随触发按钮定位（弹框右下角对齐按钮右下角、按钮下方弹出），窄屏清空内联样式沿用媒体查询整宽面板 */
+function anchorPop(pop, btn, gap) {
+  if (window.matchMedia("(max-width:640px)").matches) { pop.style.top=""; pop.style.right=""; pop.style.left=""; return; }
+  var r = btn.getBoundingClientRect();
+  pop.style.top = Math.max(4, r.bottom + (gap || 8)) + "px";
+  pop.style.right = Math.max(8, window.innerWidth - r.right) + "px";
+}
+function openThemePop() { if(!wb){ toast("工作台配置加载中，请稍候再试"); return; } renderThemePop(); anchorPop(themePop, document.getElementById("themeBtn"), 8); themePop.classList.add("on"); popMask.style.display = "block"; }
 function closeThemePop() { themePop.classList.remove("on"); popMask.style.display = "none"; }
 document.getElementById("themeBtn").addEventListener("click", function () {
-  if (themePop.classList.contains("on")) closeThemePop(); else openThemePop();
+  if (themePop.classList.contains("on")) closeThemePop();
+  else { dataPop.classList.remove("on"); layoutPop.classList.remove("on"); openThemePop(); }
 });
 popMask.addEventListener("click", closeThemePop);
+window.addEventListener("resize", function () { closeThemePop(); closeLayoutPop(); dataPop.classList.remove("on"); });
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape") {
+    if (logoModal.classList.contains("on")) closeLogoModal();
     if (themePop.classList.contains("on")) closeThemePop();
+    if (layoutPop.classList.contains("on")) closeLayoutPop();
     if (document.body.classList.contains("menu-open")) document.body.classList.remove("menu-open");
   }
 });
 
-/* ── 布局（顶栏 / 侧栏） ── */
+/* ── 布局（顶栏 / 左侧栏 / 右侧栏三档，点击弹下拉选择，不再循环切换） ── */
+var LAYOUT_NAMES = { top: "顶栏", side: "左侧栏", right: "右侧栏" };
+var layoutPop = document.getElementById("layoutPop");
 function applyLayout(l, save) {
   wb.layout = l || "top";
   document.body.setAttribute("data-layout", wb.layout);
-  document.getElementById("layoutBtn").title = wb.layout === "top" ? "切到侧边栏" : "切到顶栏";
+  document.getElementById("layoutBtn").title = "布局：" + LAYOUT_NAMES[wb.layout];
+  Array.prototype.forEach.call(layoutPop.querySelectorAll("button"), function (b) {
+    b.className = b.getAttribute("data-l") === wb.layout ? "on" : "";
+  });
   if (save) saveWb().catch(function () {});
 }
-document.getElementById("layoutBtn").addEventListener("click", function () {
-  applyLayout(wb.layout === "side" ? "top" : "side", true);
-  toast(wb.layout === "side" ? "已切到侧边栏布局" : "已切到顶栏布局");
+function closeLayoutPop() { layoutPop.classList.remove("on"); }
+document.getElementById("layoutBtn").addEventListener("click", function (e) {
+  e.stopPropagation();
+  themePop.classList.remove("on"); popMask.style.display = "none";
+  dataPop.classList.remove("on");
+  if (!layoutPop.classList.contains("on")) anchorPop(layoutPop, document.getElementById("layoutBtn"), 8);
+  layoutPop.classList.toggle("on");
 });
+layoutPop.addEventListener("click", function (e) {
+  var b = e.target.closest ? e.target.closest("button") : null;
+  if (!b || !layoutPop.contains(b)) return;
+  var l = b.getAttribute("data-l");
+  if (!l) return;
+  if (l === wb.layout) { closeLayoutPop(); return; }
+  applyLayout(l, true);
+  closeLayoutPop();
+  toast("已切到" + LAYOUT_NAMES[l] + "布局");
+});
+
+/* ── 灯塔 logo 放大预览（参考发射台：点击放大、ESC/✕/点遮罩关闭） ── */
+var logoModal = document.getElementById("logoModal");
+var logoBig = document.getElementById("logoBig");
+var logoInited = false;
+function openLogoModal() {
+  if (!logoInited) {
+    logoBig.innerHTML = window.dockLogoMarkup();
+    window.startDockLogoAnim(logoBig.querySelector(".dock-logo"));
+    logoInited = true;
+  }
+  logoModal.classList.add("on");
+}
+function closeLogoModal() {
+  if (!logoModal.classList.contains("on")) return;
+  var stage = logoModal.querySelector(".logo-stage");
+  stage.classList.add("closing");
+  stage.addEventListener("animationend", function h(e) {
+    if (e.animationName !== "dock-zoom-out") return;
+    stage.removeEventListener("animationend", h);
+    stage.classList.remove("closing");
+    logoModal.classList.remove("on");
+  });
+}
+document.querySelector(".brand .logo-box").addEventListener("click", openLogoModal);
+document.getElementById("logoClose").addEventListener("click", closeLogoModal);
+document.getElementById("logoBig").addEventListener("click", closeLogoModal);
+logoModal.addEventListener("click", function (e) { if (e.target === logoModal) closeLogoModal(); });
 
 /* ── 模块市场（新窗口 tab，不打断主工作台） ── */
 document.getElementById("marketBtn").addEventListener("click", function () {
@@ -579,6 +1086,7 @@ document.getElementById("marketBtn").addEventListener("click", function () {
 
 /* ── 新建工作台（向导页） ── */
 document.getElementById("newBtn").addEventListener("click", function () {
+  if(!wb){ toast("工作台配置加载中，请稍候再试"); return; }
   window.open("modules/wizard.html?theme=" + encodeURIComponent(wb.theme || "light"), "_blank");
 });
 
@@ -598,10 +1106,13 @@ var dataPop = document.getElementById("dataPop");
 document.getElementById("dataBtn").addEventListener("click", function (e) {
   e.stopPropagation();
   document.getElementById("themePop").classList.remove("on");
+  layoutPop.classList.remove("on");
+  if (!dataPop.classList.contains("on")) anchorPop(dataPop, document.getElementById("dataBtn"), 8);
   dataPop.classList.toggle("on");
 });
 document.addEventListener("click", function (e) {
   if (!dataPop.contains(e.target) && !e.target.closest("#dataBtn")) dataPop.classList.remove("on");
+  if (!layoutPop.contains(e.target) && !e.target.closest("#layoutBtn")) layoutPop.classList.remove("on");
 });
 document.getElementById("expUnit").addEventListener("click", function () {
   dataPop.classList.remove("on");
@@ -773,7 +1284,7 @@ Promise.all([jget("data/dock.json"), jget("data/registry.json")])
     if (first) switchTo(first);
     else {
       document.getElementById("cTitle").textContent = "仪表盘";
-      showBlank("<b>这个工作台还没有模块</b><span>点标题栏「▦ 市场」挑几个装进来（待办 / 便签 / 日报 / 习惯…），装完即出现在左侧导航。</span>");
+      showBlank("<b>这个工作台还没有模块</b><span>点标题栏「市场」挑几个装进来（待办 / 便签 / 日报 / 习惯…），装完即出现在左侧导航。</span>");
     }
   })
   .catch(function (e) {

@@ -46,17 +46,20 @@ SERVER_EXP_NOW=$(printf '%s' "$SERVER_VAL" | sed "s|^~/|$HOME/|")
 [ -n "$SERVER_EXP_NOW" ] || SERVER_EXP_NOW="$HOME/starport"
 
 # 判断是否首次安装：部署目录里没有 launchpad.py（还没落过盘）
-if [ ! -f "$SERVER_EXP_NOW/launchpad.py" ]; then
+# @1.3.65 支持 --yes（自助初始化.command 已引导填过目录时，跳过三弹框直接用 user-config.md 的值）
+if [ ! -f "$SERVER_EXP_NOW/launchpad.py" ] && [ "$1" != "--yes" ]; then
   echo "  🎯 检测到首次安装，弹出目录选择引导…"
 
   # 弹窗：服务目录
   NEW_SERVER=$(osascript <<OSA
 tell application "System Events"
   activate
-  display dialog "欢迎使用星港发射台！\n\n请选择服务代码落盘目录（launchpad.py / 配置文件放这里）：" default answer "$SERVER_EXP_NOW" buttons {"取消", "下一步"} default button "下一步" with icon note
+  set ans to display dialog "欢迎使用星港发射台！\n\n请选择服务代码落盘目录（launchpad.py / 配置文件放这里）：" default answer "$SERVER_EXP_NOW" buttons {"取消", "下一步"} default button "下一步" with icon note
+  return text returned of ans
 end tell
 OSA
 ) || { echo "已取消首次安装引导"; exit 0; }
+  [ -n "$NEW_SERVER" ] || NEW_SERVER="$SERVER_EXP_NOW"
 
   # 弹窗：收藏架目录
   PAGES_LINE=$(grep -m1 '^PAGES_DIR:' "$LP_DIR/user-config.md" 2>/dev/null || true)
@@ -65,25 +68,32 @@ OSA
   NEW_PAGES=$(osascript <<OSA
 tell application "System Events"
   activate
-  display dialog "收藏架目录（把任意 HTML 丢进去统一打开）：" default answer "$PAGES_VAL" buttons {"上一步", "下一步", "取消"} default button "下一步" with icon note
+  set ans to display dialog "收藏架目录（把任意 HTML 丢进去统一打开）：" default answer "$PAGES_VAL" buttons {"上一步", "下一步", "取消"} default button "下一步" with icon note
+  return text returned of ans
 end tell
 OSA
 ) || { echo "已取消首次安装引导"; exit 0; }
+  [ -n "$NEW_PAGES" ] || NEW_PAGES="$PAGES_VAL"
 
   # 弹栈：页面文件目录（默认跟随服务目录）
   DEFAULT_HTML="$NEW_SERVER/launch.html"
   NEW_HTML=$(osascript <<OSA
 tell application "System Events"
   activate
-  display dialog "星港页面文件位置（launch.html，可改可不改）：" default answer "$DEFAULT_HTML" buttons {"上一步", "完成", "取消"} default button "完成" with icon note
+  set ans to display dialog "星港页面文件位置（launch.html，可改可不改）：" default answer "$DEFAULT_HTML" buttons {"上一步", "完成", "取消"} default button "完成" with icon note
+  return text returned of ans
 end tell
 OSA
 ) || { echo "已取消首次安装引导"; exit 0; }
+  [ -n "$NEW_HTML" ] || NEW_HTML="$DEFAULT_HTML"
 
-  # 写入 user-config.md
-  sed -i '' -E "s|^SERVER_DIR:.*|SERVER_DIR: $NEW_SERVER  # 服务代码落盘目录（首次安装引导）|" "$LP_DIR/user-config.md"
-  sed -i '' -E "s|^PAGES_DIR:.*|PAGES_DIR: $NEW_PAGES  # 收藏架目录（首次安装引导）|" "$LP_DIR/user-config.md"
-  sed -i '' -E "s|^HTML_DIR:.*|HTML_DIR: $NEW_HTML  # 页面文件落盘目录（首次安装引导）|" "$LP_DIR/user-config.md"
+  # 写入 user-config.md（写前备份 + 滚动只留最近 3 份，密集重装不堆积）
+  CFG="$LP_DIR/user-config.md"
+  cp "$CFG" "$CFG.bak-$(date +%Y%m%d-%H%M%S)-$$"
+  ls -1 "$CFG.bak-"* 2>/dev/null | sort -r | tail -n +4 | xargs -I{} rm -f "{}"
+  sed -i '' -E "s|^SERVER_DIR:.*|SERVER_DIR: $NEW_SERVER  # 服务代码落盘目录（首次安装引导）|" "$CFG"
+  sed -i '' -E "s|^PAGES_DIR:.*|PAGES_DIR: $NEW_PAGES  # 收藏架目录（首次安装引导）|" "$CFG"
+  sed -i '' -E "s|^HTML_DIR:.*|HTML_DIR: $NEW_HTML  # 页面文件落盘目录（首次安装引导）|" "$CFG"
 
   echo "  ✅ 已按你的选择更新配置："
   echo "     服务目录: $NEW_SERVER"
@@ -123,18 +133,30 @@ if [ ! -f "$SERVER_EXP/launchpad.local.json" ] && [ -f "$LP_DIR/launchpad.local.
 fi
 PAGES_LINE=$(grep -m1 '^PAGES_DIR:' "$LP_DIR/user-config.md" 2>/dev/null || true)
 PAGES_VAL=$(printf '%s' "$PAGES_LINE" | sed -E 's/^PAGES_DIR:[[:space:]]*//' | sed 's/[[:space:]]*#.*$//' | tr -d \' | tr -d \" | xargs)
-LP_SKILL_DIR="$LP_DIR" LP_DEPLOY_DIR="$SERVER_EXP" LAUNCHPAD_PAGES="$PAGES_VAL" python3 "$SERVER_EXP/launchpad.py" --init-local
+LP_SKILL_DIR="$LP_DIR" LP_DEPLOY_DIR="$SERVER_EXP" LAUNCHPAD_PAGES="$PAGES_VAL" "$PY_OK" "$SERVER_EXP/launchpad.py" --init-local  # @1.3.63 用探测好的 PY_OK，防 PATH 里 python3 版本不足
 
 # 1.5 页面落盘（锦囊式）：user-config.md 配置了 HTML_DIR 时，把技能包自带页面复制到落盘目录
-#（目录自动创建；已有文件不覆盖——用户改过的页面归用户所有）
+#（目录自动创建；模板戳同步 @1.3.66：官方未改 → 升级自动换新版；用户改过 → 保留不覆盖）
 HTML_LINE=$(grep -m1 '^HTML_DIR:' "$LP_DIR/user-config.md" 2>/dev/null || true)
 HTML_VAL=$(printf '%s' "$HTML_LINE" | sed -E 's/^HTML_DIR:[[:space:]]*//' | sed 's/[[:space:]]*#.*$//' | tr -d \' | tr -d \" | xargs)
 if [ -n "$HTML_VAL" ]; then
   HTML_EXP=$(printf '%s' "$HTML_VAL" | sed "s|^~/|$HOME/|")
-  if [ ! -f "$HTML_EXP" ]; then
-    mkdir -p "$(dirname "$HTML_EXP")" && cp "$LP_DIR/resources/launch.html" "$HTML_EXP"
-    echo "  📄 页面已落盘: ${HTML_EXP}（以后改这里，升级技能包不覆盖）"
-  fi
+  "$PY_OK" "$LP_DIR/scripts/launchpad.py" --sync-page "$HTML_EXP" || {
+    # 兜底：技能包 launchpad.py 不可用时按旧逻辑（不存在才落盘，已有不覆盖）
+    if [ ! -f "$HTML_EXP" ]; then
+      mkdir -p "$(dirname "$HTML_EXP")" && cp "$LP_DIR/resources/launch.html" "$HTML_EXP"
+      echo "  📄 页面已落盘: ${HTML_EXP}（以后改这里，升级技能包不覆盖）"
+    fi
+  }
+fi
+
+# 1.6 推荐截图落盘（docs/images → 部署目录，幂等）：部署目录自包含——
+# 即使 LP_SKILL_DIR 指向的技能包路径失效，推荐卡片截图也不 404（@1.3.66）
+if [ -d "$LP_DIR/docs/images" ]; then
+  mkdir -p "$SERVER_EXP/docs/images"
+  cp -f "$LP_DIR/docs/images/"*.png "$SERVER_EXP/docs/images/" 2>/dev/null || true
+  SHOT_N=$(ls -1 "$SERVER_EXP/docs/images"/*.png 2>/dev/null | wc -l | tr -d ' ')
+  echo "  🖼️ 推荐截图已就位: $SERVER_EXP/docs/images/（共 ${SHOT_N} 张）"
 fi
 
 # 2. 生成桌面「星港发射台.app」（火箭图标，双击即启动服务，无终端窗口）
@@ -217,6 +239,7 @@ OSA
 fi
 export LP_SKILL_DIR="$LP_DIR"
 export LP_DEPLOY_DIR="\$SERVE_DIR"
+export LP_LAUNCHED=1   # @1.3.67：双击启动标记 → 服务端检测页面升级并弹框确认
 
 # 幂等：本目录这份实例已在运行 → 直接打开页面（复用浏览器偏好）；
 # 多份星港发射台共存时只认自己的实例（skill_dir 匹配），不串台
@@ -296,7 +319,12 @@ for c in /Library/Frameworks/Python.framework/Versions/*/bin/python3 /opt/homebr
 done
 [ -z "\$PY_BIN" ] && PY_BIN=\$(command -v python3 || true)
 [ -z "\$PY_BIN" ] && PY_BIN="python3"
-nohup "\$PY_BIN" "\$SERVE_DIR/launchpad.py" --open >> "\$HOME/.starport-launch.log" 2>&1 &
+# @1.3.63 启动日志旋转：超过 1MB 留一份 .old（双击多年不堆积）
+LAUNCH_LOG="\$HOME/.starport-launch.log"
+if [ -f "\$LAUNCH_LOG" ] && [ "\$(wc -c < "\$LAUNCH_LOG" | tr -d ' ')" -gt 1048576 ]; then
+  mv -f "\$LAUNCH_LOG" "\$LAUNCH_LOG.old"
+fi
+nohup "\$PY_BIN" "\$SERVE_DIR/launchpad.py" --open >> "\$LAUNCH_LOG" 2>&1 &
 exit 0
 EOF
 chmod +x "$APP/Contents/MacOS/launcher"
@@ -314,7 +342,11 @@ fi
 echo ""
 echo "══ 安装完成 ══"
 echo "  ✅ 桌面已生成「星港发射台」火箭图标——以后双击它启动服务，不必找 AI"
-echo "  ✅ 收藏架目录已就绪：把任意 HTML 丢进 ~/forge-pages 即可统一打开"
+if [ -n "$PAGES_VAL" ]; then
+  echo "  ✅ 收藏架目录已就绪：把任意 HTML 丢进 ${PAGES_VAL} 即可统一打开"
+else
+  echo "  ✅ 收藏架目录已就绪：把任意 HTML 丢进 ~/forge-pages 即可统一打开"
+fi
 if [ -n "$HTML_VAL" ]; then
   echo "  ✅ 页面落盘目录已就绪：${HTML_VAL}（想改页面改这份，升级技能包不覆盖）"
 fi

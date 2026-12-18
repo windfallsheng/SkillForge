@@ -61,6 +61,9 @@ echo "  页面文件: $NEW_HTML"
 echo ""
 
 # 写入 user-config.md（只替换 yaml 块里的 SERVER_DIR/PAGES_DIR/HTML_DIR 行）
+# @1.3.65 写前备份 + 滚动只留最近 3 份（密集重装不堆积），与安装器一致
+cp "$CONFIG" "$CONFIG.bak-$(date +%Y%m%d-%H%M%S)-$$"
+ls -1 "$CONFIG.bak-"* 2>/dev/null | sort -r | tail -n +4 | xargs -I{} rm -f "{}"
 sed -i '' -E "s|^SERVER_DIR:.*|SERVER_DIR: $NEW_SERVER  # 服务代码落盘目录（自助初始化）|" "$CONFIG"
 sed -i '' -E "s|^PAGES_DIR:.*|PAGES_DIR: $NEW_PAGES  # 收藏架目录（自助初始化）|" "$CONFIG"
 sed -i '' -E "s|^HTML_DIR:.*|HTML_DIR: $NEW_HTML  # 页面文件落盘目录（自助初始化）|" "$CONFIG"
@@ -68,5 +71,5 @@ sed -i '' -E "s|^HTML_DIR:.*|HTML_DIR: $NEW_HTML  # 页面文件落盘目录（�
 echo "✅ 已更新 $CONFIG"
 echo ""
 
-# 跑安装器
-exec "$LP_DIR/scripts/install.command"
+# 跑安装器（@1.3.65 --yes：目录刚填过并已写进 user-config，安装器跟随已配置值、不再重复弹三次框）
+exec "$LP_DIR/scripts/install.command" --yes

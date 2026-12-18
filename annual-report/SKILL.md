@@ -1,6 +1,6 @@
 ---
 name: annual-report
-description: 生成年度总结（默认五段式：年度概览/核心成果与里程碑/经验与成长/不足与反思/新年展望与规划），适配各行业（内置六维画像词典：12 岗位×10 行业×6 职位×5 企业性质×3 公司规模×3 团队规模，可指定岗位/职位/行业/企业性质/公司规模/团队规模）。数据来源灵活：直接口述、给一段文字、发文件（Word/PDF/Excel/PPT 等）或图片，都能整理成年度总结。支持自定义模板（可永久或临时指定）。支持自然语言指定年度（2026年/去年/近一年/最近12个月等）。当用户请求写年度总结、年终总结、年度复盘、年总结、/annual-report，或询问年度总结用法（年度总结怎么用/年度总结使用说明）时使用。用户说「写总结/工作总结/写个汇报」等未言明周期的词时，先 AskUserQuestion 分流（日报/周报/月报/季报/年报）再执行，不擅自默认。
+description: 生成年度总结（默认五段式：年度概览/核心成果与里程碑/经验与成长/不足与反思/新年展望与规划），适配各行业（内置六维画像词典：12 岗位×10 行业×6 职位×5 企业性质×3 公司规模×3 团队规模，可指定岗位/职位/行业/企业性质/公司规模/团队规模）。数据来源灵活：直接口述、给一段文字、发文件（Word/PDF/Excel/PPT 等）或图片，都能整理成年度总结。支持自定义模板（可永久或临时指定）；内置五套模板（default 五段式 / four-point 四点式 / okr OKR 目标复盘式 / timeline 时间线叙事式 / performance 业绩导向式），用户模板区可自建。支持自然语言指定年度（2026年/去年/近一年/最近12个月等）。当用户请求写年度总结、年终总结、年度复盘、年总结、/annual-report，或询问年度总结用法（年度总结怎么用/年度总结使用说明）时使用。用户说「写总结/工作总结/写个汇报」等未言明周期的词时，先 AskUserQuestion 分流（日报/周报/月报/季报/年报）再执行，不擅自默认。
 allowed-tools: Bash, Read, Write
 disable-model-invocation: false
 ---
@@ -20,14 +20,14 @@ disable-model-invocation: false
 5. **落盘与截图**（md/txt/html/content-png + 自动打开 html）→ 读 `resources/disk-and-html.md`
 5.5 **交付前自检**（落盘与截图前必做，硬门禁不可跳过）：annual-report-YYYY.html 文件写好后——
    - Bash 起 `python3 -m http.server 8945`（后台，端口占用换 8946/8947…）
-   - Playwright headless 自检（缺则 `pip3 install --user playwright`；用系统 Chrome，channel="chrome" 无需下载浏览器）：goto 页面 → 挂 pageerror 监听（零容忍）→ 滚动到底部 → 断言头部标题卡与年度概览/核心成果与里程碑/经验与成长/不足与反思/新年展望与规划五张分节卡存在（证明主体结构完整未被破坏）
-   - 截全页 PNG Read 自查：头部标题卡与年度概览/核心成果与里程碑/经验与成长/不足与反思/新年展望与规划五张分节卡齐全、文字无溢出截断、无豆腐块缺字
+   - Playwright headless 自检（缺则 `pip3 install --user playwright`；用系统 Chrome，channel="chrome" 无需下载浏览器）：goto 页面 → 挂 pageerror 监听（零容忍）→ 滚动到底部 → 断言头部标题卡与模板骨架段名的分节卡存在（default 五段：年度概览/核心成果与里程碑/经验与成长/不足与反思/新年展望与规划；four-point 四段：工作内容/工作成绩及亮点/工作不足/个人能力提升；okr 四段：年度目标回顾/关键结果达成/亮点与不足/新年目标与关键结果；timeline 四段：年度速览/季度回顾/高光与低谷/新年展望；performance 五段：业绩总览/关键战役与突破/客户与市场经营/不足与反思/新年目标与打法；用户自定义模板按模板骨架段名），证明主体结构完整未被破坏
+   - 截全页 PNG Read 自查：头部标题卡与模板骨架各分节卡齐全、文字无溢出截断、无豆腐块缺字
    - 任何报错或视觉问题：修 HTML → 重检；全绿才进第 6 步
 6. **使用咨询**（用户只问「年度总结怎么用」等用法、未要求生成）→ 读 `resources/usage-guide.md`，将其内容原样输出（首行标题改为「年度总结生成器使用指南」），不收集数据、不生成报告、不落盘、不开浏览器
 
 ## ⚙️ 配置与自定义模板
 
-**执行本 skill 前必须先 Read 同目录 `user-config.md`**：默认配置（DISK/FORMATS/DIR/OPEN_HTML/THEME/TEMPLATE/ROLE/POSITION/INDUSTRY/COMPANY_TYPE/COMPANY_SIZE/COMPANY_NAME/TEAM_SIZE/CONFIRM/CONFIG_VERSION/DATA_SOURCES）与自定义模板都在该文件中，以它为准。升级技能时 user-config.md 不会被覆盖，你的修改永久保留；官方更新配置时另存 `user-config.upstream.md` 对照文件，可按需手动合并新配置点。**模板机制（v5+）**：报告结构由模板文件决定——内置模板在 `templates/`（随升级更新，勿改），用户模板在 `user-templates/`（升级永不覆盖）。查模板顺序：user-templates/{名}.md → templates/{名}.md → templates/default.md 兜底（同名时用户模板优先，免配置覆盖）；TEMPLATE: {模板名} 定默认模板。口头「按 XX 模板来」当次生效；「把这段结构存成 XX 模板」写入 user-templates/XX.md（不改 TEMPLATE）；「以后都用这个模板」写入并把 TEMPLATE 改为对应名。模板文件写法与示例见 user-templates/README.md；resources/ 下的内置规则随升级覆盖，内置模板文件随升级更新。
+**执行本 skill 前必须先 Read 同目录 `user-config.md`**：默认配置（DISK/FORMATS/DIR/OPEN_HTML/THEME/TEMPLATE/ROLE/POSITION/INDUSTRY/COMPANY_TYPE/COMPANY_SIZE/COMPANY_NAME/TEAM_SIZE/CONFIRM/CONFIG_VERSION/DATA_SOURCES）与自定义模板都在该文件中，以它为准。升级技能时 user-config.md 不会被覆盖，你的修改永久保留；官方更新配置时另存 `user-config.upstream.md` 对照文件，可按需手动合并新配置点。**模板机制（v5+）**：报告结构由模板文件决定——内置模板在 `templates/`（随升级更新，勿改），用户模板在 `user-templates/`（升级永不覆盖）。内置模板（`templates/` 随升级更新）五套：default 五段式 / four-point 四点式 / okr OKR 目标复盘式 / timeline 时间线叙事式 / performance 业绩导向式；用户模板在 `user-templates/`（升级永不覆盖）。查模板顺序：user-templates/{名}.md → templates/{名}.md → templates/default.md 兜底（同名时用户模板优先，免配置覆盖）；TEMPLATE: {模板名} 定默认模板。口头「按 XX 模板来」当次生效；「把这段结构存成 XX 模板」写入 user-templates/XX.md（不改 TEMPLATE）；「以后都用这个模板」写入并把 TEMPLATE 改为对应名。模板文件写法与示例见 user-templates/README.md；resources/ 下的内置规则随升级覆盖，内置模板文件随升级更新。**历史预置版迁移**：早期版本曾在 `user-templates/` 预置 four-point.md，老用户升级后该文件仍在（user-templates 在 .preserve 保护清单中，升级不碰）；它作为用户模板继续同名优先覆盖内置版，删除后即回退到内置版——两种状态都可用，无需强制迁移。
 
 - **THEME**：html 页面主题，tech 深蓝科技（默认）/ biz 浅色商务 / mono IDEA 黑亮 / light IDEA 白亮 / warm 温暖渐变；生成时写 `<html data-theme="THEME值">` 定默认，页面右下角换肤坞随点随换（localStorage 记忆（键按页内嵌唯一 ID 隔离、多份产物互不串台、改名/移动目录记忆不丢（生成时头部写 `<meta name="annual-id" content="<UUID>">`，每次 crypto.randomUUID() 生成标准 UUID v4（8-4-4-4-12 十六进制，禁止手写变体、禁止沿用占位与旧值）；落盘写文件前顺扫落盘目录下本技能命名的 html，读各文件 id meta 查重，撞号重掷至不重复））、?shot 截图模式与打印隐藏）
 - **DATA_SOURCES 意图路由**：用户说「把这些 git 地址 / 目录配置到这个 skill」「数据源加一下」「以后数据从 XX 仓库取」→ 默认指配置到 report-collector 技能的 `user-config.md` `DATA_SOURCES` 清单（数据源唯一真相源，五报通用）；本 skill 的 `DATA_SOURCES` 为单技能补充源（一般不填，只在单技能生成时追加采集）（不是 SKILL.md、不是 disk-and-html.md）；「git 地址」给的是 URL 或本地仓库路径、目录给的是本地路径都写进 DATA_SOURCES。用户话术只指向某个特定数据源（如「只算这个仓库」）→ 当次生效，不写配置。意图仍有歧义（如分不清「数据收集配置」与「落盘目录配置」）→ 一句话与用户确认后写入，不猜
@@ -69,8 +69,8 @@ disable-model-invocation: false
 
 ## 规则速览
 
-- 五段式骨架行业无关：年度概览（一句话 TL;DR + 3-6 项核心数据卡，数字带同比基准）/ 核心成果与里程碑（按季度 Q1-Q4 时间线 8-12 项，每项 20-40 字 + 价值归因）/ 经验与成长（3-5 条，个人成长允许「我」）/ 不足与反思（2-4 条三环：问题+影响+改进，改进带可验证动作与时间）/ 新年展望与规划（3-5 项目标，各带量化指标、完成标准与分季度行动节点）
-- 中文顿号序号（1、2、3）；段内无内容写「暂无」；量化优先（业务结果指标优先于提交统计），杜绝空话套话；落笔前五问自检（结论/基准/闭环/可验证/归属）
+- 五段式骨架行业无关：年度概览（一句话 TL;DR + 年度核心贡献 2-5 项（典型 3 项，倒金字塔按素材裁剪）+ 3-6 项核心数据卡，数字带同比基准）/ 核心成果与里程碑（按季度 Q1-Q4 时间线 8-12 项，每项 20-40 字 + 价值归因 + 贡献角色标注）/ 经验与成长（3-5 条，个人成长允许「我」）/ 不足与反思（2-4 条三环：问题+影响+改进，改进带可验证动作与时间）/ 新年展望与规划（3-5 项目标，各带量化指标、完成标准与分季度行动节点）
+- 中文顿号序号（1、2、3）；段内无内容写「暂无」；量化优先（业务结果指标优先于提交统计），杜绝空话套话；落笔前六问自检（结论/基准/闭环/可验证/归属/对齐组织目标）
 - 如实边界：无对比基准只写事实，禁用「大幅/显著/极大/卓越」等形容词；首创类表述仅在事实确凿时用；数据量大不自动视为成果；自我评价须核实后按可验证表述改写；报喜也报忧（不足与反思如实写）
 - 行业术语/指标/里程碑主题/风险话术/标题按 `resources/industry-dictionary.md` 六维画像词典取词（岗位/行业/职位/性质/规模五表叠加，未声明时按五字段配置画像；标题 = 年份前缀 + 词典「标题」变量，如「2026 研发年度总结」）
 - 页面主题五选一（tech 深蓝科技默认 / biz 浅色商务 / mono IDEA 黑亮 / light IDEA 白亮 / warm 温暖渐变）：THEME 配置定默认，右下角换肤坞随点随换

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="launchpad@137">
+<meta name="sf-template" content="launchpad@145">
 <title>星港发射台 · StarPort 本地服务统一入口</title>
 <style>
 :root, [data-theme="tech"]{ /* 深蓝科技（默认） */
@@ -111,6 +111,25 @@ body::after {
   opacity: .55; animation: flow 7s linear infinite;
   background-size: 220% 100%;
 }
+/* @140 页面升级横幅：有新版且本地页面改过时顶部滑出（立即升级 / 复制提示词 / 暂不） */
+.upg-bar {
+  position: sticky; top: 0; z-index: 29;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 8px 20px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 20%, var(--panel-solid)), color-mix(in srgb, var(--accent2) 10%, var(--panel-solid)));
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  font-size: 13px; color: var(--text);
+}
+.upg-bar[hidden] { display: none; }
+.upg-ico { font-size: 16px; flex: none; }
+.upg-txt { flex: 1; min-width: 220px; }
+.upg-txt b { color: var(--accent2); }
+.upg-chg { opacity: .8; font-size: 12px; }
+.upg-btns { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.upg-bar .btn { padding: 4px 12px; font-size: 12px; }
+.upg-x { background: transparent; border: none; color: var(--text); opacity: .7; cursor: pointer;
+  font-size: 14px; padding: 4px 8px; border-radius: 6px; }
+.upg-x:hover { opacity: 1; background: color-mix(in srgb, var(--text) 10%, transparent); }
 /* 扫描光带（同锦囊 scanband：淡光横条自上而下扫过，正文之上不挡交互；@98 z-index 4→998 对齐锦囊——此前低于 header(30)，扫过标题栏时被盖住） */
 .scanband {
   position: fixed; left: 0; right: 0; height: 150px; z-index: 998; pointer-events: none;
@@ -228,13 +247,20 @@ header .searchbox { margin-left: auto; width: 300px; max-width: 100%; }
 #allArtMask .modal-panel { width: min(1100px, 95vw); height: min(86vh, 900px);
   display: flex; flex-direction: column; }
 #allArtMask .mp-head { flex-wrap: wrap; gap: 8px; }
-#allArtBody { flex: 1; overflow-y: auto; max-height: none; }
-/* @79 弹框组块卡高度上限：卡片内容多时组内滚动（glist 限高），卡片高度合适不无限长；
-   容器 #allArtBody 本身不够高时仍整体滚动，两处滚动互不干扰 */
-#allArtBody .gwrap { display: flex; flex-direction: column; max-height: 320px; }
-#allArtBody .gwrap .glist { overflow-y: auto; overflow-x: hidden; flex: 1; min-height: 0; }
-#allArtBody .gwrap .glist::-webkit-scrollbar { width: 6px; }
-#allArtBody .gwrap .glist::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 3px; }
+#allArtBody { flex: 1 1 auto; min-height: 0; align-content: start;
+  grid-auto-rows: max-content; overflow-y: auto; overflow-x: hidden; }
+/* @144 弹框列表区固定高 + 区内滚动（用户「不要自然高度，给固定/最小最大高度，列表超出时在列表内滚」）：
+   flex:1 1 auto + min-height:0 —— 面板 86vh（cap 900px）固定高，列表区高度 = 面板高-头部（即固定高），
+   内容超出在 #allArtBody 区内滚动、弹框头部固定不滚（替代 @142 超面板整体滚动连头滚走）；
+   grid-auto-rows:max-content —— 固定高 + overflow:auto 的 grid 容器里隐式 auto 行会被 Chrome 按容器高
+   均分压缩（每行压成 220px，@143 实测行压缩仍在，flex 基准不是元凶），max-content 把每行锁成内容自然高，
+   只压滚不压行；align-content:start 内容不足时组块顶对齐不拉伸 */
+
+#allArtBody .gwrap { display: block; max-height: none; }
+#allArtBody .gwrap .glist { overflow: visible; }
+/* 列表区滚动条与组块列表同款细条 */
+#allArtBody::-webkit-scrollbar { width: 6px; }
+#allArtBody::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 3px; }
 .mp-group { display: flex; gap: 8px; margin-bottom: 14px; }
 .mp-group .seg {
   flex: 1; padding: 8px 0; text-align: center; font-size: 13px; cursor: pointer;
@@ -742,9 +768,10 @@ header .searchbox { margin-left: auto; width: 300px; max-width: 100%; }
 }
 @keyframes twinkle { 0%, 100% { transform: scale(1); } 50% { transform: scale(.55); } }
 @media (prefers-reduced-motion: reduce){
-  .logo-rocket .craft, .logo-rocket .ship, .logo-rocket .flame-outer, .logo-rocket .flame-inner, .logo-rocket circle,
-  .nb, .sec-head .sec-ico::after, .pad, .tower-L, .tower-R, .arm-top, .arm-bot, .smoke, .streak, .logo,
-  .sky-bg, .space-bg, .cloud, .stars-grp, .space-star { animation: none !important; }
+  /* @142 品牌动效（logo 火箭全序列）全配置照跑不再禁用——弹层/台前两处此前
+     策略不一致（弹层 !important 特异性反杀降级规则，小图被禁大图照跑）；
+     统一改为：动画照跑，仅氛围装饰层（扫描光带/区块图标尾/卡片装饰）降级 */
+  .nb, .sec-head .sec-ico::after { animation: none !important; }
   .card::before, .card::after { display: none; }
 }
 .banner {
@@ -1023,8 +1050,8 @@ button.mini:disabled:hover { border-color: transparent; background: transparent;
 .sec-head .act + .fold { margin-left: 0; }
 .sec.collapsed .grid, .sec.collapsed .card { display: none; }
 
-/* @95 最近打开 chips 行（页首横幅下，空时隐藏） */
-.sec-recent { margin-bottom: 14px; }
+/* @95 最近打开 chips 行（@145 移至页首技能台上方，空时隐藏） */
+.sec-recent { margin-bottom: 22px; }
 .recent-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .recent-chips .rc-label { font-size: 12px; color: var(--dim); flex: none; }
 .rc-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; font-size: 12.5px;
@@ -1345,6 +1372,17 @@ footer .addr:hover { text-decoration: underline; }
     </div>
   </header>
 
+  <!-- @140 页面升级横幅：GET /api/page-upgrade 发现新版且本地改过时显示 -->
+  <div class="upg-bar" id="upgBar" role="alert" hidden>
+    <span class="upg-ico">⚡</span>
+    <span class="upg-txt" id="upgTxt">页面模板有新版</span>
+    <div class="upg-btns">
+      <button class="btn primary" onclick="upgradePageNow()" title="换成新版模板，旧页自动备份">立即升级</button>
+      <button class="btn ghost" onclick="copyUpgPrompt(this)" title="复制提示词，发给 AI 帮你升级页面">📋 复制提示词</button>
+      <button class="upg-x" onclick="dismissUpg()" title="暂不，本次打开不再提示">✕</button>
+    </div>
+  </div>
+
   <!-- @34 查看全部页面弹框（产物架卡片截断时进入，列表滚动）；@59 标题行加排序下拉（创建/修改时间 × 正倒序 + 名称序） -->
   <div class="modal-mask" id="allArtMask" onclick="if(event.target===this)closeAllArt()">
     <div class="modal-panel">
@@ -1505,6 +1543,15 @@ footer .addr:hover { text-decoration: underline; }
 
 <div class="wrap">
 
+  <!-- @95 最近打开（open-url 记录，点击直达；空时隐藏）——@145 移至页首：高频回访快捷入口首屏可见 -->
+  <section class="sec sec-recent" id="sec-recent" style="display:none">
+    <div class="recent-chips">
+      <span class="rc-label">🕘 最近打开</span>
+      <span id="recentBody"></span>
+      <button class="rc-clear" id="btn-recent-clear" onclick="clearRecent()" style="display:none" title="清空最近打开">清空</button>
+    </div>
+  </section>
+
   <!-- 技能台 -->
   <section class="sec" id="sec-skills">
     <div class="sec-head">
@@ -1570,15 +1617,6 @@ footer .addr:hover { text-decoration: underline; }
       <div class="row1"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="M9 13h6"/></svg></span><span class="name">自定义目录</span><button class="ext-add" id="btnExtAdd" onclick="toggleExtAdd()" title="添加自定义目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button></div>
       <div class="desc">把电脑上任意装 HTML 的文件夹加进来，一并发射。配置存 launchpad.local.json，每次修改自动备份（backup/ 滚动留 10 份），重启不丢。</div>
       <div class="plist gd" id="list-ext"></div>
-    </div>
-  </section>
-
-  <!-- @95 最近打开（open-url 记录，点击直达；空时隐藏） -->
-  <section class="sec sec-recent" id="sec-recent" style="display:none">
-    <div class="recent-chips">
-      <span class="rc-label">🕘 最近打开</span>
-      <span id="recentBody"></span>
-      <button class="rc-clear" id="btn-recent-clear" onclick="clearRecent()" style="display:none" title="清空最近打开">清空</button>
     </div>
   </section>
 
@@ -2191,8 +2229,59 @@ async function load() {
     var svc = await api('/api/services');
     render(svc);
     loadBrowsers();
+    checkPageUpgrade();
   } catch (e) { /* 401 已弹登录框 */ }
   if (btn) btn.classList.remove('spin');
+}
+
+// ── @140 页面升级检测横幅：GET /api/page-upgrade → 有新版且本地页面有自定义修改 → 顶部横幅。
+//    「立即升级」POST 换新版（旧页自动备份）后刷新；「复制提示词」把「升级星港页面」发给 AI 升级；
+//    「暂不」sessionStorage 记下版本，本次打开不再提示（下次打开仍会检测） ──
+var UPG_LATEST = 0;
+function checkPageUpgrade() {
+  fetch('/api/page-upgrade').then(function (r) { return r.ok ? r.json() : null; }).then(function (u) {
+    if (!u || !u.upgradable || !u.modified) return;
+    if (u.skipped) return;   // 启动弹框已「不再提示」此版本：横幅同步静默（新版本恢复提示）
+    if (sessionStorage.getItem('upg-off') === String(u.latest)) return;
+    UPG_LATEST = u.latest;
+    var ch = (u.changes || []).slice(0, 3).join('；');
+    el('upgTxt').innerHTML = '页面模板有新版 <b>@' + u.latest + '</b>（当前 @' + u.current + '，本地有自定义修改）'
+      + (ch ? '<br><span class="upg-chg">升级内容：' + esc(ch) + '</span>' : '');
+    el('upgBar').hidden = false;
+  }).catch(function () {});
+}
+function dismissUpg() {
+  el('upgBar').hidden = true;
+  if (UPG_LATEST) sessionStorage.setItem('upg-off', String(UPG_LATEST));
+}
+async function upgradePageNow() {
+  try {
+    var r = await fetch('/api/page-upgrade', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    var j = r.ok ? await r.json() : null;
+    if (!j || !j.ok) { toast('升级失败', true); return; }
+    toast('页面已升级至 @' + j.current + '，即将刷新…');
+    setTimeout(function () { location.reload(); }, 900);
+  } catch (e) { toast('升级失败', true); }
+}
+function copyUpgPrompt(btn) {
+  var cmd = '升级星港页面';
+  function done() {
+    var old = btn.textContent;
+    btn.textContent = '✓ 已复制';
+    setTimeout(function () { btn.textContent = old; }, 2000);
+    toast('已复制「' + cmd + '」，发给 AI 即可升级页面');
+  }
+  function fallback() {
+    var t = document.createElement('textarea');
+    t.value = cmd; t.style.cssText = 'position:fixed;left:-9999px';
+    document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    t.remove(); done();
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(cmd).then(done, fallback);
+  } else { fallback(); }
 }
 
 /* @95 探活轮询：每 30s 拉一次服务状态，仅委托卡状态变化时重绘（服务端探活线程同时更新 DEAD_KEYS）。
@@ -2216,6 +2305,7 @@ async function backupAll() {
     toast('正在打包备份…');
     var res = await fetch('/api/backup-all');
     if (!res.ok) { toast('备份失败：' + res.status, true); return; }
+    if (res.headers.get('X-Truncated')) { toast('备份不完整：文件超过 4000 个上限，部分已跳过（zip 内有 _INCOMPLETE_BACKUP.txt 说明）', true); }
     var blob = await res.blob();
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);

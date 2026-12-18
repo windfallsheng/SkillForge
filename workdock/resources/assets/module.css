@@ -23,14 +23,40 @@ html[data-theme="classicblue"]{ --dock-bg:#0a2f52; --dock-card:#0f4c81; --dock-t
 body {
   font-family:system-ui,'Source Han Sans SC','Noto Sans CJK SC',sans-serif;
   background:var(--dock-bg); color:var(--dock-text); min-height:100vh; font-size:15px;
+  /* 四层科技氛围（与锦囊同源、工具页淡半档不扰读）：网格 + 星点铺底，扫描线/光带由 body::before/::after 承担 */
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--dock-text) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--dock-text) 4%, transparent) 1px, transparent 1px),
+    radial-gradient(1px 1px at 12% 22%, color-mix(in srgb, var(--dock-text) 10%, transparent), transparent),
+    radial-gradient(1px 1px at 28% 68%, color-mix(in srgb, var(--dock-text) 8%, transparent), transparent),
+    radial-gradient(1.5px 1.5px at 45% 15%, color-mix(in srgb, var(--dock-text) 7%, transparent), transparent),
+    radial-gradient(1px 1px at 62% 78%, color-mix(in srgb, var(--dock-text) 9%, transparent), transparent),
+    radial-gradient(1px 1px at 78% 32%, color-mix(in srgb, var(--dock-text) 10%, transparent), transparent),
+    radial-gradient(1.5px 1.5px at 88% 58%, color-mix(in srgb, var(--dock-text) 7%, transparent), transparent),
+    radial-gradient(1px 1px at 8% 85%, color-mix(in srgb, var(--dock-text) 9%, transparent), transparent),
+    radial-gradient(1px 1px at 55% 45%, color-mix(in srgb, var(--dock-text) 6%, transparent), transparent);
+  background-size:60px 60px,60px 60px,auto,auto,auto,auto,auto,auto,auto,auto;
 }
+body::before { /* 扫描线：极淡横纹覆盖层（淡半档，不扰读、不挡点） */
+  content:""; position:fixed; inset:0; z-index:999; pointer-events:none;
+  background:repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--dock-text) 2.5%, transparent) 3px 4px);
+}
+body::after { /* 光带：11s 循环从上到下缓移 */
+  content:""; position:fixed; left:0; right:0; height:150px; z-index:998; pointer-events:none;
+  background:linear-gradient(180deg, transparent, color-mix(in srgb, var(--dock-text) 3%, transparent) 50%, transparent);
+  animation:modScanMove 11s linear infinite;
+}
+@keyframes modScanMove { from { top:-22%; } to { top:112%; } }
 .wrap { max-width:920px; margin:0 auto; padding:22px 18px 60px; }
 .hd { display:flex; align-items:baseline; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
 .hd h1 { font-size:1.25rem; letter-spacing:.5px; }
 .hd h1::before { content:""; display:inline-block; width:4px; height:1.05em; background:var(--dock-accent); border-radius:2px; vertical-align:-.18em; margin-right:9px; }
 .hd .hint { font-size:.78rem; color:var(--dock-sub); }
 .card {
-  background:var(--dock-card); border:1px solid var(--dock-border);
+  background:
+    repeating-linear-gradient(180deg, color-mix(in srgb, var(--dock-text) 4%, transparent) 0 1px, transparent 1px 8px),
+    var(--dock-card);
+  border:1px solid var(--dock-border);
   border-radius:10px; box-shadow:var(--dock-shadow); padding:14px 16px; margin-bottom:14px;
 }
 .card h2 { font-size:.98rem; color:var(--dock-accent2); margin-bottom:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }

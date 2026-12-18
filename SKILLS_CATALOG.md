@@ -3,8 +3,8 @@
 > 本文件供技能目录收录引用（skills.sh / awesome-claude-skills 等）：每个技能一段**独立可引用**的双语简介，目录维护者可直接整段摘录；提交 PR 或发布时请引用本文件对应锚点（如 `SKILLS_CATALOG.md#daily-report`）。
 > Each section is a self-contained, citable profile for directory submissions (skills.sh, awesome-claude-skills, etc.). Link to anchors like `SKILLS_CATALOG.md#daily-report` when submitting.
 
-**仓库一览**：26 个可复用 Agent 技能（SKILL.md 为入口，一次生成，跨宿主迁移）， 覆盖报表汇报、文档装裱、工程提效、演示汇演、数据整备、沟通协作、投资辅助、技能自造、本地工作台九类。全部离线可用、零外部依赖、配置抽离（user-config.md，升级不覆盖）。
-**Repository at a glance**: 26 reusable agent skills (SKILL.md as entry point, generated once, portable across hosts), covering reporting, document beautification, engineering efficiency, presentations, data preparation, collaboration, investing, meta-skill crafting, and local workspaces. Fully offline, zero external dependencies, user config isolated in user-config.md.
+**仓库一览**：28 个可复用 Agent 技能（SKILL.md 为入口，一次生成，跨宿主迁移）， 覆盖报表汇报、文档装裱、工程提效、演示汇演、数据整备、沟通协作、投资辅助、技能自造、本地工作台九类。全部离线可用、零外部依赖、配置抽离（user-config.md，升级不覆盖）。
+**Repository at a glance**: 28 reusable agent skills (SKILL.md as entry point, generated once, portable across hosts), covering reporting, document beautification, engineering efficiency, presentations, data preparation, collaboration, investing, meta-skill crafting, and local workspaces. Fully offline, zero external dependencies, user config isolated in user-config.md.
 
 ---
 
@@ -96,6 +96,14 @@ Generates five-section meeting minutes (info / conclusions / discussions / resol
 提示词本地管理台：生成并维护本地 HTML 管理页面（分组侧栏 / 搜索 / 拖拽与按钮排序 / 收藏 / {变量}插值 / 一键复制 / 标签全交互 / 导入导出 JSON 备份），数据存 data/prompts.json、页面与数据分离，双笔协作（页面直写 + AI 代笔）。
 A local prompt management console: groups, search, drag-and-drop sorting, favorites, {variable} interpolation, one-click copy, full tag interactions, JSON import/export backups; data stored separately from the page for dual-hand collaboration.
 
+### prompt-coach 提示词教练 / Prompt Coach
+提示词学习教练：按 7 概念学习路径（说清目标 → 给足上下文 → 补约束边界 → 指定输出格式 → 给示例引导 → 拆复杂任务 → 迭代反馈）辅导用户写高质量提示词——用用户自己的真实输入做改写示范与微练习，苏格拉底式提问、按概念门控推进，进度落盘断点续学；配套可视化教练台页面（学习进度 / 模板库 / 画像 / 案例库，本地服务、数据写前备份；标题栏滚动隐藏——下滑滑出/上滑呼出/回顶强制显示）。
+A prompt-writing coach that teaches users to craft high-quality prompts along a 7-concept learning path (goal → context → constraints → format → examples → decomposition → iteration): uses the user's own real inputs as teaching material with before/after rewrites and micro-drills, Socratic questioning with per-concept mastery gates, progress persisted for resume-anytime learning; ships with a visual coach dashboard (progress / template library / profile / case library, local server, pre-write backups; scroll-hide header — slides out on scroll-down, reveals on scroll-up, force-shows at top).
+
+### prompt-prep 提示词预检 / Prompt Prep
+提示词预检：仅手动触发（斜杠命令）把口语化 / 模糊输入优化成结构化高质量提示词——四阶段（四维评估：目标/上下文/约束/格式 → 节制追问（每轮 ≤3 问、选项式、默认假设）→ 三段改写（优化稿 / 改动对照 / 待确认假设）→ 执行或存为可复用模板），执行行为可配置（展示后询问 / 直接执行 / 临时 --go/--ask 覆盖），与教练共享画像与模板库。
+A manually-triggered prompt preflight that turns colloquial or vague input into a structured high-quality prompt in four stages: four-dimension assessment (goal / context / constraints / format) → restrained clarifying questions (≤3 per round, multiple-choice, default assumptions) → three-part rewrite (optimized prompt / change log / assumptions to confirm) → execute or save as a reusable template. Execution behavior is configurable (ask after preview / run directly / temporary --go or --ask override), sharing profile and template library with prompt-coach.
+
 ### decision-log 决策日志 / Decision Log
 重要决策四元组日志（结论 / 取舍权衡 / 被否方案 / 适用与失效条件）：按主题聚合落盘、INDEX 索引、随时检索复盘。
 Logs important decisions as four-tuples (conclusion / trade-offs / rejected alternatives / applicability & expiry conditions), aggregated by topic with an index for retrieval and review.
@@ -113,8 +121,8 @@ A personal investment compass dashboard: single-file HTML (quotes/signals/portfo
 ## 技能自造 · Meta Skills
 
 ### meta-forge 元锻炉 / Meta Forge
-元技能：从需求出发锻造完整技能包（薄入口 SKILL.md + resources 拆分 + user-config），自动植入八大机制（CONFIG_VERSION 钥匙 / user-config 抽离 / reference 双轨 / 自检纪律 / preserve 保护清单 / 多文件隔离 / 零侵权脱敏离线 / 产物升级回炉），入仓库时自动登记分类表与发布清单。
-The meta-skill that forges new skills: generates a complete skill package (thin SKILL.md entry + resources split + user-config) with eight mechanisms auto-implanted (config versioning, config extraction, reference dual-track, self-check discipline, preserve lists, multi-file isolation, zero-infringement offline discipline, artifact upgrade path).
+元技能：从需求出发锻造完整技能包（薄入口 SKILL.md + resources 拆分 + user-config），自动植入八大机制（CONFIG_VERSION 钥匙 / user-config 抽离 / reference 双轨 / 自检纪律 / preserve 保护清单 / 多文件隔离 / 零侵权脱敏离线 / 产物升级回炉 + 页面族参考——含 HTML 输出时按页面族默认生成），入仓库时自动登记分类表与发布清单。
+The meta-skill that forges new skills: generates a complete skill package (thin SKILL.md entry + resources split + user-config) with eight mechanisms auto-implanted (config versioning, config extraction, reference dual-track, self-check discipline, preserve lists, multi-file isolation, zero-infringement offline discipline, artifact upgrade path, and page-family reference — HTML outputs default to a page family).
 
 ### skill-doctor 技能体检 / Skill Doctor
 技能体检：对技能目录跑静态检查（frontmatter 与目录名一致 / 资源引用可达 / 配置版本 / 占位符残留 / HTML 技能字体脱敏与多文件隔离与版本戳），三段式体检报告带文件行级定位。
@@ -123,8 +131,8 @@ A static health check for skill directories: frontmatter-name consistency, reach
 ## 本地工作台 · Local Workspace
 
 ### workdock 船坞 / Workdock
-个人 AI 工作台：引导创建多个互不干扰的本地工作台（职业模板预选、主题/布局可选），模块市场装卸标签页，数据按工作台隔离（UUID 主键）；写前自动备份 + 数据包/整目录导出导入 + 局域网共享（DOCK_TOKEN 鉴权）。
-A personal AI workspace: guided creation of multiple isolated local workspaces (career template presets, theme/layout options), module-market tab install/uninstall, per-workspace data isolation (UUID keys); pre-write auto-backup + package/whole-directory export-import + LAN sharing (DOCK_TOKEN auth).
+个人 AI 工作台：引导创建多个互不干扰的本地工作台（职业模板预选、主题/布局可选），模块市场装卸标签页，数据按工作台隔离（UUID 主键）；说「搭个 XX」按场景库生成新模块（示例数据预填、先看效果再改）；写前自动备份 + 数据包/整目录导出导入 + 局域网共享（DOCK_TOKEN 鉴权）。
+A personal AI workspace: guided creation of multiple isolated local workspaces (career template presets, theme/layout options), module-market tab install/uninstall, per-workspace data isolation (UUID keys); say "build me an XX" to generate a new module from the scenario library (sample data pre-filled, see it first then refine); pre-write auto-backup + package/whole-directory export-import + LAN sharing (DOCK_TOKEN auth).
 
 ### launchpad 星港 / StarPort
 零依赖本地服务统一入口：dashboard 一页开完全部技能页面（锦囊直挂 / 船坞·谋定一键委派拉起 / 产物目录自动收录）+ 收藏架 ~/forge-pages 丢任意 HTML 即开 + 自定义目录；双击桌面启动器即启动服务不依赖 AI，PUT 写回自动备份，DOCK_TOKEN 鉴权。

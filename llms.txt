@@ -1,0 +1,78 @@
+# SkillForge · 技能锻造坊 (SkillForge — Agent Skills Hub)
+
+> 28 个可复用 AI Agent 技能的一次装齐入口：SKILL.md 薄入口、一次生成、跨宿主迁移（Claude Code / Cursor / Qoder 等），全部离线可用、零外部依赖、配置抽离升级不覆盖。
+> A curated collection of 28 reusable agent skills: thin SKILL.md entry points, generated once, portable across hosts. Fully offline, zero external dependencies, user config isolated from upgrades.
+
+Install once via npm, pick skills interactively: `npm i -g skill-forge-hub && skill-forge init` — or copy any skill folder directly into your agent's skills directory.
+
+## 仓库总览 · Repository Overview
+
+- [README · 中文](https://github.com/windfallsheng/SkillForge/blob/main/README.md): 仓库简介、九类技能分类表、28 个技能清单、快速开始
+- [README · English](https://github.com/windfallsheng/SkillForge/blob/main/README.en.md): repository overview, classification, quick start
+- [技能目录简介册 SKILLS_CATALOG](https://github.com/windfallsheng/SkillForge/blob/main/SKILLS_CATALOG.md): 28 个技能逐条双语简介，供 skills.sh / awesome 列表收录整段摘录
+- [交互式使用指引（文档站）](https://windfallsheng.github.io/SkillForge/): interactive guide page
+- [npm 包 skill-forge-hub](https://www.npmjs.com/package/skill-forge-hub): CLI installer
+
+## 文档 · Documentation
+
+- [安装指南 Install](https://github.com/windfallsheng/SkillForge/blob/main/docs/install.md): npm 全局安装 + CLI 交互挑选 + 各 AI 助手技能目录探测
+- [使用示例 Usage Examples](https://github.com/windfallsheng/SkillForge/blob/main/docs/usage-examples.md): 各技能实战示例
+- [架构说明 Architecture](https://github.com/windfallsheng/SkillForge/blob/main/docs/architecture.md): 薄入口 + resources 分册的架构设计
+- [更新日志 CHANGELOG](https://github.com/windfallsheng/SkillForge/blob/main/CHANGELOG.md): 版本演进记录
+
+## 技能清单 · Skills (28)
+
+### 报表汇演 · Reporting
+
+- [日报 Daily Report](https://github.com/windfallsheng/SkillForge/blob/main/daily-report/SKILL.md): 一句话总结 → 结构化日报（任务进度/明日计划/风险阻塞点），六维画像词典（12 岗位×10 行业×6 职位×5 企业性质×3 公司规模×3 团队规模）、自然语言日期、多日批量、自定义模板；一段文字/文件/图片/口头补充皆可成稿
+- [周报 Weekly Report](https://github.com/windfallsheng/SkillForge/blob/main/weekly-report/SKILL.md): 结论先行周报（进度/下周计划/风险阻塞点，1D=8H），周结束日可配置、自然语言周定位、六维画像词典
+- [月报 Monthly Report](https://github.com/windfallsheng/SkillForge/blob/main/monthly-report/SKILL.md): 四段式月报（概览/关键成果/问题与改进/下月计划），开发用户可聚合当月 git 提交
+- [季报 Quarterly Report](https://github.com/windfallsheng/SkillForge/blob/main/quarterly-report/SKILL.md): 四段式季度总结，环比+同比双基准数据卡、Q1-Q4 走势图、按月时间线
+- [年报 Annual Report](https://github.com/windfallsheng/SkillForge/blob/main/annual-report/SKILL.md): 五段式年度总结（概览/里程碑/成长/反思/新年规划），可聚合 git 全年提交
+- [团队日报收集台 Team Report Collector](https://github.com/windfallsheng/SkillForge/blob/main/team-report-collector/SKILL.md): 三种方式收团队日报 → 单文件离线收集台 HTML + reports.json + 按日期汇总 md
+
+### 文档装裱 · Document Beautification
+
+- [文档装裱 Article to HTML](https://github.com/windfallsheng/SkillForge/blob/main/article-to-html/SKILL.md): Word/Markdown/纯文本 → 精美独立 HTML（商用免费字体、图表矢量重绘）+ 逐章 Retina 截图；现成 HTML 可直接截图或美化
+- [孪生文档 Twin Docs](https://github.com/windfallsheng/SkillForge/blob/main/twin-docs/SKILL.md): 中文文档 ↔ 英文孪生版：术语表一致性、结构逐项对应、双向同步检查
+- [一页纸海报 One-Pager](https://github.com/windfallsheng/SkillForge/blob/main/one-pager/SKILL.md): 主题/一句话 → 一页纸 HTML 海报 + 可选 PNG；32 套布局 × 25 套配色（800 版式）、含国风雅韵
+
+### 工程提效 · Engineering Efficiency
+
+- [文档转规格 Doc to Spec](https://github.com/windfallsheng/SkillForge/blob/main/spec-doc2spec/SKILL.md): Word/Markdown 需求文档 → 结构化需求切片；Pandoc 机械转换 + AI 校对
+- [规格转文档 Spec to Doc](https://github.com/windfallsheng/SkillForge/blob/main/spec-spec2doc/SKILL.md): Markdown 规格 → Word/PDF 交付文档；PDF 双路径（xelatex/Chrome 兜底）
+- [发版说明 Release Notes](https://github.com/windfallsheng/SkillForge/blob/main/release-notes/SKILL.md): git 两标签之间提交 → 中英双语发版说明 + CHANGELOG + npm 发布自检清单
+
+### 演示汇演 · Presentations
+
+- [魔法幻灯 Magic Deck](https://github.com/windfallsheng/SkillForge/blob/main/magic-deck/SKILL.md): 内容 → 单文件 HTML 幻灯（16:9 舞台、16 版式、17 主题、21 领域模板、动画、全屏放映）
+- [登台文稿 Deck Stage](https://github.com/windfallsheng/SkillForge/blob/main/deck-stage/SKILL.md): 报告/素材 → 专业 .pptx：原生可编辑页 + 封面结尾 HTML 截图保真 + 演讲备注
+
+### 数据整备 · Data Preparation
+
+- [数据整备 Data Prepper](https://github.com/windfallsheng/SkillForge/blob/main/data-prepper/SKILL.md): Excel/CSV/JSON 清洗结构化：格式探测、清洗留痕、概览报告（画像/分布/异常值）
+- [提交热力图 Commit Heatmap](https://github.com/windfallsheng/SkillForge/blob/main/commit-heatmap/SKILL.md): git 近一年提交 → GitHub 风格热力图 HTML + 统计卡，离线零依赖
+- [数据采集器 Report Collector](https://github.com/windfallsheng/SkillForge/blob/main/report-collector/SKILL.md): git/file/remote 三通道通用采集 → 标准 JSON + 增量缓存；五个报表技能的统一数据源
+
+### 沟通协作 · Communication & Collaboration
+
+- [会议纪要 Meeting Minutes](https://github.com/windfallsheng/SkillForge/blob/main/meeting-minutes/SKILL.md): 五段式会议纪要（结论/议题/决议与行动项带负责人与截止），12 类会议词典，可被日报/周报引用
+- [锦囊 Prompt Pouch](https://github.com/windfallsheng/SkillForge/blob/main/prompt-pouch/SKILL.md): 提示词本地管理台：分组/搜索/排序/收藏/{变量}插值/标签/导入导出，页面与数据分离
+- [提示词教练 Prompt Coach](https://github.com/windfallsheng/SkillForge/blob/main/prompt-coach/SKILL.md): 7 概念学习路径 + 真实输入教材 + 微练习 + 进度断点续学；配套教练台 HTML（进度/模板库/画像/案例库）；诊断时消费预检沉淀信号做针对性练习选题
+- [提示词预检 Prompt Prep](https://github.com/windfallsheng/SkillForge/blob/main/prompt-prep/SKILL.md): 仅手动触发，四维评估 + 分层门控 CLARITY_GATE（relaxed/balanced/strict）→ 节制追问 → 三段改写 + 场景路由 → 执行/存模板；与教练共享画像与模板库
+- [决策日志 Decision Log](https://github.com/windfallsheng/SkillForge/blob/main/decision-log/SKILL.md): 重要决策四元组日志（结论/权衡/被否方案/适用条件），按主题聚合可检索复盘
+- [记忆回顾 Memory Recap](https://github.com/windfallsheng/SkillForge/blob/main/memory-recap/SKILL.md): 会话收尾提炼交接快照 HANDOFF.md，可复用提示词分发锦囊、关键决策分发决策日志
+
+### 投资辅助 · Investing Assistance
+
+- [谋定 Mentor](https://github.com/windfallsheng/SkillForge/blob/main/mentor/SKILL.md): 个人投资罗盘看板：行情/信号/持仓/网格阶梯/转债 + AI 隔离区会话搜索 + Python 计算链刷新 + 锚定网格回测报告 + 云部署工程包 deploy/
+
+### 技能自造 · Meta Skills
+
+- [元锻炉 Meta Forge](https://github.com/windfallsheng/SkillForge/blob/main/meta-forge/SKILL.md): 锻造新技能的元技能：完整技能包 + 八大机制自动植入 + 入仓库自动登记
+- [技能体检 Skill Doctor](https://github.com/windfallsheng/SkillForge/blob/main/skill-doctor/SKILL.md): 技能目录静态体检：frontmatter 一致性/资源可达/版本/占位符/字体脱敏，行级定位报告
+
+### 本地工作台 · Local Workspace
+
+- [船坞 Workdock](https://github.com/windfallsheng/SkillForge/blob/main/workdock/SKILL.md): 个人 AI 工作台：多工作台实例、模块市场装卸、说「搭个 XX」按场景库生成新模块、数据隔离、备份/导出导入/局域网共享
+- [星港 StarPort](https://github.com/windfallsheng/SkillForge/blob/main/launchpad/SKILL.md): 零依赖本地服务统一入口：dashboard 一页开全部技能页面 + 收藏架 + 桌面双击启动器

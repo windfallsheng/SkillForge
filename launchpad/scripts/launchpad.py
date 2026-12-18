@@ -53,14 +53,18 @@ DEPLOY_DIR = Path(os.path.expanduser(_ev2)).resolve() if _ev2 else (HERE if HERE
 LOCAL_JSON = DEPLOY_DIR / "launchpad.local.json"  # 安装器生成 / 用户自维护（归用户所有）
 
 def _dashboard() -> Path:
-    # 发射台页面文件三级回退：环境变量 LAUNCHPAD_HTML（默认 ~/starport/launch.html 锦囊式落盘）
+    # 发射台页面文件四级回退：环境变量 LAUNCHPAD_HTML（默认 ~/starport/launch.html 锦囊式落盘）
+    # → 技能包 user-config.md 的 HTML_DIR（Windows 桌面启动器不传环境变量，服务自己读配置）
     # → 技能包 resources/launch.html。页面与 API 解耦：页面放哪个目录读都行，/api/* 始终由本服务
     # 提供（技能台/产物架/收藏架/自定义目录/委派启停等能力全在 API 层，与页面文件位置无关——
     # 多前端托管不受影响）。
     raw = os.environ.get("LAUNCHPAD_HTML", "").strip()
+    if not raw:
+        raw = _html_dir_from_skill_config()
     if raw:
         p = Path(_expand(raw))
         if p.is_file():
+            _sync_template_page(p, quiet=True)   # @1.3.66 模板戳同步：官方未改自动升级，改过保留
             return p
         # 自愈落盘（锦囊式）：目标文件还不存在（首次使用/被删）→ 从技能包复制一份过去（目录自动创建）。
         # 复制成功后本服务改用落盘文件，之后页面归用户所有（升级技能包不再覆盖，用户/AI 随便改）。
@@ -69,11 +73,159 @@ def _dashboard() -> Path:
             if src.is_file():
                 p.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, p)
+                _write_template_stamp(p, _sha256_hex(src))
                 print(f"[星港发射台] 页面已落盘（锦囊式）→ {p}", flush=True)
                 return p
         except Exception:
             pass
     return SKILL_DIR / "resources" / "launch.html"
+
+
+def _html_dir_from_skill_config() -> str:
+    """读技能包 user-config.md 的 HTML_DIR（注释/引号剥离，~ 展开）；读不到返回空串。
+    macOS 启动器已显式传 LAUNCHPAD_HTML；Windows 桌面启动器不传，由这里兜底读配置。"""
+    cfg = SKILL_DIR / "user-config.md"
+    try:
+        for line in cfg.read_text(encoding="utf-8").splitlines():
+            line = line.split("#", 1)[0].strip()
+            if line.startswith("HTML_DIR:"):
+                v = line[9:].strip().strip('"').strip("'")
+                return os.path.expanduser(v) if v else ""
+    except Exception:
+        pass
+    return ""
+
+
+def _sha256_hex(p: Path) -> str:
+    try:
+        return hashlib.sha256(p.read_bytes()).hexdigest()
+    except Exception:
+        return ""
+
+
+def _page_ver(p: Path) -> int:
+    """页面头部 sf-template 版本戳（launchpad@N → N；读不到/异常 → 0）"""
+    try:
+        head = p.read_text(encoding="utf-8", errors="ignore")[:4096]
+        m = re.search(r'content=["\'"]launchpad@(\d+)["\'"]', head)
+        return int(m.group(1)) if m else 0
+    except Exception:
+        return 0
+
+
+def _template_stamp_path(p: Path) -> Path:
+    """页面模板戳文件（页面同目录，与 launchpad.py 的 .launchpad-template.sha256 并存）"""
+    return p.parent / ".launch-template.sha256"
+
+
+def _write_template_stamp(p: Path, h: str) -> None:
+    try:
+        _template_stamp_path(p).write_text(h, encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _skip_ver_path(p: Path) -> Path:
+    """「不再提示」标记文件（页面同目录）：内容 = 用户跳过的模板版本号。
+    按版本号记而不是「永不提醒」——模板出新版本时 latest 变化，检测自然恢复提示。"""
+    return p.parent / ".launch-skip-ver"
+
+
+def _read_skip_ver(p: Path) -> int:
+    try:
+        v = _skip_ver_path(p).read_text(encoding="utf-8").strip()
+        return int(v) if v.isdigit() else 0
+    except Exception:
+        return 0
+
+
+def _write_skip_ver(p: Path, v: int) -> None:
+    try:
+        _skip_ver_path(p).write_text(str(v), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _clear_skip_ver(p: Path) -> None:
+    try:
+        _skip_ver_path(p).unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
+def _sync_template_page(p: Path, quiet: bool = False, force: bool = False) -> None:
+    """页面模板戳同步（@1.3.66）：落盘页面与技能包模板比对，
+    · force：直接备份旧页后升级（用户确认升级 / AI 收到「升级星港页面」时用）；
+    · 戳与文件一致（官方未改）且模板更新 → 备份旧页后升级；
+    · 戳与文件不一致（用户改过）→ 保留；
+    · 历史部署无戳 → 版本戳判定（旧 < 新 → 视为官方旧版，备份后升级）。
+    无论结果如何，戳最终更新为当前模板 hash（与安装器对 launchpad.py 的戳语义一致）。"""
+    src = SKILL_DIR / "resources" / "launch.html"
+    if not src.is_file():
+        return
+    new_hash = _sha256_hex(src)
+    old_hash = _sha256_hex(p)
+    if not new_hash or not old_hash:
+        return
+    if new_hash == old_hash:
+        _write_template_stamp(p, new_hash)   # 已最新 → 补戳（幂等）
+        return
+    rec = ""
+    try:
+        rec = _template_stamp_path(p).read_text(encoding="utf-8").strip()
+    except Exception:
+        pass
+    reason = ""
+    if force:
+        reason = "按确认升级"
+    elif rec and old_hash == rec:
+        reason = "同步新模板"
+    elif not rec:
+        ov, nv = _page_ver(p), _page_ver(src)
+        if 0 < ov < nv:
+            reason = f"自动升级（@{ov} → @{nv}）"
+    if reason:
+        try:
+            bak = p.with_name(f"{p.name}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
+            shutil.copy2(p, bak)
+            shutil.copy2(src, p)
+            # 升级动作只发生一次，始终打印（服务静默自愈也能在日志里看到）
+            print(f"[星港发射台] 页面已{reason} → {p}（旧版已备份: {bak.name}）", flush=True)
+            _clear_skip_ver(p)   # 已升级：旧版「不再提示」记忆作废
+        except Exception as e:
+            if not quiet:
+                print(f"[星港发射台] 页面升级失败: {e}", flush=True)
+    elif not quiet:
+        print(f"[星港发射台] 检测到页面被你改过 → 保留你的版本（新模板在 {src}）", flush=True)
+    _write_template_stamp(p, new_hash)
+
+
+def cmd_sync_page() -> None:
+    """--sync-page <页面文件路径> [--force]：页面落盘 + 模板戳同步（安装器调用）；
+    --force：用户改过也升级（备份旧页后覆盖——AI 收到「升级星港页面」时用）"""
+    p = None
+    force = "--force" in sys.argv
+    idx = sys.argv.index("--sync-page")
+    if idx + 1 < len(sys.argv) and not sys.argv[idx + 1].startswith("--"):
+        p = Path(_expand(sys.argv[idx + 1]))
+    if p is None:
+        print("[星港发射台] 用法：launchpad.py --sync-page <页面文件路径>", flush=True)
+        sys.exit(2)
+    if not p.is_file():
+        src = SKILL_DIR / "resources" / "launch.html"
+        try:
+            if src.is_file():
+                p.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, p)
+                _write_template_stamp(p, _sha256_hex(src))
+                print(f"[星港发射台] 页面已落盘（锦囊式）→ {p}", flush=True)
+                return
+        except Exception as e:
+            print(f"[星港发射台] 页面落盘失败: {e}", flush=True)
+            sys.exit(1)
+        print("[星港发射台] 模板缺失（技能包 resources/launch.html 不存在）", flush=True)
+        sys.exit(1)
+    _sync_template_page(p, quiet=False, force=force)
 
 # ── 技能清单（目录解析顺序：launchpad.local.json 固化 → 已安装技能 user-config.md 的 DIR → 不显示） ──
 # 设计原则：内置卡片 = 已安装技能的「镜像」。星港不硬编码猜目录，不做候选路径探测；
@@ -83,17 +235,43 @@ STATIC = [
     ("pouch", "锦囊 · 提示词管理台",
      "prompt-pouch.html", "分组管理提示词、搜索、插值复用、一键复制", "🎒"),
 ]
-# 委派类：(key, 名称, serve 脚本相对路径, 默认端口, 打开路径, 描述, 图标)
+# 委派类：(key, 名称, serve 脚本相对路径, 默认端口, 打开路径, 描述, 图标, 默认数据目录)
 # 内置值只是 fallback：技能目录里的 service.json 优先（见 _scan_manifests/_delegates），
-# 没写 service.json 的技能行为与以前完全一致
+# 没写 service.json 的技能行为与以前完全一致。
+# W2 脚本/数据目录分离：数据目录（serve.py 的 ROOT，页面产物与 data/ 的家）与
+# 脚本目录（serve.py 代码所在）是两回事——数据目录按「固化配置 → user-config.md DIR
+# → 默认数据目录（须存在 entry）」三级解析；脚本按「数据目录内（解压即跑）→
+# service.json 所在技能包 → 已安装技能目录」三级解析，绝不再把技能代码目录当数据目录起服务。
 DELEGATES = [
     ("dock", "船坞 · 个人工作台",
-     "scripts/serve.py", 8777, "dock.html", "多工作台标签页 + 模块市场 + 数据备份", "⚓"),
+     "scripts/serve.py", 8777, "dock.html", "多工作台标签页 + 模块市场 + 数据备份", "⚓", "~/dock"),
     ("mentor", "谋定 · 投资罗盘",
-     "scripts/serve.py", 8933, "mentor.html", "网格信号、持仓回填、回测报告", "🧭"),
+     "scripts/serve.py", 8933, "mentor.html", "网格信号、持仓回填、回测报告", "🧭", "~/mentor"),
 ]
 # 产物目录：@1.3.28 起不再硬编码，改为动态扫描已安装 skill 的 user-config.md
 # 读取规则：LAUNCH: artifact → 每个 skill 独立挂到产物架（不再按 OUTPUT_TYPE 分组）
+
+# ── 页面版本变更记录（@N → 变更要点；升级确认弹框 / 页面横幅展示「升级了什么」） ──
+# 只记录模板自维护起的版本；更早版本升级时由 _page_upgrade_info 通用文案兜底
+PAGE_CHANGELOG = {
+    145: [
+        "最近打开 chips 行移至页首（技能台上方）：高频回访入口首屏可见，不再沉在页底",
+    ],
+    141: [
+        "启动弹框「不再提示」：按版本记住选择，横幅与弹框同步静默（新版本发布恢复提示）",
+    ],
+    140: [
+        "页面升级横幅：发现新版时顶部提示（立即升级 / 复制提示词 / 暂不）",
+        "双击启动器启动时的升级确认弹框（macOS / Windows）",
+    ],
+    139: [
+        "标题栏火箭 logo 发射动画（11s 逐帧发射 + 光晕）",
+        "产物架/收藏架弹框卡片高度修复、内容整体滚动",
+        "推荐卡片截图随包发布（13 张，不再 404）",
+        "页面模板戳同步（升级/重装自动换新版，改过保留）",
+        "reduce-motion 下动画降级为慢呼吸",
+    ],
+}
 
 # ── 推荐 skill 市场（@1.3.29）：未安装的好 skill 推荐给用户 ──
 # 排序：必装核心 skill 靠前 → 报告类靠后 → 其他可选
@@ -218,7 +396,8 @@ def _custom_items() -> list:
             "name": (c.get("name") or "").strip() or tpl["name"],
             "dir": c["dir"], "type": tpl["type"],
             "entry": tpl.get("entry"), "port": tpl.get("port"),
-            "script": tpl.get("script"), "desc": (c.get("desc") or "").strip() or tpl["desc"],
+            "script": tpl.get("script"), "script_dir": tpl.get("script_dir"),
+            "desc": (c.get("desc") or "").strip() or tpl["desc"],
             "icon": c.get("icon") or tpl["icon"],
         })
     return out
@@ -236,6 +415,8 @@ FAIL_REASON = {}                          # key -> {"ts": 时间戳, "reason": �
 FAIL_LOCK = threading.RLock()             # FAIL_REASON/FAIL_FILE 读改写互斥
 
 VERSION = "0.2"
+# @1.3.63 服务代码指纹（sha256 前 8 位）：手写 VERSION 会漏 bump，升级后用它确认部署目录代码是否真的更新
+_CODE_FP = hashlib.sha256(Path(__file__).resolve().read_bytes()).hexdigest()[:8]
 
 CURRENT_PORT = 0        # 当前实例绑定端口（main 启动成功后赋值，供运行中改配置迁移状态文件用）
 CURRENT_HOST = "127.0.0.1"
@@ -245,6 +426,7 @@ _SCAN_CACHE = {}        # key -> (过期时刻, 值)
 SCAN_TTL = 2.0          # 目录扫描缓存时长（秒）
 PAGE_STAMP_TTL = 60.0   # 页面模板版本戳缓存时长（秒）
 HOSTS_TTL = 60.0        # 允许主机白名单（含本机 LAN IP）缓存时长（秒）
+BACKUP_MAX_FILES = 4000   # @1.3.63 全量备份 zip 文件数上限（超限截断并附 _INCOMPLETE_BACKUP.txt 说明，不再静默）
 
 
 def _cache_get(key):
@@ -274,15 +456,25 @@ def _scan_manifests() -> dict:
     hit = _cache_get("manifests")
     if hit is not None:
         return dict(hit)
-    root = DEPLOY_DIR.parent
-    try:
-        subs = sorted(root.iterdir()) if root.is_dir() else []
-    except OSError:
-        subs = []
+    # 扫描根集合：全部助手技能目录（已安装技能带 service.json 时命中）+ 星港部署目录的 parent（兼容旧布局）
+    roots = list(_SKILL_ROOT_CANDS)
+    if DEPLOY_DIR.parent not in roots:
+        roots.append(DEPLOY_DIR.parent)
+    subs = []
+    for root in roots:
+        try:
+            subs += sorted(root.iterdir()) if root.is_dir() else []
+        except OSError:
+            continue
     out = {}
+    seen_dirs = set()
     for d in subs:
         if not d.is_dir() or d.name.startswith("."):
             continue
+        rp = str(d.resolve())
+        if rp in seen_dirs:
+            continue
+        seen_dirs.add(rp)
         mf = d / "service.json"
         if not mf.is_file():
             continue
@@ -308,23 +500,32 @@ def _scan_manifests() -> dict:
                 continue
         except Exception:
             continue
+        raw_dir = str(raw.get("dir") or "").strip()   # 可选：数据目录默认值（如 "~/dock"）
         out[key] = {"key": key, "name": str(raw.get("name") or key),
                     "script": script.strip(), "port": port, "entry": entry.strip(),
                     "desc": str(raw.get("desc") or ""),
-                    "icon": str(raw.get("icon") or "🔌"), "dir": base}
+                    "icon": str(raw.get("icon") or "🔌"),
+                    "script_dir": str(base),             # 脚本所在技能包目录
+                    "dir": str(_expand(raw_dir)) if raw_dir else None}   # 数据目录候选（None 时沿用内置默认）
     _cache_put("manifests", out)
     return dict(out)
 
 
 def _delegates() -> list:
-    """委派技能清单（list of dict）：内置 DELEGATES 兜底（dir 为空，部署目录仍按 user-config.md
-    解析）+ service.json 声明覆盖/新增（manifest 优先，按 key 去重）"""
+    """委派技能清单（list of dict）：内置 DELEGATES 兜底 + service.json 声明覆盖/新增
+    （manifest 优先，按 key 去重；manifest 未声明的字段沿用内置默认）。
+    字段语义：dir = 数据目录候选（内置默认 / service.json 声明），script_dir = 脚本所在技能包目录"""
     out = {}
-    for key, name, script, port, entry, desc, icon in DELEGATES:
+    for key, name, script, port, entry, desc, icon, data_dir in DELEGATES:
         out[key] = {"key": key, "name": name, "script": script, "port": port,
-                    "entry": entry, "desc": desc, "icon": icon, "dir": None}
+                    "entry": entry, "desc": desc, "icon": icon,
+                    "dir": data_dir, "script_dir": None}
     for key, dl in _scan_manifests().items():
-        out[key] = dl
+        merged = dict(out.get(key) or {"key": key, "name": "", "script": "scripts/serve.py",
+                                       "port": 0, "entry": "index.html", "desc": "",
+                                       "icon": "🔌", "dir": None, "script_dir": None})
+        merged.update({k: v for k, v in dl.items() if v})   # 只覆盖非空字段，默认数据目录得以保留
+        out[key] = merged
     return list(out.values())
 
 
@@ -346,6 +547,7 @@ def _fill_delegate_templates() -> None:
     for dl in _delegates():
         _TEMPLATES[dl["key"]] = {"type": "delegate", "name": dl["name"], "entry": dl["entry"],
                                  "port": dl["port"], "script": dl["script"],
+                                 "script_dir": dl["script_dir"],
                                  "desc": dl["desc"], "icon": dl["icon"]}
 
 
@@ -371,6 +573,30 @@ def _lan_ip() -> str:
         s.close()
 
 
+
+def _local_ips() -> set:
+    """收集本机全部 IPv4 地址：多网段 UDP connect 探测——各网卡出口网段不同，
+    connect 只做本地路由决策并绑定源地址、不实际发包；VPN/虚拟网卡各有出口，逐一命中。
+    gethostbyname_ex 兜底（hostname 未映射 /etc/hosts 的机器上它拿不到，不能只靠它）。"""
+    ips = set()
+    for probe in ("10.255.255.255", "172.31.255.255", "192.168.255.255",
+                  "100.64.255.255", "169.254.255.255"):
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.connect((probe, 1))
+            ips.add(s.getsockname()[0])
+        except OSError:
+            pass
+        finally:
+            s.close()
+    try:
+        _, _, hs = socket.gethostbyname_ex(socket.gethostname())
+        ips.update(hs)
+    except OSError:
+        pass
+    return {str(ip).strip().lower() for ip in ips if ip}
+
+
 def _host_of(value: str) -> str:
     """从 Host / Origin 头里取出主机名：去掉协议、端口、路径与 IPv6 方括号（统一小写）"""
     v = (value or "").strip().lower()
@@ -387,8 +613,10 @@ def _host_of(value: str) -> str:
 
 
 def _allowed_hosts() -> set:
-    """写请求允许的 Host/Origin 主机名集合：本机回环 + 本机局域网 IP
-    （服务支持 HOST=0.0.0.0 局域网共享，不能只放行 localhost）；LAN IP 探测缓存 60 秒"""
+    """写请求允许的 Host/Origin 主机名集合：本机回环 + 本机全部 IPv4 地址。
+    gethostbyname_ex(gethostname) 把 VPN/多网卡/虚拟网卡地址一并收进来——
+    只放行单张网卡的 LAN IP 时，换网段（连 VPN/插网线）后本机访问会莫名 403。
+    （服务支持 HOST=0.0.0.0 局域网共享，不能只放行 localhost）；探测结果缓存 60 秒"""
     cached = _cache_get("allowed-hosts")
     if cached is not None:
         return cached
@@ -397,6 +625,10 @@ def _allowed_hosts() -> set:
         ip = (_lan_ip() or "").strip()
         if ip:
             hosts.add(ip.lower())
+    except Exception:
+        pass
+    try:
+        hosts.update(_local_ips())
     except Exception:
         pass
     _cache_put("allowed-hosts", hosts, HOSTS_TTL)
@@ -427,6 +659,13 @@ def _load_local() -> dict:
 BK_KEEP = 10  # @91 备份池滚动保留份数（当前 + 近 9 次历史）：配置每次写回都自动备份、频次高，10 份≈一周回滚窗口；单份仅几 KB 不占空间
 
 
+def _bts_key(f):
+    """备份文件名时间戳排序键（文件名格式：<name>.<YYYYMMDD-HHMMSS-mmm>）。
+    @1.3.63：copy2 保留原 mtime，按 st_mtime 排序会错乱（滚动删除可能误删新备份）——
+    统一按文件名时间戳字符串排序（与 api/backup/list 一致，天然有序）。"""
+    return f.name.rsplit(".", 1)[-1]
+
+
 def _backup_now() -> tuple:
     """立即备份：当前 launchpad.local.json 存档到 backup/（滚动留最近 BK_KEEP 份，与写回自动备份同池）。
     返回 (备份文件名, 池内现有份数)；配置文件不存在时返回 ("", 0)。@88 手动「立即备份」复用
@@ -438,14 +677,14 @@ def _backup_now() -> tuple:
     backup.mkdir(parents=True, exist_ok=True)
     # 跳过逻辑：比较当前配置哈希与最新备份哈希
     cur_hash = hashlib.sha256(LOCAL_JSON.read_bytes()).hexdigest()
-    olds = sorted(backup.glob(f"{LOCAL_JSON.name}.*"), key=lambda x: x.stat().st_mtime)
+    olds = sorted(backup.glob(f"{LOCAL_JSON.name}.*"), key=_bts_key)
     if olds:
         latest_hash = hashlib.sha256(olds[-1].read_bytes()).hexdigest()
         if cur_hash == latest_hash:
             return "skipped", len(olds)
     ts = time.strftime("%Y%m%d-%H%M%S") + "-%03d" % (time.time() * 1000 % 1000)
     shutil.copy2(LOCAL_JSON, backup / f"{LOCAL_JSON.name}.{ts}")
-    olds = sorted(backup.glob(f"{LOCAL_JSON.name}.*"), key=lambda x: x.stat().st_mtime)
+    olds = sorted(backup.glob(f"{LOCAL_JSON.name}.*"), key=_bts_key)
     for old in olds[:-BK_KEEP]:
         old.unlink(missing_ok=True)
     return f"{LOCAL_JSON.name}.{ts}", min(len(olds), BK_KEEP)
@@ -469,6 +708,17 @@ def _save_local(data: dict) -> None:
             except OSError:
                 pass
             raise
+
+
+def _mutate_local(fn):
+    """读 → 改 → 写 全程互斥（与 _save_local 同一把 CONFIG_LOCK）：
+    fn(local) 在锁内修改配置 dict 并返回结果（或 None），随后统一原子写回。
+    @1.3.63 统一所有读-改-写端点，消除连点/双标签页并发丢更新窗口。"""
+    with CONFIG_LOCK:
+        local = _load_local()
+        res = fn(local)
+        _save_local(local)
+        return res
 
 
 def _parse_user_config(cfg: Path):
@@ -605,9 +855,9 @@ def _artifact_dirs_by_key(key: str):
 
 
 def _skill_dir_from_config(key: str):
-    """读已安装 skill 的 user-config.md 里的 DIR 字段（yaml 块格式 `DIR: ~/xxx`），
-    返回展开后的目录 Path；未安装 / 读不到 / 字段非 yaml 格式（如 workdock 的 prose 说明）/
-    DIR 为 auto（运行时动态目录）时返回 None，由候选路径兜底。"""
+    """读已安装 skill 的 user-config.md 里的 DIR 字段（yaml 块格式 `DIR: ~/xxx` 或
+    prose 行 `- **DIR**：...默认 `~/xxx``——workdock 用 prose），返回展开后的目录 Path；
+    未安装 / 读不到 / DIR 为 auto（运行时动态目录）时返回 None，由候选路径兜底。"""
     for name in SKILL_SRC.get(key) or []:
         for root in _SKILL_ROOT_CANDS:
             cfg = root / name / "user-config.md"
@@ -616,12 +866,29 @@ def _skill_dir_from_config(key: str):
             try:
                 for line in cfg.read_text("utf-8", errors="ignore").splitlines():
                     s = line.strip()
-                    if s.startswith("DIR:") and not s.lstrip().startswith("#"):
-                        v = s[4:].split("#")[0].strip().strip('"').strip("'")
-                        if v and v.lower() != "auto":
-                            return _expand(v)
+                    if not s or s.startswith("#"):
+                        continue
+                    v = ""
+                    m = re.match(r"^DIR:\s*(.+)$", s, re.I)
+                    if m:
+                        v = m.group(1).split("#")[0].strip().strip('"').strip("'")
+                    elif "**DIR**" in s and ("：" in s or ": " in s):
+                        m2 = re.search(r"`([^`]+)`", s)   # prose：取第一个反引号值（默认目录）
+                        v = m2.group(1).strip() if m2 else ""
+                    if v and v.lower() != "auto":
+                        return _expand(v)
             except Exception:
                 continue
+    return None
+
+
+def _skill_home(key: str) -> Path:
+    """已安装技能目录（user-config.md 所在目录，scripts/ 通常随装）；未安装返回 None。
+    W2 脚本目录第三级兜底：星港从用户技能目录跑、service.json 未命中时，脚本从技能目录取。"""
+    for name in SKILL_SRC.get(key) or []:
+        for root in _SKILL_ROOT_CANDS:
+            if (root / name).is_dir():
+                return root / name
     return None
 
 
@@ -694,9 +961,29 @@ def _entry_for(root: Path) -> str:
 
 
 def _pages_dir() -> Path:
+    """收藏架目录解析（@1.3.64 修复 PAGES_DIR 死配置：user-config.md 的 PAGES_DIR 从未生效）。
+    优先级：LAUNCHPAD_PAGES 环境变量 > local.pages_dir > user-config.md PAGES_DIR > ~/forge-pages"""
     local = _load_local()
-    raw = local.get("pages_dir") or os.environ.get("LAUNCHPAD_PAGES", "~/forge-pages")
-    return _expand(raw)
+    if local.get("pages_dir"):
+        return _expand(local["pages_dir"])
+    env = os.environ.get("LAUNCHPAD_PAGES", "").strip()
+    if env:
+        return _expand(env)
+    for cfg in [SKILL_DIR / "user-config.md"] + [
+            root / "launchpad" / "user-config.md" for root in _SKILL_ROOT_CANDS]:
+        if not cfg.is_file():
+            continue
+        try:
+            for line in cfg.read_text(encoding="utf-8").splitlines():
+                line = line.split("#", 1)[0].strip()
+                if line.startswith("PAGES_DIR:"):
+                    v = line[10:].strip().strip('"').strip("'")
+                    if v:
+                        return _expand(v)
+        except Exception:
+            pass
+        break
+    return Path.home() / "forge-pages"
 
 
 def _short(p: Path) -> str:
@@ -1005,7 +1292,11 @@ def _services() -> dict:
         key = dl["key"]
         if key in hidden:
             continue
-        d = _pick_dir(dl["script"], local, key) or dl.get("dir")
+        d = _pick_dir(dl["entry"], local, key)   # 数据目录以页面产物（entry）为存在标志
+        if d is None and dl.get("dir"):          # 默认数据目录（内置兜底 / service.json 声明）
+            cand = _expand(dl["dir"])
+            if (cand / dl["entry"]).is_file():
+                d = cand
         st = "missing"
         url = None
         with LOCK:
@@ -1024,6 +1315,7 @@ def _services() -> dict:
             "key": key, "name": names.get(key) or dl["name"], "icon": dl["icon"], "desc": dl["desc"],
             "status": st,
             "dir": str(d.resolve()) if d else None,
+            "script_dir": dl.get("script_dir") or None,   # 脚本所在技能包目录（W2 分离）
             "default_port": dl["port"], "entry": dl["entry"],
             "url": url,
             "login_hint": f"/login?token={TOKEN}" if TOKEN else None,
@@ -1085,6 +1377,7 @@ def _services() -> dict:
             delegates.append({
                 "key": c["key"], "name": c["name"], "icon": c["icon"], "desc": c["desc"],
                 "status": st, "dir": str(d.resolve()),
+                "script_dir": c.get("script_dir") or None,
                 "default_port": c["port"], "entry": c["entry"],
                 "url": url,
                 "login_hint": f"/login?token={TOKEN}" if TOKEN else None,
@@ -1114,6 +1407,7 @@ def _services() -> dict:
     return {
         "version": VERSION,
         "server_version": VERSION,      # 服务代码版本（与页面 sf-template 版本戳分开，便于确认升级是否生效）
+        "code_fp": _CODE_FP,            # @1.3.63 服务代码指纹（sha256 前 8 位）：VERSION 手写易漏 bump，升级后看它确认部署目录代码是否真的更新
         "page_stamp": _page_stamp(),    # 页面模板版本戳（如 launchpad@132），读不到为空串
         "skills": skills,
         "delegates": delegates,
@@ -1270,35 +1564,123 @@ def _start_delegate(key: str) -> dict:
     # 日志显示端口冲突就换下一个端口重试（最多 3 次），不再让用户去查「缺依赖」。
     port = _free_port(d["default_port"])
     tail = ""
+    fail_msg = ""
     for _ in range(3):
         if not port:
-            msg = f"端口 {d['default_port']} 起均被占用"
-            _fail_mark(key, msg)
-            return {"ok": False, "error": msg}
-        ok, conflict = _launch_once(key, d, port)
+            fail_msg = f"端口 {d['default_port']} 起均被占用"
+            break
+        ok, conflict, err = _launch_once(key, d, port)
         if ok:
             _fail_clear(key)   # 启动成功 → 清失败记录
             return {"ok": True, "url": f"http://127.0.0.1:{port}/{d['entry']}"}
+        if err:                # 明确失败（脚本缺失等）：换端口无意义，直接报
+            fail_msg = err
+            break
         tail = _log_tail(key, 400) or tail
         if not conflict:
             break
         port = _free_port(port + 1)
-    msg = f"{d['name']} 启动失败（缺依赖或端口冲突），可对 AI 说「打开{d['name']}」诊断"
+    msg = fail_msg or f"{d['name']} 启动失败（缺依赖或端口冲突），可对 AI 说「打开{d['name']}」诊断"
     if tail:
         msg += f"（日志尾部：{tail}）"   # 一眼区分端口冲突 / 缺依赖（超 400 字符已截断）
     _fail_mark(key, msg)   # 失败原因落盘：重启星港后 /api/services 仍能看到 failed_at/last_error
     return {"ok": False, "error": msg}
 
 
+def _sync_script(key: str, d: dict, data_dir: Path) -> None:
+    """数据目录脚本与源（技能包/已安装技能目录）的单向模板同步（1.3.62 起：
+    初始化随拷的配套防漂移——技能包修了 bug，数据目录里的旧脚本要能跟上）。
+    ① 数据目录缺脚本且源可见 → 拷入补位（星港端自动完成「初始化随拷」，老部署目录一并补齐）
+    ② 本地 == 上次同步版（未手改）→ 源变了自动覆盖 + 更新记录
+    ③ 本地 != 上次同步版（手改过）→ 保留不动，源更不覆盖
+    同步记录 <数据目录>/scripts/.serve-sync.json 只存源 hash，零新依赖；
+    源不可见（技能已卸载）或记录读不出时一律不碰本地脚本。"""
+    rel = _script_of(key)
+    local = data_dir / rel
+    src = None
+    for base in (d.get("script_dir"), _skill_home(key)):
+        if not base:
+            continue
+        cand = Path(base) / rel
+        if cand.is_file():
+            src = cand
+            break
+    if src is None:
+        return  # 源不可见：不碰本地脚本（历史遗留/手改都保留）
+    try:
+        src_bytes = src.read_bytes()
+    except OSError:
+        return
+    if local.is_file() and local.resolve() == src.resolve():
+        return  # 同一文件（技能包即数据目录）：无需同步
+    src_hash = hashlib.sha256(src_bytes).hexdigest()
+    rec_file = local.parent / ".serve-sync.json"
+    last = ""
+    try:
+        if rec_file.is_file():
+            last = (json.loads(rec_file.read_text("utf-8")) or {}).get("src_hash", "")
+    except Exception:
+        last = ""
+    if not local.is_file():
+        # 补位：老部署目录无脚本 → 拷入并记源 hash
+        try:
+            local.parent.mkdir(parents=True, exist_ok=True)
+            local.write_bytes(src_bytes)
+            rec_file.write_text(json.dumps({"src_hash": src_hash}, ensure_ascii=False), "utf-8")
+            print(f"[星港发射台] {key} 服务脚本已随数据目录落盘 → {local}", flush=True)
+        except OSError:
+            pass
+        return
+    try:
+        local_hash = hashlib.sha256(local.read_bytes()).hexdigest()
+    except OSError:
+        return
+    if last and local_hash != last:
+        return  # 手改过：保留用户版本
+    if local_hash != src_hash:
+        # 未手改（或老目录无同步记录、视作未手改）→ 覆盖同步
+        if not last:
+            # @1.3.63 老目录无同步记录：无法判定是否手改 → 覆盖前先备份，防历史手改静默丢失
+            try:
+                shutil.copy2(local, local.with_name(local.name + ".bak-" + time.strftime("%Y%m%d-%H%M%S")))
+                print(f"[星港发射台] {key} 无同步记录的旧脚本已备份（{local.name}.bak-*，覆盖前留档）", flush=True)
+            except OSError:
+                pass
+        try:
+            local.write_bytes(src_bytes)
+            rec_file.write_text(json.dumps({"src_hash": src_hash}, ensure_ascii=False), "utf-8")
+            print(f"[星港发射台] {key} 服务脚本已同步至源版本 → {local}", flush=True)
+        except OSError:
+            pass
+
+
 def _launch_once(key: str, d: dict, port: int):
-    """起一次委派子进程并做就绪探测；返回 (是否就绪, 日志是否显示端口冲突)"""
-    script = Path(d["dir"]) / _script_of(key)   # 脚本路径由 service.json 声明（内置兜底 scripts/serve.py）
+    """起一次委派子进程并做就绪探测；返回 (是否就绪, 日志是否显示端口冲突, 失败原因)。
+    W2 脚本/数据目录分离：serve.py 的 ROOT 是数据目录（d["dir"]），脚本位置三级解析——
+    ① 数据目录内（整包导出「解压即跑」形态）② service.json 所在技能包 ③ 已安装技能目录。
+    绝不再把技能代码目录当数据目录起服务（旧行为：页面 404 + 数据分裂两份）。
+    启动前先 _sync_script 模板同步：初始化随拷的脚本与源保持「未手改自动同步」。"""
+    data_dir = Path(d["dir"])
+    _sync_script(key, d, data_dir)
+    script = data_dir / _script_of(key)
+    if not script.is_file():
+        for base in (d.get("script_dir"), _skill_home(key)):
+            if not base:
+                continue
+            cand = Path(base) / _script_of(key)
+            if cand.is_file():
+                script = cand
+                break
+    if not script.is_file():
+        return (False, False,
+                f"找不到服务脚本（数据目录 {data_dir} 与已安装技能目录均无 {_script_of(key)}），"
+                f"可对 AI 说「打开{d['name']}」由 AI 代起服务")
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     _rotate_log(key)  # 上一份日志先归档（保留最近 5 份），启动不再把它冲掉
     lf = open(LOG_DIR / f"{key}.log", "wb")  # @95 stdout/stderr 落日志（每次启动新开），失败排障用
     proc = subprocess.Popen(
-        [sys.executable, str(script), str(d["dir"]), str(port), "127.0.0.1"],
-        cwd=str(d["dir"]),
+        [sys.executable, str(script), str(data_dir), str(port), "127.0.0.1"],
+        cwd=str(data_dir),
         stdout=lf, stderr=lf,
     )
     lf.close()
@@ -1320,7 +1702,7 @@ def _launch_once(key: str, d: dict, port: int):
             s.close()
         time.sleep(0.1)
     if ok:
-        return True, False
+        return True, False, ""
     with LOCK:
         PROCS.pop(key, None)
     tail = (_log_tail(key, 400) or "").lower()
@@ -1330,7 +1712,7 @@ def _launch_once(key: str, d: dict, port: int):
             proc.terminate()   # 没就绪但进程还活着（卡住）：收拾掉，避免占着端口变孤儿
         except Exception:
             pass
-    return False, conflict
+    return False, conflict, ""
 
 
 def _stop_delegate(key: str) -> dict:
@@ -1407,9 +1789,13 @@ def _recent_load() -> list:
 
 
 def _recent_save(items: list) -> None:
+    # @1.3.63 原子写（临时文件 + os.replace），与 _save_local 同纪律：并发读不会读到半截 JSON
     try:
         RECENT_JSON.parent.mkdir(parents=True, exist_ok=True)
-        RECENT_JSON.write_text(json.dumps(items, ensure_ascii=False, indent=2), "utf-8")
+        payload = json.dumps(items, ensure_ascii=False, indent=2)
+        tmp = RECENT_JSON.parent / f".{RECENT_JSON.name}.tmp-{os.getpid()}-{threading.get_ident()}"
+        tmp.write_text(payload, "utf-8")
+        os.replace(str(tmp), str(RECENT_JSON))
     except Exception:
         pass
 
@@ -1423,7 +1809,7 @@ def _recent_add(name: str, label: str, url: str) -> None:
 
 # ── HTTP 处理 ──
 class Handler(BaseHTTPRequestHandler):
-    server_version = "Launchpad/0.1"
+    server_version = f"Launchpad/{VERSION}"
 
     def log_message(self, fmt, *args):
         pass
@@ -1471,15 +1857,16 @@ class Handler(BaseHTTPRequestHandler):
         if rel != "login" and not ctype.startswith("application/json"):
             self._err(400, "请求体需为 application/json")
             return False
-        allowed = _allowed_hosts()   # 含本机 LAN IP：服务支持 HOST=0.0.0.0 局域网共享
+        allowed = _allowed_hosts()   # 本机回环 + 全部 IPv4 地址（VPN/多网卡场景不误伤）
         host = _host_of(self.headers.get("Host") or "")
         if host not in allowed:
-            self._err(403, "非法 Host")
+            port = self.server.server_address[1]
+            self._err(403, f"非法 Host：仅本机地址可用（如 http://127.0.0.1:{port}）")
             return False
         origin = self.headers.get("Origin")
         if origin is not None:   # 无 Origin（curl / 桌面启动器）放行
             if _host_of(origin) not in allowed:
-                self._err(403, "非法 Origin")
+                self._err(403, "非法 Origin：仅本机页面可写")
                 return False
         return True
 
@@ -1594,6 +1981,10 @@ class Handler(BaseHTTPRequestHandler):
             # @1.3.29：推荐未安装的 skill
             self._send_json(200, {"recommended": _recommended_uninstalled()})
             return
+        if rel == "api/page-upgrade":
+            # @1.3.67：页面升级检测（版本/改动/升级内容/提示词）；执行升级走 do_POST
+            self._send_json(200, _page_upgrade_info())
+            return
         if rel.startswith("screenshot/"):
             # skill 截图静态服务：docs/images 在技能包根（不在 launchpad/ 子目录），逐级候选
             fname = rel.split("/", 1)[1]
@@ -1636,12 +2027,8 @@ class Handler(BaseHTTPRequestHandler):
             # @修复：之前按 f.stat().st_mtime 排序，但 shutil.copy2 保留原 mtime，导致排序混乱；改为按文件名时间戳排序
             backup = DEPLOY_DIR / "backup"
             items = []
-            def _ts_key(f):
-                """从文件名提取时间戳作为排序键（文件名格式：launchpad.local.json.20261212-141039-968）"""
-                ts_part = f.name.rsplit(".", 1)[-1]  # 20261212-141039-968
-                return ts_part  # 字符串比较即可（YYYYMMDD-HHMMSS-mmm 格式天然有序）
             files = sorted(backup.glob(f"{LOCAL_JSON.name}.*"),
-                           key=_ts_key, reverse=True)
+                           key=_bts_key, reverse=True)
             for i, f in enumerate(files):
                 try:
                     data = json.loads(f.read_text("utf-8"))
@@ -1729,13 +2116,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         if rel == "api/backup-all":
             # @95 全量备份：配置 + 全部托管目录的 data/** 与 backup/*.json 打包 zip 下载
+            # @1.3.63 截断不再静默：超 BACKUP_MAX_FILES 时 zip 内附 _INCOMPLETE_BACKUP.txt + 响应头 X-Truncated: 1
             buf = io.BytesIO()
             svc = _services()
             seen = set()
             total_files = 0
+            truncated = False
 
             def _pack(root_str, prefix):
-                nonlocal total_files
+                nonlocal total_files, truncated
                 rp = Path(root_str).resolve()
                 if rp in seen or not rp.is_dir():
                     return
@@ -1745,7 +2134,10 @@ class Handler(BaseHTTPRequestHandler):
                     if not d.is_dir():
                         continue
                     for f in d.rglob("*"):
-                        if not f.is_file() or total_files >= 4000:
+                        if not f.is_file():
+                            continue
+                        if total_files >= BACKUP_MAX_FILES:
+                            truncated = True
                             continue
                         rel = f.relative_to(rp)
                         z.write(f, f"{prefix}/{rel}")
@@ -1766,10 +2158,17 @@ class Handler(BaseHTTPRequestHandler):
                 _pack(svc["pages_dir"]["path"], "pages")
                 for e in svc["extra_dirs"]:
                     _pack(e["path"], "ext/" + Path(e["path"]).name)
+                if truncated:
+                    # @1.3.63 必须在 zip 关闭前写入（writestr 在 with 块外会 ValueError：archive already closed）
+                    z.writestr("_INCOMPLETE_BACKUP.txt",
+                               f"此备份不完整：文件总数超过 {BACKUP_MAX_FILES} 个上限，部分文件被跳过。\n"
+                               "请精简托管目录（或分批迁移）后重新备份。\n")
             data = buf.getvalue()
             fname = f"starport-backup-{time.strftime('%Y%m%d-%H%M%S')}.zip"
-            self._send_bytes(200, data, "application/zip",
-                             {"Content-Disposition": f'attachment; filename="{fname}"'})
+            extra = {"Content-Disposition": f'attachment; filename="{fname}"'}
+            if truncated:
+                extra["X-Truncated"] = "1"
+            self._send_bytes(200, data, "application/zip", extra)
             return
         if rel == "api/browsers":
             avail = _detect_browsers()
@@ -1870,7 +2269,8 @@ class Handler(BaseHTTPRequestHandler):
             ts = time.strftime("%Y%m%d-%H%M%S") + "-%03d" % (time.time() * 1000 % 1000)  # @91 毫秒后缀防同秒覆盖
             shutil.copy2(p, backup / f"{p.name}.{ts}")
             # 滚动：同名只留最近 BK_KEEP 份（@91 3→10，与配置备份池一致）
-            olds = sorted(backup.glob(f"{p.name}.*"), key=lambda x: x.stat().st_mtime)
+            # @1.3.63 排序改文件名时间戳（copy2 保留 mtime，st_mtime 排序会错乱）
+            olds = sorted(backup.glob(f"{p.name}.*"), key=_bts_key)
             for old in olds[:-BK_KEEP]:
                 old.unlink(missing_ok=True)
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -1897,10 +2297,16 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self._err(400, "请求体需为 JSON")
             return
+        if rel == "api/page-upgrade":
+            # @1.3.67：按确认升级（页面横幅「立即升级」）——备份旧页后换新版模板
+            p = _dashboard()
+            _sync_template_page(p, quiet=False, force=True)
+            self._send_json(200, {"ok": True, "current": _page_ver(p)})
+            return
         if rel.startswith("api/start/"):
             key = rel[len("api/start/"):]
             res = _start_delegate(key)
-            self._send_json(200 if res.get("ok") else 404, res)
+            self._send_json(200 if res.get("ok") else 500, res)   # @1.3.63 失败为 500（启动失败），不再借 404（资源不存在）
             return
         if rel.startswith("api/stop/"):
             key = rel[len("api/stop/"):]
@@ -1987,10 +2393,11 @@ class Handler(BaseHTTPRequestHandler):
             if not p.is_dir():
                 self._err(404, "目录不存在")
                 return
-            local = _load_local()
-            _clear_state()  # 先清旧位置状态文件（此时配置未变，路径指向旧目录）
-            local["pages_dir"] = str(p)
-            _save_local(local)
+            with CONFIG_LOCK:   # @1.3.63 清旧状态 + 写配置 全程互斥
+                _clear_state()  # 先清旧位置状态文件（此时配置未变，路径指向旧目录）
+                local = _load_local()
+                local["pages_dir"] = str(p)
+                _save_local(local)
             if CURRENT_PORT:
                 _write_state(CURRENT_PORT, CURRENT_HOST)  # 新位置写入当前运行状态
             display = "~/forge-pages" if p == Path.home() / "forge-pages" else str(p)
@@ -2005,11 +2412,6 @@ class Handler(BaseHTTPRequestHandler):
                 self._err(400, "请提供目录路径")
                 return
             p = _expand(path).resolve()
-            local = _load_local()
-            if not any(_expand(str(d)).resolve() == p for d in (local.get("extra_dirs") or []) if d):
-                self._err(404, "目录未在自定义目录列表中")
-                return
-            et = dict(local.get("ext_entry") or {})
             if entry:
                 if entry.startswith(("/", "\\", ".")) or ".." in entry.replace("\\", "/").split("/"):
                     self._err(400, "入口需为目录内相对路径")
@@ -2017,14 +2419,23 @@ class Handler(BaseHTTPRequestHandler):
                 if not (p / entry).is_file():
                     self._err(404, "入口文件不存在（目录内相对路径）")
                     return
-                et[str(p)] = entry
-            else:
-                et.pop(str(p), None)
-            if et:
-                local["ext_entry"] = et
-            else:
-                local.pop("ext_entry", None)
-            _save_local(local)
+            def _mut(cfg):
+                if not any(_expand(str(d)).resolve() == p for d in (cfg.get("extra_dirs") or []) if d):
+                    return "not-found"
+                et = dict(cfg.get("ext_entry") or {})
+                if entry:
+                    et[str(p)] = entry
+                else:
+                    et.pop(str(p), None)
+                if et:
+                    cfg["ext_entry"] = et
+                else:
+                    cfg.pop("ext_entry", None)
+                return "ok"
+            st = _mutate_local(_mut)   # @1.3.63 读 → 改 → 写 全程互斥
+            if st == "not-found":
+                self._err(404, "目录未在自定义目录列表中")
+                return
             self._send_json(200, {"ok": True})
             return
         if rel == "api/browsers":
@@ -2040,22 +2451,23 @@ class Handler(BaseHTTPRequestHandler):
             return
         if rel == "api/card-browsers":
             # 卡片级专用浏览器：{name: 卡片 key, browser: 浏览器 id}；browser 为空 = 恢复跟随全局默认
-            local = _load_local()
-            mapping = dict(local.get("card_browsers") or {})
             name = (body.get("name") or "").strip() if isinstance(body, dict) else ""
             browser = (body.get("browser") or "").strip() if isinstance(body, dict) else ""
             if not name:
                 self._err(400, "请提供卡片 key")
                 return
-            if browser:
-                mapping[name] = browser
-            else:
-                mapping.pop(name, None)
-            if mapping:
-                local["card_browsers"] = mapping
-            else:
-                local.pop("card_browsers", None)
-            _save_local(local)
+            def _mut(cfg):
+                mapping = dict(cfg.get("card_browsers") or {})
+                if browser:
+                    mapping[name] = browser
+                else:
+                    mapping.pop(name, None)
+                if mapping:
+                    cfg["card_browsers"] = mapping
+                else:
+                    cfg.pop("card_browsers", None)
+                return mapping
+            mapping = _mutate_local(_mut)   # @1.3.63 读 → 改 → 写 全程互斥
             self._send_json(200, {"ok": True, "mapping": mapping})
             return
         if rel == "api/open-url":
@@ -2102,23 +2514,24 @@ class Handler(BaseHTTPRequestHandler):
             if str(p) in occupied:
                 self._err(409, f"该目录已被 {occupied[str(p)]} 使用，一个目录只能对应一张卡片")
                 return
-            local = _load_local()
-            custom = local.get("custom") or []
-            used = {c.get("key") for c in custom} | set(_TEMPLATES)
-            n = 2
-            while f"{base}-{n}" in used:
-                n += 1
-            item = {"key": f"{base}-{n}", "base": base, "dir": str(p),
-                    "added": time.strftime("%Y-%m-%d %H:%M")}
             name = (body.get("name") or "").strip()[:30]
             desc = (body.get("desc") or "").strip()[:80]
-            if name:
-                item["name"] = name
-            if desc:
-                item["desc"] = desc
-            custom.append(item)
-            local["custom"] = custom
-            _save_local(local)
+            def _mut(cfg):
+                custom = cfg.get("custom") or []
+                used = {c.get("key") for c in custom} | set(_TEMPLATES)
+                n = 2
+                while f"{base}-{n}" in used:
+                    n += 1
+                item = {"key": f"{base}-{n}", "base": base, "dir": str(p),
+                        "added": time.strftime("%Y-%m-%d %H:%M")}
+                if name:
+                    item["name"] = name
+                if desc:
+                    item["desc"] = desc
+                custom.append(item)
+                cfg["custom"] = custom
+                return item
+            item = _mutate_local(_mut)   # @1.3.63 读 → 改 → 写 全程互斥（并发添加不撞 key）
             self._send_json(200, {"ok": True, "item": item})
             return
         if rel == "api/items/dir":
@@ -2238,13 +2651,14 @@ class Handler(BaseHTTPRequestHandler):
             if err:
                 self._err(400, f"备份文件无效：{err}")
                 return
-            old = _load_local()
-            new_pd = (cfg.get("pages_dir") or "").strip() or "~/forge-pages"
-            old_pd = old.get("pages_dir") or "~/forge-pages"
-            moved = _expand(new_pd).resolve() != _expand(old_pd).resolve()
-            if moved:
-                _clear_state()  # 先清旧位置状态文件（此时配置未变，路径指向旧目录）
-            _save_local(cfg)
+            with CONFIG_LOCK:   # @1.3.63 读 → 写 全程互斥（_save_local 内部锁可重入）
+                old = _load_local()
+                new_pd = (cfg.get("pages_dir") or "").strip() or "~/forge-pages"
+                old_pd = old.get("pages_dir") or "~/forge-pages"
+                moved = _expand(new_pd).resolve() != _expand(old_pd).resolve()
+                if moved:
+                    _clear_state()  # 先清旧位置状态文件（此时配置未变，路径指向旧目录）
+                _save_local(cfg)
             if moved and CURRENT_PORT:
                 _write_state(CURRENT_PORT, CURRENT_HOST)  # 新位置写入当前运行状态
             self._send_json(200, {"ok": True, "pages_dir_moved": moved})
@@ -2263,48 +2677,56 @@ class Handler(BaseHTTPRequestHandler):
             if not key:
                 self._err(400, "缺少 key")
                 return
-            local = _load_local()
-            if key in _TEMPLATES:
-                hidden = local.get("hidden") or []
-                if key not in hidden:
-                    hidden.append(key)
-                local["hidden"] = hidden
-                _save_local(local)
-                self._send_json(200, {"ok": True, "hidden": True})
-                return
-            local["custom"] = [c for c in (local.get("custom") or []) if c.get("key") != key]
-            _save_local(local)
-            self._send_json(200, {"ok": True, "hidden": False})
+            def _mut(cfg):
+                if key in _TEMPLATES:
+                    hidden = cfg.get("hidden") or []
+                    if key not in hidden:
+                        hidden.append(key)
+                    cfg["hidden"] = hidden
+                    return True
+                cfg["custom"] = [c for c in (cfg.get("custom") or []) if c.get("key") != key]
+                return False
+            hidden = _mutate_local(_mut)   # @1.3.63 读 → 改 → 写 全程互斥
+            self._send_json(200, {"ok": True, "hidden": hidden})
             return
         if rel == "api/items/restore":
-            local = _load_local()
-            local["hidden"] = []
-            _save_local(local)
+            _mutate_local(lambda cfg: cfg.update({"hidden": []}))   # @1.3.63 读 → 改 → 写 全程互斥
             self._send_json(200, {"ok": True})
             return
         self._err(405, "未知端点")
 
     def do_OPTIONS(self):
-        self.send_response(204)
-        self.send_header("Access-Control-Allow-Methods", "GET,PUT,POST,OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.end_headers()
+        # @1.3.63 写请求为同源设计（页面与 API 同端口），跨源预检无意义；
+        # 只回 Allow-Methods 不回 Access-Control-Allow-Origin 是半截实现（浏览器预检照样失败）→ 统一 405
+        self._err(405, "不支持该方法")
 
 
 # ── 安装探测：生成 launchpad.local.json ──
 def cmd_init_local():
     local = _load_local()
     skills = dict(local.get("skills", {}))
+    # @1.3.64 中文 Windows 控制台 GBK（cp936）无法编码 Emoji，print 时 UnicodeEncodeError 直接崩溃；
+    # 探测当前输出编码，不可编码则降级 ASCII 标记 [OK]/[--]
+    try:
+        "✅".encode(sys.stdout.encoding or "utf-8")
+        ok_m, no_m = "✅", "⬜"
+    except (UnicodeEncodeError, LookupError):
+        ok_m, no_m = "[OK]", "[--]"
     print("══ 星港发射台 · 技能目录探测 ══", flush=True)
     report = []
     for key, name, entry, desc, icon in STATIC:
         d = _pick_dir(entry, local, key)
         skills[key] = str(d.resolve()) if d else ""
-        report.append(f"  {'✅' if d else '⬜'} 锦囊类 {name}: {d or '未找到（需安装技能或在 user-config.md 配 DIR）'}")
+        report.append(f"  {ok_m if d else no_m} 锦囊类 {name}: {d or '未找到（需安装技能或在 user-config.md 配 DIR）'}")
     for dl in _delegates():
         d = _pick_dir(dl["script"], local, dl["key"]) or dl.get("dir")
+        if d and not isinstance(d, Path):
+            # @1.3.65 dl["dir"] 是内置默认字符串（如 ~/dock），未安装委派技能时
+            # _pick_dir 返回 None 落到这里——旧代码直接 d.resolve() 对 str 崩溃，
+            # 导致没装船坞/谋定的用户首次安装 --init-local 必崩
+            d = Path(_expand(str(d)))
         skills[dl["key"]] = str(d.resolve()) if d else ""
-        report.append(f"  {'✅' if d else '⬜'} 委派类 {dl['name']}: {d or '未找到（需安装技能或在 user-config.md 配 DIR / service.json）'}")
+        report.append(f"  {ok_m if d else no_m} 委派类 {dl['name']}: {d or '未找到（需安装技能或在 user-config.md 配 DIR / service.json）'}")
     # @1.3.28：动态扫描产物类 skill
     for item in _scan_artifact_skills():
         key, name = item["key"], item["name"]
@@ -2318,7 +2740,7 @@ def cmd_init_local():
             if dirs and dirs[0].is_dir():
                 d = dirs[0]
         skills[key] = str(d.resolve()) if d else ""
-        report.append(f"  {'✅' if d else '⬜'} 产物类 {name}: {d or '未找到（需安装技能或在 user-config.md 配 LAUNCH: artifact + DIR）'}")
+        report.append(f"  {ok_m if d else no_m} 产物类 {name}: {d or '未找到（需安装技能或在 user-config.md 配 LAUNCH: artifact + DIR）'}")
     env_pages = os.environ.get("LAUNCHPAD_PAGES", "").strip()
     pd = Path(_expand(env_pages)) if env_pages else _pages_dir()
     pd.mkdir(parents=True, exist_ok=True)
@@ -2348,6 +2770,176 @@ def cmd_init_local():
     print("══ 探测完成 ══", flush=True)
 
 
+def _rocket_png_bytes(size: int = 64) -> bytes:
+    """@1.3.64 纯标准库手绘星港火箭像素图（RGBA PNG 字节，无 PIL 依赖），桌面图标用。"""
+    import struct
+    import zlib
+
+    img = [[(0, 0, 0, 0)] * size for _ in range(size)]
+    cx = size // 2
+
+    def put(x, y, c):
+        if 0 <= x < size and 0 <= y < size:
+            img[y][x] = c
+
+    def circle(x0, y0, r, c):
+        for y in range(y0 - r, y0 + r + 1):
+            for x in range(x0 - r, x0 + r + 1):
+                if (x - x0) ** 2 + (y - y0) ** 2 <= r * r:
+                    put(x, y, c)
+
+    def rect(x0, y0, x1, y1, c):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+    def tri(ax, ay, bx, by, hw, c):
+        # 顶点 (ax,ay) → 底边（中心 bx、行 by、半宽 hw）
+        for y in range(ay, by + 1):
+            t = (y - ay) / max(1, by - ay)
+            half = max(0, int(hw * t))
+            for x in range(bx - half, bx + half + 1):
+                put(x, y, c)
+
+    # 尾焰：外焰橙红 → 内焰金黄 → 白芯（先画，箭体底边压住）
+    tri(cx, 45, cx, 55, 8, (255, 93, 59, 255))
+    tri(cx, 45, cx, 53, 6, (255, 170, 66, 255))
+    tri(cx, 45, cx, 50, 4, (255, 233, 168, 255))
+    # 箭体：主橙 + 右侧暗部（体积感）
+    rect(cx - 9, 16, cx + 9, 44, (255, 122, 69, 255))
+    rect(cx + 3, 16, cx + 9, 44, (232, 86, 59, 255))
+    # 鼻锥：浅灰白
+    tri(cx, 2, cx, 16, 9, (246, 248, 252, 255))
+    # 侧翼（左右）
+    tri(cx - 9, 36, cx - 15, 45, 6, (232, 86, 59, 255))
+    tri(cx + 9, 36, cx + 15, 45, 6, (232, 86, 59, 255))
+    # 舷窗：深蓝底 + 蓝 + 高光
+    circle(cx, 25, 5, (34, 40, 84, 255))
+    circle(cx, 24, 3, (88, 120, 214, 255))
+    circle(cx - 1, 23, 1, (214, 228, 255, 255))
+
+    def chunk(tag, data):
+        return (struct.pack(">I", len(data)) + tag + data
+                + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF))
+
+    raw = b"".join(b"\x00" + bytes(v for p in row for v in p) for row in img)
+    ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def _ico_from_png(png: bytes, size: int = 64) -> bytes:
+    """PNG 字节 → ICO 字节（Vista+ 支持 PNG 内嵌；≤255 尺寸直接写长宽）"""
+    import struct
+    header = struct.pack("<HHH", 0, 1, 1)
+    entry = struct.pack("<BBBBHHII", size, size, 0, 0, 1, 32, len(png), 6 + 16)
+    return header + entry + png
+
+
+def cmd_desktop_icon():
+    """@1.3.64 桌面启动图标（--desktop-icon）：
+    Windows → 部署目录写 starport.ico + 桌面建「星港发射台.lnk」（真实 Desktop 路径，OneDrive 重定向安全）；
+    Linux → ~/.local/share/icons/starport.png + 应用菜单/桌面 .desktop（终端模式）；
+    macOS → 桌面图标由 自助初始化.command 生成「星港发射台.app」，本命令只提示。
+    可选参数：启动器文件路径（Windows 的桌面 .bat），快捷方式指向它。"""
+    launcher = None
+    idx = sys.argv.index("--desktop-icon")
+    if idx + 1 < len(sys.argv) and not sys.argv[idx + 1].startswith("--"):
+        launcher = sys.argv[idx + 1]
+    if sys.platform.startswith("win"):
+        ico = DEPLOY_DIR / "starport.ico"
+        ico.write_bytes(_ico_from_png(_rocket_png_bytes(64)))
+        print(f"[星港发射台] 图标已生成: {ico}", flush=True)
+        # 真实桌面路径（OneDrive 重定向时 Desktop 不在 USERPROFILE 下）
+        try:
+            r = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 '[Environment]::GetFolderPath("Desktop")'],
+                capture_output=True, text=True, check=False)
+            desk_raw = (r.stdout or "").strip()
+        except Exception:
+            r, desk_raw = None, ""
+        desk_dir = Path(desk_raw) if desk_raw and r.returncode == 0 else (Path.home() / "Desktop")
+        desk_dir.mkdir(parents=True, exist_ok=True)
+        if launcher and Path(launcher).is_file():
+            target = Path(launcher)
+        else:
+            bat = desk_dir / "Launchpad.bat"
+            target = bat if bat.is_file() else (DEPLOY_DIR / "launchpad.py")
+        if target.suffix.lower() == ".py":
+            target_path, target_args = str(Path(sys.executable)), f'"{DEPLOY_DIR / "launchpad.py"}" --open'
+        else:
+            target_path, target_args = str(target), ""
+        # @1.3.65 幂等复用：桌面已有指向同一目标的快捷方式 → 覆盖重建，
+        # 重跑安装器不堆积「星港发射台-2/-3/...」编号副本
+        lnk = desk_dir / "星港发射台.lnk"
+        reuse = None
+        for cand in sorted(desk_dir.glob("星港发射台*.lnk")):
+            try:
+                r3 = subprocess.run(
+                    ["powershell", "-NoProfile", "-Command",
+                     "$ws = New-Object -ComObject WScript.Shell; "
+                     f"$s = $ws.CreateShortcut(\"{cand}\"); "
+                     f"if ($s.TargetPath -eq \"{target_path}\") {{ \"SAME\" }}"],
+                    capture_output=True, text=True, check=False)
+            except Exception:
+                r3 = None
+            if r3 is not None and r3.returncode == 0 and "SAME" in (r3.stdout or ""):
+                reuse = cand
+                break
+        if reuse is not None:
+            lnk = reuse
+        else:
+            n = 2
+            while lnk.exists():  # 多实例：已存在则编号副本（同 mac 桌面 .app 编号逻辑）
+                lnk = desk_dir / f"星港发射台-{n}.lnk"
+                n += 1
+        ps = ('$ws = New-Object -ComObject WScript.Shell; '
+              f'$s = $ws.CreateShortcut("{lnk}"); '
+              f'$s.TargetPath = "{target_path}"; '
+              f'$s.Arguments = \'{target_args}\'; '
+              f'$s.IconLocation = "{ico}"; '
+              f'$s.WorkingDirectory = "{DEPLOY_DIR}"; '
+              '$s.Save()')
+        try:
+            r2 = subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=False)
+        except Exception:
+            r2 = None
+        if r2 is not None and r2.returncode == 0:
+            print(f"[星港发射台] 桌面快捷方式已生成: {lnk}", flush=True)
+        else:
+            print(f"[星港发射台] 快捷方式生成失败，可右键 {target} 手动创建（图标: {ico}）", flush=True)
+    elif sys.platform == "darwin":
+        print("[星港发射台] macOS 桌面图标由 自助初始化.command 生成（星港发射台.app），无需本命令", flush=True)
+    else:
+        icon_png = Path.home() / ".local" / "share" / "icons" / "starport.png"
+        icon_png.parent.mkdir(parents=True, exist_ok=True)
+        icon_png.write_bytes(_rocket_png_bytes(64))
+        py = shutil.which("python3") or sys.executable
+        entry = (
+            "[Desktop Entry]\n"
+            "Type=Application\n"
+            "Name=星港发射台\n"
+            "Comment=SkillForge 技能统一入口\n"
+            f'Exec=sh -c \'cd "{DEPLOY_DIR}" && "{py}" launchpad.py --open; echo 按回车停止星港; read x\'\n'
+            f"Icon={icon_png}\n"
+            "Terminal=true\n"
+            "Categories=Utility;\n"
+        )
+        app_dir = Path.home() / ".local" / "share" / "applications"
+        app_dir.mkdir(parents=True, exist_ok=True)
+        (app_dir / "starport.desktop").write_text(entry, encoding="utf-8")
+        desk = Path.home() / "Desktop"
+        if desk.is_dir():
+            dfile = desk / "星港发射台.desktop"
+            dfile.write_text(entry, encoding="utf-8")
+            try:
+                dfile.chmod(0o755)
+            except OSError:
+                pass
+        print("[星港发射台] Linux 桌面图标已生成（应用菜单 starport.desktop + 桌面副本）", flush=True)
+
+
 def _check_python() -> None:
     """Python 版本门禁：星港要求 3.8+（Path.unlink missing_ok 等特性）。
     版本过低直接报出升级指引退出，不让用户面对莫名语法错误。"""
@@ -2359,6 +2951,88 @@ def _check_python() -> None:
             % sys.version.split()[0]
         )
         sys.exit(1)
+
+
+def _page_upgrade_info() -> dict:
+    """页面升级检测（@1.3.67）：落盘页面 vs 技能包模板的版本/改动/升级内容。
+    upgradable=True 表示有新版可升；modified=True 表示用户改过页面（自动戳同步不动它，
+    需用户确认后升级）。"""
+    p = _dashboard()   # 附带静默自愈：未改过的旧版会被自动同步掉
+    src = SKILL_DIR / "resources" / "launch.html"
+    cur = _page_ver(p)
+    latest = _page_ver(src)
+    old_hash = _sha256_hex(p)
+    rec = ""
+    try:
+        rec = _template_stamp_path(p).read_text(encoding="utf-8").strip()
+    except Exception:
+        pass
+    modified = bool(rec) and old_hash != rec
+    changes = []
+    for v in range(cur + 1, latest + 1):
+        changes.extend(PAGE_CHANGELOG.get(v, []))
+    if not changes and cur < latest:
+        changes = [f"页面模板已更新至 @{latest}（新版样式与交互修复）"]
+    skip = _read_skip_ver(p)
+    skipped = skip > 0 and skip == latest   # 只静默被记住的那个版本；更新版本恢复提示
+    return {"current": cur, "latest": latest, "modified": modified,
+            "upgradable": cur < latest, "changes": changes,
+            "prompt": "升级星港页面", "skipped": skipped}
+
+
+def _prompt_page_upgrade(info: dict) -> None:
+    """双击启动器启动时的升级确认弹框（@1.3.67）：页面有新版且用户改过 → 询问是否升级。
+    弹框失败（无 GUI 会话）静默降级为日志；页面内横幅随时可升级。"""
+    cur, latest = info["current"], info["latest"]
+    lines = "\n".join(f"  · {c}" for c in info["changes"][:4])
+    msg = (f"星港页面有新版 @{latest}（你当前 @{cur}）。\n\n"
+           f"升级内容：\n{lines}\n\n"
+           f"注意：你的页面有自定义修改，升级将换成新版模板（旧页自动备份）。\n"
+           f"选「不再提示」则此版本不再提醒，新版本发布时会再次询问。")
+    try:
+        def _remember():
+            """「不再提示」：按版本号记住（新版本发布时 latest 变化，恢复提示）"""
+            _write_skip_ver(_dashboard(), latest)
+            print(f"[星港发射台] 已记住选择：@{latest} 不再提示（出新版本时会再次询问）", flush=True)
+
+        if sys.platform == "darwin":
+            m = msg.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+            r = subprocess.run([
+                "osascript", "-e",
+                'tell application "System Events" to activate',
+                "-e",
+                f'set ans to display dialog "{m}" buttons {{"不再提示", "暂不升级", "立即升级"}} '
+                f'default button "立即升级" with icon note',
+                "-e", "return button returned of ans"
+            ], capture_output=True, text=True, check=False, timeout=30)
+            out = r.stdout or ""
+            if r.returncode == 0 and "立即升级" in out:
+                _sync_template_page(_dashboard(), force=True)
+                print("[星港发射台] 页面已按确认升级到最新版", flush=True)
+            elif "不再提示" in out:
+                _remember()
+            else:
+                print("[星港发射台] 页面升级已暂不（页面内横幅可随时升级）", flush=True)
+        elif sys.platform.startswith("win"):
+            ps_msg = msg.replace('"', '""').replace("\n", "`n")
+            r = subprocess.run([
+                "powershell", "-NoProfile", "-Command",
+                "Add-Type -AssemblyName System.Windows.Forms; "
+                f"$r=[System.Windows.Forms.MessageBox]::Show(\"{ps_msg}\", "
+                "\"星港页面升级\", \"YesNoCancel\", \"Question\"); "
+                "if ($r -eq 'Yes') { 'YES' } elseif ($r -eq 'Cancel') { 'SKIP' } else { 'NO' }"
+            ], capture_output=True, text=True, check=False, timeout=30)
+            out = r.stdout or ""
+            if "YES" in out:
+                _sync_template_page(_dashboard(), force=True)
+                print("[星港发射台] 页面已按确认升级到最新版", flush=True)
+            elif "SKIP" in out:
+                _remember()
+            else:
+                print("[星港发射台] 页面升级已暂不（页面内横幅可随时升级）", flush=True)
+    except Exception as e:
+        # subprocess.TimeoutExpired 也落这里：弹框超时/不可用一律静默降级，不阻塞服务启动
+        print(f"[星港发射台] 升级确认弹框不可用或超时: {e}（页面内横幅可升级）", flush=True)
 
 
 def _read_launchpad_config():
@@ -2422,11 +3096,17 @@ def _assert_deploy_dir_ready() -> None:
             problems.append(f"发射台页面缺失：{dash_path}（配置 user-config.md 的 HTML_DIR）")
     if not problems:
         return
+    if sys.platform.startswith("win"):
+        init_hint = "双击 自助初始化.bat 重新选目录"
+    elif sys.platform == "darwin":
+        init_hint = "双击 自助初始化.command 重新选目录"
+    else:
+        init_hint = "运行安装脚本重新选目录"
     msg = "星港发射台启动自检失败：\n\n• " + "\n• ".join(problems) + (
         "\n\n建议：\n"
         "1) 双击桌面「星港发射台」启动器重新安装（会自动探测目录）\n"
         "2) 或对 AI 说「打开星港」让它帮你诊断\n"
-        "3) 或双击 自助初始化.command 重新选目录"
+        "3) " + init_hint
     )
     print(f"[星港发射台] {msg}", flush=True)
     # 弹框（macOS osascript / Windows PowerShell / Linux notify-send）；弹不出来就只打日志
@@ -2437,9 +3117,13 @@ def _assert_deploy_dir_ready() -> None:
                 f'display dialog "{msg}" buttons {{"知道了"}} default button 1 with icon stop'
             ], check=False)
         elif sys.platform.startswith("win"):
+            # @1.3.64 修复两处：① MessageBox] 前缺 [ 的语法错误（PowerShell 直接报错不弹窗）；
+            # ② 缺 Add-Type 装载 System.Windows.Forms；消息内换行转反引号 n、双引号转义
+            ps_msg = msg.replace('"', '""').replace("\n", "`n")
             subprocess.run([
                 "powershell", "-NoProfile", "-Command",
-                f'[void](System.Windows.Forms.MessageBox]::Show("{msg}", "星港发射台启动失败", "OK", "Error"))'
+                "Add-Type -AssemblyName System.Windows.Forms; "
+                f'[void][System.Windows.Forms.MessageBox]::Show("{ps_msg}", "星港发射台启动失败", "OK", "Error")'
             ], check=False)
         elif shutil.which("notify-send"):
             subprocess.run([
@@ -2509,6 +3193,12 @@ def main():
     if "--init-local" in args:
         cmd_init_local()
         return
+    if "--desktop-icon" in args:
+        cmd_desktop_icon()
+        return
+    if "--sync-page" in args:
+        cmd_sync_page()
+        return
     _assert_deploy_dir_ready()  # 部署目录自检：缺 launchpad.py / 页面缺失 → 弹框提示并中止
     _fail_load()               # 载入上次的启动失败记录（重启星港后仍能显示失败原因）
     base = 8765
@@ -2558,6 +3248,18 @@ def main():
     dash = _dashboard()
     if dash != SKILL_DIR / "resources" / "launch.html":
         print(f"[星港发射台] 页面文件（LAUNCHPAD_HTML）→ {dash}", flush=True)
+    # @1.3.67：双击启动器启动（LP_LAUNCHED=1）→ 页面有新版且改过时弹框确认升级；
+    # AI 起的服务不带该环境变量 → 不弹框，仅页面内横幅监测（横幅可复制提示词让 AI 升级）
+    if os.environ.get("LP_LAUNCHED", "").strip() == "1":
+        try:
+            up = _page_upgrade_info()
+            if up["upgradable"] and up["modified"] and not up["skipped"]:
+                _prompt_page_upgrade(up)
+            elif up["upgradable"]:
+                # 未改过：静默自愈已换新版，无需打扰
+                print(f"[星港发射台] 页面模板已自动同步至 @{up['latest']}", flush=True)
+        except Exception as e:
+            print(f"[星港发射台] 启动升级检测跳过: {e}", flush=True)
     if host not in ("127.0.0.1", "localhost"):
         lan = _lan_ip()
         if TOKEN:

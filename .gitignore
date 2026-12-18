@@ -19,3 +19,13 @@ user-config.upstream.md
 # 星港运行态日志（按部署目录生成，不进包/不进库）
 launchpad/logs/
 .trae-html-share-packages/
+
+# mentor 安装运行态（本机清单/调试产物不进包）
+mentor/.installed-manifest
+mentor/.tmp-docs/
+
+# mentor 部署版运行时数据（持仓/配置/预设 JSON 不进包；示例与 IP 库为发行物）
+mentor/deploy/data/*
+!mentor/deploy/data/holdings.example.csv
+!mentor/deploy/data/ip2region.xdb
+

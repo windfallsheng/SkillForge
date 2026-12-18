@@ -1,0 +1,8 @@
+akshare>=1.14.0
+baostock>=0.8.9
+pandas>=2.0.0
+pyarrow>=14.0.0
+pyyaml>=6.0
+streamlit>=1.32.0
+openai>=1.30.0
+py-ip2region>=3.0.0

@@ -6,9 +6,9 @@
 
 ```yaml
 LAUNCH: skill
-CONFIG_VERSION: 1
+CONFIG_VERSION: 2
 DIR: ~/mentor                 # 看板落盘根目录（mentor.html + data/ + outputs/ + assets/ 都在这里）
-PYXIS_HOME: ~/Pyxis           # 计算核心仓库路径（refresh 链挂载）——改成你本机 Pyxis 仓库实际路径
+CORE_HOME: ~/Pyxis           # 计算核心仓库路径（refresh 链挂载）——改成你本机计算核心仓库实际路径
 THEME: night-gold           # 默认主题（night-gold / tech-blue / warm-gold / mint / paper / bull-red / terminal）
 PORT: 8933                   # 本地服务端口（占用自动顺延）
 ```

@@ -69,6 +69,7 @@ registry 是「全局模块目录」——列出「有哪些模块可挂」，�
   "budget":    { "title": "记账", "category": "finance", "url": "modules/budget.html",    "builtin": true },
   "crm":       { "title": "客户", "category": "sales",   "url": "modules/crm.html",       "builtin": true },
   "design":    { "title": "交付", "category": "design",  "url": "modules/design.html",    "builtin": true },
+  "books":     { "title": "藏书", "category": "read",    "url": "modules/books.html",     "builtin": true },
   "mentor":    { "title": "谋定", "category": "invest",  "url": "http://127.0.0.1:8933/mentor.html",        "kind": "skillforge" },
   "pouch":     { "title": "锦囊", "category": "product", "url": "http://127.0.0.1:8952/prompt-pouch.html", "kind": "skillforge" }
 }
