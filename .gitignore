@@ -29,3 +29,6 @@ mentor/deploy/data/*
 !mentor/deploy/data/holdings.example.csv
 !mentor/deploy/data/ip2region.xdb
 
+
+# 部署版实例 ID（服务器首跑自动生成，不随包分发）
+mentor/deploy/web/.mentor-id
