@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@105">
+<meta name="sf-template" content="mentor@106">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -1641,13 +1641,14 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
 .ai-hd-avatar svg .ai-star, .ai-hd-avatar svg .ai-star-sm { fill: #0a0d12; }
 .ai-title { font-size: .95rem; font-weight: 700; color: var(--px-text); display: flex; align-items: center; gap: 6px; }
 .ai-title .ai-rename { background: none; border: none; cursor: pointer; color: var(--px-muted);
-  font-size: .78rem; padding: 2px 4px; border-radius: 5px; }
+  font-size: .95rem; line-height: 1; padding: 2px 4px; border-radius: 5px; }
 .ai-title .ai-rename:hover { color: var(--px-accent); background: color-mix(in srgb, var(--px-text) 6%, transparent); }
-/* @70 会话内消息搜索条 + 分批加载 + 关键词高亮 */
-.ai-title .ai-searchbtn { background: none; border: none; cursor: pointer; color: var(--px-muted);
+/* @70 会话内消息搜索条 + 分批加载 + 关键词高亮
+   @106 标题栏图标放大：✎/🔍/分享 同 16px 规格（原 ✎ 0.78rem、🔍 14px 偏小） */
+.ai-title .ai-searchbtn, .ai-title .ai-sharebtn { background: none; border: none; cursor: pointer; color: var(--px-muted);
   font-size: .8rem; padding: 2px 4px; border-radius: 5px; display: inline-flex; align-items: center; }
-.ai-title .ai-searchbtn:hover { color: var(--px-accent); background: color-mix(in srgb, var(--px-text) 6%, transparent); }
-.ai-title .ai-searchbtn svg { width: 14px; height: 14px; }
+.ai-title .ai-searchbtn:hover, .ai-title .ai-sharebtn:hover { color: var(--px-accent); background: color-mix(in srgb, var(--px-text) 6%, transparent); }
+.ai-title .ai-searchbtn svg, .ai-title .ai-sharebtn svg { width: 16px; height: 16px; }
 /* @90 显隐改 .open 类 + max-height 过渡（向下弹出/向上收起）；@77 wrap：窄屏日期框自动折行 */
 .ai-searchbar { display: flex; gap: 6px; align-items: center; padding: 0 10px; max-height: 0; overflow: hidden; border-bottom: 0 solid var(--px-border); background: var(--px-side); flex-wrap: wrap; transition: max-height .3s cubic-bezier(.4,0,.2,1), padding .3s cubic-bezier(.4,0,.2,1), border-bottom-width .3s cubic-bezier(.4,0,.2,1); }
 .ai-searchbar.open { max-height: 132px; padding: 6px 10px; border-bottom-width: 1px; }
@@ -1885,6 +1886,42 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
 .mm-hd .mm-close { background: none; border: none; color: var(--px-sub); cursor: pointer; font-size: 1.1rem; }
 .mm-hd .mm-close:hover { color: var(--px-text); }
 .mm-body { overflow-y: auto; padding: 16px 18px; }
+/* @106 分享会话消息弹框（勾选消息默认全选 + 有效期三档） */
+.ai-share-mask { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -46%); z-index: 97;
+  width: 560px; max-width: 94vw; max-height: 82vh; display: none; flex-direction: column;
+  background: var(--px-card); border: 1px solid var(--px-border); border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(0,0,0,.6); overflow: hidden; }
+.ai-share-mask.open { display: flex; animation: mmIn .22s ease; }
+.as-hd { padding: 14px 18px; border-bottom: 1px solid var(--px-border); background: var(--px-side);
+  display: flex; align-items: center; justify-content: space-between; }
+.as-hd h3 { margin: 0; font-size: 1rem; color: var(--px-text); }
+.as-close { background: none; border: none; color: var(--px-sub); cursor: pointer; font-size: 1.1rem; }
+.as-close:hover { color: var(--px-text); }
+.as-body { overflow-y: auto; padding: 14px 18px; }
+.as-tip { font-size: .76rem; color: var(--px-sub); line-height: 1.6; margin: 0 0 10px; }
+.as-ttl { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: .85rem;
+  padding: 8px 12px; border: 1px solid var(--px-border); border-radius: 9px;
+  background: var(--px-side); margin-bottom: 10px; }
+.as-ttl-label { color: var(--px-sub); }
+.as-ttl-opt { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.as-ttl-opt input { accent-color: var(--px-accent); margin: 0; }
+.as-selbar { display: flex; align-items: center; gap: 10px; font-size: .82rem; color: var(--px-sub);
+  padding: 4px 2px 8px; }
+.as-selbar label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.as-selbar input { accent-color: var(--px-accent); margin: 0; }
+.as-list { max-height: 40vh; overflow-y: auto; border: 1px solid var(--px-border); border-radius: 9px; }
+.as-item { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px;
+  border-bottom: 1px solid var(--px-border); cursor: pointer; }
+.as-item:last-child { border-bottom: none; }
+.as-item:hover { background: color-mix(in srgb, var(--px-text) 4%, transparent); }
+.as-item input { margin-top: 3px; accent-color: var(--px-accent); flex: 0 0 auto; }
+.as-item .as-who { font-size: .72rem; color: var(--px-sub); flex: 0 0 auto; min-width: 30px; margin-top: 2px; }
+.as-item .as-who.bot { color: var(--px-accent); }
+.as-item .as-txt { font-size: .8rem; color: var(--px-text); line-height: 1.55; word-break: break-word;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; flex: 1; min-width: 0; }
+.as-ft { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 18px;
+  border-top: 1px solid var(--px-border); background: var(--px-side); }
+.as-ft button { width: auto; margin: 0; }
 .mm-tip { font-size: .76rem; color: var(--px-sub); line-height: 1.6; margin: 0 0 12px;
   background: color-mix(in srgb, var(--px-text) 4%, transparent); border: 1px solid var(--px-border); border-radius: 9px; padding: 9px 12px; }
 .mm-tip b { color: var(--px-accent-2); }
@@ -5860,23 +5897,60 @@ function aiCurChat() {
   aiState.curId = hit.id;
   return hit;
 }
-/* @56 消息分享（仅部署版 admin）：选中消息生成匿名只读快照链接，管理页可随时撤销
+/* @106 消息分享（仅部署版 admin）：会话头部「分享」按钮 → 弹窗勾选消息（默认全选）
+   + 有效期三档（7 天/30 天/长期有效），生成匿名只读快照链接；管理页「分享链接」区可改期/删除。
    @99 复制兜底：手机 HTTP 环境无 navigator.clipboard（非安全上下文），回退 execCommand；
        两路都失败提示长按输入框复制，不再静默无反应 */
-function aiShareMsg(i) {
+var AI_SHARE_TTL_LABEL = { "7d": "7 天", "30d": "30 天", "forever": "长期有效" };
+function aiOpenShare() {
   var c = aiCurChat();
-  var m = c.messages[i];
-  if (!m) return;
+  if (!c.messages.length) { toast("当前会话还没有消息", false); return; }
+  var mask = document.getElementById("aiShareMask");
+  if (!mask) return;
+  var html = "";
+  c.messages.forEach(function (m, i) {
+    var bot = m.role === "assistant";
+    var brief = String(m.content || "").replace(/\s+/g, " ").slice(0, 120);
+    html += "<label class=\"as-item\"><input type=\"checkbox\" data-si=\"" + i + "\" checked>"
+      + "<span class=\"as-who " + (bot ? "bot" : "") + "\">" + (bot ? "AI" : "我") + "</span>"
+      + "<span class=\"as-txt\">" + esc(brief) + "</span></label>";
+  });
+  aiEl("aiShareList").innerHTML = html;
+  aiEl("aiShareAll").checked = true;
+  aiShareSyncCount();
+  openMask(mask);
+}
+function aiShareSyncCount() {
+  var mask = document.getElementById("aiShareMask");
+  var boxes = mask.querySelectorAll(".as-item input");
+  var n = 0;
+  boxes.forEach(function (b) { if (b.checked) n++; });
+  aiEl("aiShareCount").textContent = "已选 " + n + " / " + boxes.length + " 条";
+  aiEl("aiShareAll").checked = n > 0 && n === boxes.length;
+}
+function aiShareGo() {
+  var c = aiCurChat();
+  var mask = document.getElementById("aiShareMask");
+  var indexes = [];
+  mask.querySelectorAll(".as-item input").forEach(function (b) {
+    if (b.checked) indexes.push(+b.getAttribute("data-si"));
+  });
+  if (!indexes.length) { toast("请至少勾选一条消息", false); return; }
+  var ttl = "7d";
+  mask.querySelectorAll("input[name=aiShareTtl]").forEach(function (r) { if (r.checked) ttl = r.value; });
+  closeMask(mask);
+  toast("正在生成分享链接…");
   fetch("api/share", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat: c.id, index: i })
+    body: JSON.stringify({ chat: c.id, indexes: indexes, ttl: ttl })
   }).then(function (r) { return r.json(); }).then(function (d) {
     if (!d.ok) { toast(d.error || "分享失败", false); return; }
     var url = location.origin + d.url;
+    var label = AI_SHARE_TTL_LABEL[ttl] || ttl;
     qdDialog({
-      title: "分享这条消息（任何人可看，仅此一条）",
-      body: "链接已生成，长期有效（管理页「分享链接」区可随时撤销）。复制后发给朋友，对方无需登录即可匿名查看这条消息。",
+      title: "分享 " + d.count + " 条消息（任何人可看）",
+      body: "链接已生成，有效期「" + label + "」（管理页「分享链接」区可改期或删除）。复制后发给朋友，对方无需登录即可匿名查看。",
       input: true, def: url, okText: "复制链接"
     }).then(function (val) {
       if (!val) return;
@@ -6481,11 +6555,11 @@ function aiRenderPills() {
 /* @36 气泡星头像：与悬浮球同源形象（bot 金盘黑泡白星；user 线框人形，随主题色） */
 var AI_AVA_BOT = "<svg viewBox=\"0 0 24 24\" fill=\"none\"><path class=\"ai-bubble\" d=\"M8.4 7.2h7.2a3.4 3.4 0 0 1 3.4 3.4v3.8a3.4 3.4 0 0 1-3.4 3.4H8.4a3.4 3.4 0 0 1-3.4-3.4v-3.8a3.4 3.4 0 0 1 3.4-3.4z\"/><path class=\"ai-bubble\" d=\"M3.2 9.5h1.8a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3.2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z\"/><path class=\"ai-bubble\" d=\"M19 9.5h1.8a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H19a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z\"/><path class=\"ai-star ai-ant\" d=\"M11.3 2.8h1.4v4.4h-1.4z\"/><circle class=\"ai-star-sm ai-ant-ball\" cx=\"12\" cy=\"2.1\" r=\"1.35\"/><circle class=\"ai-star ai-eye\" cx=\"9.35\" cy=\"11.05\" r=\"1.3\"/><circle class=\"ai-star ai-eye\" cx=\"14.65\" cy=\"11.05\" r=\"1.3\"/><path class=\"ai-star ai-mouth\" d=\"M10.05 14.25h3.9a.7.7 0 0 1 .7.7 2.15 2.15 0 0 1-5.3 0 .7.7 0 0 1 .7-.7z\"/></svg>";
 var AI_AVA_USER = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"8\" r=\"3.4\"/><path d=\"M5.5 19.5c1.3-3 3.6-4.5 6.5-4.5s5.2 1.5 6.5 4.5\"/></svg>";
-/* @78 消息操作图标（复制/重新生成/重新发送/分享/删除）：16px 内联 SVG 随主题色，悬停 title 提示 */
+/* @78 消息操作图标（复制/重新生成/重新发送/删除）：16px 内联 SVG 随主题色，悬停 title 提示
+   @106 消息级分享移除：分享入口上移到会话头部「分享」按钮（多选 + 有效期） */
 var AI_IC_COPY = "<svg viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5.5\" y=\"5.5\" width=\"8\" height=\"8\" rx=\"1.5\"/><path d=\"M10.5 5.5v-2A1.5 1.5 0 0 0 9 2H4A1.5 1.5 0 0 0 2.5 3.5V9A1.5 1.5 0 0 0 4 10.5h1.5\"/></svg>";
 var AI_IC_REGEN = "<svg viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M13.5 8a5.5 5.5 0 1 1-1.6-3.9\"/><path d=\"M13.5 1.8v3.2h-3.2\"/></svg>";
 var AI_IC_RESEND = "<svg viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 8.5 8 3l6 5.5\"/><path d=\"M5 8.5V13h6V8.5\"/></svg>";
-var AI_IC_SHARE = "<svg viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"3.5\" cy=\"8\" r=\"1.8\"/><circle cx=\"12.5\" cy=\"3\" r=\"1.8\"/><circle cx=\"12.5\" cy=\"13\" r=\"1.8\"/><path d=\"M5.2 7.2 10.8 3.8M5.2 8.8l5.6 3.4\"/></svg>";
 var AI_IC_DEL = "<svg viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.5 4h11\"/><path d=\"M6.5 2.5h3\"/><path d=\"M4 4l.7 9A1.5 1.5 0 0 0 6.2 14.3h3.6a1.5 1.5 0 0 0 1.5-1.3L12 4\"/><path d=\"M6.5 7v4M9.5 7v4\"/></svg>";
 function aiMsgOp(attr, i, icon, tip) {
   return "<button type=\"button\" " + attr + "=\"" + i + "\" title=\"" + tip + "\">" + icon + "</button>";
@@ -6530,7 +6604,6 @@ function aiRenderMsgs() {
           + (i === c.messages.length - 1 ? aiMsgOp("data-regen", i, AI_IC_REGEN, "重新生成") : "")
         : aiMsgOp("data-copymd", i, AI_IC_COPY, "复制")
           + aiMsgOp("data-resend", i, AI_IC_RESEND, "重新发送"))
-      + (CLOUD && IS_ADMIN ? aiMsgOp("data-share", i, AI_IC_SHARE, "分享") : "")
       + aiMsgOp("data-delmsg", i, AI_IC_DEL, "删除")
       + "</span></div></div></div>";
   });
@@ -7018,8 +7091,27 @@ function aiInit() {
         adm.addEventListener("click", function () { window.open("/admin", "_blank", "noopener"); });
       } else adm.style.display = "none";
     }
+    /* @106 会话头部分享按钮：仅 admin 显示，弹窗勾选消息（默认全选）+ 有效期生成链接 */
+    var sh = aiEl("aiShareBtn");
+    if (sh) sh.style.display = IS_ADMIN ? "" : "none";
     var ft = document.querySelector(".ai-foot");
     if (ft) ft.textContent = "回复由服务端配置的大模型生成，仅供参考，不构成投资建议";
+  }
+  /* @106 会话头部分享弹框：打开/勾选/全选/生成链接 */
+  var shBtn = aiEl("aiShareBtn");
+  if (shBtn) shBtn.addEventListener("click", aiOpenShare);
+  var asMask = document.getElementById("aiShareMask");
+  if (asMask) {
+    aiEl("aiShareClose").addEventListener("click", function () { closeMask(asMask); });
+    aiEl("aiShareCancel").addEventListener("click", function () { closeMask(asMask); });
+    aiEl("aiShareGo").addEventListener("click", aiShareGo);
+    aiEl("aiShareAll").addEventListener("change", function () {
+      var on = aiEl("aiShareAll").checked;
+      asMask.querySelectorAll(".as-item input").forEach(function (b) { b.checked = on; });
+      aiShareSyncCount();
+    });
+    aiEl("aiShareList").addEventListener("change", aiShareSyncCount);
+    asMask.addEventListener("click", function (e) { if (e.target === asMask) closeMask(asMask); });
   }
   aiFabDragInit();   /* @97 fab click 已由 document 捕获委托接管（提前绑定） */
   aiEl("aiMask").addEventListener("click", aiCloseDrawer);
@@ -7090,7 +7182,7 @@ function aiInit() {
   /* 消息区事件委托：复制原文 / 删除消息 / 代码块复制 */
 aiEl("aiMsgs").addEventListener("click", function (e) {
     var t = e.target;
-    var btn = t.closest ? t.closest("[data-copymd],[data-regen],[data-resend],[data-delmsg],[data-share],.ai-code-head button") : null;
+    var btn = t.closest ? t.closest("[data-copymd],[data-regen],[data-resend],[data-delmsg],.ai-code-head button") : null;
     if (!btn) return;
     var c = aiCurChat();
     if (btn.hasAttribute("data-copymd")) {
@@ -7124,8 +7216,6 @@ aiEl("aiMsgs").addEventListener("click", function (e) {
       if (aiState.streaming) { toast("正在生成回复，请先停止", false); return; }
       c.messages.splice(+btn.getAttribute("data-delmsg"), 1);
       aiRenderMsgs(); aiSaveSoon();
-    } else if (btn.hasAttribute("data-share")) {
-      aiShareMsg(+btn.getAttribute("data-share"));
     } else if (btn.closest(".ai-code-head")) {
       var code = btn.closest("pre").querySelector("code");
       if (code && navigator.clipboard) {
@@ -7200,6 +7290,7 @@ window.addEventListener("load", function () { aiEnsureMmd(); });
       <div class="ai-hd-body">
         <div class="ai-title">
           <span id="aiChatTitle">谋定助手</span>
+          <button class="ai-sharebtn" id="aiShareBtn" type="button" title="分享会话消息（选择消息 + 有效期）" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/></svg></button>
           <button class="ai-rename" id="aiRenameBtn" type="button" title="重命名会话">✎</button>
           <button class="ai-searchbtn" id="aiSearchBtn" type="button" title="搜索会话内消息"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
         </div>
@@ -7284,6 +7375,32 @@ window.addEventListener("load", function () { aiEnsureMmd(); });
     </div>
     <div class="mm-sec">默认使用</div>
     <div id="aiModelRadios"></div>
+  </div>
+</div>
+
+<!-- @106 分享会话消息弹框（勾选消息默认全选 + 有效期三档） -->
+<div class="ai-share-mask" id="aiShareMask" role="dialog" aria-label="分享会话消息">
+  <div class="as-hd">
+    <h3>⤴ 分享会话消息</h3>
+    <button class="as-close" id="aiShareClose" type="button">✕</button>
+  </div>
+  <div class="as-body">
+    <p class="as-tip">勾选要分享的消息（默认全选，可手动取消），生成只读链接，任何人打开即可查看，无需登录。</p>
+    <div class="as-ttl">
+      <span class="as-ttl-label">有效期</span>
+      <label class="as-ttl-opt"><input type="radio" name="aiShareTtl" value="7d" checked> 7 天</label>
+      <label class="as-ttl-opt"><input type="radio" name="aiShareTtl" value="30d"> 30 天</label>
+      <label class="as-ttl-opt"><input type="radio" name="aiShareTtl" value="forever"> 长期有效</label>
+    </div>
+    <div class="as-selbar">
+      <label><input type="checkbox" id="aiShareAll" checked> 全选</label>
+      <span class="as-count" id="aiShareCount"></span>
+    </div>
+    <div class="as-list" id="aiShareList"></div>
+  </div>
+  <div class="as-ft">
+    <button class="ghost" id="aiShareCancel" type="button">取消</button>
+    <button id="aiShareGo" type="button">生成分享链接</button>
   </div>
 </div>
 

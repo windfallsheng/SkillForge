@@ -129,7 +129,7 @@ disable-model-invocation: true
 
 ## 云部署（deploy/：一键上云 + 升级提示）
 
-本 skill 包内置部署版完整工程 `deploy/`（认证外壳 serve.py + core 计算链 + 页面 + vendor 五件套 + presets + geoip 库，结构见 deploy/README.md）。用户说「部署谋定/部署到服务器/云部署/部署到我的云」走任务⑤，说「升级部署/部署版升级」走任务⑥。部署版独有：**消息分享**——AI 会话中任意消息点「分享」（仅 admin）生成匿名只读链接 `/share/{id}`（独立夜主题快照页 + 轻 Markdown 渲染，无需登录即可看，管理页「分享链接」区可随时撤销）。
+本 skill 包内置部署版完整工程 `deploy/`（认证外壳 serve.py + core 计算链 + 页面 + vendor 五件套 + presets + geoip 库，结构见 deploy/README.md）。用户说「部署谋定/部署到服务器/云部署/部署到我的云」走任务⑤，说「升级部署/部署版升级」走任务⑥。部署版独有：**消息分享**——AI 会话头部「分享」按钮（仅 admin，与 ✎/🔍 同排放大）弹窗勾选消息（默认全选可手动取消）+ 有效期三档（7 天/30 天/长期有效）生成匿名只读链接 `/share/{id}`（独立夜主题快照页 + 轻 Markdown 渲染 + 多消息分条展示，无需登录即可看；管理页「分享链接」区显示消息数/有效期，可改期或删除——删除即链接失效、过期自动失效）。
 
 **部署档案**：`~/.qoder-cn/skills/mentor/deployments.json`（升级 skill 不覆盖本文件；不存在则视为无部署）。结构：`{"version": 1, "entries": [{"id": "<uuid>", "name": "<服务器别名>", "host": "user@host", "port": 22, "path": "/opt/mentor", "deploy_version": "1.0.0", "service": "mentor", "deployed_at": "<时间戳>", "password_set_at": "<密码设置时间>", "url": "http://host:8511"}]}`。
 

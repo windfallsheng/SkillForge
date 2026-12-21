@@ -1068,12 +1068,27 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
     share_rows = ""
     for s in shares:
         sid = str(s.get("id", ""))
-        who = "AI" if s.get("role") == "assistant" else "用户"
+        n = len(s.get("messages") or []) if s.get("v") == 2 else 1
+        ttl = str(s.get("ttl") or "forever")
+        exp = s.get("expires_at")
+        if isinstance(exp, (int, float)) and exp > 0:
+            exp_txt = time.strftime("%m-%d %H:%M", time.localtime(float(exp)))
+            if time.time() > float(exp):
+                exp_txt = "<span style='color:var(--danger)'>已过期 " + exp_txt + "</span>"
+        else:
+            exp_txt = "长期有效"
+        ttl_sel = "".join(
+            f"<option value='{k}' {'selected' if k == ttl else ''}>{v}</option>"
+            for k, v in _SHARE_TTL_LABEL.items())
         share_rows += (f"<tr><td><a href='/share/{sid}' target='_blank' rel='noopener'>/share/{sid}</a></td>"
-                       f"<td>{s.get('chat_title','')}</td><td>{who}</td><td>{s.get('created_at','')}</td>"
-                       f"<td><form method='post' action='/api/share/revoke' style='margin:0'>"
+                       f"<td>{s.get('chat_title','')}</td><td>{n} 条</td><td>{exp_txt}</td><td>{s.get('created_at','')}</td>"
+                       f"<td><form method='post' action='/api/share/update_expiry' style='margin:0;display:inline-flex;gap:4px'>"
                        f"<input type='hidden' name='id' value='{sid}'>"
-                       f"<button class='danger' style='margin:0;padding:5px 12px;font-size:.8rem;width:auto'>撤销</button>"
+                       f"<select name='ttl' style='margin:0;padding:4px 6px;font-size:.8rem;width:auto'>{ttl_sel}</select>"
+                       f"<button style='margin:0;padding:5px 10px;font-size:.8rem;width:auto'>改期</button></form>"
+                       f"<form method='post' action='/api/share/revoke' style='margin:0'>"
+                       f"<input type='hidden' name='id' value='{sid}'>"
+                       f"<button class='danger' style='margin:0;padding:5px 12px;font-size:.8rem;width:auto'>删除</button>"
                        f"</form></td></tr>")
     bt_rows = ""
     for x in (bt_hist or [])[:20]:
@@ -1099,7 +1114,7 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M8.4 8.4a5.1 5.1 0 0 0 0 7.2M15.6 8.4a5.1 5.1 0 0 1 0 7.2M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13"/></svg> 活跃会话<span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>登录时间</th><th>角色</th><th>位置</th><th>IP</th></tr>{sess_rows}</table></div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="m8.9 10.8 6.2-3.6M8.9 13.2l6.2 3.6"/></svg> 分享链接<span class="fold-arw"></span></h2>
-<div class="fold-sec"><table><tr><th>链接</th><th>会话</th><th>角色</th><th>创建时间</th><th></th></tr>{share_rows or "<tr><td colspan='5' style='color:var(--sub)'>暂无分享（在会话消息上点「分享」生成）</td></tr>"}</table></div>
+<div class="fold-sec"><table><tr><th>链接</th><th>会话</th><th>消息</th><th>有效期</th><th>创建时间</th><th></th></tr>{share_rows or "<tr><td colspan='6' style='color:var(--sub)'>暂无分享（在会话头部点「分享」按钮生成）</td></tr>"}</table></div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 3.5V9H9"/><path d="M12 8v4.2l3 1.8"/></svg> 回测历史<span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>生成时间</th><th>回测区间</th><th>总收益</th><th></th><th></th></tr>{bt_rows or "<tr><td colspan='5' style='color:var(--sub)'>暂无回测历史（管理端跑过一次回测后自动留档 20 份）</td></tr>"}</table></div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3.5" y="4" width="17" height="5" rx="1.2"/><path d="M5.5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13.5h4"/></svg> 数据备份<span class="fold-arw"></span></h2>
@@ -1123,6 +1138,9 @@ _CHAT_MAX_OUTPUT = 2 * 1024 * 1024
 _CHAT_TIMEOUT = 25        # 上游连接/单次读超时（秒）
 _CHAT_IDLE = 180          # 流式空闲超时（秒）
 SHARE_DIR = ROOT / "outputs" / "share"   # 消息分享快照（匿名只读页数据源，撤销即删）
+_SHARE_TTLS = {"7d": 7 * 86400, "30d": 30 * 86400, "forever": None}   # 分享有效期档位（forever=长期有效）
+_SHARE_TTL_LABEL = {"7d": "7 天", "30d": "30 天", "forever": "长期有效"}
+_SHARE_MAX_MSGS = 50   # 单次分享最多消息条数
 
 
 def _ai_models_from_yaml():
@@ -1317,6 +1335,7 @@ body{background-color:var(--bg);color:var(--tx);font-family:-apple-system,BlinkM
 .body code{background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:6px;padding:1px 7px;font-size:.88em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#cfe3ff}
 .body pre{background:#080d1a;border:1px solid var(--border);border-radius:10px;padding:14px 16px;overflow-x:auto;margin:0 0 14px}
 .body pre code{background:none;border:none;padding:0;font-size:.88rem;color:#c8d4f0}
+.msg+.msg{border-top:1px dashed var(--border);margin-top:26px;padding-top:24px}
 .foot{text-align:center;color:var(--sub);font-size:.75rem;margin-top:26px;line-height:1.8}
 .foot a{color:var(--sub)}
 @media (max-width:560px){.card{padding:20px 16px}body{padding:20px 10px 40px}}
@@ -1326,10 +1345,9 @@ body{background-color:var(--bg);color:var(--tx);font-family:-apple-system,BlinkM
 <div class="wrap">
 <div class="brand"><span class="dot"></span>谋定 · 消息分享</div>
 <div class="card">
-<div class="head"><span class="who __ROLE_CLS__">__ROLE_NAME__</span>__MODEL__<span class="time">__TIME__</span></div>
-<div class="body">__BODY__</div>
+__MSGS__
 </div>
-<div class="foot">此页为该条消息的只读快照 · 来自会话「__TITLE__」<br><a href="/">打开「谋定」投资罗盘查看完整会话</a></div>
+<div class="foot">此页为会话「__TITLE__」的 __N__ 条消息只读快照 · __EXP__<br><a href="/">打开「谋定」投资罗盘查看完整会话</a></div>
 </div>
 </body>
 </html>
@@ -1337,17 +1355,34 @@ body{background-color:var(--bg);color:var(--tx);font-family:-apple-system,BlinkM
 
 
 def _share_page(rec) -> bytes:
-    """独立分享页：夜主题深色卡片 + 消息快照，匿名只读、无外部资源依赖。"""
+    """独立分享页：夜主题深色卡片 + 消息快照（多消息），匿名只读、无外部资源依赖。"""
     title = _share_escape(rec.get("chat_title") or "谋定会话")
-    role_name = "谋定 AI" if rec.get("role") == "assistant" else "提问者"
-    role_cls = "bot" if rec.get("role") == "assistant" else "user"
-    model = _share_escape(rec.get("model_name") or "")
-    model_html = f"<span class='model'>{model}</span>" if model.strip() else ""
-    t = _share_escape(rec.get("at") or "")
-    body = _share_body(rec.get("content", ""))
-    html = (SHARE_PAGE_TMPL.replace("__TITLE__", title).replace("__ROLE_NAME__", role_name)
-            .replace("__ROLE_CLS__", role_cls).replace("__MODEL__", model_html)
-            .replace("__TIME__", t).replace("__BODY__", body))
+    msgs = rec.get("messages")
+    if not isinstance(msgs, list) or not msgs:
+        # 兼容旧 v1 单消息记录
+        msgs = [{"role": rec.get("role"), "content": rec.get("content", ""),
+                 "at": rec.get("at"), "modelName": rec.get("model_name")}]
+    blocks = []
+    for m in msgs:
+        if not isinstance(m, dict):
+            continue
+        role_name = "谋定 AI" if m.get("role") == "assistant" else "提问者"
+        role_cls = "bot" if m.get("role") == "assistant" else "user"
+        model = _share_escape(m.get("modelName") or m.get("model_name") or "")
+        model_html = f"<span class='model'>{model}</span>" if model.strip() else ""
+        t = _share_escape(m.get("at") or "")
+        body = _share_body(m.get("content") or "")
+        blocks.append(
+            "<div class='msg'><div class='head'><span class='who {rcls}'>{rname}</span>{mh}"
+            "<span class='time'>{t}</span></div><div class='body'>{b}</div></div>".format(
+                rcls=role_cls, rname=role_name, mh=model_html, t=t, b=body))
+    exp = rec.get("expires_at")
+    if isinstance(exp, (int, float)) and exp > 0:
+        exp_txt = "有效期至 " + time.strftime("%Y-%m-%d %H:%M", time.localtime(float(exp)))
+    else:
+        exp_txt = "长期有效"
+    html = (SHARE_PAGE_TMPL.replace("__TITLE__", title).replace("__MSGS__", "".join(blocks))
+            .replace("__N__", str(len(blocks))).replace("__EXP__", exp_txt))
     return html.encode("utf-8")
 
 
@@ -1373,6 +1408,34 @@ body{background:#0b1020;color:#8ea0c9;font-family:-apple-system,BlinkMacSystemFo
 <div class="box"><div class="big">404</div>
 <div>分享不存在或已被撤销</div>
 <div class="sub">如需查看，请向分享人索取新的链接</div></div>
+</body>
+</html>
+"""
+    return html.encode("utf-8")
+
+
+def _share_expired() -> bytes:
+    """分享过期页：链接存在但已超过有效期。"""
+    html = """<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>分享已过期 · 谋定</title>
+<link rel="icon" href="/favicon.png" type="image/png">
+<style>
+body{background:#0b1020;color:#8ea0c9;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0}
+.box{text-align:center;line-height:2}
+.big{font-size:3rem;color:#e8ecf8}
+.sub{font-size:.9rem}
+.sub a{color:#f0b45a}
+</style>
+</head>
+<body>
+<div class="box"><div class="big">已过期</div>
+<div>这条分享已超过有效期</div>
+<div class="sub">如需继续查看，请向分享人索取新的链接</div></div>
 </body>
 </html>
 """
@@ -1690,6 +1753,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._revoke_share()
             return
+        if rel == "api/share/update_expiry":
+            if not self._require("admin"):
+                return
+            self._update_share_expiry()
+            return
         if rel == "api/admin/issue_guest":
             if not self._require("admin"):
                 return
@@ -1843,16 +1911,27 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"ok": True, "saved": len(chats)})
 
     def _post_share(self):
-        """POST /api/share：admin 从服务端会话存档取指定消息生成匿名只读快照。
-        正文以服务端存档为准（不信任前端提交的内容），返回 /share/{id} 链接。"""
+        """POST /api/share：admin 从服务端会话存档取指定消息（可多选）生成匿名只读快照。
+        正文以服务端存档为准（不信任前端提交的内容），支持有效期档位（7d/30d/forever）。
+        返回 /share/{id} 链接。"""
         data = self._body_json()
         if not isinstance(data, dict):
             self._json_err(422, "参数缺失")
             return
         chat_id = data.get("chat")
-        idx = data.get("index")
-        if not isinstance(chat_id, str) or not isinstance(idx, int):
+        indexes = data.get("indexes")
+        ttl = data.get("ttl", "7d")
+        if not isinstance(chat_id, str):
             self._json_err(422, "参数格式不对")
+            return
+        if not isinstance(indexes, list) or not all(isinstance(i, int) for i in indexes) or not indexes:
+            self._json_err(422, "请选择要分享的消息")
+            return
+        if len(indexes) > _SHARE_MAX_MSGS:
+            self._json_err(422, f"单次最多分享 {_SHARE_MAX_MSGS} 条消息")
+            return
+        if ttl not in _SHARE_TTLS:
+            self._json_err(422, "有效期参数不对")
             return
         chats = _load_chats_file(_ai_chat_file("admin", self._cookie("px_sid")))
         chat = next((c for c in chats if isinstance(c, dict) and c.get("id") == chat_id), None)
@@ -1860,47 +1939,108 @@ class Handler(BaseHTTPRequestHandler):
             self._json_err(404, "会话不存在")
             return
         msgs = chat.get("messages")
-        if not isinstance(msgs, list) or not (0 <= idx < len(msgs)):
+        if not isinstance(msgs, list):
             self._json_err(404, "消息不存在")
             return
-        msg = msgs[idx]
-        content = msg.get("content") if isinstance(msg, dict) else None
-        if not isinstance(content, str) or not content.strip():
-            self._json_err(422, "这条消息没有可分享的内容")
+        picked = []
+        for i in sorted(set(indexes)):
+            if not (0 <= i < len(msgs)):
+                self._json_err(404, "消息不存在")
+                return
+            m = msgs[i]
+            content = m.get("content") if isinstance(m, dict) else None
+            if not isinstance(content, str) or not content.strip():
+                continue   # 空消息自动跳过
+            picked.append({
+                "role": str(m.get("role") or "user")[:12],
+                "content": content[:20000],
+                "at": str(m.get("at") or "")[:40],
+                "modelName": str(m.get("modelName") or "")[:40],
+            })
+        if not picked:
+            self._json_err(422, "选中的消息没有可分享的内容")
             return
         share_id = secrets.token_urlsafe(9)
+        ttl_sec = _SHARE_TTLS[ttl]
         rec = {
-            "v": 1,
+            "v": 2,
             "id": share_id,
             "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
             "chat_title": str(chat.get("title") or "未命名会话")[:60],
-            "role": str(msg.get("role") or "user")[:12],
-            "content": content[:20000],
-            "at": str(msg.get("at") or "")[:40],
-            "model_name": str(msg.get("modelName") or "")[:40],
+            "ttl": ttl,
+            "expires_at": round(time.time() + ttl_sec) if ttl_sec else None,
+            "messages": picked,
         }
         SHARE_DIR.mkdir(parents=True, exist_ok=True)
         tmp = SHARE_DIR / (share_id + ".json.tmp")
         tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(tmp, SHARE_DIR / (share_id + ".json"))
-        self._json({"ok": True, "id": share_id, "url": "/share/" + share_id})
+        self._json({"ok": True, "id": share_id, "url": "/share/" + share_id,
+                    "count": len(picked)})
 
     def _revoke_share(self):
         """POST /api/share/revoke：删除分享快照，链接立即失效（404）。JSON 或表单均可。"""
-        if "json" in self.headers.get("Content-Type", ""):
+        is_json = "json" in self.headers.get("Content-Type", "")
+        if is_json:
             data = self._body_json()
         else:
             data = self._body_form()
         sid = data.get("id") if isinstance(data, dict) else None
         if not isinstance(sid, str) or not _SHARE_ID_RE.match(sid):
-            self._json_err(422, "分享 ID 不合法")
+            if is_json:
+                self._json_err(422, "分享 ID 不合法")
+            else:
+                self._redirect("/admin?msg=" + urllib.parse.quote("分享链接删除失败"))
             return
         try:
             (SHARE_DIR / (sid + ".json")).unlink(missing_ok=True)
         except OSError:
-            self._json_err(500, "撤销失败")
+            if is_json:
+                self._json_err(500, "撤销失败")
+            else:
+                self._redirect("/admin?msg=" + urllib.parse.quote("分享链接删除失败"))
             return
-        self._json({"ok": True, "revoked": sid})
+        if is_json:
+            self._json({"ok": True, "revoked": sid})
+        else:
+            self._redirect("/admin?msg=" + urllib.parse.quote("分享链接已删除，链接已失效"))
+
+    def _update_share_expiry(self):
+        """POST /api/share/update_expiry：修改分享有效期（从当前时刻重新起算）。JSON 或表单均可。"""
+        is_json = "json" in self.headers.get("Content-Type", "")
+        if is_json:
+            data = self._body_json()
+        else:
+            data = self._body_form()
+        sid = data.get("id") if isinstance(data, dict) else None
+        ttl = data.get("ttl") if isinstance(data, dict) else None
+        if not isinstance(sid, str) or not _SHARE_ID_RE.match(sid) or ttl not in _SHARE_TTLS:
+            if is_json:
+                self._json_err(422, "参数不合法")
+            else:
+                self._redirect("/admin?msg=" + urllib.parse.quote("改期失败：参数不合法"))
+            return
+        p = SHARE_DIR / (sid + ".json")
+        try:
+            rec = json.loads(p.read_text(encoding="utf-8"))
+            if not isinstance(rec, dict) or rec.get("id") != sid:
+                raise ValueError("bad rec")
+            ttl_sec = _SHARE_TTLS[ttl]
+            rec["ttl"] = ttl
+            rec["expires_at"] = round(time.time() + ttl_sec) if ttl_sec else None
+            tmp = SHARE_DIR / (sid + ".json.tmp")
+            tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(tmp, p)
+        except Exception:
+            if is_json:
+                self._json_err(500, "改期失败")
+            else:
+                self._redirect("/admin?msg=" + urllib.parse.quote("改期失败：分享不存在"))
+            return
+        if is_json:
+            self._json({"ok": True, "id": sid, "expires_at": rec.get("expires_at")})
+        else:
+            self._redirect("/admin?msg=" + urllib.parse.quote("有效期已更新"))
 
     def _serve_share_page(self, sid):
         """GET /share/{id}：匿名只读快照页（不经登录）；id 白名单防路径穿越，失效则 404 页。"""
@@ -1911,6 +2051,10 @@ class Handler(BaseHTTPRequestHandler):
             rec = json.loads((SHARE_DIR / (sid + ".json")).read_text(encoding="utf-8"))
         except Exception:
             self._html_bytes(_share_missing(), 404)
+            return
+        exp = rec.get("expires_at")
+        if isinstance(exp, (int, float)) and exp > 0 and time.time() > float(exp):
+            self._html_bytes(_share_expired(), 404)
             return
         self._html_bytes(_share_page(rec))
 
