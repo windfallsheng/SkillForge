@@ -289,9 +289,9 @@ RECOMMENDED_SKILLS = [
      "skill-forge install memory-recap",
      "说「记忆回顾：交接」→ AI 提炼快照 → 落盘到 ~/MyWork/memory-recap/",
      None),
-    ("magic-deck", "魔法幻灯", "一键生成演示文稿 HTML，玻璃拟态 + 动效",
+    ("magic-deck", "魔法幻灯片", "一键生成演示文稿 HTML，玻璃拟态 + 动效",
      "skill-forge install magic-deck",
-     "说「做幻灯」→ AI 生成 deck → 落盘 ~/Desktop/幻灯名-日期/",
+     "说「做幻灯片」→ AI 生成 deck → 落盘 ~/Desktop/幻灯片名-日期/",
      "magic-deck.png"),
     ("meeting-minutes", "会议纪要", "自动提炼会议要点、行动项、责任人",
      "skill-forge install meeting-minutes",
@@ -2772,7 +2772,7 @@ def cmd_init_local():
             "把任意 HTML 文件（或含 HTML 的文件夹）丢进本目录，\n"
             "回到星港发射台页面刷新，它们就会出现在「收藏架」区，点开即用。\n\n"
             "提示：\n"
-            "· 咱们的技能产物（文章页/海报/幻灯/报告）会自动被「产物架」收录，不用丢到这里；\n"
+            "· 咱们的技能产物（文章页/海报/幻灯片/报告）会自动被「产物架」收录，不用丢到这里；\n"
             "· 这里放的是「跟咱们无关」的 HTML——网上下的、自己写的都行；\n"
             "· 需要写数据（如 data/*.json）的页面，在星港发射台里打开后可直接保存。\n",
             "utf-8",

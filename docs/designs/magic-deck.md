@@ -1,11 +1,11 @@
-# magic-deck（魔法幻灯）· 设计文档
+# magic-deck（魔法幻灯片）· 设计文档
 
 > 本文件是 `magic-deck` skill 的独立设计文档，记录它的定位、理念、架构与升级路线，供人阅读与维护。
 > 实现入口见 [SKILL.md](../magic-deck/SKILL.md)，样式真相源为 [resources/reference.html](../magic-deck/resources/reference.html)。
 
 ## 1. 定位（一句话）
 
-把内容做成 **HTML 形态、PPT 体验**的魔法幻灯：单文件离线双击打开、零外部依赖，内置播放引擎、模板/主题/动画/图表/编辑/截图全套放映能力。与 deck-stage 分流：本 skill 产 HTML 网页幻灯，deck-stage 产 .pptx 可编辑文件。
+把内容做成 **HTML 形态、PPT 体验**的魔法幻灯片：单文件离线双击打开、零外部依赖，内置播放引擎、模板/主题/动画/图表/编辑/截图全套放映能力。与 deck-stage 分流：本 skill 产 HTML 网页幻灯片，deck-stage 产 .pptx 可编辑文件。
 
 ## 2. 设计理念
 

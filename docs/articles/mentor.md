@@ -208,7 +208,7 @@ npm i -g skill-forge-hub && skill-forge init   # 勾选 mentor
 
 关联阅读：
 - [锻造 AI 手艺：SkillForge，把重复劳动锻成一句指令就能复用的技能（总览）](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/skillforge-intro.md)
-- [魔法幻灯：把文字排成能上场的 16:9 幻灯](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/magic-deck.md)
+- [魔法幻灯片：把文字排成能上场的 16:9 幻灯片](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/magic-deck.md)
 - [星港发射台：把散落的技能页面收进一个双击就开的首页](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/launchpad.md)
 - [船坞（workdock）：一个本地薄壳，装下你自己搭的工作台](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/workdock.md)
 - [妙计入囊：把用过的好提示词，真正留下来](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/prompt-pouch.md)

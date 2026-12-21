@@ -4,7 +4,7 @@
 
 ## 1. 定位
 
-把日报/周报/月报/季报/年报的产出（md/HTML/口述大纲）或散装素材（目录/文件/随手文字）转成专业 .pptx 演示文稿——写报告 → 放映（magic-deck）→ 登台（本 skill），汇报链最后一公里闭环。与 magic-deck 分流：本技能产 **.pptx 可编辑文件**（PowerPoint/WPS 打开可改），magic-deck 产 HTML 网页幻灯。
+把日报/周报/月报/季报/年报的产出（md/HTML/口述大纲）或散装素材（目录/文件/随手文字）转成专业 .pptx 演示文稿——写报告 → 放映（magic-deck）→ 登台（本 skill），汇报链最后一公里闭环。与 magic-deck 分流：本技能产 **.pptx 可编辑文件**（PowerPoint/WPS 打开可改），magic-deck 产 HTML 网页幻灯片。
 
 ## 2. 设计理念
 

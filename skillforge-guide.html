@@ -6,7 +6,7 @@
 <title>SkillForge 使用指引</title>
 <style>
 
-/* ═══ 五主题令牌：与报表/幻灯同源（12 核心契约 + 报告扩展）；html[data-theme] 运行时切换 ═══ */
+/* ═══ 五主题令牌：与报表/幻灯片同源（12 核心契约 + 报告扩展）；html[data-theme] 运行时切换 ═══ */
 :root, [data-theme="tech"]{
   --bg:#0a1929; --bg2:#071525; --panel:rgba(11,30,55,.9); --panel-solid:#0b1e37;
   --text:#bae6fd; --muted:#5b7fa5; --accent:#0ea5e9; --accent2:#14b8a6;
@@ -331,7 +331,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
       <tr><td>报表汇演</td><td>daily-report · weekly-report · monthly-report · quarterly-report · annual-report · team-report-collector</td><td>「写日报 / 周报 / 月报 / 季报 / 年报」/「收日报」</td></tr>
       <tr><td>文档装裱</td><td>article-to-html · twin-docs · one-pager</td><td>丢给它一个文档 /「翻译成英文文档」/「做张海报」</td></tr>
       <tr><td>工程提效</td><td>doc2md · md2doc · release-notes</td><td>「把文档转成 Markdown / 导出 Word·PDF」/「写发版说明」</td></tr>
-      <tr><td>演示汇演</td><td>magic-deck · deck-stage</td><td>「做个 PPT」（HTML 幻灯 / .pptx 可编辑）</td></tr>
+      <tr><td>演示汇演</td><td>magic-deck · deck-stage</td><td>「做个 PPT」（HTML 幻灯片 / .pptx 可编辑）</td></tr>
       <tr><td>数据整备</td><td>data-prepper · commit-heatmap · report-collector</td><td>「整理这份数据」/「生成提交热力图」/「采集 git 提交数据」</td></tr>
       <tr><td>沟通协作</td><td>meeting-minutes · prompt-pouch · prompt-coach · prompt-prep · decision-log · memory-recap</td><td>「记会议」/「做一个锦囊管理页面」/「教我写提示词」/「/prompt-prep 优化这次输入」/「记决策」/「做会话交接」</td></tr>
       <tr><td>投资辅助</td><td>mentor</td><td>「打开谋定投资看板 / 刷新信号」</td></tr>
@@ -422,8 +422,8 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
       <li><span class="idx rf"><b>3</b></span><div class="entry">
         <div class="entry-title">PPT 两形态 magic-deck / deck-stage</div>
         <ul class="steps">
-          <li><b>选形态</b>：说「做个 PPT」AI 先问——HTML 幻灯（magic-deck）还是 .pptx 可编辑文稿（deck-stage）</li>
-          <li><b>HTML 幻灯</b>：magic-deck 生成单文件 HTML 幻灯，浏览器全屏放映（自动播放 / 循环 / 热键翻页）；需要图片时逐页 PNG 截图</li>
+          <li><b>选形态</b>：说「做个 PPT」AI 先问——HTML 幻灯片（magic-deck）还是 .pptx 可编辑文稿（deck-stage）</li>
+          <li><b>HTML 幻灯片</b>：magic-deck 生成单文件 HTML 幻灯片，浏览器全屏放映（自动播放 / 循环 / 热键翻页）；需要图片时逐页 PNG 截图</li>
           <li><b>.pptx 文稿</b>：deck-stage 三问交互（素材 → 页骨架表 → 成片方式）生成 .pptx——常规页原生可编辑（数据卡 / 时间线 / 图表），封面与结尾页 HTML 截图保真</li>
           <li><b>补依赖</b>：deck-stage 依赖 PptxGenJS，npm 包不含 node_modules，装完按提示 <span class="cmd-in">cd &lt;技能目录&gt;/deck-stage &amp;&amp; npm install</span> 补装一次</li>
           <li><b>修改配置</b>：五主题 / 页面尺寸 / 演讲备注在 user-config.md</li>

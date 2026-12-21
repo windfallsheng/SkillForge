@@ -25,7 +25,7 @@ SkillForge 是一套个人技能仓库 + 命令行分发器（npm 包 skill-forg
 | 工程提效 | doc2md | 「把文档转成 Markdown」 |
 | 工程提效 | md2doc | 「把这个 Markdown 导出 Word/PDF」 |
 | 工程提效 | release-notes | 「写发版说明」 |
-| 演示汇演 | magic-deck | 「做个 PPT」（HTML 幻灯形态） |
+| 演示汇演 | magic-deck | 「做个 PPT」（HTML 幻灯片形态） |
 | 演示汇演 | deck-stage | 「做个 PPT」（.pptx 可编辑形态） |
 | 数据整备 | data-prepper | 「整理这份数据」 |
 | 数据整备 | commit-heatmap | 「生成提交热力图」 |
@@ -105,8 +105,8 @@ skill-forge init --skills daily-report,weekly-report --yes
 - 多文件隔离：两份锦囊各自独立（内嵌 ID 命名空间）；复制文件副本 = 同一身份共享同一份数据（要独立身份请重新生成一份）
 
 3、PPT 两形态 magic-deck / deck-stage：
-- 选形态：说「做个 PPT」AI 先问——HTML 幻灯（magic-deck）还是 .pptx 可编辑文稿（deck-stage）
-- HTML 幻灯：magic-deck 生成单文件 HTML 幻灯，浏览器全屏放映（自动播放 / 循环 / 热键翻页）；需要图片时逐页 PNG 截图
+- 选形态：说「做个 PPT」AI 先问——HTML 幻灯片（magic-deck）还是 .pptx 可编辑文稿（deck-stage）
+- HTML 幻灯片：magic-deck 生成单文件 HTML 幻灯片，浏览器全屏放映（自动播放 / 循环 / 热键翻页）；需要图片时逐页 PNG 截图
 - .pptx 文稿：deck-stage 三问交互（素材 → 页骨架表 → 成片方式）生成 .pptx——常规页原生可编辑（数据卡 / 时间线 / 图表），封面与结尾页 HTML 截图保真
 - 补依赖：deck-stage 依赖 PptxGenJS，npm 包不含 node_modules，装完按提示 cd <技能目录>/deck-stage && npm install 补装一次
 - 修改配置：五主题 / 页面尺寸 / 演讲备注在 user-config.md

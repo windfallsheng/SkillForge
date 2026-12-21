@@ -27,8 +27,8 @@
   <sub>文档装裱成品页（暗色封面 + 组件化正文，图表矢量重绘）</sub>
 </td>
 <td align="center" width="50%">
-  <img src="docs/images/magic-deck.png" alt="魔法幻灯封面" width="100%"/><br/>
-  <sub>魔法幻灯封面（默认版式效果：16:9 舞台 + 放映 + 模板 + 主题，可按需继续定制）</sub>
+  <img src="docs/images/magic-deck.png" alt="魔法幻灯片封面" width="100%"/><br/>
+  <sub>魔法幻灯片封面（默认版式效果：16:9 舞台 + 放映 + 模板 + 主题，可按需继续定制）</sub>
 </td>
 </tr>
 <tr>
@@ -66,7 +66,7 @@
 | 报表汇演 | 多源数据整理（一段文字 / 文件里的描述 / 图片与素材 / 口头补充，什么材料都能成稿），按周期产出报告（日报 / 周报 / 月报 / 季报 / 年报）与团队日报收集台 | daily-report、weekly-report、monthly-report、quarterly-report、annual-report、team-report-collector |
 | 文档装裱 | 文档转换与美化：Word / Markdown / 纯文本 → 精美 HTML + 逐章截图；中文 ↔ 英文孪生文档；一页纸海报 | article-to-html、twin-docs、one-pager |
 | 工程提效 | 基于 Pandoc 的文档 ⇄ Markdown 互转（文档转结构化 Markdown / Markdown 导出 Word·PDF），Pandoc 机械转换 + AI 校对防错；发版说明与 CHANGELOG 生成 | doc2md、md2doc、release-notes |
-| 演示汇演 | 从内容到演示：HTML 形态的魔法幻灯（放映 + 模板 + 主题）与 .pptx 登台文稿（原生可编辑页 + 封面截图） | magic-deck、deck-stage |
+| 演示汇演 | 从内容到演示：HTML 形态的魔法幻灯片（放映 + 模板 + 主题）与 .pptx 登台文稿（原生可编辑页 + 封面截图） | magic-deck、deck-stage |
 | 数据整备 | Excel / CSV / JSON 清洗结构化（清洗项明示、每步留痕、概览报告）、git 提交热力图与通用数据采集器（git/file/remote 三通道 → 标准 JSON，五报表技能统一数据源） | data-prepper、commit-heatmap、report-collector |
 | 沟通协作 | 会议纪要（行动项带负责人与截止时间，汇报链源头）、提示词管理（锦囊本地管理台）、提示词教练与预检（学习 + 优化执行）、决策日志与会话交接（记忆回顾） | meeting-minutes、prompt-pouch、prompt-coach、prompt-prep、decision-log、memory-recap |
 | 投资辅助 | 个人投资罗盘看板：单文件 HTML（行情/信号/持仓/网格阶梯/转债/健康八区块）+ 本地 JSON 数据契约 + Python 计算链一键刷新 + 锚定网格回测（独立 HTML 报告：回撤/净值/分年收益/风险事件账本） | mentor |
@@ -89,7 +89,7 @@
 | doc2md | 工程提效 | [doc2md/](doc2md/) | Word / PDF / Markdown 文档转结构化 Markdown（薄入口 + resources 分册），可选需求加工档；自动检测 Pandoc，未装引导跨系统安装 |
 | md2doc | 工程提效 | [md2doc/](md2doc/) | Markdown 文档导出为 Word / PDF 交付文档；自动检测 Pandoc，未装引导跨系统安装；PDF 双路径（xelatex / Chrome 打印兜底） |
 | release-notes | 工程提效 | [release-notes/](release-notes/) | git 两个版本标签之间提交 → 中英双语发版说明 + CHANGELOG 条目（分类归纳 + 用户视角改写 + 提交统计）+ npm 发布前自检清单 |
-| magic-deck | 演示汇演 | [magic-deck/](magic-deck/) | 内容 → 单文件 HTML 幻灯（16:9 舞台 + 播放引擎 + 六十一套版式模板 + 十七套主题 + 领域成套模板 25 套 + 图表动画九式 + 动画库 + 全屏放映纯净模式）：自动播放/循环/间隔、键盘热键、页内连接、逐页 PNG 截图与主体复制 |
+| magic-deck | 演示汇演 | [magic-deck/](magic-deck/) | 内容 → 单文件 HTML 幻灯片（16:9 舞台 + 播放引擎 + 六十一套版式模板 + 十七套主题 + 领域成套模板 25 套 + 图表动画九式 + 动画库 + 全屏放映纯净模式）：自动播放/循环/间隔、键盘热键、页内连接、逐页 PNG 截图与主体复制 |
 | deck-stage | 演示汇演 | [deck-stage/](deck-stage/) | 报告/素材 → 专业 .pptx 登台文稿：三问交互（素材 → 页骨架表 → 成片方式），常规页原生可编辑（数据卡/时间线/柱图/饼图/折线），封面与结尾页 HTML 截图保真，每页可带演讲备注；视觉与报表同源（tech/biz/mono/light/warm 五主题） |
 | data-prepper | 数据整备 | [data-prepper/](data-prepper/) | Excel / CSV / JSON 散装数据清洗为结构化数据：格式探测 → 清洗（清洗项明示、逐条留痕、不猜不编）→ JSON/CSV 落盘 → 数据概览报告（字段画像 / 分布 / 异常值 / 清洗清单） |
 | commit-heatmap | 数据整备 | [commit-heatmap/](commit-heatmap/) | git 近一年提交 → GitHub 风格提交热力图 HTML（53 周×7 天格子五档深浅 + 总提交数/最长连续天数/活跃占比/最活跃日统计卡），离线零依赖、三主题切换 |
@@ -131,7 +131,7 @@ skill-forge update              # 升级已安装技能（配置版本感知，�
 | [skillforge-guide](https://windfallsheng.github.io/SkillForge/) | 内置使用指引（每个技能 resources/ 均含 txt + html 双版）：对 AI 说「skillforge 怎么用」即朗读指引并打开排版页；在线引导页见 GitHub Pages 公网地址（长期有效） |
 | [llms.txt](llms.txt) | AI 检索入口（llmstxt.org 标准）：仓库双语结构化站点地图，AI 爬虫/搜索引擎可直接解析本仓库全貌与 28 个技能入口；GitHub Pages 同步发布 |
 | [SKILLS_CATALOG.md](SKILLS_CATALOG.md) | 技能目录简介册：28 技能逐条中英双语独立简介（每技能一段可直接摘录），供 skills.sh / awesome-claude-skills 等目录收录 与文章引用时锚点链接 |
-| [docs/articles/](docs/articles/) | 实操文章（8 篇）：[总览](docs/articles/skillforge-intro.md) / [锦囊](docs/articles/prompt-pouch.md) / [记忆回顾](docs/articles/memory-recap.md) / [魔法幻灯](docs/articles/magic-deck.md) / [会议纪要](docs/articles/meeting-minutes.md) / [谋定](docs/articles/mentor.md) / [船坞](docs/articles/workdock.md) / [星港](docs/articles/launchpad.md)；[docs/directory-submission.md](docs/directory-submission.md) 目录收录素材包（awesome-claude-skills PR 素材与步骤 / skills.sh 发布指引 / gh 登录指引） |
+| [docs/articles/](docs/articles/) | 实操文章（8 篇）：[总览](docs/articles/skillforge-intro.md) / [锦囊](docs/articles/prompt-pouch.md) / [记忆回顾](docs/articles/memory-recap.md) / [魔法幻灯片](docs/articles/magic-deck.md) / [会议纪要](docs/articles/meeting-minutes.md) / [谋定](docs/articles/mentor.md) / [船坞](docs/articles/workdock.md) / [星港](docs/articles/launchpad.md)；[docs/directory-submission.md](docs/directory-submission.md) 目录收录素材包（awesome-claude-skills PR 素材与步骤 / skills.sh 发布指引 / gh 登录指引） |
 | [CHANGELOG.md](CHANGELOG.md) | 版本变更记录。英文版 [CHANGELOG.en.md](CHANGELOG.en.md) |
 
 ## 许可证

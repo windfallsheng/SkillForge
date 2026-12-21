@@ -9,7 +9,7 @@
 - **单文件零依赖**：禁用 CDN/@import/外链 CSS/JS/图片/网络字体，双击离线可打开；字体用系统栈 `ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace`
 - **舞台 1280×720（16:9）**，按窗口等比缩放（--sc），窗口任意大小不变形
 - **截图与复制只含主体**：截图克隆当前 slide、复制取 slide innerText，绝不包含工具栏/页码/箭头/提示等操作元素
-- **全屏纯净**：`:root:fullscreen` 下所有操作元素与背景氛围层（.bg-glow/.bg-grid）全部隐藏、页面底色纯黑 `#000`，只留舞台主体（与 PPT 软件放映一致：幻灯按比例充满画面，比例不匹配处补黑边，绝无主题氛围边框/光斑/网格）
+- **全屏纯净**：`:root:fullscreen` 下所有操作元素与背景氛围层（.bg-glow/.bg-grid）全部隐藏、页面底色纯黑 `#000`，只留舞台主体（与 PPT 软件放映一致：幻灯片按比例充满画面，比例不匹配处补黑边，绝无主题氛围边框/光斑/网格）
 - **模板运行时切换**：模板（版式）与主题（配色）正交；模板经「🎨 模板」面板随时切换（全部页面/仅本页/勾选页），支持「预览本页」先看效果再应用，标题自动映射到模板固定位置，切回经典商务恢复原排版、内容一条不丢
 - **编辑能力**：撤销/重做（Ctrl+Z / Ctrl+Shift+Z，工具栏 ↶↷ 按钮）、右侧边栏（G 键或「▤ 页导航」，双 Tab：▤ 页面管理——缩略图浏览/点击跳转、悬停操作条复页/上移/下移/删页、头部「＋ 新页」61 版式任选插页；⚙ 工具——动画库与复制截图）——全部编辑操作可回退、只作用于内存，不修改 HTML 源文件
 - 操作元素（toolbar/pageno/hint/nav/help-mask）全部 fixed 定位在舞台之外，永远不进 slide 内部
@@ -739,7 +739,7 @@ function prev(){ if (cur > 0) leaveThenGo(cur - 1); else if (chkLoop.checked) le
   - slide 级 `data-template` 属性随克隆自然入图（CSS 前缀选择器在收集的 style 文本中生效），模板包装后的 DOM 结构即截图内容，无需特殊处理
 - **选页截图**：`btnShotMulti` 打开 `#shotMask` 面板——`openShotPanel` 按页生成清单（checkbox 默认全选 + 页码 + 首行文字预览）；`spAll` 全选/清空联动、勾选变化实时更新主按钮「截图所选（N 页）」；`shotSelectedPages` 收集选中页**串行**逐张 `renderShot(idx[k], step)`（上一张 onload 后才起下一张，避免并发下载乱序与浏览器吞下载），进度文案「已保存 k/N 页…」，全部完成按钮变「✓ 已保存 N 页」1.5s 并自动关面板；面板底部 .help-note 注明浏览器首次会询问「下载多个文件」许可；与选页复制面板互斥打开；Esc/点遮罩/取消关闭
 
-## 8. 全屏放映纯净模式（PPT 放映规范：黑底 + 幻灯充满画面）
+## 8. 全屏放映纯净模式（PPT 放映规范：黑底 + 幻灯片充满画面）
 
 ```css
 /* 左右箭头不常驻：鼠标在页面内时才显现，放映画面保持干净 */
@@ -747,7 +747,7 @@ function prev(){ if (cur > 0) leaveThenGo(cur - 1); else if (chkLoop.checked) le
 body:hover .nav{ opacity:1; }
 @media (hover:none){ .nav{ opacity:1; } } /* 触屏无 hover，箭头保持可见 */
 
-/* 全屏放映模式：与 PPT 软件放映一致——黑底、幻灯按比例充满画面、比例不匹配处补黑边 */
+/* 全屏放映模式：与 PPT 软件放映一致——黑底、幻灯片按比例充满画面、比例不匹配处补黑边 */
 :root:fullscreen{ background:#000; }
 :root:fullscreen .bg-glow,
 :root:fullscreen .bg-grid{ display:none !important; } /* 氛围层只在窗口浏览态，放映时退场 */
@@ -757,7 +757,7 @@ body:hover .nav{ opacity:1; }
 :root:fullscreen .nav,
 :root:fullscreen .help-mask{ display:none !important; }
 ```
-- **黑底规则**：全屏放映背景纯黑 `#000`，.bg-glow/.bg-grid 氛围层全屏下退场——幻灯自身 `background:var(--bg)` 保持主题配色（浅色主题=白页浮在黑底上、深色主题=深蓝页与黑底自然衔接），画面四周除比例补黑外无任何边框/光斑/网格，与 PowerPoint/Keynote/WPS 放映行为一致
+- **黑底规则**：全屏放映背景纯黑 `#000`，.bg-glow/.bg-grid 氛围层全屏下退场——幻灯片自身 `background:var(--bg)` 保持主题配色（浅色主题=白页浮在黑底上、深色主题=深蓝页与黑底自然衔接），画面四周除比例补黑外无任何边框/光斑/网格，与 PowerPoint/Keynote/WPS 放映行为一致
 - 全屏下热键照常（键盘监听在 document 上，按钮隐藏不影响 S/P/C/F/Esc）
 - 说明弹层打开时进全屏也一并隐藏（!important 覆盖 .open 的 display:flex）
 - 退出全屏自动恢复（规则随 :fullscreen 伪类失效）

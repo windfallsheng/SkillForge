@@ -36,7 +36,7 @@
 
 - **静态直挂**：技能本身就是个 UI 工具，整目录挂到 `/static/<key>/`——锦囊的管理台就是这么挂的；
 - **委派子进程**：需要后端的技能，星港替它拉起各自的 `serve.py`——船坞（默认 8777）、谋定（默认 8933）；
-- **产物目录**：生成 HTML 产物的技能（文章、报表、幻灯），目录动态扫描挂到 `/artifact/<key>/`。
+- **产物目录**：生成 HTML 产物的技能（文章、报表、幻灯片），目录动态扫描挂到 `/artifact/<key>/`。
 
 ![三种挂载形态：静态直挂 / 委派子进程 / 产物目录](images/lp-arch.png)
 
@@ -44,7 +44,7 @@
 
 哪种形态不用你手动指定：星港读技能目录下 `user-config.md` 的 `LAUNCH:` 字段——`skill` 是技能型，`artifact` 是产物型，`none` 是不挂星港的纯 CLI 工具。**接一个新技能也不必改星港源码**：委派类技能在自己根目录放一份 `service.json` 声明 key、端口、入口页即可。
 
-首页把这三类东西摆成三列：技能台放技能页面本身，产物架放技能生成的文章、报表、幻灯，收藏架放你自己收的 HTML。技能台上的卡片有三种状态——就绪、运行中、未启动，一眼看出哪些能直接点、哪些要先拉起来。扫描是实时的，目录变了刷新页面就反映出来。
+首页把这三类东西摆成三列：技能台放技能页面本身，产物架放技能生成的文章、报表、幻灯片，收藏架放你自己收的 HTML。技能台上的卡片有三种状态——就绪、运行中、未启动，一眼看出哪些能直接点、哪些要先拉起来。扫描是实时的，目录变了刷新页面就反映出来。
 
 收藏架是这套挂载之外的一条「人工口」：`~/forge-pages/` 里的任何 `.html` 都会出现在首页，递归扫到 4 级子目录，跳过 `node_modules`、`.git` 这类噪声目录，单文件不超过 8MB。你写的、你下载的、别人给的都能上架——星港不挑来源，只负责把它和技能页面摆在一起。
 
@@ -123,7 +123,7 @@
 *桌面示意：装完只多一个火箭图标（左上）；双击后服务自动拉起、浏览器打开 `launch.html`，技能台 / 产物架 / 收藏架三列就位，状态条显示「服务已就绪」。*
 
 3. 技能台上，锦囊这类静态页面直接点「打开」；船坞、谋定点「▶ 启动服务」，等卡片变绿再打开，首次访问按提示各登录一次。起不来也不装死——卡片标成「启动失败」，点「日志」直接看报错尾部，不用翻目录找 log 文件。
-4. 产物架不用管——文章页、报告、幻灯生成后自动出现在这里，点卡片整行即开。
+4. 产物架不用管——文章页、报告、幻灯片生成后自动出现在这里，点卡片整行即开。
 5. 收藏架：把任意 `.html` 拖进页面收藏架区域，或丢进 `~/forge-pages/`，回来点「⟳ 刷新」就上架了。
 6. 收工点工具栏「⏻ 停止」，委派服务一起停；想再开，双击火箭图标。
 
@@ -178,5 +178,5 @@ python3 ~/starport/launchpad.py 8765 127.0.0.1 --open   # 或直接双击桌面�
 - [船坞（workdock）：一个本地薄壳，装下你自己搭的工作台](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/workdock.md)
 - [妙计入囊：把用过的好提示词，真正留下来](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/prompt-pouch.md)
 - [会议纪要：把一场会钉成可追溯的行动项](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/meeting-minutes.md)
-- [魔法幻灯：把文字排成能上场的 16:9 幻灯](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/magic-deck.md)
+- [魔法幻灯片：把文字排成能上场的 16:9 幻灯片](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/magic-deck.md)
 - [会话不再从零开始：记忆回顾把上下文压缩变成主动交接](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/memory-recap.md)

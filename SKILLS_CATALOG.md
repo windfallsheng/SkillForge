@@ -64,8 +64,8 @@ Generates bilingual release notes and CHANGELOG entries from git commits between
 
 ## 演示汇演 · Presentations
 
-### magic-deck 魔法幻灯 / Magic Deck
-内容 → 单文件 HTML 幻灯（16:9 舞台 + 播放引擎 + 六十一套版式模板 + 十七套主题 + 领域成套模板 25 套 + 图表动画九式 + 动画库 + 全屏放映纯净模式）：自动播放 / 循环 / 间隔、键盘热键、页内连接、逐页 PNG 截图与主体复制。
+### magic-deck 魔法幻灯片 / Magic Deck
+内容 → 单文件 HTML 幻灯片（16:9 舞台 + 播放引擎 + 六十一套版式模板 + 十七套主题 + 领域成套模板 25 套 + 图表动画九式 + 动画库 + 全屏放映纯净模式）：自动播放 / 循环 / 间隔、键盘热键、页内连接、逐页 PNG 截图与主体复制。
 Turns content into a single-file HTML slideshow (16:9 stage, playback engine, 61 layouts, 17 themes, 25 domain template packs, nine chart animations, clean fullscreen mode) with autoplay, hotkeys, in-page links, per-slide PNG export.
 
 ### deck-stage 登台文稿 / Deck Stage

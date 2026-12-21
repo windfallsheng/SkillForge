@@ -177,5 +177,5 @@
 - [星港发射台：把散落的技能页面收进一个双击就开的首页](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/launchpad.md)
 - [船坞（workdock）：一个本地薄壳，装下你自己搭的工作台](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/workdock.md)
 - [妙计入囊：把用过的好提示词，真正留下来](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/prompt-pouch.md)
-- [魔法幻灯：把文字排成能上场的 16:9 幻灯](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/magic-deck.md)
+- [魔法幻灯片：把文字排成能上场的 16:9 幻灯片](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/magic-deck.md)
 - [会话不再从零开始：记忆回顾把上下文压缩变成主动交接](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/memory-recap.md)

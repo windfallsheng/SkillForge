@@ -177,5 +177,5 @@ npm i -g skill-forge-hub && skill-forge init   # 装 skill-forge-hub，勾选 wo
 - [星港发射台：把散落的技能页面收进一个双击就开的首页](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/launchpad.md)
 - [妙计入囊：把用过的好提示词，真正留下来](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/prompt-pouch.md)
 - [会议纪要：把一场会钉成可追溯的行动项](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/meeting-minutes.md)
-- [魔法幻灯：把文字排成能上场的 16:9 幻灯](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/magic-deck.md)
+- [魔法幻灯片：把文字排成能上场的 16:9 幻灯片](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/magic-deck.md)
 - [会话不再从零开始：记忆回顾把上下文压缩变成主动交接](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/memory-recap.md)

@@ -144,7 +144,7 @@ magic-deck 的封面是渐变大标题加集成式工具栏与快捷键提示，
 |:---|:---|:---|
 | 六维画像（岗位 / 职位 / 行业 / 企业性质 / 公司规模 / 团队规模） | 报表五件套、会议纪要 | 填一次，各处取词口径一致 |
 | `DATA_SOURCES` 素材目录 | 日报到年报五件、会议纪要、周报汇总 | 上游产物自动成为下游素材，不用复制粘贴 |
-| 落盘约定（md / txt / html / 内容截图，报表与纪要按系列归到 `~/reports`） | 报表、纪要、幻灯 | 产出即素材，下一个技能认得出来 |
+| 落盘约定（md / txt / html / 内容截图，报表与纪要按系列归到 `~/reports`） | 报表、纪要、幻灯片 | 产出即素材，下一个技能认得出来 |
 | 本地单页 + 换肤坞 + 自绘图标 | 报表、锦囊、教练、船坞、谋定、星港 | 一套视觉语言，切来切去不跳戏 |
 | `LAUNCH` 字段 / `service.json` | 船坞、锦囊、谋定、产物类技能 | 星港一个首页挂上全部页面，不用逐个记端口 |
 
@@ -158,7 +158,7 @@ magic-deck 的封面是渐变大标题加集成式工具栏与快捷键提示，
 
 ### ② 报表 → 演示
 
-同一份月报，要效果就让 magic-deck 出 16:9 HTML 幻灯，要能改就让 deck-stage 走三问生成 .pptx。素材不重写，换的是形态；两边吃的是同一份内容，不用重排一遍。
+同一份月报，要效果就让 magic-deck 出 16:9 HTML 幻灯片，要能改就让 deck-stage 走三问生成 .pptx。素材不重写，换的是形态；两边吃的是同一份内容，不用重排一遍。
 
 ### ③ 预检 → 锦囊 → 教练
 
@@ -179,7 +179,7 @@ magic-deck 的封面是渐变大标题加集成式工具栏与快捷键提示，
 | | 以前 | 现在 |
 |:---|:---|:---|
 | 汇报 | 会议结论靠人记，日报靠回忆拼 | 行动项直接进日报，再汇进周报月报 |
-| 演示 | 报告做完再手工搬进 PPT | 报告与素材直接出 HTML 幻灯或 .pptx |
+| 演示 | 报告做完再手工搬进 PPT | 报告与素材直接出 HTML 幻灯片或 .pptx |
 | 提示词 | 每次从零描述，好用法沉在聊天记录 | 预检改好即入锦囊，下次一句话取出 |
 | 交接 | 新会话重新解释一遍项目 | 读一段 HANDOFF 就接上，决策另有日志 |
 | 入口 | 每个工具一个页面，记路径记端口 | 船坞装模块，星港一个首页全启动 |
@@ -205,7 +205,7 @@ magic-deck 的封面是渐变大标题加集成式工具栏与快捷键提示，
 
 ### ③ 一段文字 → 可放映的 deck
 
-1. 说「做幻灯」，给出要点、文档或链接；
+1. 说「做幻灯片」，给出要点、文档或链接；
 2. 它先确认受众与场合，选一套领域模板；
 3. 生成单个 HTML，封面、目录、图表、动画都在里面；
 4. 双击打开，F 全屏放映，V 进演讲者模式；
@@ -259,7 +259,7 @@ SkillForge 把一次次的调教固化成手艺：重复劳动锻成一句指令
 > **示意图**：字体为思源黑体 / 思源等宽（SIL OFL 1.1），图标为自绘 SVG；产品截图为技能真实页面
 
 关联阅读：
-- [魔法幻灯：把文字排成能上场的 16:9 幻灯](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/magic-deck.md)
+- [魔法幻灯片：把文字排成能上场的 16:9 幻灯片](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/magic-deck.md)
 - [星港发射台：把散落的技能页面收进一个双击就开的首页](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/launchpad.md)
 - [船坞（workdock）：一个本地薄壳，装下你自己搭的工作台](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/workdock.md)
 - [妙计入囊：把用过的好提示词，真正留下来](https://github.com/windfallsheng/SkillForge/blob/main/docs/articles/prompt-pouch.md)

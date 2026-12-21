@@ -8,7 +8,7 @@ SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forg
 
 **全技能页面「弹框/提示框/下拉框」自定义化（原生控件清零）**
 
-- 谋定 mentor@104 / 星港 launchpad@150 / 锦囊 prompt-pouch@76 / 教练台 prompt-coach@21 / 船坞 dock@46（含 modules 三模块页 books/budget/design）/ 魔法幻灯 magic-deck@17 / 记忆回顾 memory-recap@3：全页面原生 select 下拉、confirm 确认框、prompt 输入框全部替换为自定义实现（sel-custom 包壳下拉 + Promise 式确认框 + 自定义输入弹框），弹框 z-index 分层盖过氛围层（扫描线/光带/logo 预览），不再被遮挡或截断
+- 谋定 mentor@104 / 星港 launchpad@150 / 锦囊 prompt-pouch@76 / 教练台 prompt-coach@21 / 船坞 dock@46（含 modules 三模块页 books/budget/design）/ 魔法幻灯片 magic-deck@17 / 记忆回顾 memory-recap@3：全页面原生 select 下拉、confirm 确认框、prompt 输入框全部替换为自定义实现（sel-custom 包壳下拉 + Promise 式确认框 + 自定义输入弹框），弹框 z-index 分层盖过氛围层（扫描线/光带/logo 预览），不再被遮挡或截断
 - 组件三件套统一：下拉包壳（display:none 数据源 + 按钮 + fixed 列表 + MutationObserver 接管动态行 + 相同值不写 DOM 防死循环）、确认框（遮罩弹层 + okText/cancelText 可配 + resolve true/false）、输入弹框（Enter 确认 / Escape 取消 / 点遮罩取消）
 - 回炉：.qoder-cn/skills 副本与 ~/MyWork/prompt-pouch 实例同步最新版本戳（pouch-id 沿用，用户数据不丢）
 
@@ -210,7 +210,7 @@ SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forg
 
 **推荐卡片按技能区分图标**
 
-- 此前所有推荐卡统一显示 🌟，看不出技能差异：`/api/recommended` 新增 `icon` 字段，取与技能台一致的 emoji（🎬 魔法幻灯、📝 会议纪要、🧭 谋定、⚓ 船坞、🖋 文章装裱、📌 决策日志…），缺省回退 🌟
+- 此前所有推荐卡统一显示 🌟，看不出技能差异：`/api/recommended` 新增 `icon` 字段，取与技能台一致的 emoji（🎬 魔法幻灯片、📝 会议纪要、🧭 谋定、⚓ 船坞、🖋 文章装裱、📌 决策日志…），缺省回退 🌟
 - 页面 `@137`：卡片左侧与详情弹框标题都使用该图标；浏览器实测 12 张卡片图标互不相同，弹框标题图标与卡片一致
 
 ## 1.3.56（2026-12-13）
@@ -810,7 +810,7 @@ SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forg
 
 **全坊体检三修：意图分流 + 使用指导 + 锦囊三功能**
 
-- 意图分流①：magic-deck（HTML 网页幻灯）与 deck-stage（.pptx 可编辑文件）加「意图边界」节——「做 PPT」未言明形态时 AskUserQuestion 二选一，不再两个 skill 撞车；顺带修正 magic-deck description 遗留「十六套主题」→「十七套」
+- 意图分流①：magic-deck（HTML 网页幻灯片）与 deck-stage（.pptx 可编辑文件）加「意图边界」节——「做 PPT」未言明形态时 AskUserQuestion 二选一，不再两个 skill 撞车；顺带修正 magic-deck description 遗留「十六套主题」→「十七套」
 - 意图分流②：日报/周报/年报加「0.5 周期歧义分流」——「写总结/工作总结」未言明周期时 AskUserQuestion 三选一，不擅自默认
 - 意图分流③：spec-doc2spec / spec-spec2doc 的 description 补用法咨询触发词（问「怎么用/使用说明」时走 usage-guide 应答，不再漏触发）
 - 使用指导：article-to-html 的使用说明从 SKILL.md 抽出为独立 resources/usage-guide.md（「文章装裱师使用指南」），与工坊其余 8 个技能对齐
@@ -906,7 +906,7 @@ SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forg
 
 ## 0.3.0（2026-11-09）
 
-- magic-deck 魔法幻灯入坊（16:9 舞台 + 播放引擎 + 模板主题 + 选页截图 + 全屏放映）
+- magic-deck 魔法幻灯片入坊（16:9 舞台 + 播放引擎 + 模板主题 + 选页截图 + 全屏放映）
 - meta-forge 元锻炉入坊（造 skill 的 skill，四大机制自指）
 - 三件套机制回填：CONFIG_VERSION 钥匙、reference 双轨、自检纪律
 - spec-doc2spec / spec-spec2doc 彻底脱离 Speccore，改为以 Pandoc 为核心依赖的独立技能（探测安装引导 + AI 校对闭环），配置抽离 user-config
