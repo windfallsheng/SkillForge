@@ -588,8 +588,14 @@ button.f-chip { width:auto; margin:0; padding:5px 12px; font-size:.8rem; font-we
 button.f-chip.on { color:var(--accent); border-color:var(--accent); background:rgba(240,185,11,.1); }
 .tbl-tools .f-search { width:auto; flex:1; min-width:150px; max-width:260px; margin:0; padding:7px 12px !important; font-size:.85rem !important; letter-spacing:0 !important; text-transform:none !important; border-radius:8px; }
 .tbl-empty { display:none; color:var(--sub); font-size:.85rem; padding:10px 12px; border:1px dashed var(--border); border-radius:9px; margin-top:10px; }
+/* @55 底部操作栏悬浮固定：横贯视口底部不随内容滚动，按钮区与 1280 内容区对齐，内容区底部已留白不遮挡 */
+.wrap.wide .actions { position:fixed; left:0; right:0; bottom:0; z-index:40; display:flex; gap:12px;
+  padding:14px max(24px, calc((100vw - 1280px)/2 + 24px)) calc(14px + env(safe-area-inset-bottom, 0px));
+  background:linear-gradient(180deg, rgba(11,17,32,.86), rgba(11,17,32,.97));
+  backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border-top:1px solid var(--border); }
+.wrap.wide .actions a { box-shadow:0 8px 22px rgba(0,0,0,.38); }
 @media (max-width:760px) {
-  .wrap.wide { padding:40px 12px 32px; }
+  .wrap.wide { padding:36px 12px 112px; }
   .wrap.wide .brand { gap:10px; padding:8px 2px 14px; }
   .wrap.wide .brand svg { width:34px; height:34px; }
   .wrap.wide .brand h1 { font-size:1.12rem; }
@@ -600,6 +606,7 @@ button.f-chip.on { color:var(--accent); border-color:var(--accent); background:r
   th, td { padding:7px 8px; }
   .tbl-tools .f-search { min-width:120px; max-width:170px; }
   button.fold-all-btn { padding:7px 10px; font-size:.78rem; }
+  .wrap.wide .actions { gap:8px; padding:10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
 }
 """
 
@@ -712,8 +719,8 @@ body::after {{ content:''; position:fixed; left:0; right:0; top:-22%; height:150
 @keyframes mentorBand {{ from {{ top:-22%; }} to {{ top:112%; }} }}
 @media (prefers-reduced-motion:reduce) {{ body::after {{ animation:none; }} }}
 .wrap {{ position:relative; z-index:1; max-width:460px; margin:0 auto; padding:56px 20px 40px; }}
-/* @53 管理页宽版布局：登录 460px；管理 6 列表格放宽到 960px */
-.wrap.wide {{ max-width:960px; }}
+/* @53 管理页宽版布局：登录 460px；管理页与罗盘主页同宽 1280px，底部留白给悬浮操作栏（不遮挡） */
+.wrap.wide {{ max-width:1280px; padding:48px 24px 116px; }}
 .brand {{ text-align:center; margin-bottom:28px; animation:brandIn .6s cubic-bezier(.22,1,.36,1) both; }}
 @keyframes brandIn {{ from {{ opacity:0; transform:translateY(-8px); }} }}
 .brand h1 {{ font-size:2rem; margin:10px 0 0; letter-spacing:2px; }}
@@ -1097,10 +1104,11 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
 <div class="fold-sec"><table><tr><th>生成时间</th><th>回测区间</th><th>总收益</th><th></th><th></th></tr>{bt_rows or "<tr><td colspan='5' style='color:var(--sub)'>暂无回测历史（管理端跑过一次回测后自动留档 20 份）</td></tr>"}</table></div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3.5" y="4" width="17" height="5" rx="1.2"/><path d="M5.5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13.5h4"/></svg> 数据备份<span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>备份文件（backup/ 每类最多 3 份，不对外暴露）</th></tr>{bak_rows or "<tr><td style='color:var(--sub)'>暂无备份（修改数据后自动生成）</td></tr>"}</table></div>
-<div class="actions" style="margin-top:20px">
+</div>
+<div class="actions">
 <a href="/mentor.html" style="flex:1;text-align:center;padding:12px;border:1px solid var(--border);border-radius:9px;text-decoration:none">← 回到罗盘</a>
 <a href="/api/logout" style="flex:1;text-align:center;padding:12px;border:1px solid rgba(248,113,113,.4);border-radius:9px;text-decoration:none;color:var(--danger)">退出登录</a>
-</div></div>"""
+</div>"""
     return _page("谋定 · 管理", inner, wide=True, fold_btn=True)
 
 
