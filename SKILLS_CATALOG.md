@@ -11,24 +11,24 @@
 ## 报表汇演 · Reporting
 
 ### daily-report 日报 / Daily Report
-一句话总结当天工作 → 结构化日报（任务进度 / 明日计划 / 风险阻塞点），适配各行业（内置六维画像词典：12 岗位×10 行业×6 职位×5 企业性质×3 公司规模×3 团队规模），支持自然语言日期（今天/昨天/上周三）、多日批量、自定义模板；一段文字、文件、图片或口头补充皆可成稿。
-Turns a one-line summary into a structured daily report (progress / tomorrow's plan / risks & blockers) adapted to any industry via a built-in six-dimension profile glossary (12 roles × 10 industries × 6 positions × 5 company types × 3 company sizes × 3 team sizes). Natural-language dates, multi-day batch generation, custom templates; accepts text, files, images, or spoken notes.
+一句话总结当天工作 → 结构化日报（任务进度 / 明日计划 / 风险阻塞点），适配各行业（内置六维画像词典：12 岗位×10 行业×6 职位×5 企业性质×3 公司规模×3 团队规模），支持自然语言日期（今天/昨天/上周三）、连续多日批量（上周每一天/最近三天）、自定义模板；一段文字、文件、图片或口头补充皆可成稿。
+Turns a one-line summary into a structured daily report (progress / tomorrow's plan / risks & blockers) adapted to any industry via a built-in six-dimension profile glossary (12 roles × 10 industries × 6 positions × 5 company types × 3 company sizes × 3 team sizes). Natural-language dates, multi-day batch generation (e.g. every day last week / last three days), custom templates; accepts text, files, images, or spoken notes.
 
 ### weekly-report 周报 / Weekly Report
-本周结论先行 + 任务进度 / 下周计划 / 风险阻塞点三节，1D=8H 工时口径；周结束日可配置（默认周五），自然语言周定位（本周/上周/10月第2周），六维画像词典与自定义模板。
-Conclusion-first weekly report with progress / next-week plan / risks sections. Configurable week end (default Friday), natural-language week selection, six-dimension profile glossary and custom templates.
+本周结论先行 + 任务进度 / 下周计划 / 风险阻塞点三节，1D=8H 工时口径；周结束日可配置（默认周五），自然语言周定位（本周/上周/10月第2周）、连续多周批量、既有日报汇总成周报，六维画像词典与自定义模板。
+Conclusion-first weekly report with progress / next-week plan / risks sections. Configurable week end (default Friday), natural-language week selection, multi-week batch generation, weekly rollup from existing daily reports, six-dimension profile glossary and custom templates.
 
 ### monthly-report 月报 / Monthly Report
-四段式月报（月度概览 / 关键成果 / 问题与改进 / 下月计划），开发类用户可聚合当月 git 提交；六维画像词典、自定义模板、自然语言月份定位。
-Four-section monthly report (overview / key results / issues & improvements / next-month plan); aggregates the month's git commits for developers; six-dimension profile glossary, custom templates.
+四段式月报（月度概览 / 关键成果 / 问题与改进 / 下月计划），开发类用户可聚合当月 git 提交；六维画像词典、自定义模板、自然语言月份定位与连续多月批量。
+Four-section monthly report (overview / key results / issues & improvements / next-month plan); aggregates the month's git commits for developers; six-dimension profile glossary, custom templates, multi-month batch generation.
 
 ### quarterly-report 季报 / Quarterly Report
-四段式季度总结，核心数据卡带环比 + 同比双基准，概览附 Q1-Q4 走势图，成果段按 M1/M2/M3 时间线；六维画像词典、自定义模板。
-Four-section quarterly summary with MoM + YoY data cards, Q1-Q4 trend chart, month-by-month timeline; six-dimension profile glossary, custom templates.
+四段式季度总结，核心数据卡带环比 + 同比双基准，概览附 Q1-Q4 走势图，成果段按 M1/M2/M3 时间线；六维画像词典、自定义模板、连续多季批量。
+Four-section quarterly summary with MoM + YoY data cards, Q1-Q4 trend chart, month-by-month timeline, multi-quarter batch generation; six-dimension profile glossary, custom templates.
 
 ### annual-report 年报 / Annual Report
-五段式年度总结（年度概览 / 核心成果与里程碑 / 经验与成长 / 不足与反思 / 新年展望与规划），开发类用户可聚合 git 全年提交；六维画像词典、自定义模板。
-Five-section annual review (overview / milestones / growth / reflection / outlook); aggregates a full year of git commits; six-dimension profile glossary, custom templates.
+五段式年度总结（年度概览 / 核心成果与里程碑 / 经验与成长 / 不足与反思 / 新年展望与规划），开发类用户可聚合 git 全年提交；六维画像词典、自定义模板、连续多年批量。
+Five-section annual review (overview / milestones / growth / reflection / outlook); aggregates a full year of git commits; six-dimension profile glossary, custom templates, multi-year batch generation.
 
 ### team-report-collector 团队日报收集台 / Team Report Collector
 团队成员日报收集台：口述 / 文件批量 / 页面导出三种方式收日报 → reports.json 数据真相源 + 单文件离线收集台 HTML（表单填写 + localStorage 草稿 + 导入导出 + 五主题换肤）+ 按日期分组汇总 md。

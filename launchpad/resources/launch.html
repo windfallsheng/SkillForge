@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="launchpad@145">
+<meta name="sf-template" content="launchpad@149">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox%3D'0 0 48 48'%3E %3Cdefs%3E %3ClinearGradient id%3D'b' x1%3D'0' y1%3D'0' x2%3D'1' y2%3D'1'%3E %3Cstop offset%3D'0' stop-color%3D'%230b2740'%2F%3E %3Cstop offset%3D'1' stop-color%3D'%2306121f'%2F%3E %3C%2FlinearGradient%3E %3ClinearGradient id%3D'rk' x1%3D'0' y1%3D'0' x2%3D'0' y2%3D'1'%3E %3Cstop offset%3D'0' stop-color%3D'%237dd3fc'%2F%3E %3Cstop offset%3D'1' stop-color%3D'%230ea5e9'%2F%3E %3C%2FlinearGradient%3E %3C%2Fdefs%3E %3Ccircle cx%3D'24' cy%3D'24' r%3D'21.5' fill%3D'url%28%23b%29' stroke%3D'%23e8b04b' stroke-width%3D'2.5'%2F%3E %3Ccircle cx%3D'12.5' cy%3D'12' r%3D'1.1' fill%3D'%23f7d9a0' opacity%3D'.85'%2F%3E %3Ccircle cx%3D'35.5' cy%3D'10.5' r%3D'.8' fill%3D'%2338bdf8' opacity%3D'.7'%2F%3E %3Ccircle cx%3D'36' cy%3D'36' r%3D'.7' fill%3D'%23f7d9a0' opacity%3D'.5'%2F%3E %3Cg%3E %3Cpath d%3D'M24 7.5 C25.6 10.8 27.2 15.2 27.2 20.8 C27.2 24.6 25.8 27.6 24 27.6 C22.2 27.6 20.8 24.6 20.8 20.8 C20.8 15.2 22.4 10.8 24 7.5 Z' fill%3D'url%28%23rk%29' stroke%3D'%23bae6fd' stroke-width%3D'.8'%2F%3E %3Ccircle cx%3D'24' cy%3D'17.5' r%3D'1.5' fill%3D'%23062033' stroke%3D'%23e8b04b' stroke-width%3D'.9'%2F%3E %3Cpath d%3D'M20.8 25.5 L18 29.5 L20.8 28.4 Z' fill%3D'%23e5484d' opacity%3D'.9'%2F%3E %3Cpath d%3D'M27.2 25.5 L30 29.5 L27.2 28.4 Z' fill%3D'%23e5484d' opacity%3D'.9'%2F%3E %3Cpath d%3D'M24 29.5 C22.4 32.2 22.4 34.6 24 36.8 C25.6 34.6 25.6 32.2 24 29.5 Z' fill%3D'%23f0b429'%2F%3E %3Cpath d%3D'M24 31.6 C23.2 33 23.2 34.2 24 35.3 C24.8 34.2 24.8 33 24 31.6 Z' fill%3D'%23fff3cd' opacity%3D'.9'%2F%3E %3C%2Fg%3E %3C%2Fsvg%3E">
 <title>星港发射台 · StarPort 本地服务统一入口</title>
 <style>
 :root, [data-theme="tech"]{ /* 深蓝科技（默认） */
@@ -1054,13 +1055,18 @@ button.mini:disabled:hover { border-color: transparent; background: transparent;
 .sec-recent { margin-bottom: 22px; }
 .recent-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .recent-chips .rc-label { font-size: 12px; color: var(--dim); flex: none; }
-.rc-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; font-size: 12.5px;
+.rc-chip { display: inline-flex; align-items: center; gap: 0; padding: 5px 11px; font-size: 12.5px;
   border-radius: 999px; border: 1px solid var(--border); background: var(--inset); color: var(--text);
   cursor: pointer; transition: border-color .15s, color .15s; max-width: 280px; }
 .rc-chip:hover { border-color: var(--accent); color: var(--accent); }
 .rc-chip .rc-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rc-chip .rc-x { color: var(--dim); font-size: 11px; padding: 0; border: none; background: none; cursor: pointer; flex: none; }
+.rc-chip .rc-x { color: var(--dim); font-size: 11px; padding: 0; border: none; background: none; cursor: pointer; flex: none;
+  max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap;
+  transition: max-width .18s ease, margin-left .18s ease, opacity .15s; }
+.rc-chip:hover .rc-x, .rc-chip:focus-within .rc-x { max-width: 20px; margin-left: 6px; opacity: 1; }
 .rc-chip .rc-x:hover { color: #ff6b6b; }
+/* @149 触摸设备无 hover：✕ 常显占位（hover 才滑出会让手机用户无法移除单条） */
+@media (hover: none) { .rc-chip .rc-x { max-width: 20px; margin-left: 6px; opacity: 1; } }
 .rc-clear { font-size: 11.5px; color: var(--dim); cursor: pointer; border: none; background: none; padding: 0 2px; }
 .rc-clear:hover { color: #ff6b6b; }
 
@@ -1744,6 +1750,11 @@ function toast(msg, isErr) {
 }
 
 async function api(path, opts) {
+  opts = opts || {};
+  // 服务端写入请求守卫要求 POST 必须带 JSON Content-Type（无 body 的 POST 也 要），统一补头防 400
+  if (opts.method === 'POST' && !(opts.headers && opts.headers['Content-Type'])) {
+    opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+  }
   var res = await fetch(path, opts);
   if (res.status === 401 && !path.endsWith('/login')) { showLogin(); throw new Error('need auth'); }
   return res.json();
@@ -2428,7 +2439,8 @@ async function startDelegate(key) {
       await new Promise(function (res) { setTimeout(res, 500); });
       var svc = await api('/api/services');
       var d = svc.delegates.find(function (x) { return x.key === key; });
-      if (d && (d.status === 'running' || d.status === 'failed')) { render(svc); return; }
+      if (d && d.status === 'running') { render(svc); openUrl(d.url, null, d.key, d.name); return; }  // @146 启动成功自动打开
+      if (d && d.status === 'failed') { render(svc); return; }
     }
     load();
   } catch (e) { load(); }

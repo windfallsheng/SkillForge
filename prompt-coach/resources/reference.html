@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sf-template" content="prompt-coach@19">
+<meta name="sf-template" content="prompt-coach@20">
 <meta name="coach-id" content="COACH-0000-PLACEHOLDER">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E %3Cdefs%3E %3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E %3Cstop offset='0' stop-color='%232c2015'/%3E%3Cstop offset='1' stop-color='%2317110c'/%3E %3C/linearGradient%3E %3C/defs%3E %3Ccircle cx='24' cy='24' r='21.5' fill='url(%23b)' stroke='%23e8b04b' stroke-width='2.5'/%3E %3Ccircle cx='15' cy='13' r='1' fill='%23f7d9a0' opacity='.7'/%3E %3Ccircle cx='34' cy='16' r='.8' fill='%23e8b04b' opacity='.5'/%3E %3Cg transform='translate(3.7 6.9) scale(1.3)' fill='none' stroke='%23e8b04b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E %3Cpath d='M3.6 15.5l5.6 -7.2a1 1 0 0 1 .8 -.3h9.5a1 1 0 0 1 .9 1.4l-2.7 4.9a1 1 0 0 1 -.9 .6h-8.2z'/%3E %3Cpath d='M17 16v3a2 2 0 0 1 -2 2h-6.5a2 2 0 0 1 -2 -2v-2.5'/%3E %3Ccircle cx='8.5' cy='14' r='1.5' fill='none'/%3E %3Cpath d='M20.8 10.7a4.7 4.7 0 0 1 0 3.6' opacity='.9'/%3E %3Cpath d='M24.2 9a8 8 0 0 1 0 7' opacity='.6'/%3E %3Cpath d='M27.6 7.3a11.2 11.2 0 0 1 0 10.4' opacity='.35'/%3E %3C/g%3E %3C/svg%3E"><!-- favicon：圆形暖棕金渐变背景 + 教练哨与声波（页面 logo-svg 教练哨，gold 主题配色） -->
 <title>提示词教练台</title>
@@ -171,6 +171,13 @@ body::before{
   border:1px solid transparent;transition:.18s}
 .anchors a:hover{color:var(--accent2);background:var(--accent-soft)}
 .anchors a.on{color:var(--accent2);background:var(--accent-soft);border-color:var(--line2)}
+.top-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* @20 一键全部收起/展开：与锚点 pill 同风格，文案随折叠状态切换 */
+.fold-toggle{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;color:var(--sub);text-decoration:none;
+  padding:7px 13px;border-radius:999px;border:1px solid var(--line2);background:transparent;cursor:pointer;
+  transition:.18s;white-space:nowrap;font-family:inherit}
+.fold-toggle:hover{color:var(--accent2);background:var(--accent-soft);border-color:var(--accent2)}
+.fold-toggle svg{width:12px;height:12px;flex:none}
 /* 主体 */
 .wrap{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:28px 16px 70px}
 section{margin-bottom:44px}
@@ -419,12 +426,18 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
       <div class="sub">学习进度 · 模板库 · 画像 · 案例</div>
     </div>
   </div>
-  <nav class="anchors" id="anchors">
-    <a href="#path" class="on">学习路径</a>
-    <a href="#templates">模板库</a>
-    <a href="#profile">画像</a>
-    <a href="#examples">案例库</a>
-  </nav>
+  <div class="top-tools">
+    <nav class="anchors" id="anchors">
+      <a href="#path" class="on">学习路径</a>
+      <a href="#templates">模板库</a>
+      <a href="#profile">画像</a>
+      <a href="#examples">案例库</a>
+    </nav>
+    <button class="fold-toggle" id="foldAll" type="button" title="收起全部区块，只留标题栏">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l4 4 4-4M8 18l4-4 4 4"/></svg>
+      <span>全部收起</span>
+    </button>
+  </div>
 </header>
 
 <main class="wrap">
@@ -1449,10 +1462,23 @@ var SF_NS = 'coach:' + COACH_ID;
       });
     });
   }
-  /* 区块收起/展开（@4）：点击标题栏折叠其后内容（至下一个 sec-head 为止），箭头随状态旋转；折叠状态按 coach-id 隔离记忆 */
+  /* 区块收起/展开（@4）：点击标题栏折叠其后内容（至下一个 sec-head 为止），箭头随状态旋转；折叠状态按 coach-id 隔离记忆
+     @20 一键全部收起/展开：顶栏 foldAll 按钮——任一区块展开时点击即全收、全收时点击即全开，文案随状态同步 */
+  function syncFoldBtn(){
+    var btn = document.getElementById('foldAll');
+    if (!btn) return;
+    var heads = document.querySelectorAll('.sec-head.foldable');
+    var open = 0;
+    Array.prototype.slice.call(heads).forEach(function(h){ if (!h.classList.contains('collapsed')) open++; });
+    var allOpen = heads.length > 0 && open === heads.length;
+    var label = btn.querySelector('span');
+    if (label) label.textContent = allOpen ? '全部收起' : '全部展开';
+    btn.setAttribute('title', allOpen ? '收起全部区块，只留标题栏' : '展开全部区块');
+  }
   function bindFold(){
     var folds = {};
     try{ folds = JSON.parse(localStorage.getItem(SF_NS + '-folds') || '{}'); }catch(e){}
+    var apps = [];
     Array.prototype.slice.call(document.querySelectorAll('.sec-head')).forEach(function(h){
       var key = h.getAttribute('data-fold') || (h.querySelector('h2') ? h.querySelector('h2').textContent : '');
       h.classList.add('foldable');
@@ -1468,13 +1494,24 @@ var SF_NS = 'coach:' + COACH_ID;
         h.classList.toggle('collapsed', on);
         folds[key] = on;
         try{ localStorage.setItem(SF_NS + '-folds', JSON.stringify(folds)); }catch(e){}
+        syncFoldBtn();
       }
+      apps.push(apply);
       h.addEventListener('click', function(e){
         if (e.target.closest('a,button,input,textarea,select,label')) return;
         apply(!h.classList.contains('collapsed'));
       });
       if (folds[key]) apply(true);
     });
+    var btn = document.getElementById('foldAll');
+    if (btn){
+      btn.addEventListener('click', function(){
+        var anyOpen = Array.prototype.slice.call(document.querySelectorAll('.sec-head.foldable'))
+          .some(function(h){ return !h.classList.contains('collapsed'); });
+        apps.forEach(function(apply){ apply(anyOpen); });
+      });
+    }
+    syncFoldBtn();
   }
   function bindTop(){
     var btnTop = document.getElementById('btnTop');

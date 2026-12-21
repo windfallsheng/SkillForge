@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@99">
+<meta name="sf-template" content="mentor@103">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -92,6 +92,30 @@ body {
 .bd.info { color: var(--px-info-text); background: var(--px-info-bg); border-color: var(--px-info-border); }
 .bd.flat { color: var(--px-sub);       background: transparent;          border-color: var(--px-border); }
 .bd.flat::before { display: none; }
+/* @100 标题栏账户入口（部署版）：admin=管理下拉（管理页/退出登录），guest=直接退出；本地版隐藏 */
+.admin-wrap { position: relative; display: inline-flex; align-items: center; }
+.admin-wrap[hidden] { display: none; }
+#adminBtn { gap: 5px; cursor: pointer; }
+#adminBtn:hover { color: var(--px-accent-2); border-color: var(--px-accent); }
+#adminBtn.on { color: var(--px-accent-2); border-color: var(--px-accent); background: color-mix(in srgb, var(--px-accent) 10%, transparent); }
+.adm-ico { width: 13px; height: 13px; flex: none; }
+.admin-pop {
+  position: fixed; z-index: 300; min-width: 190px; padding: 6px;
+  background: var(--px-card); border: 1px solid var(--px-border); border-radius: 10px;
+  box-shadow: var(--px-shadow);
+}
+.admin-pop[hidden] { display: none; }
+.admin-pop a {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 8px 10px; border-radius: 7px; text-decoration: none;
+  color: var(--px-sub); font-size: .8rem; line-height: 1.35;
+  transition: background .15s, color .15s;
+}
+.admin-pop a:hover { background: var(--px-hover); color: var(--px-text); }
+.admin-pop .ap-sub { font-size: .72rem; color: var(--px-muted); }
+.admin-pop a.danger { color: var(--px-danger); }
+.admin-pop a.danger:hover { background: rgba(248,113,113,.08); color: var(--px-danger); }
+.admin-pop .ap-sep { height: 1px; margin: 4px 6px; background: var(--px-border); }
 /* @35 风控中心徽章可点击（st-gate → riskMask） */
 .bd.clickable { cursor: pointer; }
 .bd.clickable:hover { filter: brightness(1.18); }
@@ -121,6 +145,16 @@ body {
 }
 .preset-seg.has-more .seg-more { display: inline-flex; }
 .seg-more:hover, .seg-more.on { color: var(--px-accent-2); border-color: var(--px-accent); }
+/* @103 移动端方案下拉按钮：≤768px 显示（轨道收起），宽屏隐藏 */
+.seg-trigger {
+  display: none; align-items: center; gap: 6px; border: 1px solid var(--px-border);
+  background: var(--px-metric-bg); color: var(--px-sub); font-size: .78rem;
+  padding: 6px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  transition: color .2s, border-color .2s;
+}
+.seg-trigger b { color: var(--px-accent-2); font-weight: 700; }
+.seg-trigger .seg-trigger-arrow { font-size: .68rem; color: var(--px-muted); }
+.seg-trigger:hover, .seg-trigger.on { color: var(--px-text); border-color: var(--px-accent); }
 .seg-pop {
   position: fixed; z-index: 300; min-width: 160px; max-width: 260px;
   max-height: 320px; overflow-y: auto; scrollbar-width: thin; padding: 6px;
@@ -1343,8 +1377,15 @@ body.pending .card .empty { visibility: hidden; }
   .hero .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .statusbar { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; margin-left: 0; padding-bottom: 2px; }
   .statusbar::-webkit-scrollbar { display: none; }
-  .statusbar .bd, .statusbar .preset-seg { flex: 0 0 auto; }
-  .preset-seg-track { max-width: min(78vw, 400px); }
+  .statusbar .bd, .statusbar .preset-seg, .statusbar .admin-wrap { flex: 0 0 auto; }
+  /* @103 手机端方案收起为下拉按钮：轨道/⋯ 隐藏，「方案 · 当前 ▾」点开列全部方案（内置+自建） */
+  .preset-seg-label, .preset-seg-track, .preset-seg .seg-more { display: none !important; }
+  .preset-seg .seg-trigger { display: inline-flex; }
+  .preset-seg { max-width: none; }
+  /* @102 手机端账户入口固定右上角：移出横滑区永不挤出视口（桌面仍排标题栏最右） */
+  .hero-in { position: relative; }
+  .admin-wrap { position: absolute; top: 20px; right: 24px; z-index: 51; }
+  .titles { padding-right: 96px; }
   .hero-sub { flex-wrap: wrap; }
   .anchor-nav { flex: 1 1 100%; }
   .hero-sub-ops { flex: 0 0 auto; margin-left: auto; }
@@ -1946,9 +1987,21 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
       <nav class="preset-seg" id="st-preset" aria-label="方案分段切换" title="切换方案：预置参数快照（写前自动备份，切换后需重新刷新信号）">
         <span class="preset-seg-label">方案</span>
         <div class="preset-seg-track" id="presetSegTrack"></div>
+        <button type="button" class="seg-trigger" id="segTrigger" aria-label="全部方案" title="切换方案">方案 · <b id="segTriggerCur">default</b><span class="seg-trigger-arrow">▾</span></button>
         <button type="button" class="seg-more" id="segMore" aria-label="全部方案" title="更多方案">⋯</button>
         <div class="seg-pop" id="segPop" hidden></div>
       </nav>
+      <div class="admin-wrap" id="adminWrap" hidden>
+        <button type="button" class="bd flat" id="adminBtn" title="账户与管理" aria-haspopup="true">
+          <svg class="adm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 19.5 6v5.2c0 4.6-3.2 8.2-7.5 10-4.3-1.8-7.5-5.4-7.5-10V6Z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>
+          <span id="adminTxt">管理</span>
+        </button>
+        <div class="admin-pop" id="adminPop" hidden>
+          <a href="/admin" target="_blank" rel="noopener">🛡 管理页<span class="ap-sub">用户管理 · 登录日志 · 分享清单</span></a>
+          <div class="ap-sep"></div>
+          <a href="/api/logout" class="danger">🚪 退出登录</a>
+        </div>
+      </div>
     </div>
     <div class="hero-sub">
       <nav class="anchor-nav" id="anchorNav" aria-label="区块快速导航"></nav>
@@ -2687,21 +2740,37 @@ document.getElementById("refreshBtn").addEventListener("click", function () {
   });
 });
 
-/* ── 回测报告新窗口打开：点击时预开空白 tab（异步回调里 window.open 易被拦），完成后指向报告，不影响主页面 ── */
+/* ── 回测报告新窗口打开：点击时预开自轮询占位 tab。手机浏览器会冻结后台标签页 JS，
+   主页面轮询可能停摆，所以占位页在前台自己轮询状态、完成后自己跳报告（失败显示原因）── */
 var btWin = null;
+var _btBusy = false;
 function preopenBacktestTab() {
   var w = null;
   try { w = window.open("", "_blank"); } catch (e) { w = null; }
   if (w && w.document) {
-    w.document.title = "回测进行中 · 谋定";
     try {
-      w.document.body.innerHTML = '<div style="font-family:sans-serif;color:#9aa4b2;background:#0b1020;min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;margin:0"><div style="font-size:16px">回测进行中，完成后自动打开报告…</div><div style="font-size:12px;opacity:.7">本页可先关闭，主页面不受影响</div></div>';
-    } catch (e) { /* about:blank 不可写时静默，完成后仍会指向报告 */ }
+      var base = window.location.origin || (window.location.protocol + "//" + window.location.host);
+      w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>回测进行中 · 谋定</title></head>' +
+        '<body style="font-family:sans-serif;color:#9aa4b2;background:#0b1020;min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;margin:0;padding:0 16px;text-align:center">' +
+        '<div style="font-size:16px">回测进行中，完成后自动打开报告…</div><div id="st" style="font-size:12px;opacity:.7;max-width:90%;word-break:break-all">等待后台启动…</div>' +
+        '<script>!function(){var base=' + JSON.stringify(base) + ';var el=document.getElementById("st");' +
+        'function poll(){fetch(base+"/api/backtest-status",{cache:"no-store"}).then(function(r){if(!r.ok){throw new Error("HTTP "+r.status);}return r.json();}).then(function(j){var st=j&&j.backtest;' +
+        'if(!st){el.textContent="状态未知，请回主页面查看";return;}' +
+        'if(st.running){setTimeout(poll,5000);return;}' +
+        'if(st.ok){el.textContent="回测完成，正在打开报告…";var u=j.report_url||"outputs/backtest_report.html";location.href=base+"/"+encodeURI(u);}' +
+        'else{el.parentNode.innerHTML="<div style=\'font-size:16px\'>回测未完成</div><div style=\'font-size:12px;opacity:.8;max-width:90%;word-break:break-all;margin-top:6px\'>"+String(st.detail||"未知错误").replace(/</g,"&lt;")+"</div><div style=\'font-size:12px;opacity:.6;margin-top:10px\'>本页可关闭，回主页面可重试</div>";}})' +
+        '.catch(function(e){el.textContent="查询失败（"+e+"），继续重试…";setTimeout(poll,5000);});}' +
+        'setTimeout(poll,1500);}();<\/script></body></html>');
+      w.document.close();
+    } catch (e) { /* 占位页写不进时静默，主页面轮询兜底 */ }
   }
   return w;
 }
 function openBacktestReport(url) {
-  if (btWin && !btWin.closed) { btWin.location.href = url; return; }
+  try { if (btWin && !btWin.closed && btWin.location && String(btWin.location.href).indexOf(url) !== -1) return; } catch (e) {}
+  if (btWin && !btWin.closed) {
+    try { btWin.location.href = url; return; } catch (e) {}
+  }
   var w = null;
   try { w = window.open(url, "_blank"); } catch (e) { w = null; }
   if (!w) { location.href = url; }  // 弹窗被拦兜底：退回当前页跳转
@@ -2777,6 +2846,7 @@ histCtrMask.addEventListener("click", function (e) { if (e.target === histCtrMas
 /* ── 回测按钮：异步化（POST 立即返回 202 后台跑，轮询 status，跑完自动打开报告） ── */
 var backtestTimer = null;
 function setBacktestBusy(on) {
+  _btBusy = on;
   var btn = document.getElementById("backtestBtn");
   var span = btn.querySelector("span");
   btn.classList.toggle("busy", on);
@@ -2805,8 +2875,13 @@ function backtestPoll() {
     }
   }).catch(function () {
     setBacktestBusy(false);  // status 接口不可用 → 停轮询恢复按钮
+    toast("状态查询失败，请稍后到「历史」中心查看回测结果");
   });
 }
+/* 手机浏览器切后台会冻结定时器：恢复前台且回测进行中时立即补一次轮询 */
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden && _btBusy && !backtestTimer) backtestPoll();
+});
 document.getElementById("backtestBtn").addEventListener("click", function () {
   var btn = this;
   btn.disabled = true;
@@ -4069,6 +4144,8 @@ function syncPresetHead() {
   track.innerHTML = '<i class="preset-seg-ind" id="presetSegInd"></i>' + (names.length ? names.map(function (n) {
     return '<button type="button" class="preset-seg-btn' + (n === cur ? ' on' : '') + '" data-preset="' + esc(n) + '">' + esc(n) + '</button>';
   }).join("") : '<button type="button" class="preset-seg-btn on" data-preset="default">default</button>');
+  var tc = document.getElementById("segTriggerCur");
+  if (tc) tc.textContent = cur;
   fitPresetSeg();
 }
 /* 滑动指示器对齐当前选中按钮（含滚动偏移，窄屏横向滚动时也准确） */
@@ -4109,6 +4186,16 @@ function renderSegPop() {
   document.getElementById("segPop").innerHTML = extra.length ? extra.map(function (n) {
     return '<button type="button" class="seg-pop-btn" data-preset="' + esc(n) + '">' + esc(n) + '</button>';
   }).join("") : '<span class="seg-pop-empty">没有更多方案：内置方案已完整展示在分段条上</span>';
+}
+/* @103 移动端下拉列全部方案（内置 + 自建，当前选中标记 on） */
+function renderSegPopAll() {
+  var p = getPresets();
+  var cur = p.active || "default";
+  var names = Object.keys(p.presets || {});
+  if (names.indexOf(cur) < 0) names.push(cur);
+  document.getElementById("segPop").innerHTML = names.length ? names.map(function (n) {
+    return '<button type="button" class="seg-pop-btn' + (n === cur ? ' on' : '') + '" data-preset="' + esc(n) + '">' + esc(n) + '</button>';
+  }).join("") : '<span class="seg-pop-empty">暂无方案</span>';
 }
 function renderPresets() {
   var p = getPresets();
@@ -4316,11 +4403,20 @@ document.getElementById("presetSegTrack").addEventListener("click", function (e)
 /* @60 ⋯ 收纳按钮：点击开合全部方案下拉；点外部/Esc 关闭；滚动时指示器同步 */
 document.getElementById("segMore").addEventListener("click", function (e) {
   e.stopPropagation();
+  toggleSegPop();
+});
+/* @103 移动端「方案 · 当前 ▾」触发按钮（≤768px 显示，轨道收起后唯一入口） */
+document.getElementById("segTrigger").addEventListener("click", function (e) {
+  e.stopPropagation();
+  toggleSegPop();
+});
+/* @60/@103 开合方案下拉：窄屏（≤768）列全部方案（内置+自建），宽屏只列自建方案 */
+function toggleSegPop() {
   var pop = document.getElementById("segPop");
   var open = pop.hidden;
   if (open) {
     pop.hidden = false;
-    renderSegPop();
+    if (window.innerWidth <= 768) renderSegPopAll(); else renderSegPop();
     _segPopOpenAt = Date.now();
     var r = document.getElementById("st-preset").getBoundingClientRect();
     var w = pop.offsetWidth;
@@ -4329,14 +4425,22 @@ document.getElementById("segMore").addEventListener("click", function (e) {
   } else {
     pop.hidden = true;
   }
-  this.classList.toggle("on", open);
-});
+  document.getElementById("segMore").classList.toggle("on", open);
+  document.getElementById("segTrigger").classList.toggle("on", open);
+}
+/* @103 关闭方案下拉（收起 ⋯/▾ 两触发按钮的 on 态） */
+function closeSegPop() {
+  var pop = document.getElementById("segPop");
+  if (pop && !pop.hidden) pop.hidden = true;
+  var m = document.getElementById("segMore");
+  if (m) m.classList.remove("on");
+  var t = document.getElementById("segTrigger");
+  if (t) t.classList.remove("on");
+}
 document.getElementById("segPop").addEventListener("click", function (e) {
   var btn = e.target && e.target.closest ? e.target.closest(".seg-pop-btn") : null;
   if (!btn) return;
-  document.getElementById("segPop").hidden = true;
-  var m = document.getElementById("segMore");
-  if (m) m.classList.remove("on");
+  closeSegPop();
   var name = btn.getAttribute("data-preset");
   if (!name || name === (getPresets().active || "default")) return;
   applyPreset(name);
@@ -4345,36 +4449,21 @@ document.addEventListener("click", function (e) {
   var pop = document.getElementById("segPop");
   if (!pop || pop.hidden) return;
   if (!(e.target && e.target.closest && e.target.closest("#st-preset"))) {
-    pop.hidden = true;
-    var m = document.getElementById("segMore");
-    if (m) m.classList.remove("on");
+    closeSegPop();
   }
 });
 document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape") return;
-  var pop = document.getElementById("segPop");
-  if (pop && !pop.hidden) {
-    pop.hidden = true;
-    var m = document.getElementById("segMore");
-    if (m) m.classList.remove("on");
-  }
+  closeSegPop();
 });
 document.getElementById("presetSegTrack").addEventListener("scroll", function () { movePresetInd(); });
 var _segPopOpenAt = 0;
 window.addEventListener("scroll", function () {
   if (Date.now() - _segPopOpenAt < 250) return;  // @60 忽略打开瞬间迟到的滚动事件（scroll 派发晚于 click 一帧）
-  var pop = document.getElementById("segPop");
-  if (pop && !pop.hidden) {
-    pop.hidden = true;
-    var m = document.getElementById("segMore");
-    if (m) m.classList.remove("on");
-  }
+  closeSegPop();
 }, true);
 window.addEventListener("resize", function () {
-  var pop = document.getElementById("segPop");
-  if (pop && !pop.hidden) pop.hidden = true;
-  var m = document.getElementById("segMore");
-  if (m) m.classList.remove("on");
+  closeSegPop();
   fitPresetSeg();
 });
 document.getElementById("presetSave").addEventListener("click", function () { openPresetDlg("save"); });
@@ -5632,6 +5721,30 @@ var AI_MSG_PAGE = 50;   /* @70 会话内消息分批渲染：默认渲染最近 
 var CLOUD = !!document.querySelector('meta[name="mentor-role"]');
 var _mrMeta = document.querySelector('meta[name="mentor-role"]');
 var IS_ADMIN = !!(CLOUD && _mrMeta && _mrMeta.content === "admin");
+/* @100 标题栏账户入口：部署版 admin=管理下拉（管理页/退出登录），guest=直接退出；本地版隐藏（adminWrap 默认 hidden） */
+(function () {
+  var wrap = document.getElementById("adminWrap");
+  if (!wrap || !CLOUD) return;
+  wrap.hidden = false;
+  var btn = document.getElementById("adminBtn");
+  var pop = document.getElementById("adminPop");
+  var txt = document.getElementById("adminTxt");
+  if (IS_ADMIN) {
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var show = pop.hidden;
+      pop.hidden = !show;
+      btn.classList.toggle("on", !show);
+    });
+    document.addEventListener("click", function (e) {
+      if (!wrap.contains(e.target)) { pop.hidden = true; btn.classList.remove("on"); }
+    });
+  } else {
+    txt.textContent = "退出";
+    btn.title = "退出登录";
+    btn.addEventListener("click", function () { location.href = "/api/logout"; });
+  }
+})();
 function aiEl(id) { return document.getElementById(id); }
 function aiTime() {
   var d = new Date();

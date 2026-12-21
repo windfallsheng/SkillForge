@@ -5,6 +5,15 @@
 > 本 skill 自己的 `user-config.md` 的 `DATA_SOURCES` 为「单技能补充源」（可选，只在周报生成时追加采集），两处按 name 去重、以 report-collector 为准。
 > 清单形状与逐字段填写说明，一律以 report-collector 的 user-config.md「默认配置」注释为准，本文件不再重复清单示例。
 
+## 0. 既有日报汇总模式（用户说「总结/汇总/回顾 XX 的日报」时优先走本节）
+
+先按 resources/date-parsing.md 的既有日报汇总行解析目标周，再扫描落盘目录（本 skill user-config.md 的 DIR 配置，默认 ~/reports）下文件名形如 `daily-report-YYYYMMDD.md` 的文件，读目标周范围内（周一至 WEEK_END 结束日）的日报正文：
+
+- 日报正文 = 主要数据源：本周任务进度/风险阻塞点直接取自每日日报对应段（逐日合并去重），本周结论与下周计划按周报模板归纳
+- git 采集降级为补充参考：日报齐备时不跑采集器；个别工作日无日报时，该日内容用 git 采集数据补齐（仍按第 1 节窗口跑一次，仅补缺日）
+- 找不到任何日报文件 → 告知用户「落盘目录中该周日报不存在」并退回第 1/2 节常规流程（不编造日报内容）；DIR 目录不存在时同理
+- 汇总模式产出的周报与常规周报同名同路径（weekly-report-YYYYMMDD~YYYYMMDD.*），不单独命名区分
+
 ## 1. 运行通用采集器（首选路径）
 
 先 Read report-collector 技能的 `user-config.md`，其 DATA_SOURCES 非空时运行：

@@ -25,7 +25,7 @@ Install once via npm, pick skills interactively: `npm i -g skill-forge-hub && sk
 ### 报表汇演 · Reporting
 
 - [日报 Daily Report](https://github.com/windfallsheng/SkillForge/blob/main/daily-report/SKILL.md): 一句话总结 → 结构化日报（任务进度/明日计划/风险阻塞点），六维画像词典（12 岗位×10 行业×6 职位×5 企业性质×3 公司规模×3 团队规模）、自然语言日期、多日批量、自定义模板；一段文字/文件/图片/口头补充皆可成稿
-- [周报 Weekly Report](https://github.com/windfallsheng/SkillForge/blob/main/weekly-report/SKILL.md): 结论先行周报（进度/下周计划/风险阻塞点，1D=8H），周结束日可配置、自然语言周定位、六维画像词典
+- [周报 Weekly Report](https://github.com/windfallsheng/SkillForge/blob/main/weekly-report/SKILL.md): 结论先行周报（进度/下周计划/风险阻塞点，1D=8H），周结束日可配置、自然语言周定位、连续多周批量、既有日报汇总成周报、六维画像词典
 - [月报 Monthly Report](https://github.com/windfallsheng/SkillForge/blob/main/monthly-report/SKILL.md): 四段式月报（概览/关键成果/问题与改进/下月计划），开发用户可聚合当月 git 提交
 - [季报 Quarterly Report](https://github.com/windfallsheng/SkillForge/blob/main/quarterly-report/SKILL.md): 四段式季度总结，环比+同比双基准数据卡、Q1-Q4 走势图、按月时间线
 - [年报 Annual Report](https://github.com/windfallsheng/SkillForge/blob/main/annual-report/SKILL.md): 五段式年度总结（概览/里程碑/成长/反思/新年规划），可聚合 git 全年提交

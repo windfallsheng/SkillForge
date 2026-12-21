@@ -577,10 +577,32 @@ def _page(title: str, inner: str) -> bytes:
 <style>
 :root {{ --bg:#0b1120; --card:#111a2e; --border:#1e2b47; --text:#e6edf7; --sub:#8b98b3; --accent:#f0b90b; --accent-2:#fbbf24; --ok:#4ade80; --warn:#fbbf24; --danger:#f87171; }}
 * {{ box-sizing:border-box; }}
-body {{ margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-  background-image:linear-gradient(rgba(240,185,11,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(240,185,11,.03) 1px,transparent 1px);
-  background-size:32px 32px; min-height:100vh; }}
-.wrap {{ max-width:460px; margin:0 auto; padding:56px 20px 40px; }}
+body {{ margin:0; background-color:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(240,185,11,.012) 0 1px, transparent 1px 4px),
+    radial-gradient(1px 1px at 18% 22%, rgba(255,255,255,.4), transparent),
+    radial-gradient(1px 1px at 64% 12%, rgba(240,185,11,.5), transparent),
+    radial-gradient(1.5px 1.5px at 82% 38%, rgba(255,255,255,.32), transparent),
+    radial-gradient(1px 1px at 36% 62%, rgba(168,85,247,.38), transparent),
+    radial-gradient(1px 1px at 52% 82%, rgba(240,185,11,.45), transparent),
+    radial-gradient(1.5px 1.5px at 12% 88%, rgba(255,255,255,.3), transparent),
+    radial-gradient(1px 1px at 74% 70%, rgba(0,255,136,.32), transparent),
+    radial-gradient(1px 1px at 42% 34%, rgba(240,185,11,.35), transparent),
+    linear-gradient(rgba(240,185,11,.025) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(240,185,11,.025) 1px,transparent 1px);
+  background-size:
+    auto, 220px 220px, 220px 220px, 220px 220px, 220px 220px, 220px 220px, 220px 220px, 220px 220px, 220px 220px,
+    60px 60px, 60px 60px;
+  min-height:100vh; }}
+/* @52 五层科技氛围（同主页面）：顶部光晕 + 移动光带走伪元素，reduced-motion 关动画 */
+body::before {{ content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:radial-gradient(640px 300px at 50% -120px, rgba(240,185,11,.10), transparent); }}
+body::after {{ content:''; position:fixed; left:0; right:0; top:-22%; height:150px; z-index:0; pointer-events:none;
+  background:linear-gradient(180deg, transparent, rgba(240,185,11,.012) 50%, transparent);
+  animation:mentorBand 11s linear infinite; }}
+@keyframes mentorBand {{ from {{ top:-22%; }} to {{ top:112%; }} }}
+@media (prefers-reduced-motion:reduce) {{ body::after {{ animation:none; }} }}
+.wrap {{ position:relative; z-index:1; max-width:460px; margin:0 auto; padding:56px 20px 40px; }}
 .brand {{ text-align:center; margin-bottom:28px; animation:brandIn .6s cubic-bezier(.22,1,.36,1) both; }}
 @keyframes brandIn {{ from {{ opacity:0; transform:translateY(-8px); }} }}
 .brand h1 {{ font-size:2rem; margin:10px 0 0; letter-spacing:2px; }}
