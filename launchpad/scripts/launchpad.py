@@ -1953,13 +1953,31 @@ class Handler(BaseHTTPRequestHandler):
             self._do_login()
             return
         if rel == "favicon.ico":
-            # 浏览器自动请求的站点图标：返回内联五角星 SVG，消除 404 console 噪音（@95）
+            # 浏览器标签站点图标：圆形太空渐变背景 + 页面同款火箭（@1.3.74 去星星改火箭，与桌面图标同源）
             svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
-                   '<path fill="#f59e0b" d="M50 5 L60 36 L93 36 L66 55 L77 86 L50 67 L24 86 '
-                   'L34 55 L7 36 L40 36 Z"/></svg>').encode("utf-8")
+                   '<defs>'
+                   '<linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14305e"/><stop offset=".55" stop-color="#0c2148"/><stop offset="1" stop-color="#0a1929"/></linearGradient>'
+                   '<linearGradient id="bd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eaf6ff"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient>'
+                   '<linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset=".55" stop-color="#0ea5e9"/><stop offset="1" stop-color="#38bdf8" stop-opacity="0"/></linearGradient>'
+                   '</defs>'
+                   '<circle cx="50" cy="50" r="46" fill="url(#b)"/>'
+                   '<circle cx="50" cy="50" r="46" fill="none" stroke="#38bdf8" stroke-opacity=".4" stroke-width="2"/>'
+                   '<circle cx="30" cy="30" r="2.4" fill="#f7d9a0" opacity=".95"/>'
+                   '<circle cx="70" cy="38" r="1.6" fill="#e3f0ff" opacity=".6"/>'
+                   '<circle cx="72" cy="62" r="2" fill="#38bdf8" opacity=".75"/>'
+                   '<g transform="translate(50 50) scale(1.1) translate(-32 -32)">'
+                   '<path d="M25.5 33.5 L18.5 43.5 L26 41.5 Z" fill="#0ea5e9"/>'
+                   '<path d="M38.5 33.5 L45.5 43.5 L38 41.5 Z" fill="#0ea5e9"/>'
+                   '<path d="M32 7.5 C35.6 13.5 37.6 20.5 37.6 28.5 L37.6 42 L26.4 42 L26.4 28.5 C26.4 20.5 28.4 13.5 32 7.5 Z" fill="url(#bd)"/>'
+                   '<path d="M32 7.5 C35.6 13.5 37.6 20.5 37.6 28.5 C37.3 23 35.7 17.5 33.4 12.8 Z" fill="#e3f0ff" opacity=".3"/>'
+                   '<circle cx="32" cy="27.2" r="3.1" fill="#0a1929" stroke="#f7d9a0" stroke-width="1.5"/>'
+                   '<circle cx="31" cy="26.3" r=".9" fill="#f7d9a0" opacity=".85"/>'
+                   '<path d="M23.5 42 C26 50 29.3 55 32 59.5 C34.7 55 38 50 40.5 42 Q32 45.6 23.5 42 Z" fill="url(#fl)"/>'
+                   '<path d="M27.2 42 C28.8 46.8 30.4 50.4 32 53.6 C33.6 50.4 35.2 46.8 36.8 42 Q32 44.4 27.2 42 Z" fill="#f7d9a0"/>'
+                   '</g></svg>').encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "image/svg+xml")
-            self.send_header("Cache-Control", "max-age=86400")
+            self.send_header("Cache-Control", "max-age=3600")
             self.send_header("Content-Length", str(len(svg)))
             self.end_headers()
             self.wfile.write(svg)
