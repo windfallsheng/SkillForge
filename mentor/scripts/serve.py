@@ -24,6 +24,8 @@ PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8933
 ALLOWED_PUT = {"data/config.json", "data/holdings.json", "data/presets.json", "data/watchlist.json",
                "data/simulations.json", "data/ai.json", "data/risk-presets.json", "outputs/signals.json"}  # 白名单（相对 ROOT）
 BACKUP_KEEP = 3  # 滚动备份上限：每文件只留最近 N 份
+OPEN_DIR_TARGETS = {"root": lambda: ROOT, "backup": lambda: ROOT / "backup",
+                    "outputs": lambda: ROOT / "outputs"}  # @107 「打开目录」白名单
 
 # ── 刷新链：CORE_HOME 优先环境变量，其次 user-config.md（含存在性校验）──
 _CFG_FILE = Path(__file__).resolve().parent.parent / "user-config.md"
@@ -91,6 +93,23 @@ def _archive_signal_history() -> None:
         lst.insert(0, {"file": dst.name, "at": ga})
         lst = lst[:HISTORY_KEEP]
         hist_json.write_text(json.dumps({"list": lst}, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _open_in_host(d: Path):
+    """@107 在服务主机上打开目录（本地服务=用户自己的机器，点一下直接弹 Finder/资源管理器）。
+    返回 (已执行打开, 提示文本)。"""
+    import platform
+    sys_name = platform.system()
+    if sys_name == "Darwin":
+        subprocess.Popen(["open", str(d)])
+        return True, ""
+    if sys_name == "Windows":
+        subprocess.Popen(["explorer", str(d)])
+        return True, ""
+    if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
+        subprocess.Popen(["xdg-open", str(d)])
+        return True, ""
+    return False, str(d)
 
 
 def _run_refresh_job() -> None:
@@ -653,7 +672,69 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if rel == "api/open-dir":
+            self._handle_open_dir()
+            return
+        if rel == "api/backtest-history/delete":
+            self._handle_bt_delete()
+            return
         self._send_json_error(404, "未知接口")
+
+    def _read_json_body(self):
+        length = int(self.headers.get("Content-Length", 0))
+        if length <= 0 or length > 64 * 1024:
+            return None
+        try:
+            return json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return None
+
+    def _handle_open_dir(self):
+        """@107 打开目录：白名单 root/backup/outputs，服务主机弹文件管理器。"""
+        data = self._read_json_body() or {}
+        key = str(data.get("dir", ""))
+        make = OPEN_DIR_TARGETS.get(key)
+        if make is None:
+            self._send_json_error(400, "目录仅限 root/backup/outputs")
+            return
+        d = make()
+        d.mkdir(parents=True, exist_ok=True)
+        opened, path_txt = _open_in_host(d)
+        body = json.dumps({"ok": True, "opened": opened,
+                           "path": str(d) if not opened else path_txt or str(d)},
+                          ensure_ascii=False).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _handle_bt_delete(self):
+        """@107 删除单份回测历史快照并同步清单（文件名格式白名单，防穿越）。"""
+        import re
+        data = self._read_json_body() or {}
+        name = str(data.get("file", ""))
+        if not re.fullmatch(r"backtest-\d{8}-\d{6}\.html", name):
+            self._send_json_error(400, "非法文件名")
+            return
+        hist_json = ROOT / "outputs" / "backtest-history.json"
+        lst = []
+        if hist_json.exists():
+            try:
+                lst = json.loads(hist_json.read_text(encoding="utf-8")).get("list", [])
+            except Exception:
+                lst = []
+        p = ROOT / "outputs" / "backtest-history" / name
+        if p.exists():
+            p.unlink()
+        lst = [x for x in lst if x.get("file") != name]
+        hist_json.write_text(json.dumps({"list": lst}, ensure_ascii=False, indent=2), encoding="utf-8")
+        body = json.dumps({"ok": True, "deleted": name}, ensure_ascii=False).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def _send_json_error(self, code, msg):
         """send_error 的状态行只能 latin-1，中文消息会炸连接；错误一律走 UTF-8 JSON 体。"""
@@ -676,6 +757,17 @@ class Handler(SimpleHTTPRequestHandler):
         if self._guard_backup():
             return
         rel = self.path.lstrip("/").split("?")[0]
+        if rel == "api/backups":
+            # @107 历史中心「数据备份」分区：只回文件名清单，内容仍不对 HTTP 暴露
+            bdir = ROOT / "backup"
+            names = sorted((x.name for x in bdir.glob("*.bak-*")), reverse=True) if bdir.exists() else []
+            body = json.dumps({"ok": True, "backups": names}, ensure_ascii=False).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if rel == "api/refresh-status":
             with _REFRESH_LOCK:
                 body = json.dumps({"ok": True, "refresh": dict(_REFRESH)}, ensure_ascii=False).encode("utf-8")

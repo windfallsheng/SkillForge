@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@106">
+<meta name="sf-template" content="mentor@107">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -1455,7 +1455,18 @@ body.pending .card .empty { visibility: hidden; }
 .hc-item-go { flex: none; font-size: .8rem; color: var(--px-accent-2); white-space: nowrap; }
 .hc-empty { font-size: .84rem; color: var(--px-sub); line-height: 1.6; }
 .hc-act { margin-top: 10px; }
-.hc-foot-line { display: flex; justify-content: center; margin-top: 4px; }
+.hc-foot-line { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+/* @107 历史中心：回测留档删除 / 数据备份分区 / 打开目录按钮 */
+.hc-row { display: flex; gap: 8px; align-items: stretch; }
+.hc-row .hc-item { flex: 1; }
+.hc-del { flex: none; font-size: .76rem; color: var(--px-sub); border: 1px solid var(--px-border);
+  border-radius: 7px; padding: 4px 11px; background: transparent; cursor: pointer; transition: .15s; }
+.hc-del:hover { color: var(--px-danger); border-color: var(--px-danger); background: rgba(248,113,113,.08); }
+.hc-bak-wrap { display: flex; flex-direction: column; gap: 3px; }
+.hc-bak { font-size: .8rem; color: var(--px-sub); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc-open { margin-left: auto; flex: none; font-size: .78rem; border: 1px solid var(--px-border); border-radius: 999px;
+  padding: 4px 12px; background: transparent; color: var(--px-accent-2); cursor: pointer; transition: .15s; }
+.hc-open:hover { border-color: var(--px-accent); background: color-mix(in srgb, var(--px-accent) 8%, transparent); }
 
 /* ── @22 关注池/试算/复盘弹框 ── */
 #watchMask .dialog, #simMask .dialog, #histMask .dialog { width: min(880px, 94vw); }
@@ -2839,10 +2850,13 @@ document.getElementById("histBtn").addEventListener("click", function () { openH
 function hcSec(title, items, empty, act) {
   var list = items && items.length
     ? '<div class="hc-list">' + items.map(function (it) {
-        return '<button type="button" class="hc-item" data-hc="' + it.act + '" data-file="' + esc(it.file || "") + '">' +
+        var row = '<button type="button" class="hc-item" data-hc="' + it.act + '" data-file="' + esc(it.file || "") + '">' +
           '<span class="hc-item-t">' + esc(it.t) + '</span>' +
           '<span class="hc-item-sub">' + esc(it.sub || "") + '</span>' +
           '<span class="hc-item-go">' + esc(it.go || "查看 →") + '</span></button>';
+        /* @107 del 字段：行尾内嵌删除小按钮（回测留档，仅单机版） */
+        return it.del ? '<div class="hc-row">' + row +
+          '<button type="button" class="hc-del" data-hc-del="' + it.del + '" data-file="' + esc(it.file || "") + '" title="删除该留档">删除</button></div>' : row;
       }).join("") + '</div>'
     : '<div class="hc-empty">' + empty + '</div>' + (act || '');
   return '<div class="hc-sec"><div class="hc-sec-h">' + title + '</div>' + list + '</div>';
@@ -2854,16 +2868,18 @@ function openHistCenter() {
   var btP = jget("outputs/backtest-history.json").then(function (v) { return (v && v.list) || []; }).catch(function () { return null; });
   var sgP = jget("outputs/history.json").then(function (v) { return (v && v.list) || []; }).catch(function () { return null; });
   var smP = jget("data/simulations.json").then(function (v) { return (v && v.list) || []; }).catch(function () { return null; });
-  Promise.all([btP, sgP, smP]).then(function (r) { renderHistCenter(r[0], r[1], r[2]); });
+  /* @107 数据备份分区：文件名清单（内容不暴露），部署版主页面隐藏（管理在 /admin） */
+  var bkP = CLOUD ? Promise.resolve([]) : jget("api/backups").then(function (v) { return (v && v.backups) || []; }).catch(function () { return []; });
+  Promise.all([btP, sgP, smP, bkP]).then(function (r) { renderHistCenter(r[0], r[1], r[2], r[3]); });
 }
-function renderHistCenter(bt, sg, sm) {
+function renderHistCenter(bt, sg, sm, bk) {
   var body = document.getElementById("histCtrBody");
   var sec = function (t, n, items, empty, act) {
     return hcSec('<span class="hc-sec-t">' + t + '</span><span class="hc-count">' + n + '</span>', items, empty, act);
   };
   var newest = function (arr) { return arr.slice().sort(function (a, b) { return String(b.at || "") < String(a.at || "") ? -1 : 1; }); };
   var btItems = newest(bt || []).map(function (f) {
-    return { act: "bt", file: f.file, t: f.at || "—", sub: (f.range || "") + (f.ret ? " · 收益 " + f.ret : ""), go: "看报告 →" };
+    return { act: "bt", file: f.file, del: CLOUD ? null : "bt", t: f.at || "—", sub: (f.range || "") + (f.ret ? " · 收益 " + f.ret : ""), go: "看报告 →" };
   });
   var sgItems = newest(sg || []).map(function (f) {
     return { act: "hist", file: "", t: String(f.at || "—").slice(0, 16).replace("T", " "), sub: "信号快照留档", go: "复盘 →" };
@@ -2881,10 +2897,19 @@ function renderHistCenter(bt, sg, sm) {
     sec("🧮 试算快照", (sm ? sm.length : 0) + " 份", smItems,
       "还没有试算快照。在情景试算器点「💾 存为快照」即可留档，供档位快照对比。",
       '<div class="hc-act"><button type="button" class="btn" data-hc="open-sim">🧮 去试算</button></div>') +
-    '<div class="hc-foot-line"><button type="button" class="btn ghost" data-hc="chat">💬 AI 会话历史在抽屉内管理 →</button></div>';
+    (CLOUD ? "" : '<div class="hc-sec"><div class="hc-sec-h"><span class="hc-sec-t">🗄 数据备份</span><span class="hc-count">' + (bk ? bk.length : 0) + '</span><button type="button" class="hc-open" data-hc="open-backup-dir">📂 打开备份目录</button></div>' +
+      ((bk && bk.length)
+        ? '<div class="hc-bak-wrap">' + bk.map(function (n) { return '<div class="hc-bak">' + esc(n) + '</div>'; }).join("") + '</div>'
+        : '<div class="hc-empty">暂无备份（修改数据后自动生成，backup/ 每类最多留 3 份，内容不对外暴露）</div>') + '</div>') +
+    '<div class="hc-foot-line">' +
+      (CLOUD ? "" : '<button type="button" class="btn ghost" data-hc="open-data-dir">📂 打开数据文件夹</button>') +
+      '<button type="button" class="btn ghost" data-hc="chat">💬 AI 会话历史在抽屉内管理 →</button></div>';
   body.querySelectorAll("[data-hc]").forEach(function (el) {
     el.addEventListener("click", function () {
       var a = el.getAttribute("data-hc");
+      /* @107 打开目录：本机服务弹文件管理器，不关弹框 */
+      if (a === "open-backup-dir") { openLocalDir("backup"); return; }
+      if (a === "open-data-dir") { openLocalDir("root"); return; }
       closeMask(histCtrMask);
       if (a === "bt") openBacktestReport("outputs/backtest-history/" + el.getAttribute("data-file"));
       else if (a === "hist") openHist();
@@ -2895,6 +2920,34 @@ function renderHistCenter(bt, sg, sm) {
       else if (a === "chat") aiOpenDrawer();
     });
   });
+  /* @107 回测留档删除：确认后调本机服务删除并刷新列表（仅单机版渲染该按钮） */
+  body.querySelectorAll("[data-hc-del]").forEach(function (el) {
+    el.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var file = el.getAttribute("data-file");
+      qdDialog({ title: "删除回测留档", body: "删除 " + file + " 这份回测历史？报告文件一并删除，不可恢复。", okText: "删除", danger: true })
+        .then(function (ok) {
+          if (!ok) return;
+          fetch("api/backtest-history/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ file: file }) })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              if (d && d.ok) { toast("已删除回测留档", true); openHistCenter(); }
+              else toast((d && d.error) || "删除失败", false);
+            })
+            .catch(function () { toast("删除失败（本机服务未响应）", false); });
+        });
+    });
+  });
+}
+/* @107 打开本机目录：POST api/open-dir（白名单 root/backup/outputs），服务主机弹文件管理器 */
+function openLocalDir(which) {
+  fetch("api/open-dir", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dir: which }) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d && d.ok) { toast(d.opened ? "已在文件管理器打开目录" : "目录路径：" + d.path, true); }
+      else toast((d && d.error) || "打开失败", false);
+    })
+    .catch(function () { toast("打开失败（本机服务未响应）", false); });
 }
 document.getElementById("histCtrClose").addEventListener("click", function () { closeMask(histCtrMask); });
 document.getElementById("histCtrDone").addEventListener("click", function () { closeMask(histCtrMask); });

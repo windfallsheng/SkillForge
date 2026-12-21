@@ -140,23 +140,26 @@ def _write_guest_codes(codes: list[dict]) -> None:
     _atomic_write(_guest_file(), json.dumps({"codes": codes}).encode("utf-8"))
 
 def guest_status() -> list[dict]:
-    """生效中通行码状态清单：[{id, created_at, expires_at, remaining, suffix}]；无则空列表。"""
+    """生效中通行码状态清单：[{id, created_at, expires_at, remaining, suffix, code}]；无则空列表。
+    code 为明文（@107 起留档，供管理页登录人随时查看/复制；旧码无此字段返回 None）。"""
     now = time.time()
     return [{"id": c.get("id") or str(c.get("created_at", 0)),
              "created_at": c.get("created_at", 0), "expires_at": c.get("expires_at", 0),
              "remaining": int(c.get("expires_at", 0) - now),
-             "suffix": str(c.get("suffix", "??"))}
+             "suffix": str(c.get("suffix", "??")),
+             "code": c.get("code")}
             for c in _read_guest_codes()]
 
 def issue_guest(ttl_seconds: int = GUEST_TTL) -> str | None:
-    """生成 6 位数字通行码追加进清单，返回明文（仅此一次可见）；已达上限返回 None。"""
+    """生成 6 位数字通行码追加进清单，返回明文；已达上限返回 None。
+    @107 起同时留明文 code 字段：管理页登录人可随时查看/复制（.auth/ 600 权限不落日志）。"""
     codes = _read_guest_codes()
     if len(codes) >= GUEST_MAX:
         return None
     code = f"{secrets.randbelow(1_000_000):06d}"
     salt_hex, hash_hex = _hash(code)
     codes.append({"id": secrets.token_hex(8), "salt": salt_hex, "hash": hash_hex,
-                  "suffix": code[-2:], "created_at": int(time.time()),
+                  "code": code, "suffix": code[-2:], "created_at": int(time.time()),
                   "expires_at": int(time.time() + ttl_seconds)})
     _write_guest_codes(codes)
     return code

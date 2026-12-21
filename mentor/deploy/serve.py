@@ -540,6 +540,23 @@ def _list_backups() -> list:
         return []
     return sorted((p.name for p in bdir.glob("*.bak-*")), reverse=True)
 
+
+def _open_in_host(d: Path):
+    """@107 在服务主机上打开目录（本地跑=用户自己的 Mac 弹 Finder；云端 Linux 无图形环境只回路径）。
+    返回 (已执行打开, 提示文本)。"""
+    import platform
+    sys_name = platform.system()
+    if sys_name == "Darwin":
+        subprocess.Popen(["open", str(d)])
+        return True, ""
+    if sys_name == "Windows":
+        subprocess.Popen(["explorer", str(d)])
+        return True, ""
+    if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
+        subprocess.Popen(["xdg-open", str(d)])
+        return True, ""
+    return False, str(d)
+
 # ══════════════════ 页面实例 ID ══════════════════
 
 def _page_instance_id() -> str:
@@ -578,6 +595,12 @@ _ADMIN_CSS = """/* @54 管理页增强：粘性压缩品牌条 + 全部展开收
 .wrap.wide .brand h1 { font-size:1.3rem; margin:0; letter-spacing:1px; }
 .wrap.wide .brand .slogan { font-size:.78rem; margin-top:2px; }
 button.fold-all-btn { margin:0 0 0 auto; width:auto; padding:8px 14px; font-size:.85rem; flex:0 0 auto; }
+/* @107 管理页小按钮：复制通行码 / 打开目录（与吊销同规格，不抢主按钮金色外观） */
+button.copy-btn { width:auto; margin:0 6px 0 0; padding:5px 12px; font-size:.8rem; font-weight:500;
+  background:transparent; border:1px solid var(--border); color:var(--accent); }
+button.copy-btn:hover { border-color:var(--accent); background:rgba(240,185,11,.1); filter:none; box-shadow:none; transform:none; }
+button.copy-btn.ok { color:var(--ok); border-color:var(--ok); background:rgba(74,222,128,.1); }
+td .copy-btn { margin-left:8px; vertical-align:middle; }
 .tbl-scroll { max-height:340px; overflow:auto; border:1px solid var(--border); border-radius:9px; margin-top:10px; }
 .tbl-scroll table { min-width:560px; margin-bottom:0; }
 .tbl-scroll th { position:sticky; top:0; z-index:2; background:#16203a; box-shadow:0 1px 0 var(--border); }
@@ -611,6 +634,30 @@ button.f-chip.on { color:var(--accent); border-color:var(--accent); background:r
 """
 
 _ADMIN_JS = """/* @54 管理页增强：表格滚动容器 + 筛选工具行 + 全部展开收起 */
+/* @107 复制按钮：data-copy 一键复制通行码（clipboard 失败降级 execCommand） */
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var t = b.getAttribute('data-copy') || '';
+    var done = function () {
+      var o = b.textContent; b.textContent = '已复制 ✓'; b.classList.add('ok');
+      setTimeout(function () { b.textContent = o; b.classList.remove('ok'); }, 1300);
+    };
+    var fb = function () {
+      var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (err) {}
+      document.body.removeChild(ta);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(done, fb);
+    } else fb();
+  });
+});
+/* @107 h2 标题行内的表单/按钮不触发分区折叠 */
+document.querySelectorAll('h2.fold form, h2.fold button').forEach(function (el) {
+  el.addEventListener('click', function (e) { e.stopPropagation(); });
+});
 (function () {
   /* 表格包滚动容器（横向滚动 + 纵向限高 + 吸顶表头） */
   document.querySelectorAll('.fold-sec > table').forEach(function (tb) {
@@ -1046,7 +1093,12 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
     for c in codes:
         exp = float(c.get("expires_at", 0))
         status = "生效中" if time.time() < exp else "已过期"
-        codes_rows += (f"<tr><td class='code'>•••• {c.get('suffix','??')}</td><td>{status}</td>"
+        # @107 明文留档：登录人可随时查看完整码并一键复制（旧码无 code 字段则回退脱敏显示）
+        full = c.get("code")
+        code_cell = (f"<span class='code'>{full}</span>"
+                     f"<button type='button' class='copy-btn' data-copy='{full}'>复制</button>") if full \
+            else f"<span class='code'>•••• {c.get('suffix','??')}</span>"
+        codes_rows += (f"<tr><td>{code_cell}</td><td>{status}</td>"
                        f"<td>{time.strftime('%m-%d %H:%M', time.localtime(exp))}</td>"
                        f"<td><form method='post' action='/api/admin/revoke_guest' style='margin:0'>"
                        f"<input type='hidden' name='code_id' value='{c.get('id','')}'>"
@@ -1115,9 +1167,9 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
 <div class="fold-sec"><table><tr><th>登录时间</th><th>角色</th><th>位置</th><th>IP</th></tr>{sess_rows}</table></div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="m8.9 10.8 6.2-3.6M8.9 13.2l6.2 3.6"/></svg> 分享链接<span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>链接</th><th>会话</th><th>消息</th><th>有效期</th><th>创建时间</th><th></th></tr>{share_rows or "<tr><td colspan='6' style='color:var(--sub)'>暂无分享（在会话头部点「分享」按钮生成）</td></tr>"}</table></div>
-<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 3.5V9H9"/><path d="M12 8v4.2l3 1.8"/></svg> 回测历史<span class="fold-arw"></span></h2>
+<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 3.5V9H9"/><path d="M12 8v4.2l3 1.8"/></svg> 回测历史<form method="post" action="/api/admin/open_dir" style="margin:0 0 0 auto"><input type="hidden" name="dir" value="bt"><button type="submit" class="copy-btn" style="margin:0" title="在服务器主机上打开 outputs/backtest-history/ 目录（本机运行时直接弹 Finder）">📂 打开目录</button></form><span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>生成时间</th><th>回测区间</th><th>总收益</th><th></th><th></th></tr>{bt_rows or "<tr><td colspan='5' style='color:var(--sub)'>暂无回测历史（管理端跑过一次回测后自动留档 20 份）</td></tr>"}</table></div>
-<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3.5" y="4" width="17" height="5" rx="1.2"/><path d="M5.5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13.5h4"/></svg> 数据备份<span class="fold-arw"></span></h2>
+<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3.5" y="4" width="17" height="5" rx="1.2"/><path d="M5.5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13.5h4"/></svg> 数据备份<form method="post" action="/api/admin/open_dir" style="margin:0 0 0 auto"><input type="hidden" name="dir" value="backup"><button type="submit" class="copy-btn" style="margin:0" title="在服务器主机上打开 backup/ 目录（本机运行时直接弹 Finder）">📂 打开目录</button></form><span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>备份文件（backup/ 每类最多 3 份，不对外暴露）</th></tr>{bak_rows or "<tr><td style='color:var(--sub)'>暂无备份（修改数据后自动生成）</td></tr>"}</table></div>
 </div>
 <div class="actions">
@@ -1773,6 +1825,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._delete_bt_history()
             return
+        if rel == "api/admin/open_dir":
+            if not self._require("admin"):
+                return
+            self._open_dir()
+            return
         self._json_err(404, "未知接口")
 
     def do_PUT(self):
@@ -2183,7 +2240,9 @@ class Handler(BaseHTTPRequestHandler):
         history = auth.login_history()
         sessions = auth.guest_sessions()
         self._html_bytes(_admin_page(codes, history, sessions, _list_shares(), _list_bt_history(), _list_backups(),
-                                     msg=f"通行码已签发：{code}（30 分钟有效）", kind="ok"))
+                                     msg=(f"通行码已签发：<span class='code'>{code}</span>（30 分钟有效）"
+                                          f"<button type='button' class='copy-btn' data-copy='{code}'>复制</button>"),
+                                     kind="ok"))
 
     def _revoke_guest(self):
         form = self._body_form()
@@ -2209,6 +2268,20 @@ class Handler(BaseHTTPRequestHandler):
                 p.unlink()
         self._html_bytes(_admin_page(auth.guest_status(), auth.login_history(), auth.guest_sessions(),
                                      _list_shares(), _list_bt_history(), _list_backups(), msg=msg, kind=kind))
+
+    def _open_dir(self):
+        """@107 管理页「打开目录」：白名单目录在服务主机上打开，结果回显提示。"""
+        key = self._body_form().get("dir", "")
+        targets = {"bt": OUT_DIR / "backtest-history", "backup": ROOT / "backup"}
+        d = targets.get(key)
+        if d is None:
+            self._redirect("/admin?msg=" + urllib.parse.quote("未知目录"))
+            return
+        d.mkdir(parents=True, exist_ok=True)
+        opened, path_txt = _open_in_host(d)
+        msg = (f"已在服务器主机打开目录：{d}" if opened
+               else f"服务器无图形界面，目录路径：{path_txt}")
+        self._redirect("/admin?msg=" + urllib.parse.quote(msg))
 
     def log_message(self, fmt, *args):
         sys.stderr.write("[serve] %s\n" % (fmt % args))

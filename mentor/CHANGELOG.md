@@ -2,6 +2,13 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N`  写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（deploy/）独立记 `## deploy@X.Y.Z` 条目（版本戳见 deploy/VERSION）。
 
+## @107（2026-12-21）通行码完整码留档 + 打开目录入口 + 历史中心补强
+- 访客通行码明文留档（auth.py）：issue_guest 额外存 code 字段、guest_status 返回明文——管理页列表从「•••• 后两位」改为显示完整码 + 每行「复制」按钮（旧码无字段回退脱敏显示），签发成功提示条同样带完整码 + 复制按钮；登录人随时可查看/转发（.auth/ 600 权限不落日志，哈希验证路径不变；明文只在 admin 管理页下发）
+- 管理页「打开目录」：回测历史/数据备份两个分区标题行右侧各加「📂 打开目录」按钮（POST /api/admin/open_dir，白名单 bt→outputs/backtest-history、backup→backup/）——本机跑服务直接弹 Finder；Linux 无图形环境返回目录路径提示（h2 内按钮防冒泡不触发分区折叠）
+- 单机版三接口（scripts/serve.py）：POST api/open-dir（白名单 root/backup/outputs，服务主机弹文件管理器）、GET api/backups（backup/ 文件名清单，内容仍不对 HTTP 暴露）、POST api/backtest-history/delete（文件名格式白名单 + 同步 backtest-history.json 清单）
+- 单机版历史中心补强：新增「🗄 数据备份」分区（文件名列表 + 📂 打开备份目录）；回测历史每行加「删除」按钮（qdDialog 确认后删除留档并刷新）；底部加「📂 打开数据文件夹」；三处均仅单机版渲染（部署版主页面隐藏，管理在 /admin 页）
+- 版本戳 @106→@107；四处回炉（reference 模板 / qoder-cn 副本 / MyWork / deploy/web）+ Pyxis 仓库 + 华为云（部署版 deploy@1.66.0→1.67.0）
+
 ## @106（2026-12-21）分享功能大升级（多消息 + 有效期 + 历史管理）
 - 分享入口上移：从消息行操作按钮移到会话头部（会话名后第一位，与 ✎/🔍 同排）；标题栏图标放大——✎ 0.78rem→0.95rem、🔍 14px→16px、新增分享图标 16px（@78 消息行操作按钮改回复制/重新生成/重新发送/删除四件）
 - 分享弹窗（aiShareMask）：列出会话全部消息勾选（默认全选可手动取消 + 全选切换 + 已选计数），有效期三档 radio——7 天（默认）/30 天/长期有效；生成链接后沿用 qdDialog 展示链接 + 复制兜底
