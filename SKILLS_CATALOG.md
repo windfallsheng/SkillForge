@@ -50,13 +50,13 @@ Turns a topic into a one-screen HTML poster (title + quote + points) with option
 
 ## 工程提效 · Engineering Efficiency
 
-### doc2md 文档转规格 / Doc to Spec
-Word / Markdown 需求文档 → 结构化需求切片（薄入口 + resources 分册）；自动检测 Pandoc，未装引导跨系统安装；Pandoc 机械转换 + AI 校对防错。
-Slices Word / Markdown requirement documents into structured requirement units; auto-detects Pandoc with cross-platform install guidance; Pandoc does mechanical conversion, AI does proofreading.
+### doc2md 文档转 Markdown / Doc to Markdown
+Word / PDF / Markdown 文档 → 结构化 Markdown（薄入口 + resources 分册），可选需求加工档；自动检测 Pandoc，未装引导跨系统安装；Pandoc 机械转换 + AI 校对防错。
+Converts Word / PDF / Markdown documents into structured Markdown, with optional requirement packing; auto-detects Pandoc with cross-platform install guidance; Pandoc does mechanical conversion, AI does proofreading.
 
-### md2doc 规格转文档 / Spec to Doc
-Markdown 规格 → Word / PDF 交付文档；自动检测 Pandoc，未装引导跨系统安装；PDF 双路径（xelatex / Chrome 打印兜底）。
-Exports Markdown specs to Word / PDF deliverables; Pandoc auto-detection; dual-path PDF (xelatex / Chrome print fallback).
+### md2doc Markdown 转文档 / Markdown to Doc
+Markdown 文档 → Word / PDF 交付文档；自动检测 Pandoc，未装引导跨系统安装；PDF 双路径（xelatex / Chrome 打印兜底）。
+Exports Markdown documents to Word / PDF deliverables; Pandoc auto-detection; dual-path PDF (xelatex / Chrome print fallback).
 
 ### release-notes 发版说明 / Release Notes
 git 两标签之间提交 → 中英双语发版说明 + CHANGELOG 条目（分类归纳 + 用户视角改写 + 提交统计）+ npm 发布前自检清单。

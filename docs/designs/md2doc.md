@@ -1,10 +1,10 @@
-# spec-spec2doc（Markdown → Word/PDF）· 设计文档
+# md2doc（Markdown → Word/PDF）· 设计文档
 
-> Markdown 文档 → Word/PDF 交付稿：Pandoc 机械转换 + AI 排版整理与回验防错。本技能实现入口为 [SKILL.md](../spec-spec2doc/SKILL.md) 的「生成流程」。
+> Markdown 文档 → Word/PDF 交付稿：Pandoc 机械转换 + AI 排版整理与回验防错。本技能实现入口为 [SKILL.md](../md2doc/SKILL.md) 的「生成流程」。
 
 ## 1. 定位
 
-把 Markdown 文档（规格 / 技术文档 / 说明文档 / 会议纪要等）导出为 Word / PDF 交付文档。与 doc2spec 互为逆过程，共同构成「文档 ⇄ Markdown」转换闭环——上游内容生产在 Markdown，下游交付在 Word/PDF。
+把 Markdown 文档（规格 / 技术文档 / 说明文档 / 会议纪要等）导出为 Word / PDF 交付文档。与 doc2md 互为逆过程，共同构成「文档 ⇄ Markdown」转换闭环——上游内容生产在 Markdown，下游交付在 Word/PDF。
 
 ## 2. 设计理念
 
@@ -17,7 +17,7 @@
 ## 3. 架构
 
 ```
-spec-spec2doc/
+md2doc/
 ├── SKILL.md              # 薄入口（含跨系统安装指引）
 ├── user-config.md        # 用户配置（OUTPUT_DIR/TEMPLATE_DOCX/TOC/PDF_ENGINE，CONFIG_VERSION: 1）
 └── resources/
@@ -50,6 +50,6 @@ spec-spec2doc/
 
 ## 7. 后续路线
 
-- 与 SpecCore spec2doc 命令族衔接（迭代 Spec 目录一键导出交付包）
+- 与 SpecCore md2doc 命令族衔接（迭代 Spec 目录一键导出交付包）
 - 多文档批量导出（目录级 + 统一目录 TOC）
 - 更多 reference-doc 预设样式（红头公文/学术论文模板）

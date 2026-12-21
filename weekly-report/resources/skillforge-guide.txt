@@ -22,8 +22,8 @@ SkillForge 是一套个人技能仓库 + 命令行分发器（npm 包 skill-forg
 | 文档装裱 | article-to-html | 丢给它一个文档 |
 | 文档装裱 | twin-docs | 「翻译成英文文档」 |
 | 文档装裱 | one-pager | 「做张海报」 |
-| 工程提效 | doc2md | 「把这个文档转成需求规格」 |
-| 工程提效 | md2doc | 「把这个规格导出 Word/PDF」 |
+| 工程提效 | doc2md | 「把文档转成 Markdown」 |
+| 工程提效 | md2doc | 「把这个 Markdown 导出 Word/PDF」 |
 | 工程提效 | release-notes | 「写发版说明」 |
 | 演示汇演 | magic-deck | 「做个 PPT」（HTML 幻灯形态） |
 | 演示汇演 | deck-stage | 「做个 PPT」（.pptx 可编辑形态） |

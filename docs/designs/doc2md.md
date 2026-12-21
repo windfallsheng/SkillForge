@@ -1,10 +1,10 @@
-# spec-doc2spec（文档 → Markdown）· 设计文档
+# doc2md（文档 → Markdown）· 设计文档
 
-> Word/PDF/Markdown 文档 → 结构化 Markdown：Pandoc 机械转换 + AI 全程校对防错。本技能实现入口为 [SKILL.md](../spec-doc2spec/SKILL.md) 的「生成流程」。
+> Word/PDF/Markdown 文档 → 结构化 Markdown：Pandoc 机械转换 + AI 全程校对防错。本技能实现入口为 [SKILL.md](../doc2md/SKILL.md) 的「生成流程」。
 
 ## 1. 定位
 
-把 Word / PDF / Markdown 文档转成高质量结构化 Markdown，可选「需求加工档」（整理成需求规格 + 功能单元切片）。与 spec2doc 互为逆过程：doc2spec 是「文档进 → Markdown 出」，spec2doc 是「Markdown 出 → 文档交付」。
+把 Word / PDF / Markdown 文档转成高质量结构化 Markdown，可选「需求加工档」（整理成需求规格 + 功能单元切片）。与 md2doc 互为逆过程：doc2md 是「文档进 → Markdown 出」，md2doc 是「Markdown 出 → 文档交付」。
 
 ## 2. 设计理念
 
@@ -17,7 +17,7 @@
 ## 3. 架构
 
 ```
-spec-doc2spec/
+doc2md/
 ├── SKILL.md              # 薄入口（含跨系统安装指引）
 ├── user-config.md        # 用户配置（OUTPUT_DIR/IMG_DIR/EMF_POLICY/CONFIRM，CONFIG_VERSION: 2）
 └── resources/

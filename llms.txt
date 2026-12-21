@@ -39,8 +39,8 @@ Install once via npm, pick skills interactively: `npm i -g skill-forge-hub && sk
 
 ### 工程提效 · Engineering Efficiency
 
-- [文档转规格 Doc to Spec](https://github.com/windfallsheng/SkillForge/blob/main/doc2md/SKILL.md): Word/Markdown 需求文档 → 结构化需求切片；Pandoc 机械转换 + AI 校对
-- [规格转文档 Spec to Doc](https://github.com/windfallsheng/SkillForge/blob/main/md2doc/SKILL.md): Markdown 规格 → Word/PDF 交付文档；PDF 双路径（xelatex/Chrome 兜底）
+- [文档转 Markdown Doc to Markdown](https://github.com/windfallsheng/SkillForge/blob/main/doc2md/SKILL.md): Word/PDF/Markdown 文档 → 结构化 Markdown（可选需求加工档）；Pandoc 机械转换 + AI 校对
+- [Markdown 转文档 Markdown to Doc](https://github.com/windfallsheng/SkillForge/blob/main/md2doc/SKILL.md): Markdown 文档 → Word/PDF 交付文档；PDF 双路径（xelatex/Chrome 兜底）
 - [发版说明 Release Notes](https://github.com/windfallsheng/SkillForge/blob/main/release-notes/SKILL.md): git 两标签之间提交 → 中英双语发版说明 + CHANGELOG + npm 发布自检清单
 
 ### 演示汇演 · Presentations
