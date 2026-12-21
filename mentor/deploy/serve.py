@@ -570,8 +570,115 @@ def _serve_mentor_html(role: str) -> bytes:
 
 # ══════════════════ 登录 / 管理页 HTML ══════════════════
 
-def _page(title: str, inner: str, wide: bool = False) -> bytes:
+_ADMIN_CSS = """/* @54 管理页增强：粘性压缩品牌条 + 全部展开收起 + 表格滚动容器 + 筛选工具行 */
+.wrap.wide .brand { display:flex; align-items:center; gap:14px; text-align:left; position:sticky; top:0; z-index:20; margin-bottom:10px; padding:12px 4px 18px;
+  background:linear-gradient(180deg, rgba(11,17,32,.97) 72%, rgba(11,17,32,0)); backdrop-filter:blur(6px); }
+.wrap.wide .brand svg { width:42px; height:42px; flex:0 0 auto; }
+.wrap.wide .brand .brand-txt { flex:1; min-width:0; }
+.wrap.wide .brand h1 { font-size:1.3rem; margin:0; letter-spacing:1px; }
+.wrap.wide .brand .slogan { font-size:.78rem; margin-top:2px; }
+button.fold-all-btn { margin:0 0 0 auto; width:auto; padding:8px 14px; font-size:.85rem; flex:0 0 auto; }
+.tbl-scroll { max-height:340px; overflow:auto; border:1px solid var(--border); border-radius:9px; margin-top:10px; }
+.tbl-scroll table { min-width:560px; margin-bottom:0; }
+.tbl-scroll th { position:sticky; top:0; z-index:2; background:#16203a; box-shadow:0 1px 0 var(--border); }
+.tbl-scroll th, .tbl-scroll td { white-space:nowrap; }
+.tbl-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:12px; }
+.tbl-tools .f-chips { display:inline-flex; gap:6px; flex-wrap:wrap; }
+button.f-chip { width:auto; margin:0; padding:5px 12px; font-size:.8rem; font-weight:500; background:transparent; border:1px solid var(--border); color:var(--sub); }
+button.f-chip.on { color:var(--accent); border-color:var(--accent); background:rgba(240,185,11,.1); }
+.tbl-tools .f-search { width:auto; flex:1; min-width:150px; max-width:260px; margin:0; padding:7px 12px !important; font-size:.85rem !important; letter-spacing:0 !important; text-transform:none !important; border-radius:8px; }
+.tbl-empty { display:none; color:var(--sub); font-size:.85rem; padding:10px 12px; border:1px dashed var(--border); border-radius:9px; margin-top:10px; }
+@media (max-width:760px) {
+  .wrap.wide { padding:40px 12px 32px; }
+  .wrap.wide .brand { gap:10px; padding:8px 2px 14px; }
+  .wrap.wide .brand svg { width:34px; height:34px; }
+  .wrap.wide .brand h1 { font-size:1.12rem; }
+  .wrap.wide .brand .slogan { display:none; }
+  .wrap.wide .card { padding:18px 14px; }
+  .tbl-scroll { max-height:280px; }
+  table { font-size:.8rem; }
+  th, td { padding:7px 8px; }
+  .tbl-tools .f-search { min-width:120px; max-width:170px; }
+  button.fold-all-btn { padding:7px 10px; font-size:.78rem; }
+}
+"""
+
+_ADMIN_JS = """/* @54 管理页增强：表格滚动容器 + 筛选工具行 + 全部展开收起 */
+(function () {
+  /* 表格包滚动容器（横向滚动 + 纵向限高 + 吸顶表头） */
+  document.querySelectorAll('.fold-sec > table').forEach(function (tb) {
+    var d = document.createElement('div');
+    d.className = 'tbl-scroll';
+    tb.parentNode.insertBefore(d, tb);
+    d.appendChild(tb);
+  });
+  /* 按区块注入筛选工具行（文本搜索；最近登录加成功/失败状态筛选） */
+  var PLACEHOLDER = { '安全态势': '筛选 IP / 位置', '最近登录': '筛选 IP / 位置 / 原因', '分享链接': '筛选链接 / 会话', '回测历史': '筛选区间 / 收益' };
+  document.querySelectorAll('h2.fold').forEach(function (h) {
+    var sec = h.nextElementSibling;
+    if (!sec || !sec.classList || !sec.classList.contains('fold-sec')) return;
+    var name = h.textContent.replace(/\\s+/g, '');
+    var ph = '';
+    Object.keys(PLACEHOLDER).forEach(function (k) { if (name.indexOf(k) >= 0) ph = PLACEHOLDER[k]; });
+    if (!ph) return;
+    var tools = document.createElement('div');
+    tools.className = 'tbl-tools';
+    var html = '';
+    if (name.indexOf('最近登录') >= 0) {
+      html = '<span class="f-chips"><button type="button" class="f-chip on" data-v="all">全部</button><button type="button" class="f-chip" data-v="ok">成功</button><button type="button" class="f-chip" data-v="fail">失败</button></span>';
+    }
+    html += '<input type="text" class="f-search" placeholder="' + ph + '" autocomplete="off">';
+    tools.innerHTML = html;
+    var em = document.createElement('div');
+    em.className = 'tbl-empty';
+    em.textContent = '无匹配记录';
+    sec.insertBefore(em, sec.firstChild);
+    sec.insertBefore(tools, sec.firstChild);
+    var tbl = sec.querySelector('.tbl-scroll table');
+    var q = tools.querySelector('.f-search');
+    var state = 'all';
+    function applyFilter() {
+      if (!tbl) return;
+      var rows = tbl.querySelectorAll('tbody tr');
+      var kw = q.value.trim().toLowerCase();
+      var empty = true;
+      Array.prototype.forEach.call(rows, function (r) {
+        var okRow = r.textContent.indexOf('✓') >= 0;
+        var hitState = state === 'all' || (state === 'ok' && okRow) || (state === 'fail' && !okRow);
+        var hitKw = !kw || r.textContent.toLowerCase().indexOf(kw) >= 0;
+        var show = hitState && hitKw;
+        r.style.display = show ? '' : 'none';
+        if (show) empty = false;
+      });
+      em.style.display = empty ? 'block' : 'none';
+    }
+    q.addEventListener('input', applyFilter);
+    var chips = tools.querySelectorAll('.f-chip');
+    Array.prototype.forEach.call(chips, function (c) {
+      c.addEventListener('click', function () {
+        state = c.getAttribute('data-v');
+        Array.prototype.forEach.call(chips, function (x) { x.classList.toggle('on', x === c); });
+        applyFilter();
+      });
+    });
+  });
+  /* 全部展开 / 收起 */
+  var btn = document.getElementById('foldAllBtn');
+  if (btn) btn.addEventListener('click', function () {
+    var secs = document.querySelectorAll('.fold-sec');
+    var anyOpen = false;
+    Array.prototype.forEach.call(secs, function (s) { if (!s.classList.contains('off')) anyOpen = true; });
+    var open = !anyOpen;
+    Array.prototype.forEach.call(secs, function (s) { s.classList.toggle('off', !open); });
+    document.querySelectorAll('h2.fold').forEach(function (x) { x.classList.toggle('off', !open); });
+    btn.textContent = open ? '全部收起 ▾' : '全部展开 ▸';
+  });
+})();
+"""
+
+def _page(title: str, inner: str, wide: bool = False, fold_btn: bool = False) -> bytes:
     wide_cls = " wide" if wide else ""
+    fold_btn_html = '<button type="button" class="fold-all-btn" id="foldAllBtn">全部收起 ▾</button>' if fold_btn else ""
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title>
@@ -693,9 +800,10 @@ h2.fold.off .fold-arw {{ transform:rotate(-90deg); }}
   button:hover, .actions a:hover {{ transform:none; }}
   .sl-piece {{ transition:none; }}
 }}
+{_ADMIN_CSS}
 </style></head><body><div class="wrap{wide_cls}">
-<div class="brand">{_LOGO}<h1>谋定 <span class="en">MENTOR</span></h1>
-<div class="slogan">先胜而后求战 · Win before you fight.</div></div>
+<div class="brand">{_LOGO}<div class="brand-txt"><h1>谋定 <span class="en">MENTOR</span></h1>
+<div class="slogan">先胜而后求战 · Win before you fight.</div></div>{fold_btn_html}</div>
 {inner}
 </div>
 <script>
@@ -708,6 +816,7 @@ document.querySelectorAll('h2.fold').forEach(function (h) {{
     h.classList.toggle('off', off);
   }});
 }});
+{_ADMIN_JS}
 </script>
 </body></html>""".encode("utf-8")
 
@@ -992,7 +1101,7 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
 <a href="/mentor.html" style="flex:1;text-align:center;padding:12px;border:1px solid var(--border);border-radius:9px;text-decoration:none">← 回到罗盘</a>
 <a href="/api/logout" style="flex:1;text-align:center;padding:12px;border:1px solid rgba(248,113,113,.4);border-radius:9px;text-decoration:none;color:var(--danger)">退出登录</a>
 </div></div>"""
-    return _page("谋定 · 管理", inner, wide=True)
+    return _page("谋定 · 管理", inner, wide=True, fold_btn=True)
 
 
 # ══════════════════ AI 会话（云部署：服务端模型清单 + 多用户会话存储） ══════════════════

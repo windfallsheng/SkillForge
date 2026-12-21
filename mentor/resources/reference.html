@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@104">
+<meta name="sf-template" content="mentor@105">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -5555,9 +5555,19 @@ function buildAnchorNav() {
 function setAnchorActive(id) {
   var nav = document.getElementById("anchorNav");
   if (!nav) return;
+  var cur = null;
   Array.prototype.forEach.call(nav.querySelectorAll(".anchor-btn"), function (b) {
-    b.classList.toggle("on", b.getAttribute("data-anchor") === id);
+    var on = b.getAttribute("data-anchor") === id;
+    b.classList.toggle("on", on);
+    if (on) cur = b;
   });
+  /* @105 高亮项横向居中：scrollspy/跳转切换高亮时，若高亮按钮滑出锚点栏视口，锚点栏自动横滚让它尽量居中（首尾夹紧不越界） */
+  if (cur && nav.scrollWidth > nav.clientWidth) {
+    var target = cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2;
+    target = Math.max(0, Math.min(target, nav.scrollWidth - nav.clientWidth));
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    nav.scrollTo({ left: target, behavior: reduce ? "auto" : "smooth" });
+  }
 }
 
 /* ── 12.6 @40 卡片折叠：标题+摘要常显、内容按需展开；@43 徽章改为自解释的「展开/收起全部」，单卡切换后同步 ── */
