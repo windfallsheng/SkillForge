@@ -4,6 +4,14 @@
 
 SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forge`）版本变更记录。
 
+## 1.3.75（2026-12-21）
+
+**全技能页面「弹框/提示框/下拉框」自定义化（原生控件清零）**
+
+- 谋定 mentor@104 / 星港 launchpad@150 / 锦囊 prompt-pouch@76 / 教练台 prompt-coach@21 / 船坞 dock@46（含 modules 三模块页 books/budget/design）/ 魔法幻灯 magic-deck@17 / 记忆回顾 memory-recap@3：全页面原生 select 下拉、confirm 确认框、prompt 输入框全部替换为自定义实现（sel-custom 包壳下拉 + Promise 式确认框 + 自定义输入弹框），弹框 z-index 分层盖过氛围层（扫描线/光带/logo 预览），不再被遮挡或截断
+- 组件三件套统一：下拉包壳（display:none 数据源 + 按钮 + fixed 列表 + MutationObserver 接管动态行 + 相同值不写 DOM 防死循环）、确认框（遮罩弹层 + okText/cancelText 可配 + resolve true/false）、输入弹框（Enter 确认 / Escape 取消 / 点遮罩取消）
+- 回炉：.qoder-cn/skills 副本与 ~/MyWork/prompt-pouch 实例同步最新版本戳（pouch-id 沿用，用户数据不丢）
+
 ## 1.3.74（2026-12-21）
 
 **技能改名：spec-doc2spec → doc2md、spec-spec2doc → md2doc（与 SpecCore CLI 命令名对齐）**

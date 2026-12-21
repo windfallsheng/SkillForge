@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="launchpad@149">
+<meta name="sf-template" content="launchpad@150">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox%3D'0 0 48 48'%3E %3Cdefs%3E %3ClinearGradient id%3D'b' x1%3D'0' y1%3D'0' x2%3D'1' y2%3D'1'%3E %3Cstop offset%3D'0' stop-color%3D'%230b2740'%2F%3E %3Cstop offset%3D'1' stop-color%3D'%2306121f'%2F%3E %3C%2FlinearGradient%3E %3ClinearGradient id%3D'rk' x1%3D'0' y1%3D'0' x2%3D'0' y2%3D'1'%3E %3Cstop offset%3D'0' stop-color%3D'%237dd3fc'%2F%3E %3Cstop offset%3D'1' stop-color%3D'%230ea5e9'%2F%3E %3C%2FlinearGradient%3E %3C%2Fdefs%3E %3Ccircle cx%3D'24' cy%3D'24' r%3D'21.5' fill%3D'url%28%23b%29' stroke%3D'%23e8b04b' stroke-width%3D'2.5'%2F%3E %3Ccircle cx%3D'12.5' cy%3D'12' r%3D'1.1' fill%3D'%23f7d9a0' opacity%3D'.85'%2F%3E %3Ccircle cx%3D'35.5' cy%3D'10.5' r%3D'.8' fill%3D'%2338bdf8' opacity%3D'.7'%2F%3E %3Ccircle cx%3D'36' cy%3D'36' r%3D'.7' fill%3D'%23f7d9a0' opacity%3D'.5'%2F%3E %3Cg%3E %3Cpath d%3D'M24 7.5 C25.6 10.8 27.2 15.2 27.2 20.8 C27.2 24.6 25.8 27.6 24 27.6 C22.2 27.6 20.8 24.6 20.8 20.8 C20.8 15.2 22.4 10.8 24 7.5 Z' fill%3D'url%28%23rk%29' stroke%3D'%23bae6fd' stroke-width%3D'.8'%2F%3E %3Ccircle cx%3D'24' cy%3D'17.5' r%3D'1.5' fill%3D'%23062033' stroke%3D'%23e8b04b' stroke-width%3D'.9'%2F%3E %3Cpath d%3D'M20.8 25.5 L18 29.5 L20.8 28.4 Z' fill%3D'%23e5484d' opacity%3D'.9'%2F%3E %3Cpath d%3D'M27.2 25.5 L30 29.5 L27.2 28.4 Z' fill%3D'%23e5484d' opacity%3D'.9'%2F%3E %3Cpath d%3D'M24 29.5 C22.4 32.2 22.4 34.6 24 36.8 C25.6 34.6 25.6 32.2 24 29.5 Z' fill%3D'%23f0b429'%2F%3E %3Cpath d%3D'M24 31.6 C23.2 33 23.2 34.2 24 35.3 C24.8 34.2 24.8 33 24 31.6 Z' fill%3D'%23fff3cd' opacity%3D'.9'%2F%3E %3C%2Fg%3E %3C%2Fsvg%3E">
 <title>星港发射台 · StarPort 本地服务统一入口</title>
 <style>
@@ -1207,6 +1207,23 @@ footer .addr:hover { text-decoration: underline; }
   .grid { grid-template-columns: 1fr; }
   .plist.gd { grid-template-columns: 1fr; }
 }
+
+/* ── @150 自定义下拉组件：原生 select 包壳（option 弹层原生样式突兀，全自定义） ── */
+.sel-custom { position: relative; width: 100%; min-width: 0; }
+.sel-custom .sel-btn { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%;
+  background-color: var(--inset); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 5px 10px; font-size: 12.5px; cursor: pointer; text-align: left;
+  transition: border-color .15s; box-sizing: border-box; }
+.sel-custom .sel-btn .sel-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.sel-custom .sel-btn .sel-arrow { color: var(--dim); font-size: 9px; flex: none; }
+.sel-custom .sel-btn:hover, .sel-custom .sel-btn.on { border-color: var(--accent); }
+.sel-list { position: fixed; z-index: 1200; max-height: 240px; overflow-y: auto; padding: 5px;
+  background: var(--panel-solid); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 12px 32px color-mix(in srgb, #000 30%, transparent); }
+.sel-list .sel-opt { display: block; width: 100%; text-align: left; border: 0; background: transparent;
+  color: var(--dim); font-size: 12.5px; padding: 6px 9px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.sel-list .sel-opt:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); }
+.sel-list .sel-opt.on { color: var(--accent2); font-weight: 700; background: color-mix(in srgb, var(--accent) 12%, transparent); }
 </style>
 </head>
 <body>
@@ -3421,6 +3438,91 @@ load();
   });
 })();
 
+</script>
+<script>
+/* ── @150 自定义下拉：所有原生 select 包壳（保留 select 做数据源零改逻辑；display:none 数据源跳过；动态行 MutationObserver 接管） ── */
+(function () {
+  function buildCustomSelect(sel) {
+    if (sel.closest(".sel-custom")) return;
+    if (sel.style.display === "none" || getComputedStyle(sel).display === "none") return;
+    var wrap = document.createElement("div");
+    wrap.className = "sel-custom";
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sel-btn";
+    btn.innerHTML = '<span class="sel-txt"></span><span class="sel-arrow">▾</span>';
+    wrap.insertBefore(btn, sel);
+    var list = document.createElement("div");
+    list.className = "sel-list";
+    list.hidden = true;
+    wrap.appendChild(list);
+    function syncTxt() {
+      var o = sel.options[sel.selectedIndex];
+      var v = o ? o.textContent : (sel.value || "请选择");
+      var t = btn.querySelector(".sel-txt");
+      if (t.textContent !== v) t.textContent = v;
+    }
+    function renderList() {
+      list.innerHTML = "";
+      for (var i = 0; i < sel.options.length; i++) {
+        (function (opt) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "sel-opt" + (sel.selectedIndex === opt.index ? " on" : "");
+          b.textContent = opt.textContent;
+          b.addEventListener("click", function (e) {
+            e.stopPropagation();
+            sel.value = opt.value;
+            syncTxt();
+            list.hidden = true;
+            btn.classList.remove("on");
+            sel.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+          list.appendChild(b);
+        })(sel.options[i]);
+      }
+    }
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      document.querySelectorAll(".sel-list").forEach(function (l) { l.hidden = true; });
+      document.querySelectorAll(".sel-btn.on").forEach(function (b) { b.classList.remove("on"); });
+      if (list.hidden) {
+        renderList();
+        list.hidden = false;
+        btn.classList.add("on");
+        var r = btn.getBoundingClientRect();
+        var w = Math.max(140, Math.round(r.width));
+        list.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 8 - w)) + "px";
+        list.style.top = (r.bottom + 6) + "px";
+        list.style.minWidth = w + "px";
+        list.style.maxWidth = Math.min(300, window.innerWidth - 16) + "px";
+      }
+    });
+    document.addEventListener("click", function (e) {
+      if (!(e.target && e.target.closest && e.target.closest(".sel-custom"))) {
+        list.hidden = true;
+        btn.classList.remove("on");
+      }
+    });
+    sel.style.display = "none";
+    syncTxt();
+  }
+  function syncCustomSel() {
+    document.querySelectorAll(".sel-custom select").forEach(function (s) {
+      var o = s.options[s.selectedIndex];
+      var v = o ? o.textContent : (s.value || "请选择");
+      var t = s.closest(".sel-custom").querySelector(".sel-txt");
+      if (t && t.textContent !== v) t.textContent = v;
+    });
+  }
+  document.querySelectorAll("select:not(.sel-custom select)").forEach(buildCustomSelect);
+  new MutationObserver(function () {
+    document.querySelectorAll("select:not(.sel-custom select)").forEach(buildCustomSelect);
+    syncCustomSel();
+  }).observe(document.body, { childList: true, subtree: true });
+})();
 </script>
 </body>
 </html>

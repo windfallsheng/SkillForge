@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta name="sf-template" content="dock@36">
+<meta name="sf-template" content="dock@46">
 <script src="../assets/store.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,6 +32,24 @@
 .d-item .state.done { color:var(--dock-bg); background:var(--dock-ok); border-color:var(--dock-ok); font-weight:700; }
 .d-item .del { flex:0 0 auto; opacity:.35; cursor:pointer; }
 .d-item .del:hover { opacity:1; color:var(--dock-danger); }
+
+/* ══ @46 自定义下拉（原生 select 包壳，与壳页同款） ══ */
+.sel-custom { position: relative; display: inline-block; vertical-align: middle; }
+.sel-custom select { display: none; }
+.sel-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+  width: 100%; padding: 6px 10px; font-size: .78rem; color: var(--dock-text);
+  background: var(--dock-card); border: 1px solid var(--dock-border); border-radius: 8px;
+  cursor: pointer; transition: border-color .15s; font-family: inherit; }
+.sel-btn:hover { border-color: var(--dock-accent); }
+.sel-btn .sel-arrow { font-size: .6rem; color: var(--dock-sub); transition: transform .15s; }
+.sel-btn.on .sel-arrow { transform: rotate(180deg); }
+.sel-list { position: fixed; z-index: 1000; background: var(--dock-card); border: 1px solid var(--dock-border);
+  border-radius: 10px; box-shadow: var(--dock-shadow); padding: 5px; overflow: auto; max-height: min(320px, 55vh); }
+.sel-list[hidden] { display: none; }
+.sel-list .sel-opt { display: block; width: 100%; text-align: left; padding: 7px 10px; font-size: .78rem;
+  color: var(--dock-text); background: transparent; border: 0; border-radius: 6px; cursor: pointer; font-family: inherit; }
+.sel-list .sel-opt:hover { background: var(--dock-hover); }
+.sel-list .sel-opt.on { color: var(--dock-accent2); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -135,6 +153,90 @@ document.getElementById("inD").addEventListener("keydown", function (e) { if (e.
 SFStore.get(dataPath("design"))
   .then(function (v) { data = v || { items: [] }; render(); })
   .catch(function () { render(); });
+
+/* ── @46 自定义下拉：原生 select 包壳（display:none 数据源跳过；动态行 MutationObserver 接管） ── */
+(function () {
+  function buildCustomSelect(sel) {
+    if (sel.closest(".sel-custom")) return;
+    if (sel.style.display === "none" || getComputedStyle(sel).display === "none") return;
+    var wrap = document.createElement("div");
+    wrap.className = "sel-custom";
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sel-btn";
+    btn.innerHTML = '<span class="sel-txt"></span><span class="sel-arrow">▾</span>';
+    wrap.insertBefore(btn, sel);
+    var list = document.createElement("div");
+    list.className = "sel-list";
+    list.hidden = true;
+    wrap.appendChild(list);
+    function syncTxt() {
+      var o = sel.options[sel.selectedIndex];
+      var v = o ? o.textContent : (sel.value || "请选择");
+      var t = btn.querySelector(".sel-txt");
+      if (t.textContent !== v) t.textContent = v;
+    }
+    function renderList() {
+      list.innerHTML = "";
+      for (var i = 0; i < sel.options.length; i++) {
+        (function (opt) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "sel-opt" + (sel.selectedIndex === opt.index ? " on" : "");
+          b.textContent = opt.textContent;
+          b.addEventListener("click", function (e) {
+            e.stopPropagation();
+            sel.value = opt.value;
+            syncTxt();
+            list.hidden = true;
+            btn.classList.remove("on");
+            sel.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+          list.appendChild(b);
+        })(sel.options[i]);
+      }
+    }
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      document.querySelectorAll(".sel-list").forEach(function (l) { l.hidden = true; });
+      document.querySelectorAll(".sel-btn.on").forEach(function (b) { b.classList.remove("on"); });
+      if (list.hidden) {
+        renderList();
+        list.hidden = false;
+        btn.classList.add("on");
+        var r = btn.getBoundingClientRect();
+        var w = Math.max(140, Math.round(r.width));
+        list.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 8 - w)) + "px";
+        list.style.top = (r.bottom + 6) + "px";
+        list.style.minWidth = w + "px";
+        list.style.maxWidth = Math.min(300, window.innerWidth - 16) + "px";
+      }
+    });
+    document.addEventListener("click", function (e) {
+      if (!(e.target && e.target.closest && e.target.closest(".sel-custom"))) {
+        list.hidden = true;
+        btn.classList.remove("on");
+      }
+    });
+    sel.style.display = "none";
+    syncTxt();
+  }
+  function syncCustomSel() {
+    document.querySelectorAll(".sel-custom select").forEach(function (s) {
+      var o = s.options[s.selectedIndex];
+      var v = o ? o.textContent : (s.value || "请选择");
+      var t = s.closest(".sel-custom").querySelector(".sel-txt");
+      if (t && t.textContent !== v) t.textContent = v;
+    });
+  }
+  document.querySelectorAll("select:not(.sel-custom select)").forEach(buildCustomSelect);
+  new MutationObserver(function () {
+    document.querySelectorAll("select:not(.sel-custom select)").forEach(buildCustomSelect);
+    syncCustomSel();
+  }).observe(document.body, { childList: true, subtree: true });
+})();
 </script>
 </body>
 </html>

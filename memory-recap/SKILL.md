@@ -119,9 +119,9 @@ disable-model-invocation: false
 
 ## 📦 产物升级（回炉）
 
-生成 HTML 时头部写版本戳 `<meta name="sf-template" content="memory-recap@2">`（模板升级时递增 @N 并同步 handoff-template.html 与本文档），另写稳定 ID meta `<meta name="recap-id" content="<UUID v4>">`（每份快照唯一，按 `crypto.randomUUID()` 生成，与多文件隔离一致）——检测双标记：版本戳 + 稳定 ID meta，无版本戳或缺 `recap-id` 的产物视为 v0 最旧版。
+生成 HTML 时头部写版本戳 `<meta name="sf-template" content="memory-recap@3">`（模板升级时递增 @N 并同步 handoff-template.html 与本文档），另写稳定 ID meta `<meta name="recap-id" content="<UUID v4>">`（每份快照唯一，按 `crypto.randomUUID()` 生成，与多文件隔离一致）——检测双标记：版本戳 + 稳定 ID meta，无版本戳或缺 `recap-id` 的产物视为 v0 最旧版。
 
-**回炉交互**：用户说「升级旧快照 / 回炉」→ 扫落盘目录读版本戳筛旧版 → 列清单（文件 / 旧版本 / 手改状态）→ AskUserQuestion 选全部或部分 → 浅升级替换 `<style>` 与交互脚本、正文原样保留；深升级按当前模板重建，先备份 `.bak-时间戳`，**重建必须沿用原页 `recap-id` 值**（换 ID = 主题与存卡状态失联），并按当前 HANDOFF.md 重算 `md-hash`→ 报告三段式（✅ 已升级 / ⚠️ 手改保留 / 🟡 失败项原因）。
+**回炉交互**：用户说「升级旧快照 / 回炉」→ 扫落盘目录读版本戳筛旧版 → 列清单（文件 / 旧版本 / 手改状态）→ AskUserQuestion 选全部或部分 → 浅升级替换 `<style>` 与交互脚本、正文原样保留；深升级按当前模板重建，先备份 `.bak-时间戳`，**重建必须沿用原页 `recap-id` 值**（换 ID = 主题与存卡状态失联），并按当前 HANDOFF.md 重算 `md-hash`→ 报告三段式（✅ 已升级 / ⚠️ 手改保留 / 🟡 失败项原因）。版本记录：`memory-recap@3`——分组下拉（.prompt-item select ×3）原生 select 包壳自定义（含「➕ 新分组」选项，新分组确认后按钮文本自动同步、选中闪光反馈）+ 删除确认（delRow）原生 confirm 替换为自定义确认弹框——快照页弹框与下拉不再被遮挡。
 
 **浅 / 深升级的边界**：只有样式与脚本变化才用浅升级；模板新增或删除了 DOM 结构（如 `@1 → @2` 新增筛选栏）**必须深升级**，否则旧页只换了样式、功能缺失。
 

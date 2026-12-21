@@ -2,6 +2,15 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N`  写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（deploy/）独立记 `## deploy@X.Y.Z` 条目（版本戳见 deploy/VERSION）。
 
+## @104（2026-12-21）弹框遮挡修复 + 原生控件全面自定义化
+- 问题①：手机端「🛡 管理」下拉被吸顶锚点导航遮挡截断——@102 给 admin-wrap 设 z-index:51 创建堆叠上下文，困住 adminPop 的 fixed z-index:300（对外仅 51），低于锚点导航 60
+- 修复①：移动端 admin-wrap z-index 51→65（> 锚点导航 60、< 弹框 200/260）；adminPop 打开时按按钮 rect 定位（右对齐 + 下方 8px 夹紧视口），不再依赖 fixed 静态位置（此前会盖住按钮本身）
+- 问题②：全部原生控件与主题不协调——select 弹原生 option 层（深色主题白底突兀、手机体验差）、清空会话弹原生 confirm、number 输入带原生增减箭头
+- 修复②：全部 9 个原生 select 包壳 .sel-custom 自定义下拉组件（按钮 + fixed 选项浮层 z-index:500、选中同步 change 事件零改既有逻辑、点外部/再点关闭、视口夹紧定位、动态行由 MutationObserver 自动接管）；confirm 替换为 qdDialog 自定义确认框；number input 隐藏原生 spinner
+- 修复③：MutationObserver 与 textContent 赋值互相触发导致主线程死循环（页面卡死）——syncTxt/syncCustomSel 相同值不再写 DOM
+- 验证：playwright 375×812 实测——admin-pop 完整显示在锚点导航之上（elementFromPoint 命中下拉内容）、sel-custom 展开 3 选项点击后 select.value 同步（all→user）按钮文本刷新下拉关闭、动态行 select 自动包壳、qdDialog 标题/正文/danger 按钮/mask 全对、页面交互流畅无死循环
+- 版本戳 @103→@104；四处回炉：reference.html 模板、本机实例、deploy/web、qoder-cn 副本 + Pyxis 仓库
+
 ## @103（2026-12-21）手机端方案段收进下拉（标题栏减负）+ 锚点导航确认单行横滑
 - 问题：标题栏内容多（市场/信号/风控徽章 + 方案 4 胶囊 + 账户入口），手机窄屏方案胶囊轨道占掉大半横幅仍放不下
 - 修复：≤768px 方案段收起为「方案 · 当前方案 ▾」单个胶囊按钮（轨道/⋯ 隐藏），点开 segPop 下拉列全部方案（内置 4 套 + 自建，当前选中标记 on），选中即切换并关闭；桌面端仍为轨道胶囊 + 溢出 ⋯ 收纳不变；segMore/segTrigger 共用 toggleSegPop（窄屏 renderSegPopAll 列全部、宽屏 renderSegPop 只列自建），关闭逻辑抽成 closeSegPop 统一处理
@@ -43,6 +52,9 @@
 - 新增：部署版主页面标题栏右侧（方案胶囊旁）账户入口——admin 显示「🛡 管理」下拉（管理页 /admin 新窗口 + 退出登录 /api/logout），guest 显示「退出」直接登出，本地版隐藏；下拉浮层同 seg-pop 风格，点外部自动收起
 - 修复：登录页/管理页/分享快照页背景只有单层网格（32px），补全主页面同款五层科技氛围——60px 网格 + 8 星点 + 顶部光晕 + 扫描线 + 移动光带（reduced-motion 关闭动画）
 - 版本戳 @99→@100；四处回炉：reference.html 模板、本机实例、deploy/web、CHANGELOG（Pyxis/华为云由部署升级同步）
+
+## deploy@1.62.0
+- 同 @104：弹框遮挡修复（管理下拉层级提升 + 按钮定位）+ 原生控件全面自定义化（select 自定义下拉 / confirm 改 qdDialog / number 去原生箭头）+ MutationObserver 死循环修复
 
 ## deploy@1.61.0
 - 同 @103：手机端方案段收进「方案 · 当前 ▾」下拉（列全部方案），标题栏不再拥挤

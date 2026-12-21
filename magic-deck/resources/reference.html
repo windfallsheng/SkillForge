@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="magic-deck@16">
+<meta name="sf-template" content="magic-deck@17">
 <meta name="deck-id" content="REF-DECK-0000">
 <title>Reference 骨架 — magic-deck 定稿样例</title>
 <style>
@@ -1518,6 +1518,24 @@ body:hover .nav{ opacity:1; }
 html.theming, html.theming *, html.theming *::before, html.theming *::after{ transition: background .45s cubic-bezier(.4,0,.2,1), background-color .45s cubic-bezier(.4,0,.2,1), color .45s cubic-bezier(.4,0,.2,1), border-color .45s cubic-bezier(.4,0,.2,1), box-shadow .45s cubic-bezier(.4,0,.2,1), fill .45s cubic-bezier(.4,0,.2,1), stroke .45s cubic-bezier(.4,0,.2,1) !important; }
 @media (prefers-reduced-motion: reduce){ html.theming, html.theming *{ transition: none !important; } }
 
+
+/* ══ @17 自定义下拉（原生 select 包壳） ══ */
+.sel-custom { position: relative; display: inline-block; vertical-align: middle; }
+.sel-custom select { display: none; }
+.sel-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 7px 12px; font-size: 13px; color: var(--text);
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+  cursor: pointer; transition: border-color .15s, transform .16s ease-out; }
+.sel-btn:hover { border-color: var(--accent); }
+.sel-btn .sel-arrow { font-size: .6rem; color: var(--muted); transition: transform .15s; }
+.sel-btn.on .sel-arrow { transform: rotate(180deg); }
+.sel-list { position: fixed; z-index: 500; background: var(--panel-solid); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: var(--card-shadow); padding: 5px; overflow: auto; max-height: min(320px, 55vh); }
+.sel-list[hidden] { display: none; }
+.sel-list .sel-opt { display: block; width: 100%; text-align: left; padding: 7px 10px; font-size: 13px;
+  color: var(--text); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+.sel-list .sel-opt:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.sel-list .sel-opt.on { color: var(--accent2); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -5266,6 +5284,90 @@ function initMarquee(){
     });
   });
   openSideTab(sideTabSaved === 'tools' ? 'tools' : 'pages');
+})();
+
+/* ── @17 自定义下拉：原生 select 包壳（display:none 数据源跳过；动态行 MutationObserver 接管） ── */
+(function () {
+  function buildCustomSelect(sel) {
+    if (sel.closest(".sel-custom")) return;
+    if (sel.style.display === "none" || getComputedStyle(sel).display === "none") return;
+    var wrap = document.createElement("div");
+    wrap.className = "sel-custom";
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sel-btn";
+    btn.innerHTML = '<span class="sel-txt"></span><span class="sel-arrow">▾</span>';
+    wrap.insertBefore(btn, sel);
+    var list = document.createElement("div");
+    list.className = "sel-list";
+    list.hidden = true;
+    wrap.appendChild(list);
+    function syncTxt() {
+      var o = sel.options[sel.selectedIndex];
+      var v = o ? o.textContent : (sel.value || "请选择");
+      var t = btn.querySelector(".sel-txt");
+      if (t.textContent !== v) t.textContent = v;
+    }
+    function renderList() {
+      list.innerHTML = "";
+      for (var i = 0; i < sel.options.length; i++) {
+        (function (opt) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "sel-opt" + (sel.selectedIndex === opt.index ? " on" : "");
+          b.textContent = opt.textContent;
+          b.addEventListener("click", function (e) {
+            e.stopPropagation();
+            sel.value = opt.value;
+            syncTxt();
+            list.hidden = true;
+            btn.classList.remove("on");
+            sel.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+          list.appendChild(b);
+        })(sel.options[i]);
+      }
+    }
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      document.querySelectorAll(".sel-list").forEach(function (l) { l.hidden = true; });
+      document.querySelectorAll(".sel-btn.on").forEach(function (b) { b.classList.remove("on"); });
+      if (list.hidden) {
+        renderList();
+        list.hidden = false;
+        btn.classList.add("on");
+        var r = btn.getBoundingClientRect();
+        var w = Math.max(120, Math.round(r.width));
+        list.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 8 - w)) + "px";
+        list.style.top = (r.bottom + 6) + "px";
+        list.style.minWidth = w + "px";
+        list.style.maxWidth = Math.min(280, window.innerWidth - 16) + "px";
+      }
+    });
+    document.addEventListener("click", function (e) {
+      if (!(e.target && e.target.closest && e.target.closest(".sel-custom"))) {
+        list.hidden = true;
+        btn.classList.remove("on");
+      }
+    });
+    sel.style.display = "none";
+    syncTxt();
+  }
+  function syncCustomSel() {
+    document.querySelectorAll(".sel-custom select").forEach(function (s) {
+      var o = s.options[s.selectedIndex];
+      var v = o ? o.textContent : (s.value || "请选择");
+      var t = s.closest(".sel-custom").querySelector(".sel-txt");
+      if (t && t.textContent !== v) t.textContent = v;
+    });
+  }
+  document.querySelectorAll("select:not(.sel-custom select)").forEach(buildCustomSelect);
+  new MutationObserver(function () {
+    document.querySelectorAll("select:not(.sel-custom select)").forEach(buildCustomSelect);
+    syncCustomSel();
+  }).observe(document.body, { childList: true, subtree: true });
 })();
 </script>
 </body>

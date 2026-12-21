@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sf-template" content="prompt-coach@20">
+<meta name="sf-template" content="prompt-coach@21">
 <meta name="coach-id" content="COACH-0000-PLACEHOLDER">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E %3Cdefs%3E %3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E %3Cstop offset='0' stop-color='%232c2015'/%3E%3Cstop offset='1' stop-color='%2317110c'/%3E %3C/linearGradient%3E %3C/defs%3E %3Ccircle cx='24' cy='24' r='21.5' fill='url(%23b)' stroke='%23e8b04b' stroke-width='2.5'/%3E %3Ccircle cx='15' cy='13' r='1' fill='%23f7d9a0' opacity='.7'/%3E %3Ccircle cx='34' cy='16' r='.8' fill='%23e8b04b' opacity='.5'/%3E %3Cg transform='translate(3.7 6.9) scale(1.3)' fill='none' stroke='%23e8b04b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E %3Cpath d='M3.6 15.5l5.6 -7.2a1 1 0 0 1 .8 -.3h9.5a1 1 0 0 1 .9 1.4l-2.7 4.9a1 1 0 0 1 -.9 .6h-8.2z'/%3E %3Cpath d='M17 16v3a2 2 0 0 1 -2 2h-6.5a2 2 0 0 1 -2 -2v-2.5'/%3E %3Ccircle cx='8.5' cy='14' r='1.5' fill='none'/%3E %3Cpath d='M20.8 10.7a4.7 4.7 0 0 1 0 3.6' opacity='.9'/%3E %3Cpath d='M24.2 9a8 8 0 0 1 0 7' opacity='.6'/%3E %3Cpath d='M27.6 7.3a11.2 11.2 0 0 1 0 10.4' opacity='.35'/%3E %3C/g%3E %3C/svg%3E"><!-- favicon：圆形暖棕金渐变背景 + 教练哨与声波（页面 logo-svg 教练哨，gold 主题配色） -->
 <title>提示词教练台</title>
@@ -399,6 +399,44 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
   .concept{flex-wrap:wrap}
   .concept .cnote{max-width:100%}
 }
+
+/* ── @21 自定义下拉组件：原生 select 包壳（option 弹层原生样式突兀，全自定义） ── */
+.sel-custom { position: relative; width: 100%; min-width: 0; }
+.sel-custom .sel-btn { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%;
+  background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 12px; font-size: 13px; cursor: pointer; text-align: left;
+  transition: border-color .15s; box-sizing: border-box; }
+.sel-custom .sel-btn .sel-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.sel-custom .sel-btn .sel-arrow { color: var(--muted); font-size: 9px; flex: none; }
+.sel-custom .sel-btn:hover, .sel-custom .sel-btn.on { border-color: var(--accent); }
+.sel-list { position: fixed; z-index: 90; max-height: 240px; overflow-y: auto; padding: 5px;
+  background: var(--panel); border: 1px solid var(--border2); border-radius: 8px;
+  box-shadow: 0 12px 32px color-mix(in srgb, #000 30%, transparent); }
+.sel-list .sel-opt { display: block; width: 100%; text-align: left; border: 0; background: transparent;
+  color: var(--muted); font-size: 13px; padding: 6px 9px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.sel-list .sel-opt:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); }
+.sel-list .sel-opt.on { color: var(--accent2); font-weight: 700; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+/* ── @21 自定义确认框/分享码框（替代原生 confirm/prompt） ── */
+.ppc-mask { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, #000 55%, transparent); padding: 16px; }
+.ppc-mask[hidden] { display: none; }
+.ppc-box { width: min(420px, 94vw); background: var(--panel); border: 1px solid var(--border2);
+  border-radius: 14px; padding: 18px 18px 14px; box-shadow: 0 18px 48px color-mix(in srgb, #000 45%, transparent); }
+.ppc-title { font-size: 1rem; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+.ppc-body { font-size: .85rem; color: var(--muted); line-height: 1.6; white-space: pre-wrap; word-break: break-all; }
+.ppc-code { margin-top: 10px; padding: 9px 11px; border: 1px dashed var(--border2); border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; color: var(--accent2);
+  word-break: break-all; user-select: all; cursor: text; }
+.ppc-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.ppc-btn { border: 1px solid var(--border2); background: transparent; color: var(--text);
+  padding: 7px 16px; border-radius: 8px; font-size: .82rem; cursor: pointer; transition: all .15s; }
+.ppc-btn:hover { border-color: var(--accent); }
+.ppc-btn.primary { background: var(--accent); color: #0a0d12; border-color: var(--accent); font-weight: 700; }
+.ppc-btn.primary:hover { filter: brightness(1.1); }
+.ppc-input { width: 100%; margin-top: 10px; padding: 9px 11px; border: 1px solid var(--border2);
+  border-radius: 8px; background: color-mix(in srgb, var(--panel) 60%, transparent); color: var(--text);
+  font-size: .82rem; box-sizing: border-box; }
+.ppc-input:focus { outline: none; border-color: var(--accent); }
 </style>
 </head>
 <body>
@@ -848,12 +886,15 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
     nxt.onclick=function(){
       if(!DATA.progress)return;
       var c2=Math.max(1,+(DATA.progress.cycle)||1);
-      if(!confirm("开启第 "+(c2+1)+" 轮（难度："+roundLevel(c2+1)+"）？\n7 个概念将重置为待学，已完成的轮次记入历史。"))return;
-      DATA.progress.cycle=c2+1;
-      (DATA.progress.roundHistory=DATA.progress.roundHistory||[]).push({round:c2,completedAt:nowStr(),level:roundLevel(c2)});
-      DATA.progress.concepts.forEach(function(c){c.status="todo";});
-      DATA.progress.updatedAt=nowStr();
-      putData("progress.json",DATA.progress).then(function(){renderPath();toast("已开启第 "+(c2+1)+" 轮 · "+roundLevel(c2+1));}).catch(function(e){toast("写入失败："+e.message);});
+      /* @21 原生 confirm -> ppConfirm 自定义确认框 */
+      ppConfirm({title:"开启下一轮",body:"开启第 "+(c2+1)+" 轮（难度："+roundLevel(c2+1)+"）？\n7 个概念将重置为待学，已完成的轮次记入历史。"}).then(function(ok){
+        if(!ok)return;
+        DATA.progress.cycle=c2+1;
+        (DATA.progress.roundHistory=DATA.progress.roundHistory||[]).push({round:c2,completedAt:nowStr(),level:roundLevel(c2)});
+        DATA.progress.concepts.forEach(function(c){c.status="todo";});
+        DATA.progress.updatedAt=nowStr();
+        putData("progress.json",DATA.progress).then(function(){renderPath();toast("已开启第 "+(c2+1)+" 轮 · "+roundLevel(c2+1));}).catch(function(e){toast("写入失败："+e.message);});
+      });
     };
   }
 
@@ -956,18 +997,22 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
         /* @18 预置/样例删除走 removed 墓碑（写预置库），用户模板物理删除（写用户库） */
         var isPreset=t.source==="system"||t.source==="sample";
         var msg=isPreset?"删除预置模板「"+t.name+"」？之后可用「↺ 恢复预置」找回。":"删除模板「"+t.name+"」？";
-        if(!confirm(msg))return;
-        DATA.templates.templates=DATA.templates.templates.filter(function(x){return x.id!==id;});
-        if(isPreset)DATA.preset.removed.push(t.id);
-        saveTpls().then(function(){renderTemplates();toast("已删除");}).catch(function(e){toast("写入失败："+e.message);});
+        /* @21 原生 confirm -> ppConfirm 自定义确认框 */
+        ppConfirm({title:"删除模板",body:msg}).then(function(ok){
+          if(!ok)return;
+          DATA.templates.templates=DATA.templates.templates.filter(function(x){return x.id!==id;});
+          if(isPreset)DATA.preset.removed.push(t.id);
+          saveTpls().then(function(){renderTemplates();toast("已删除");}).catch(function(e){toast("写入失败："+e.message);});
+        });
       });
       var sh=el.querySelector('[data-act="share"]');
       if(sh)sh.addEventListener("click",function(){
         var t=getTpl(id);if(!t)return;
         var code=shareCode(t);
+        /* @21 原生 prompt -> ppcShare 自定义分享码弹框 */
         if(navigator.clipboard&&navigator.clipboard.writeText){
-          navigator.clipboard.writeText(code).then(function(){toast("分享码已复制，可直接发给朋友");},function(){window.prompt("复制这条分享码发给朋友（ppc1. 开头）",code);});
-        }else{window.prompt("复制这条分享码发给朋友（ppc1. 开头）",code);}
+          navigator.clipboard.writeText(code).then(function(){toast("分享码已复制，可直接发给朋友");},function(){ppcShare(code);});
+        }else{ppcShare(code);}
       });
       /* @16 点赞/点踩可点化：点击即写入 feedbackLog（滚动留 10 条，供教练智能推荐参考） */
       ["good","bad"].forEach(function(v){
@@ -1263,7 +1308,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
   });
   /* 导入分享码（@10 单条；@14：兼容整包 templates 数组，按 name 去重逐条导入） */
   $("#tplShareImport").addEventListener("click",function(){
-    var code=window.prompt("粘贴分享码（ppc1. 开头，单条或整包都行）：");
+    ppcInput("导入分享码","粘贴分享码（ppc1. 开头，单条或整包都行）：","导入").then(function(code){
     if(!code||!code.trim())return;
     var parsed=parseShareCode(code);
     if(!parsed){toast("分享码无效：请确认完整粘贴");return;}
@@ -1281,6 +1326,7 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after{ tra
       renderTemplates();
       toast(list.length>1?("已导入模板包：新增 "+added+" 条"+(skipped?"，跳过重名 "+skipped+" 条":"")):("已导入模板「"+list[0].name+"」"));
     }).catch(function(e){toast("写入失败："+e.message);});
+    });
   });
 
   /* ── 打开锦囊（@5）：星港发射台优先——页面由星港托管时同源直达 pouch entry；非星港托管时探测星港端口（8765 起顺延）跳发射台首页统一打开；未检测到 → 引导安装（说「装星港发射台」） ── */
@@ -1541,6 +1587,186 @@ var SF_NS = 'coach:' + COACH_ID;
     document.addEventListener('DOMContentLoaded', function(){ init(); bindTop(); bindHeader(); bindFold(); });
   } else { init(); bindTop(); bindHeader(); bindFold(); }
 })();
+</script>
+
+<div class="ppc-mask" id="ppcConfirmMask" hidden>
+  <div class="ppc-box">
+    <div class="ppc-title" id="ppcTitle">确认</div>
+    <div class="ppc-body" id="ppcBody"></div>
+    <div class="ppc-actions">
+      <button type="button" class="ppc-btn" id="ppcCancel">取消</button>
+      <button type="button" class="ppc-btn primary" id="ppcOk">确定</button>
+    </div>
+  </div>
+</div>
+<div class="ppc-mask" id="ppcInputMask" hidden>
+  <div class="ppc-box">
+    <div class="ppc-title" id="ppcITitle">输入</div>
+    <div class="ppc-body" id="ppcIBody"></div>
+    <input class="ppc-input" id="ppcIInput" type="text" placeholder="粘贴到这里…" autocomplete="off">
+    <div class="ppc-actions">
+      <button type="button" class="ppc-btn" id="ppcICancel">取消</button>
+      <button type="button" class="ppc-btn primary" id="ppcIOk">确定</button>
+    </div>
+  </div>
+</div>
+<div class="ppc-mask" id="ppcShareMask" hidden>
+  <div class="ppc-box">
+    <div class="ppc-title">复制分享码</div>
+    <div class="ppc-body">分享码已生成（ppc1. 开头），点「复制」后发给朋友：</div>
+    <div class="ppc-code" id="ppcShareCode"></div>
+    <div class="ppc-actions">
+      <button type="button" class="ppc-btn" id="ppcShareClose">关闭</button>
+      <button type="button" class="ppc-btn primary" id="ppcShareCopy">复制</button>
+    </div>
+  </div>
+</div>
+<script>
+/* ── @21 自定义下拉：原生 select 包壳（display:none 数据源跳过；动态行 MutationObserver 接管） ── */
+(function () {
+  function buildCustomSelect(sel) {
+    if (sel.closest(".sel-custom")) return;
+    if (sel.style.display === "none" || getComputedStyle(sel).display === "none") return;
+    var wrap = document.createElement("div");
+    wrap.className = "sel-custom";
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sel-btn";
+    btn.innerHTML = '<span class="sel-txt"></span><span class="sel-arrow">▾</span>';
+    wrap.insertBefore(btn, sel);
+    var list = document.createElement("div");
+    list.className = "sel-list";
+    list.hidden = true;
+    wrap.appendChild(list);
+    function syncTxt() {
+      var o = sel.options[sel.selectedIndex];
+      var v = o ? o.textContent : (sel.value || "请选择");
+      var t = btn.querySelector(".sel-txt");
+      if (t.textContent !== v) t.textContent = v;
+    }
+    function renderList() {
+      list.innerHTML = "";
+      for (var i = 0; i < sel.options.length; i++) {
+        (function (opt) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "sel-opt" + (sel.selectedIndex === opt.index ? " on" : "");
+          b.textContent = opt.textContent;
+          b.addEventListener("click", function (e) {
+            e.stopPropagation();
+            sel.value = opt.value;
+            syncTxt();
+            list.hidden = true;
+            btn.classList.remove("on");
+            sel.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+          list.appendChild(b);
+        })(sel.options[i]);
+      }
+    }
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      document.querySelectorAll(".sel-list").forEach(function (l) { l.hidden = true; });
+      document.querySelectorAll(".sel-btn.on").forEach(function (b) { b.classList.remove("on"); });
+      if (list.hidden) {
+        renderList();
+        list.hidden = false;
+        btn.classList.add("on");
+        var r = btn.getBoundingClientRect();
+        var w = Math.max(140, Math.round(r.width));
+        list.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 8 - w)) + "px";
+        list.style.top = (r.bottom + 6) + "px";
+        list.style.minWidth = w + "px";
+        list.style.maxWidth = Math.min(300, window.innerWidth - 16) + "px";
+      }
+    });
+    document.addEventListener("click", function (e) {
+      if (!(e.target && e.target.closest && e.target.closest(".sel-custom"))) {
+        list.hidden = true;
+        btn.classList.remove("on");
+      }
+    });
+    sel.style.display = "none";
+    syncTxt();
+  }
+  function syncCustomSel() {
+    document.querySelectorAll(".sel-custom select").forEach(function (s) {
+      var o = s.options[s.selectedIndex];
+      var v = o ? o.textContent : (s.value || "请选择");
+      var t = s.closest(".sel-custom").querySelector(".sel-txt");
+      if (t && t.textContent !== v) t.textContent = v;
+    });
+  }
+  document.querySelectorAll("select:not(.sel-custom select)").forEach(buildCustomSelect);
+  new MutationObserver(function () {
+    document.querySelectorAll("select:not(.sel-custom select)").forEach(buildCustomSelect);
+    syncCustomSel();
+  }).observe(document.body, { childList: true, subtree: true });
+})();
+/* ── @21 自定义确认框：替代原生 confirm（Promise 式，主题一致手机可用） ── */
+function ppConfirm(opts) {
+  return new Promise(function (resolve) {
+    var m = document.getElementById("ppcConfirmMask");
+    document.getElementById("ppcTitle").textContent = opts.title || "确认";
+    document.getElementById("ppcBody").textContent = opts.body || "";
+    var done = function (v) { m.hidden = true; document.getElementById("ppcOk").onclick = null; document.getElementById("ppcCancel").onclick = null; resolve(v); };
+    document.getElementById("ppcOk").onclick = function () { done(true); };
+    document.getElementById("ppcCancel").onclick = function () { done(false); };
+    m.onclick = function (e) { if (e.target === m) done(false); };
+    m.hidden = false;
+  });
+}
+/* ── @21 分享码弹框：替代原生 prompt（展示 code + 复制按钮 + execCommand 兜底） ── */
+function ppcShare(code) {
+  var m = document.getElementById("ppcShareMask");
+  document.getElementById("ppcShareCode").textContent = code;
+  m.hidden = false;
+  document.getElementById("ppcShareClose").onclick = function () { m.hidden = true; };
+  document.getElementById("ppcShareCopy").onclick = function () {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(function () { toast("分享码已复制，可直接发给朋友"); }, fallback);
+    } else fallback();
+    function fallback() {
+      var ok = false;
+      var ta = document.createElement("textarea");
+      ta.value = code; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      if (ok) toast("分享码已复制，可直接发给朋友");
+      else toast("复制失败，请长按上方分享码手动复制");
+    }
+  };
+  m.onclick = function (e) { if (e.target === m) m.hidden = true; };
+}
+/* ── @21 输入弹框：替代原生 prompt（Promise 式，粘贴分享码等输入场景） ── */
+function ppcInput(title, body, okText) {
+  return new Promise(function (resolve) {
+    var m = document.getElementById("ppcInputMask");
+    document.getElementById("ppcITitle").textContent = title || "输入";
+    document.getElementById("ppcIBody").textContent = body || "";
+    var inp = document.getElementById("ppcIInput");
+    inp.value = "";
+    var done = function (v) {
+      m.hidden = true;
+      document.getElementById("ppcIOk").onclick = null;
+      document.getElementById("ppcICancel").onclick = null;
+      inp.onkeydown = null;
+      resolve(v);
+    };
+    document.getElementById("ppcIOk").onclick = function () { done(inp.value.trim()); };
+    document.getElementById("ppcICancel").onclick = function () { done(null); };
+    inp.onkeydown = function (e) {
+      if (e.key === "Enter") { e.preventDefault(); done(inp.value.trim()); }
+      else if (e.key === "Escape") { done(null); }
+    };
+    m.onclick = function (e) { if (e.target === m) done(null); };
+    m.hidden = false;
+    inp.focus();
+  });
+}
 </script>
 </body>
 </html>

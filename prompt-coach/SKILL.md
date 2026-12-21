@@ -65,11 +65,12 @@ disable-model-invocation: false
 - **业内免费资源数据化**（@4 起）：8 外链（Anthropic/OpenAI/Google 官方指南、Learn Prompting、promptingguide.ai、Awesome ChatGPT Prompts、Claude 官方提示词库、阿里云百炼）改由 `data/resources.json` 驱动——页面优先读该文件渲染，读不到用内置种子兜底；增删改资源 = AI 代笔改 JSON（或用户手动编辑），页面刷新即见，无需动页面代码
 - **区块收起/展开**（@4 起）：学习路径/模板库/精选模板/业内免费资源/画像/案例库 6 个标题栏整条可点折叠（右侧箭头随状态旋转、hover 高亮），点击折叠其后内容至下一个标题栏为止，折叠状态按 coach-id 隔离记忆（localStorage），刷新不丢；标题栏内的按钮/链接/表单控件点击不触发折叠
 - **区块一键全收/全开**（@20 起）：顶栏锚点导航旁「全部收起/全部展开」切换按钮——任一区块展开时点击即全部收起（只留 6 个标题栏一屏尽览，点标题栏即展开目标区块），全部收起时点击即全部展开；按钮文案与 title 随折叠状态实时同步（单区块手动折叠后也更新），折叠状态仍按 coach-id 隔离记忆
+- **弹框/提示框/下拉框全自定义**（@21 起）：导入分享码用自定义输入弹框（替代原生 prompt，Enter 确认 / Escape 取消 / 点遮罩取消）、确认操作用自定义确认弹框（替代原生 confirm，okText/cancelText 可配）、模板分类筛选等下拉框统一自定义包壳（原生 select 全部隐藏）——与锦囊/船坞/发射台同款组件，弹框与下拉不再被遮挡或截断
 - **学习路径轮次进阶**（@3 起）：7 概念全部掌握后显示「🔄 开启下一轮」按钮——确认后 cycle+1、概念重置待学、已完成轮次记入 roundHistory；难度按轮次进阶（第 1 轮「入门」→ 第 2 轮「进阶」→ 第 3 轮起「高级」），进度徽章显示「第 N 轮 · 难度」
 
 ## 产物升级（回炉）
 
-生成/部署页面时头部写版本戳 `<meta name="sf-template" content="prompt-coach@20">`（模板升级时递增 @N 并同步 reference.html 与本文档）。用户说「升级教练台页面」时：扫 `<PAGE_DIR>/coach.html` 读版本戳——旧版则备份旧页 `.bak-时间戳`（滚动只留 3 份）→ 用新版 reference.html 覆盖并沿用原页 coach-id meta 值（主题记忆不丢）→ data/ 目录一概不动；升级完按 usage-guide「打开教练台」节起服务打开。
+生成/部署页面时头部写版本戳 `<meta name="sf-template" content="prompt-coach@21">`（模板升级时递增 @N 并同步 reference.html 与本文档）。用户说「升级教练台页面」时：扫 `<PAGE_DIR>/coach.html` 读版本戳——旧版则备份旧页 `.bak-时间戳`（滚动只留 3 份）→ 用新版 reference.html 覆盖并沿用原页 coach-id meta 值（主题记忆不丢）→ data/ 目录一概不动；升级完按 usage-guide「打开教练台」节起服务打开。
 
 ## 使用咨询
 
