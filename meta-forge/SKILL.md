@@ -47,6 +47,7 @@ disable-model-invocation: false
 
 - 机制体系缺一不可：CONFIG_VERSION 钥匙（配置版本机制节 + user-config 配置块首行 CONFIG_VERSION: 1）、user-config 抽离（用户可改配置全部出站，SKILL.md 只引用不内嵌；含自定义模板等内容节的技能须点名用户内容节为升级保护区 + 迁移保全声明）、reference 双轨（含 HTML 输出的技能以产物模板为样式真相源：默认 `resources/reference.html`，历史别名须在 frontmatter 声明 `artifact-template`，未声明即按缺模板处理）、多文件隔离（页面有 localStorage 记忆时键带路径命名空间）、零侵权脱敏离线（品牌字体零出现、禁 CDN 离线可开、示例数据零真实身份）、产物升级回炉（HTML 带模板版本戳、业务/数据格式/页面改动均 bump、旧产物可交互回炉、生成时顺扫旧版主动提示、工具型产物全时机版本自检+场景分级提示、备份滚动上限——重复性 .bak 留档只留最近 3 份）、preserve 保护清单（半定制资产 .preserve 声明、CLI 升级永不覆盖、官方更新另存 .upstream 对照）、自检纪律（改一处 grep 全仓）、星港接入（页面打开类技能：HTTP 服务类打开分支三步启动分流——状态文件探测 → 已装起之 → 未装降级+轻提示，检测协议以 launchpad 为唯一真相源；file:// 产物类交付收尾轻提示一句，同一会话最多一次）
 - 页面族参考（含 HTML 输出时必选页面族——报告卡片族/管理台族/长文排版族/海报族/数据看板族；族内视觉风格、布局骨架与交互组件默认生效，用户不必重新描述页面效果；用户点名「参考 XX 页面」时以该页面为真相源）
+- 浏览器标签 favicon（含 HTML 输出技能标配）：head 内联 data:image/svg+xml 圆形图标零请求——页面有专属 logo 用 logo 简化版；报表族按周期选图案（日报太阳/周报日历/月报月牙/季报扇/年报年轮/会议纪要气泡）；其余无特别要求用公共默认「折角文档纸」图标（完整 data URI 与画法见 forge-rules.md「六、页面设计系统」第 6 条）
 - 薄入口：SKILL.md 只留 frontmatter / 生成流程 / 配置节 / 机制节 / 规则速览；重内容按阶段拆 resources/，一文件一职责
 - 新技能必须带 user-config.md（含 CONFIG_VERSION: 1）、resources/usage-guide.md（咨询应答原样输出源）与 resources/skillforge-guide.txt + skillforge-guide.html（SkillForge 使用指引双版，SKILL.md 末尾带整体咨询触发节）
 - 完整规则（澄清清单 / 结构规范 / 机制体系 / 验证环 / 仓库登记）见 `resources/forge-rules.md`
