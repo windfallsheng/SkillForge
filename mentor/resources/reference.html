@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@98">
+<meta name="sf-template" content="mentor@99">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -313,7 +313,8 @@ main.grid > section { scroll-margin-top: 132px; }
     border-radius .22s, opacity .18s, background-color .2s, border-color .2s, box-shadow .2s,
     background-size .22s cubic-bezier(.22,1,.36,1), background-position .22s cubic-bezier(.22,1,.36,1);
 }
-.ai-resizer:hover::before {
+/* @99 触摸/按住即放大：手机无 hover，按住时 :active/.drag（拖拽中 JS 挂类）与 hover 同款放大，抓起反馈即时 */
+.ai-resizer:hover::before, .ai-resizer:active::before, .ai-resizer.drag::before {
   width: 20px; height: 52px; border-radius: 10px; opacity: 1;
   border-color: var(--px-accent);
   background-size: 2px 20px, 2px 20px, 2px 20px;
@@ -1888,12 +1889,13 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
   .ai-resizer::before { left: 13px; }
   .ai-drawer.left .ai-resizer { left: auto; right: -13px; }
   .ai-drawer.left .ai-resizer::before { left: auto; right: 13px; }
-  /* @97 满宽态把手贴抽屉内缘：容器 left:0 热区 0~26 全屏内可抓，
-     竖条贴边 4px（不再向里 30px 像脱离弹框边缘） */
+  /* @97 满宽态把手贴抽屉内缘：容器 left:0 热区 0~26 全屏内可抓；
+     @99 竖条内移 4→12px：贴屏缘与 iOS 左缘返回手势抢 touchstart（按住半天才响应），
+     12px 避开系统手势区又不脱离弹框边缘 */
   .ai-drawer.full .ai-resizer { left: 0; }
   .ai-drawer.left.full .ai-resizer { left: auto; right: 0; }
-  .ai-drawer.full .ai-resizer::before { left: 4px; }
-  .ai-drawer.left.full .ai-resizer::before { left: auto; right: 4px; }
+  .ai-drawer.full .ai-resizer::before { left: 12px; }
+  .ai-drawer.left.full .ai-resizer::before { left: auto; right: 12px; }
 }
 
 </style>
@@ -2034,7 +2036,7 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
   <footer class="site-foot">
     <span class="bd flat" id="st-src">—</span>
     <span class="foot-note">行情：新浪 + BaoStock 备源 · 因子：乐咕乐股 · 分时：腾讯。页面仅供个人记录与决策参考，不构成投资建议；投资有风险，入市需谨慎。</span>
-    <span class="foot-ver">谋定 mentor@98</span>
+    <span class="foot-ver">谋定 mentor@99</span>
   </footer>
 </div>
 
@@ -5708,7 +5710,9 @@ function aiCurChat() {
   aiState.curId = hit.id;
   return hit;
 }
-/* @56 消息分享（仅部署版 admin）：选中消息生成匿名只读快照链接，管理页可随时撤销 */
+/* @56 消息分享（仅部署版 admin）：选中消息生成匿名只读快照链接，管理页可随时撤销
+   @99 复制兜底：手机 HTTP 环境无 navigator.clipboard（非安全上下文），回退 execCommand；
+       两路都失败提示长按输入框复制，不再静默无反应 */
 function aiShareMsg(i) {
   var c = aiCurChat();
   var m = c.messages[i];
@@ -5722,12 +5726,23 @@ function aiShareMsg(i) {
     var url = location.origin + d.url;
     qdDialog({
       title: "分享这条消息（任何人可看，仅此一条）",
-      body: "链接已生成，发送给朋友即可匿名查看。管理页的「分享链接」区可随时撤销。",
+      body: "链接已生成，长期有效（管理页「分享链接」区可随时撤销）。复制后发给朋友，对方无需登录即可匿名查看这条消息。",
       input: true, def: url, okText: "复制链接"
     }).then(function (val) {
-      if (val && navigator.clipboard) {
-        navigator.clipboard.writeText(val).then(function () { toast("链接已复制"); });
+      if (!val) return;
+      function ok() { toast("链接已复制，发给朋友即可"); }
+      function fb() {
+        try {
+          var t = document.createElement("textarea");
+          t.value = val; t.style.position = "fixed"; t.style.opacity = "0";
+          document.body.appendChild(t); t.select();
+          var fine = document.execCommand("copy");
+          document.body.removeChild(t);
+          if (fine) ok(); else toast("复制失败：请长按输入框中的链接手动复制", false);
+        } catch (e) { toast("复制失败：请长按输入框中的链接手动复制", false); }
       }
+      if (navigator.clipboard) navigator.clipboard.writeText(val).then(ok).catch(fb);
+      else fb();
     });
   }).catch(function () { toast("分享失败", false); });
 }
@@ -6730,7 +6745,7 @@ function aiResizerInit() {
     if (w >= innerWidth * .98) w = innerWidth;   /* 近满宽吸附满宽 */
     return w;
   }
-  function resStart(kind, x) { res = { kind: kind, sx: x, sw: d.offsetWidth }; }
+  function resStart(kind, x) { res = { kind: kind, sx: x, sw: d.offsetWidth }; rz.classList.add("drag"); }
   function resMove(x) {
     if (!res) return;
     var leftMode = d.classList.contains("left");   /* @46 左侧抽屉拖拽方向镜像：向右拖变宽 */
@@ -6749,6 +6764,7 @@ function aiResizerInit() {
   function resEnd() {
     if (!res) return;
     res = null;
+    rz.classList.remove("drag");
     /* @95 手机拖窄仅当次会话临时（下次打开默认满宽）；桌面才记忆 */
     if (!MOBILE) { try { localStorage.setItem(NS + "aiW", String(d.offsetWidth)); } catch (err) {} }
   }
@@ -6844,6 +6860,14 @@ function aiInit() {
   if (CLOUD) {
     // 云部署：模型由服务端 config.yaml 管理（Key 环境变量），页面不提供增删改入口
     aiEl("aiModelsBtn").style.display = "none";
+    /* @99 部署管理入口：盾牌按钮仅 admin 显示，打开 /admin 管理页（用户管理/登录日志/分享清单/刷新/备份） */
+    var adm = aiEl("aiAdminBtn");
+    if (adm) {
+      if (IS_ADMIN) {
+        adm.style.display = "";
+        adm.addEventListener("click", function () { window.open("/admin", "_blank", "noopener"); });
+      } else adm.style.display = "none";
+    }
     var ft = document.querySelector(".ai-foot");
     if (ft) ft.textContent = "回复由服务端配置的大模型生成，仅供参考，不构成投资建议";
   }
@@ -6970,8 +6994,12 @@ aiEl("aiMsgs").addEventListener("click", function (e) {
   });
   /* @36 滚动跟随：贴底自动跟流式；向上滚过脱离带（滞回防流式增长抖动误判）才视为用户接管；
      鼠标上滚立即脱离（业内惯例：用户动手就交还控制权） */
+  /* @99 上滚立即脱离：scrollTop 减小 = 用户在向上滑（手机 touch 滚动无 wheel 事件），
+     不必等 240px 滞回带，避免流式输出把列表一次次拉回底部抖动；
+     程序贴底滚动 scrollTop 只增不减，不会误判 */
+  var aiLastTop = 0;
   aiEl("aiMsgs").addEventListener("scroll", function () {
-var m = aiEl("aiMsgs");
+    var m = aiEl("aiMsgs");
     /* @70 上滚到顶自动加载更早消息（搜索态不分页） */
     if (m.scrollTop < 40 && !aiState.search) {
       var cc = aiCurChat();
@@ -6980,7 +7008,9 @@ var m = aiEl("aiMsgs");
     }
     var dist = m.scrollHeight - m.scrollTop - m.clientHeight;
     if (dist < 80) aiState.followScroll = true;
+    else if (m.scrollTop < aiLastTop - 2 && dist > 60) aiState.followScroll = false;
     else if (dist > 240) aiState.followScroll = false;
+    aiLastTop = m.scrollTop;
     aiEl("aiScrollBtn").classList.toggle("on", !aiState.followScroll);
   });
   aiEl("aiMsgs").addEventListener("wheel", function (e) {
@@ -7033,6 +7063,8 @@ window.addEventListener("load", function () { aiEnsureMmd(); });
       <button id="aiHistBtn" type="button" title="会话历史"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg></button>
       <button id="aiModelsBtn" type="button" title="模型管理"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button id="aiClearBtn" type="button" title="清空当前会话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v2"/><path d="M6.5 7l.8 12a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9l.8-12"/><path d="M10 11v6M14 11v6"/></svg></button>
+      <!-- @99 部署管理入口：仅部署版 admin 显示（aiInit 控制），打开 /admin（用户管理/登录日志/分享清单/数据刷新/备份） -->
+      <button id="aiAdminBtn" type="button" title="部署管理（用户管理 / 登录日志 / 分享链接 / 数据刷新 / 备份）" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.2c0 4.6-3.2 8-7.5 9.8-4.3-1.8-7.5-5.2-7.5-9.8V6z"/><path d="M9.3 12l1.9 1.9 3.6-3.7"/></svg></button>
       <button id="aiCloseBtn" type="button" title="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
   </div>

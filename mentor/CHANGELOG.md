@@ -8,6 +8,17 @@
 - 验证：CDP 实测 7 主题（night-gold/tech-blue/warm-gold/mint/paper/bull-red/terminal）消息头像+头部头像 computed fill 全部白泡黑星；多主题截图确认
 - 版本戳 @97→@98；四处回炉：reference.html 模板、本机实例、deploy/web、Pyxis 仓库、SkillForge 仓库、华为云
 
+## @99（2026-12-21）拖拽触摸反馈 + SSE 滚动脱离 + 分享复制兜底 + 部署管理入口
+- 问题①：拖拽手柄手机端「按住一会才能拖、按住不放大」——CSS 放大仅 :hover（手机无 hover 无反馈），且满宽态竖条贴屏缘 4px 与 iOS 左缘返回手势抢 touchstart
+- 修复①：:hover/:active/.drag 三态同款放大（20×52 抓纹加长 accent 高亮光环保留，拖拽中 JS 挂 .drag 类按住即反馈）；手机满宽态竖条内移 4→12px 避开 iOS 边缘手势
+- 问题②：SSE 流式输出时上滑消息列表「抖」——原逻辑 dist>240 才脱离跟随，手机 touch 滚动无 wheel 事件，上滑 240px 内流式输出把列表一次次拉回底部
+- 修复②：scroll 监听加 aiLastTop 检测 scrollTop 减小（用户上滑）即脱离跟随（dist>60 防误判，程序贴底滚动只增不减不误判），滑回底部自动恢复跟随
+- 问题③：部署版分享「复制链接」手机端静默失败——HTTP 环境无 navigator.clipboard，按钮点击无任何反应
+- 修复③：clipboard → execCommand("copy") 双重兜底，全失败提示长按输入框手动复制；弹窗文案注明链接长期有效、管理页「分享链接」区可随时撤销
+- 新增④：部署版管理入口——AI 会话头部新增盾牌按钮（仅部署版 admin 显示，新窗口打开 /admin 管理页：用户管理/登录日志/分享清单）
+- 验证：CDP 实测把手按住/触摸放大 12→20px、滚动三态（贴底跟随→上滑脱离→回底恢复）、分享弹窗复制兜底、admin 按钮显示/隐藏
+- 版本戳 @98→@99；四处回炉：reference.html 模板、deploy/web、Pyxis 仓库、SkillForge 仓库、华为云
+
 ## deploy@1.56.0
 - 同 @98：会话 AI 头像图标白泡黑星统一（消息/头部头像与 fab 悬浮球一致）
 
