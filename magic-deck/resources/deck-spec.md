@@ -13,7 +13,7 @@
 - **模板运行时切换**：模板（版式）与主题（配色）正交；模板经「🎨 模板」面板随时切换（全部页面/仅本页/勾选页），支持「预览本页」先看效果再应用，标题自动映射到模板固定位置，切回经典商务恢复原排版、内容一条不丢
 - **编辑能力**：撤销/重做（Ctrl+Z / Ctrl+Shift+Z，工具栏 ↶↷ 按钮）、右侧边栏（G 键或「▤ 页导航」，双 Tab：▤ 页面管理——缩略图浏览/点击跳转、悬停操作条复页/上移/下移/删页、头部「＋ 新页」61 版式任选插页；⚙ 工具——动画库与复制截图）——全部编辑操作可回退、只作用于内存，不修改 HTML 源文件
 - 操作元素（toolbar/pageno/hint/nav/help-mask）全部 fixed 定位在舞台之外，永远不进 slide 内部
-- **动画运行时切换**：动画库收纳在右侧边栏「⚙ 工具」Tab——翻页动画九套（deck 根标签 `data-transition`：slide-lr / fade / slide-ud / zoom / flip / cube / wipe / dissolve / parallax 视差分层）、元素入场动画十六式（`data-anim` + 8 级 `data-anim-delay` 错落，含 draw 线条描画 / path-slide 路径滑动 / flip-num 翻牌 / chars 逐字四式生长动画）、离场动画十二式（`data-anim-leave`，翻页前元素先离场 0.45s 再切页）、强调动画十式（`data-anim-emphasis` 循环，含 tilt 3D 悬浮 / marquee 跑马灯）、标题文字动画四式（none/char/word/line，默认 none）；应用范围可选全部页面/仅本页，即点即换、localStorage 记忆；`prefers-reduced-motion` 下全部动画退化为直切，禁用动效
+- **动画运行时切换**：动画库收纳在右侧边栏「⚙ 工具」Tab——翻页动画九套（deck 根标签 `data-transition`：slide-lr / fade / slide-ud / zoom / flip / cube / wipe / dissolve / parallax 视差分层）、元素入场动画十六式（`data-anim` + 8 级 `data-anim-delay` 错落，含 draw 线条描画 / path-slide 路径滑动 / flip-num 翻牌 / chars 逐字四式生长动画）、离场动画十二式（`data-anim-leave`，翻页前元素先离场 0.45s 再切页）、强调动画十式（`data-anim-emphasis` 循环，含 tilt 3D 悬浮 / marquee 跑马灯）、标题文字动画六式（none/char/word/line 拆分式 + typewriter 打字机 / whiteout 涂改液遮罩 / svgstroke SVG 描边三式整体特效，默认 none）；应用范围可选全部页面/仅本页，即点即换、localStorage 记忆；`prefers-reduced-motion` 下全部动画退化为直切，禁用动效
 
 ## 1. 骨架结构（body 顺序固定）
 
@@ -296,6 +296,13 @@
 - `.stage.spotlight::after` 固定遮罩：`radial-gradient(560px at var(--mx) var(--my), var(--glow), transparent 62%)` 随光标透出主题色光晕，pointer-events:none 不挡操作
 - `#chkSpot`（⚙ 工具 Tab「光标 spotlight」开关）→ `applySpot()` 切 `.stage.spotlight` class + 写 localStorage（`MD_NS + '-spot'`，默认关）；`.stage` mousemove 更新 `--mx/--my`
 
+### 演示氛围开关（⚙ 工具 Tab「演示氛围」区，均默认关、localStorage 记忆）
+
+- `#chkParallax` 视差跟随：舞台随光标轻微 3D 倾斜
+- `#chkMagnetic` 磁吸按钮：工具栏按钮吸附光标
+- `#chkParticles` 粒子背景：背景漂浮光点
+- 三开关与「元素动画」总开关并列，`prefers-reduced-motion` 下全部直显
+
 ### 图片占位（图文混排模板，纯 CSS 绘制题材剪影）
 - `.img.ph` 基类 + 四题材：`.ph-person` 人物剪影（渐变底 + 白圆头 + 肩部半圆）、`.ph-scenery` 风景（天空渐变 + 太阳 + clip-path 山）、`.ph-product` 产品（渐变 + 圆角面板）、`.ph-abstract` 抽象（渐变 + 双圆）
 - 单文件离线交付，占位图零外部依赖；真实使用时把占位 `div` 换成 `<img src="base64 或 url">`，布局骨架不变
@@ -567,6 +574,13 @@
 .tline{ display:block; }
 .s-title .tchar, .s-title .tword, .s-title .tline{ background:inherit; -webkit-background-clip:text; background-clip:text; }
 ```
+
+### L5b 标题文字动画扩展（打字机 / 涂改液遮罩 / SVG 描边，整体特效，翻页自动重播）
+
+- **typewriter 打字机**：标题挂 `.ta-typewriter`，`clip-path:inset(0 100% 0 0)` 起、激活时 `ta-tw 1.8s steps(22,end)` 逐字露出（steps 步进模拟光标感）
+- **whiteout 涂改液遮罩**：标题挂 `.ta-whiteout`，`::after` 遮罩块（背景同 `var(--bg)`，左侧内阴影）激活时 `ta-wo 1.5s` 向右平移 101% 揭出文字
+- **svgstroke SVG 描边**：标题挂 `.ta-stroke`（`-webkit-text-stroke:1.5px var(--accent)` + `color:transparent`），激活时 `clip-path` 从左向右扫入填充
+- 三式与拆分式共用面板选项（applyText：FX 映射 typewriter/whiteout/svgstroke），切换时先清除旧的 `ta-*` 特效类再套新模式；`data-anim="off"` 与 `prefers-reduced-motion` 下全部直显（clip-path/animation 复位）
 
 ### L6 图表动画（bars/line/pie/ring/count/radar/funnel/gantt/heatmap 九式，图表容器挂 data-anim-chart，翻页自动播放、翻回重放）
 

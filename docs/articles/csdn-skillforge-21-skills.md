@@ -3,7 +3,7 @@
 > 项目：SkillForge（技能锻造坊） · 开源协议：MIT · 仓库：https://github.com/windfallsheng/SkillForge
 > 一句话安装：`npm i -g skill-forge-hub && skill-forge init`
 
-![Magic Deck 幻灯片效果](../images/magic-deck.png)
+![Magic Deck 幻灯片效果](images/magic-deck.png)
 
 *说一句「做个 PPT」，魔法幻灯片直接生成可全屏放映的 HTML 幻灯片——这就是技能包的打开方式。*
 
@@ -49,7 +49,7 @@ graph TB
 
 ### 2. 演示汇演（2 件）——PPT 的两副面孔
 
-- **magic-deck**：内容 → 单文件 HTML 幻灯片。16:9 舞台、十六套版式模板、十七套主题、21 套领域模板，自动播放、键盘热键、全屏纯净放映；
+- **magic-deck**：内容 → 单文件 HTML 幻灯片。16:9 舞台、61 套版式、17 套主题、25 套领域模板，自动播放、键盘热键、全屏纯净放映；
 - **deck-stage**：报告 → 原生可编辑的 .pptx。常规页用 PptxGenJS 生成（数据卡、时间线、柱图、饼图可二次编辑），封面结尾页 HTML 截图保真，每页带演讲备注。
 
 一个适合演示效果，一个适合交付修改，说「做个 PPT」它自会问你要哪种。
