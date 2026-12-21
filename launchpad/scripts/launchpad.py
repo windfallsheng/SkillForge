@@ -254,6 +254,9 @@ DELEGATES = [
 # ── 页面版本变更记录（@N → 变更要点；升级确认弹框 / 页面横幅展示「升级了什么」） ──
 # 只记录模板自维护起的版本；更早版本升级时由 _page_upgrade_info 通用文案兜底
 PAGE_CHANGELOG = {
+    146: [
+        "委派技能「▶ 启动服务」成功后自动打开页面：不用再点第二次「打开 ↗」",
+    ],
     145: [
         "最近打开 chips 行移至页首（技能台上方）：高频回访入口首屏可见，不再沉在页底",
     ],
@@ -2771,61 +2774,13 @@ def cmd_init_local():
 
 
 def _rocket_png_bytes(size: int = 64) -> bytes:
-    """@1.3.64 纯标准库手绘星港火箭像素图（RGBA PNG 字节，无 PIL 依赖），桌面图标用。"""
-    import struct
-    import zlib
+    """@1.3.74 桌面图标：页面同款火箭（白蓝渐变箭身/金色舷窗/双层尾焰）+ 无边框太空渐变背景 + 星点。
+    内嵌 64x64 PNG 经 base64 解码返回，纯标准库零依赖（Windows .ico / Linux .png 桌面图标共用）。"""
+    import base64
 
-    img = [[(0, 0, 0, 0)] * size for _ in range(size)]
-    cx = size // 2
-
-    def put(x, y, c):
-        if 0 <= x < size and 0 <= y < size:
-            img[y][x] = c
-
-    def circle(x0, y0, r, c):
-        for y in range(y0 - r, y0 + r + 1):
-            for x in range(x0 - r, x0 + r + 1):
-                if (x - x0) ** 2 + (y - y0) ** 2 <= r * r:
-                    put(x, y, c)
-
-    def rect(x0, y0, x1, y1, c):
-        for y in range(y0, y1 + 1):
-            for x in range(x0, x1 + 1):
-                put(x, y, c)
-
-    def tri(ax, ay, bx, by, hw, c):
-        # 顶点 (ax,ay) → 底边（中心 bx、行 by、半宽 hw）
-        for y in range(ay, by + 1):
-            t = (y - ay) / max(1, by - ay)
-            half = max(0, int(hw * t))
-            for x in range(bx - half, bx + half + 1):
-                put(x, y, c)
-
-    # 尾焰：外焰橙红 → 内焰金黄 → 白芯（先画，箭体底边压住）
-    tri(cx, 45, cx, 55, 8, (255, 93, 59, 255))
-    tri(cx, 45, cx, 53, 6, (255, 170, 66, 255))
-    tri(cx, 45, cx, 50, 4, (255, 233, 168, 255))
-    # 箭体：主橙 + 右侧暗部（体积感）
-    rect(cx - 9, 16, cx + 9, 44, (255, 122, 69, 255))
-    rect(cx + 3, 16, cx + 9, 44, (232, 86, 59, 255))
-    # 鼻锥：浅灰白
-    tri(cx, 2, cx, 16, 9, (246, 248, 252, 255))
-    # 侧翼（左右）
-    tri(cx - 9, 36, cx - 15, 45, 6, (232, 86, 59, 255))
-    tri(cx + 9, 36, cx + 15, 45, 6, (232, 86, 59, 255))
-    # 舷窗：深蓝底 + 蓝 + 高光
-    circle(cx, 25, 5, (34, 40, 84, 255))
-    circle(cx, 24, 3, (88, 120, 214, 255))
-    circle(cx - 1, 23, 1, (214, 228, 255, 255))
-
-    def chunk(tag, data):
-        return (struct.pack(">I", len(data)) + tag + data
-                + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF))
-
-    raw = b"".join(b"\x00" + bytes(v for p in row for v in p) for row in img)
-    ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
-            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+    return base64.b64decode(
+        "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"
+    )
 
 
 def _ico_from_png(png: bytes, size: int = 64) -> bytes:
