@@ -2,6 +2,15 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N`  写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（deploy/）独立记 `## deploy@X.Y.Z` 条目（版本戳见 deploy/VERSION）。
 
+## @98（2026-12-21）会话 AI 头像图标白泡黑星统一（与主题协调）
+- 问题：消息列表 bot 头像与抽屉头部头像的机器人图标是「深头白面」（#0a0d12 黑泡 + 白五官，@63 金盘深头设计）——浅 accent 主题（night-gold/tech-blue/warm-gold/terminal 金/青/橙金/琥珀底）下大面积黑色与主题不协调、显突兀；且与 fab 悬浮球/空态大图的「白泡黑星」不一致（同一机器人两种配色）
+- 修复：头部 ava 与消息 bot ava 统一为白泡黑星（白泡 fill #ffffff + 细深描边 rgba(10,13,18,.3/.28)，五官深色 #0a0d12），与 fab/空态同源一致；删除 mint/paper 反转特例（@53 遗留，全局统一后不再需要）
+- 验证：CDP 实测 7 主题（night-gold/tech-blue/warm-gold/mint/paper/bull-red/terminal）消息头像+头部头像 computed fill 全部白泡黑星；多主题截图确认
+- 版本戳 @97→@98；四处回炉：reference.html 模板、本机实例、deploy/web、Pyxis 仓库、SkillForge 仓库、华为云
+
+## deploy@1.56.0
+- 同 @98：会话 AI 头像图标白泡黑星统一（消息/头部头像与 fab 悬浮球一致）
+
 ## @97（2026-12-18）加载期假死根治：fab 提前绑定前移 + 渲染分片 + 把手贴内缘
 - 问题①回顾：@96 的 aiLoad 空闲延后没根治「刚打开拖不动，过一会自己动了」——真凶是事件绑定窗口：fab 球渲染可见（文档中部）到主 script 尾部才挂监听器，慢机慢网下窗口数秒；mermaid defer 还把 DOMContentLoaded 拖后，@96 及以前的 aiInit 绑定长期失效
 - 修复①：fab 拖拽/点击全量改 document 捕获阶段委托（@97），再加固：绑定块前移到主 script 开头（§0.5，IIFE 内 NS 定义后）——script 一执行监听器即挂，窗口只剩 fab DOM 到 script 标签的几行 HTML 解析；回调依赖（NS/AI_TOUCH/aiOpenDrawer）均延迟求值零依赖

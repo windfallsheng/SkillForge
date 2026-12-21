@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@97">
+<meta name="sf-template" content="mentor@98">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -1574,16 +1574,9 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
   background: linear-gradient(145deg, var(--px-accent), var(--px-accent-2)); color: #0a0d12;
   display: flex; align-items: center; justify-content: center; }
 .ai-hd-avatar svg { width: 21px; height: 21px; }
-/* @63 标题栏头像 = 机器人头（金盘深头白面），与消息 bot 头像同源；黑泡带细白描边与渐变底分隔 */
-.ai-hd-avatar svg .ai-bubble { fill: #0a0d12; stroke: rgba(255,255,255,.5); stroke-width: .6px; }
-.ai-hd-avatar svg .ai-star, .ai-hd-avatar svg .ai-star-sm { fill: #ffffff; }
-/* @53 浅色主题（mint/paper 深 accent 底）：黑泡白星在深底上糊成一团 → 反转白泡黑星（白泡在深底清晰、黑星在白泡上清晰）；@58 小星一并反转，白泡加深描边分隔 */
-[data-theme="mint"] .ai-hd-avatar svg .ai-bubble, [data-theme="paper"] .ai-hd-avatar svg .ai-bubble,
-[data-theme="mint"] .ai-msg.bot .ava svg .ai-bubble, [data-theme="paper"] .ai-msg.bot .ava svg .ai-bubble { fill: #ffffff; stroke: rgba(10,13,18,.32); }
-[data-theme="mint"] .ai-hd-avatar svg .ai-star, [data-theme="paper"] .ai-hd-avatar svg .ai-star,
-[data-theme="mint"] .ai-hd-avatar svg .ai-star-sm, [data-theme="paper"] .ai-hd-avatar svg .ai-star-sm,
-[data-theme="mint"] .ai-msg.bot .ava svg .ai-star, [data-theme="paper"] .ai-msg.bot .ava svg .ai-star,
-[data-theme="mint"] .ai-msg.bot .ava svg .ai-star-sm, [data-theme="paper"] .ai-msg.bot .ava svg .ai-star-sm { fill: #0a0d12; }
+/* @98 标题栏头像 = 机器人头（白泡黑星），与 fab 悬浮球/消息 bot 头像/空态大图同源统一；白泡带细深描边与渐变底分隔（@63 原深头白面：黑头在浅 accent 底上与 fab 白泡不一致且显突兀） */
+.ai-hd-avatar svg .ai-bubble { fill: #ffffff; stroke: rgba(10,13,18,.3); stroke-width: .6px; }
+.ai-hd-avatar svg .ai-star, .ai-hd-avatar svg .ai-star-sm { fill: #0a0d12; }
 .ai-title { font-size: .95rem; font-weight: 700; color: var(--px-text); display: flex; align-items: center; gap: 6px; }
 .ai-title .ai-rename { background: none; border: none; cursor: pointer; color: var(--px-muted);
   font-size: .78rem; padding: 2px 4px; border-radius: 5px; }
@@ -1700,8 +1693,9 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
 .ai-msg .ava { width: 30px; height: 30px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: .82rem; }
 .ai-msg .ava svg { width: 17px; height: 17px; }
 .ai-msg.bot .ava { background: linear-gradient(145deg, var(--px-accent), var(--px-accent-2)); color: #0a0d12; }
-.ai-msg.bot .ava svg .ai-bubble { fill: #0a0d12; stroke: rgba(255,255,255,.45); stroke-width: .5px; }
-.ai-msg.bot .ava svg .ai-star, .ai-msg.bot .ava svg .ai-star-sm { fill: #ffffff; }
+/* @98 消息 bot 头像 = 白泡黑星（与 fab/头部 ava/空态统一）：黑头在浅 accent 底上突兀 */
+.ai-msg.bot .ava svg .ai-bubble { fill: #ffffff; stroke: rgba(10,13,18,.28); stroke-width: .5px; }
+.ai-msg.bot .ava svg .ai-star, .ai-msg.bot .ava svg .ai-star-sm { fill: #0a0d12; }
 .ai-msg.user { flex-direction: row-reverse; }
 .ai-msg.user .ava { background: var(--px-metric-bg); border: 1px solid var(--px-border); color: var(--px-accent-2); }
 .ai-msg.user .ava svg { width: 16px; height: 16px; }
@@ -2040,7 +2034,7 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
   <footer class="site-foot">
     <span class="bd flat" id="st-src">—</span>
     <span class="foot-note">行情：新浪 + BaoStock 备源 · 因子：乐咕乐股 · 分时：腾讯。页面仅供个人记录与决策参考，不构成投资建议；投资有风险，入市需谨慎。</span>
-    <span class="foot-ver">谋定 mentor@97</span>
+    <span class="foot-ver">谋定 mentor@98</span>
   </footer>
 </div>
 
