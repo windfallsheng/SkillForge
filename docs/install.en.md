@@ -29,7 +29,7 @@ Copy the skill directories into your AI assistant's skill directory (any assista
 ```bash
 cp -R daily-report weekly-report monthly-report quarterly-report annual-report <your AI assistant's skill directory>/
 cp -R magic-deck prompt-pouch <your AI assistant's skill directory>/
-cp -R spec-doc2spec spec-spec2doc <your AI assistant's skill directory>/
+cp -R doc2md md2doc <your AI assistant's skill directory>/
 ```
 
 After copying, say "write a daily report", "write a weekly report", "write a monthly report", "write a quarterly report", "write an annual report", "take meeting minutes", or hand it a document to trigger a skill; asking "how do I use daily-report / weekly-report / monthly-report / quarterly-report / meeting-minutes / deck-stage" prints the usage guide.

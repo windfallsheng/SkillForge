@@ -23,7 +23,7 @@ const VERSION = require(path.join(PKG_DIR, "package.json")).version;
 const CATEGORIES = [
   { name: "报表汇演", en: "Reports", skills: ["daily-report", "weekly-report", "monthly-report", "quarterly-report", "annual-report", "team-report-collector"] },
   { name: "文档装裱", en: "Documents", skills: ["article-to-html", "twin-docs", "one-pager"] },
-  { name: "工程提效", en: "Engineering", skills: ["spec-doc2spec", "spec-spec2doc", "release-notes"] },
+  { name: "工程提效", en: "Engineering", skills: ["doc2md", "md2doc", "release-notes"] },
   { name: "演示汇演", en: "Slides", skills: ["magic-deck", "deck-stage"] },
   { name: "数据整备", en: "Data", skills: ["data-prepper", "commit-heatmap", "report-collector"] },
   { name: "沟通协作", en: "Communication", skills: ["meeting-minutes", "prompt-pouch", "prompt-coach", "prompt-prep", "decision-log", "memory-recap"] },

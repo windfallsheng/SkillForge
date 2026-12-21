@@ -20,7 +20,7 @@
 - 内容完整：无章节/段落/表格遗漏（反向转换比对）
 - 标题层级：各级标题样式正确，目录（TOC）条目与正文一致
 - 表格：不超宽溢出、无拆裂（超宽表 AI 提前拆分为多表或改列表呈现）
-- 图片：全部嵌入且显示正常（EMF/WMF 源图同样先转 PNG 再转 Word，转换链同 doc2spec 的 images.md：soffice headless → qlmanage → magick）
+- 图片：全部嵌入且显示正常（EMF/WMF 源图同样先转 PNG 再转 Word，转换链同 doc2md 的 images.md：soffice headless → qlmanage → magick）
 - 中文显示：PDF 中文不豆腐块（LaTeX 路径需 CJK 字体，见 pdf-path.md）
 - 乱码/格式错乱：特殊字符、公式、代码块变形 → 修正源稿重转
 

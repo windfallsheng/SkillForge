@@ -4,6 +4,15 @@
 
 Version history of the SkillForge npm package `skill-forge-hub` (command name `skill-forge`).
 
+## 1.3.74 (2026-12-21)
+
+**Skill rename: spec-doc2spec → doc2md, spec-spec2doc → md2doc (aligned with SpecCore CLI command names)**
+
+- Directory rename (git mv) + SKILL.md frontmatter name field and trigger words synced ("doc2md 使用指南" / "md2doc 使用指南")
+- Repo-wide registrations synced: README catalog, cli.js CATEGORIES, package.json files, llms.txt, SKILLS_CATALOG, docs/architecture, meta-forge skillforge-guide dual versions + all skill snapshots
+- Historical archives keep old names: CHANGELOG history entries, docs/designs design docs, docs/articles articles (records of the facts at the time)
+
+## 1.3.73 (2026-12-18)
 ## 1.3.73 (2026-12-18)
 
 **Mentor @93→@97 mobile touch-chain fixes + cloud deploy package deploy@1.55.0 + key discipline**

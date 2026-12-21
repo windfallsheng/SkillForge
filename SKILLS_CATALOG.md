@@ -50,11 +50,11 @@ Turns a topic into a one-screen HTML poster (title + quote + points) with option
 
 ## 工程提效 · Engineering Efficiency
 
-### spec-doc2spec 文档转规格 / Doc to Spec
+### doc2md 文档转规格 / Doc to Spec
 Word / Markdown 需求文档 → 结构化需求切片（薄入口 + resources 分册）；自动检测 Pandoc，未装引导跨系统安装；Pandoc 机械转换 + AI 校对防错。
 Slices Word / Markdown requirement documents into structured requirement units; auto-detects Pandoc with cross-platform install guidance; Pandoc does mechanical conversion, AI does proofreading.
 
-### spec-spec2doc 规格转文档 / Spec to Doc
+### md2doc 规格转文档 / Spec to Doc
 Markdown 规格 → Word / PDF 交付文档；自动检测 Pandoc，未装引导跨系统安装；PDF 双路径（xelatex / Chrome 打印兜底）。
 Exports Markdown specs to Word / PDF deliverables; Pandoc auto-detection; dual-path PDF (xelatex / Chrome print fallback).
 
@@ -65,8 +65,8 @@ Generates bilingual release notes and CHANGELOG entries from git commits between
 ## 演示汇演 · Presentations
 
 ### magic-deck 魔法幻灯 / Magic Deck
-内容 → 单文件 HTML 幻灯（16:9 舞台 + 播放引擎 + 十六套版式模板 + 十七套主题 + 领域成套模板 21 套 + 图表动画五式 + 动画库 + 全屏放映纯净模式）：自动播放 / 循环 / 间隔、键盘热键、页内连接、逐页 PNG 截图与主体复制。
-Turns content into a single-file HTML slideshow (16:9 stage, playback engine, 16 layouts, 17 themes, 21 domain template packs, chart animations, clean fullscreen mode) with autoplay, hotkeys, in-page links, per-slide PNG export.
+内容 → 单文件 HTML 幻灯（16:9 舞台 + 播放引擎 + 六十一套版式模板 + 十七套主题 + 领域成套模板 25 套 + 图表动画九式 + 动画库 + 全屏放映纯净模式）：自动播放 / 循环 / 间隔、键盘热键、页内连接、逐页 PNG 截图与主体复制。
+Turns content into a single-file HTML slideshow (16:9 stage, playback engine, 61 layouts, 17 themes, 25 domain template packs, nine chart animations, clean fullscreen mode) with autoplay, hotkeys, in-page links, per-slide PNG export.
 
 ### deck-stage 登台文稿 / Deck Stage
 报告 / 素材 → 专业 .pptx 登台文稿：三问交互（素材 → 页骨架表 → 成片方式），常规页原生可编辑（数据卡 / 时间线 / 柱图 / 饼图 / 折线），封面与结尾页 HTML 截图保真，每页可带演讲备注；视觉与报表同源五主题。

@@ -4,6 +4,15 @@
 
 SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forge`）版本变更记录。
 
+## 1.3.74（2026-12-21）
+
+**技能改名：spec-doc2spec → doc2md、spec-spec2doc → md2doc（与 SpecCore CLI 命令名对齐）**
+
+- 目录重命名（git mv）+ SKILL.md frontmatter name 字段与触发词同步（「doc2md 使用指南」「md2doc 使用指南」）
+- 全仓登记同步：README 分类表、cli.js CATEGORIES、package.json files、llms.txt、SKILLS_CATALOG、docs/architecture、meta-forge skillforge-guide 双版 + 全部技能快照
+- 历史档案保留旧名：CHANGELOG 历史条目、docs/designs 设计文档、docs/articles 历史文章（记录当时事实）
+
+## 1.3.73（2026-12-18）
 ## 1.3.73（2026-12-18）
 
 **谋定 mentor @93→@97 移动端触摸链修复全集 + 云部署包 deploy@1.55.0 + 密钥纪律**

@@ -58,7 +58,7 @@
 │       ├── usage-guide.md       # 📖 usage guide
 │       ├── data-format.md       # prompts.json data format
 │       └── reference.html       # output skeleton
-├── spec-doc2spec/ (spec-spec2doc shares the same shape)
+├── doc2md/ (md2doc shares the same shape)
 │   ├── SKILL.md                 # thin entry: Pandoc conversion + AI proofreading flow
 │   ├── user-config.md           # ⚙️ user config
 │   └── resources/               # volumes: checklist proofreading / images handling / structure organizing / pdf-path dual PDF paths / usage-guide

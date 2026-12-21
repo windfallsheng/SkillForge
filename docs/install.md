@@ -38,7 +38,7 @@ skill-forge init --target ~/.claude/skills --skills daily-report,weekly-report
 ```bash
 cp -R daily-report weekly-report monthly-report quarterly-report annual-report <你的 AI 助手技能目录>/
 cp -R magic-deck prompt-pouch <你的 AI 助手技能目录>/
-cp -R spec-doc2spec spec-spec2doc <你的 AI 助手技能目录>/
+cp -R doc2md md2doc <你的 AI 助手技能目录>/
 ```
 
 复制后直接说「写日报」「写周报」「写月报」「写季报」「写年报」「记会议」或丢给它一个文档即可触发；问「日报怎么用 / 周报怎么用 / 月报怎么用 / 季报怎么用 / 会议纪要怎么用 / 登台怎么用」输出使用说明。

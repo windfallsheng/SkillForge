@@ -1,4 +1,4 @@
-# doc2spec 使用指南
+# doc2md 使用指南
 
 ## 能干什么
 
@@ -31,4 +31,4 @@
 
 ## 触发词
 
-Word 转 Markdown / 文档转 md / 把这份文档转成 Markdown / 需求文档转规格 / /doc2spec
+Word 转 Markdown / 文档转 md / 把这份文档转成 Markdown / 需求文档转规格 / /doc2md

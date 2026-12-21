@@ -4,7 +4,7 @@
 
 - Pandoc 解析 md 图片相对路径以**当前工作目录**为基准：转换前 cd 到源 md 所在目录，或用 `--resource-path=.:<额外图片目录>` 声明搜索路径
 - 图片缺失时 Pandoc 报「[WARNING] Could not fetch resource」→ AI 核对路径后重转
-- EMF/WMF 源图浏览器/Word 均不可靠：先跨系统转 PNG 再转 Word（转换链同 doc2spec 的 images.md：LibreOffice `soffice --headless --convert-to png` → macOS `qlmanage -t` → Windows `magick`）
+- EMF/WMF 源图浏览器/Word 均不可靠：先跨系统转 PNG 再转 Word（转换链同 doc2md 的 images.md：LibreOffice `soffice --headless --convert-to png` → macOS `qlmanage -t` → Windows `magick`）
 - 转换后回验图片全部嵌入（`unzip -l <输出.docx> | grep media`）
 
 ## Word 模板（--reference-doc）

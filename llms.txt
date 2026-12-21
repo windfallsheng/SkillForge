@@ -39,13 +39,13 @@ Install once via npm, pick skills interactively: `npm i -g skill-forge-hub && sk
 
 ### 工程提效 · Engineering Efficiency
 
-- [文档转规格 Doc to Spec](https://github.com/windfallsheng/SkillForge/blob/main/spec-doc2spec/SKILL.md): Word/Markdown 需求文档 → 结构化需求切片；Pandoc 机械转换 + AI 校对
-- [规格转文档 Spec to Doc](https://github.com/windfallsheng/SkillForge/blob/main/spec-spec2doc/SKILL.md): Markdown 规格 → Word/PDF 交付文档；PDF 双路径（xelatex/Chrome 兜底）
+- [文档转规格 Doc to Spec](https://github.com/windfallsheng/SkillForge/blob/main/doc2md/SKILL.md): Word/Markdown 需求文档 → 结构化需求切片；Pandoc 机械转换 + AI 校对
+- [规格转文档 Spec to Doc](https://github.com/windfallsheng/SkillForge/blob/main/md2doc/SKILL.md): Markdown 规格 → Word/PDF 交付文档；PDF 双路径（xelatex/Chrome 兜底）
 - [发版说明 Release Notes](https://github.com/windfallsheng/SkillForge/blob/main/release-notes/SKILL.md): git 两标签之间提交 → 中英双语发版说明 + CHANGELOG + npm 发布自检清单
 
 ### 演示汇演 · Presentations
 
-- [魔法幻灯 Magic Deck](https://github.com/windfallsheng/SkillForge/blob/main/magic-deck/SKILL.md): 内容 → 单文件 HTML 幻灯（16:9 舞台、16 版式、17 主题、21 领域模板、动画、全屏放映）
+- [魔法幻灯 Magic Deck](https://github.com/windfallsheng/SkillForge/blob/main/magic-deck/SKILL.md): 内容 → 单文件 HTML 幻灯（16:9 舞台、61 版式、17 主题、25 领域模板、图表动画九式、全屏放映）
 - [登台文稿 Deck Stage](https://github.com/windfallsheng/SkillForge/blob/main/deck-stage/SKILL.md): 报告/素材 → 专业 .pptx：原生可编辑页 + 封面结尾 HTML 截图保真 + 演讲备注
 
 ### 数据整备 · Data Preparation

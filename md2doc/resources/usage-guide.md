@@ -1,4 +1,4 @@
-# spec2doc 使用指南
+# md2doc 使用指南
 
 ## 能干什么
 
@@ -29,4 +29,4 @@
 
 ## 触发词
 
-md 转 Word / 导出成 Word / 生成 PDF / 打包交付文档 / /spec2doc
+md 转 Word / 导出成 Word / 生成 PDF / 打包交付文档 / /md2doc

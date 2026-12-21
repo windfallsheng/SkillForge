@@ -58,7 +58,7 @@
 │       ├── usage-guide.md       # 📖 使用说明
 │       ├── data-format.md       # prompts.json 数据格式
 │       └── reference.html       # 成品骨架
-├── spec-doc2spec/（spec-spec2doc 同构）
+├── doc2md/（md2doc 同构）
 │   ├── SKILL.md                 # 薄入口：Pandoc 转换 + AI 校对流程
 │   ├── user-config.md           # ⚙️ 用户配置
 │   └── resources/               # 分册：checklist 校对清单 / images 图片处理 / structure 目录组织 / pdf-path PDF 双路径 / usage-guide

@@ -141,7 +141,7 @@
 - 判定规则：
   - 技能本身是 UI 工具（打开后是管理台/仪表盘，如锦囊/船坞/谋定）→ `LAUNCH: skill`
   - 技能生成 HTML 产物（日报/周报/文章装裱/交接快照）→ `LAUNCH: artifact`
-  - 技能只存数据/文档（spec-doc2spec/release-notes）→ `LAUNCH: none`
+  - 技能只存数据/文档（doc2md/release-notes）→ `LAUNCH: none`
 - 默认值：新建技能时默认 `LAUNCH: none`，AI 按技能类型改
 
 ## 四、验证环（交付前全过，偏差必被发现）
