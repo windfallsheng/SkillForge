@@ -570,10 +570,12 @@ def _serve_mentor_html(role: str) -> bytes:
 
 # ══════════════════ 登录 / 管理页 HTML ══════════════════
 
-def _page(title: str, inner: str) -> bytes:
+def _page(title: str, inner: str, wide: bool = False) -> bytes:
+    wide_cls = " wide" if wide else ""
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title>
+<link rel="icon" href="/favicon.png" type="image/png">
 <style>
 :root {{ --bg:#0b1120; --card:#111a2e; --border:#1e2b47; --text:#e6edf7; --sub:#8b98b3; --accent:#f0b90b; --accent-2:#fbbf24; --ok:#4ade80; --warn:#fbbf24; --danger:#f87171; }}
 * {{ box-sizing:border-box; }}
@@ -603,6 +605,8 @@ body::after {{ content:''; position:fixed; left:0; right:0; top:-22%; height:150
 @keyframes mentorBand {{ from {{ top:-22%; }} to {{ top:112%; }} }}
 @media (prefers-reduced-motion:reduce) {{ body::after {{ animation:none; }} }}
 .wrap {{ position:relative; z-index:1; max-width:460px; margin:0 auto; padding:56px 20px 40px; }}
+/* @53 管理页宽版布局：登录 460px；管理 6 列表格放宽到 960px */
+.wrap.wide {{ max-width:960px; }}
 .brand {{ text-align:center; margin-bottom:28px; animation:brandIn .6s cubic-bezier(.22,1,.36,1) both; }}
 @keyframes brandIn {{ from {{ opacity:0; transform:translateY(-8px); }} }}
 .brand h1 {{ font-size:2rem; margin:10px 0 0; letter-spacing:2px; }}
@@ -689,7 +693,7 @@ h2.fold.off .fold-arw {{ transform:rotate(-90deg); }}
   button:hover, .actions a:hover {{ transform:none; }}
   .sl-piece {{ transition:none; }}
 }}
-</style></head><body><div class="wrap">
+</style></head><body><div class="wrap{wide_cls}">
 <div class="brand">{_LOGO}<h1>谋定 <span class="en">MENTOR</span></h1>
 <div class="slogan">先胜而后求战 · Win before you fight.</div></div>
 {inner}
@@ -988,7 +992,7 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
 <a href="/mentor.html" style="flex:1;text-align:center;padding:12px;border:1px solid var(--border);border-radius:9px;text-decoration:none">← 回到罗盘</a>
 <a href="/api/logout" style="flex:1;text-align:center;padding:12px;border:1px solid rgba(248,113,113,.4);border-radius:9px;text-decoration:none;color:var(--danger)">退出登录</a>
 </div></div>"""
-    return _page("谋定 · 管理", inner)
+    return _page("谋定 · 管理", inner, wide=True)
 
 
 # ══════════════════ AI 会话（云部署：服务端模型清单 + 多用户会话存储） ══════════════════
@@ -1176,10 +1180,11 @@ SHARE_PAGE_TMPL = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>__TITLE__ · 谋定分享</title>
+<link rel="icon" href="/favicon.png" type="image/png">
 <style>
 :root{--bg:#0b1020;--card:#121a30;--border:#223052;--tx:#e8ecf8;--sub:#8ea0c9;--acc:#f0b45a}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;padding:32px 16px 48px}
+body{background-color:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;padding:32px 16px 48px;background-image:repeating-linear-gradient(0deg,rgba(240,180,90,.012) 0 1px,transparent 1px 4px),radial-gradient(1px 1px at 18% 22%,rgba(255,255,255,.28),transparent),radial-gradient(1px 1px at 64% 12%,rgba(240,180,90,.35),transparent),radial-gradient(1.5px 1.5px at 82% 38%,rgba(255,255,255,.2),transparent),radial-gradient(1px 1px at 36% 62%,rgba(168,85,247,.28),transparent),radial-gradient(1px 1px at 52% 82%,rgba(240,180,90,.32),transparent),radial-gradient(1.5px 1.5px at 12% 88%,rgba(255,255,255,.2),transparent),radial-gradient(1px 1px at 74% 70%,rgba(0,255,136,.22),transparent),radial-gradient(1px 1px at 42% 34%,rgba(240,180,90,.25),transparent),radial-gradient(640px 300px at 50% -120px,rgba(240,180,90,.08),transparent),linear-gradient(rgba(240,180,90,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(240,180,90,.025) 1px,transparent 1px);background-size:auto,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,auto,60px 60px,60px 60px}
 .wrap{max-width:760px;margin:0 auto}
 .brand{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:.85rem;margin-bottom:20px}
 .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc)}
@@ -1238,6 +1243,7 @@ def _share_missing() -> bytes:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>分享不存在 · 谋定</title>
+<link rel="icon" href="/favicon.png" type="image/png">
 <style>
 body{background:#0b1020;color:#8ea0c9;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0}
 .box{text-align:center;line-height:2}
