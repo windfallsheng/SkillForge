@@ -769,6 +769,10 @@ button.f-chip.on { color:var(--accent); border-color:var(--accent); background:c
 /* @108-fix 行操作即时反馈：按钮成功/失败闪烁 + 有效期单元格高亮脉冲 */
 button.btn-flash-ok { background: var(--ok) !important; border-color: var(--ok) !important; color: #fff !important; transform: none !important; filter: none !important; box-shadow: none !important; }
 button.btn-flash-err { background: var(--danger) !important; border-color: var(--danger) !important; color: #fff !important; transform: none !important; filter: none !important; box-shadow: none !important; }
+/* @108-fix 操作列整齐化：单元格内按钮组水平居中；下拉按钮统一最小宽度（适应最长档位文案，切换时间不变形） */
+td.op-cell { text-align: center; width: 1%; }
+td.op-cell form, td.op-cell > a { vertical-align: middle; }
+.sel-custom .sel-btn { min-width: 96px; }
 @keyframes cellPulse { 0% { background: color-mix(in srgb, var(--ok) 30%, transparent); } 100% { background: transparent; } }
 .cell-pulse { animation: cellPulse 1.2s ease; }
 """
@@ -1430,7 +1434,7 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
         codes_rows += (f"<tr data-code-id='{cid}'><td>{code_cell}</td>"
                        f"<td class='status-cell'>{status}</td>"
                        f"<td class='exp-cell'>{time.strftime('%m-%d %H:%M', time.localtime(exp))}</td>"
-                       f"<td style='white-space:nowrap'>"
+                       f"<td class='op-cell' style='white-space:nowrap'>"
                        f"<form method='post' action='/api/admin/guest_update_expiry' data-ajax='guest-resched' style='margin:0;display:inline-flex;gap:4px;vertical-align:middle'>"
                        f"<input type='hidden' name='code_id' value='{cid}'>"
                        f"<select name='ttl' style='margin:0;padding:4px 6px;font-size:.78rem;width:auto'>{resched_sel}</select>"
@@ -1469,7 +1473,7 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
             for k, v in _SHARE_TTL_LABEL.items())
         share_rows += (f"<tr data-share-id='{sid}'><td><a href='/share/{sid}' target='_blank' rel='noopener'>/share/{sid}</a></td>"
                        f"<td>{s.get('chat_title','')}</td><td>{n} 条</td><td class='exp-cell'>{exp_txt}</td><td>{s.get('created_at','')}</td>"
-                       f"<td style='white-space:nowrap'>"
+                       f"<td class='op-cell' style='white-space:nowrap'>"
                        f"<form method='post' action='/api/share/update_expiry' data-ajax='share-resched' style='margin:0;display:inline-flex;gap:4px;vertical-align:middle'>"
                        f"<input type='hidden' name='id' value='{sid}'>"
                        f"<select name='ttl' style='margin:0;padding:4px 6px;font-size:.8rem;width:auto'>{ttl_sel}</select>"
@@ -1484,7 +1488,7 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
         # @108-fix 操作统一收拢最右列：打开 + 删除同行并排
         bt_rows += (f"<tr><td>{x.get('at','—')}</td>"
                     f"<td>{x.get('range','') or '—'}</td><td>{x.get('ret','') or '—'}</td>"
-                    f"<td style='white-space:nowrap'><a href='/outputs/backtest-history/{fname}' target='_blank' rel='noopener'>打开</a>"
+                    f"<td class='op-cell' style='white-space:nowrap'><a href='/outputs/backtest-history/{fname}' target='_blank' rel='noopener'>打开</a>"
                     f"<form method='post' action='/api/backtest-history/delete' style='margin:0 0 0 8px;display:inline-flex;vertical-align:middle'>"
                     f"<input type='hidden' name='file' value='{fname}'>"
                     f"<button class='danger' style='margin:0;padding:5px 12px;font-size:.8rem;width:auto'>删除</button>"
@@ -1505,7 +1509,7 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="m8.9 10.8 6.2-3.6M8.9 13.2l6.2 3.6"/></svg> 分享链接<span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>链接</th><th>会话</th><th>消息</th><th>有效期</th><th>创建时间</th><th></th></tr>{share_rows or "<tr><td colspan='6' style='color:var(--sub)'>暂无分享（在会话头部点「分享」按钮生成）</td></tr>"}</table></div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 3.5V9H9"/><path d="M12 8v4.2l3 1.8"/></svg> 回测历史{_dir_action("bt")}<span class="fold-arw"></span></h2>
-<div class="fold-sec"><table><tr><th>生成时间</th><th>回测区间</th><th>总收益</th><th>操作</th></tr>{bt_rows or "<tr><td colspan='4' style='color:var(--sub)'>暂无回测历史（管理端跑过一次回测后自动留档 20 份）</td></tr>"}</table></div>
+<div class="fold-sec"><table><tr><th>生成时间</th><th>回测区间</th><th>总收益</th><th class='op-cell'>操作</th></tr>{bt_rows or "<tr><td colspan='4' style='color:var(--sub)'>暂无回测历史（管理端跑过一次回测后自动留档 20 份）</td></tr>"}</table></div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3.5" y="4" width="17" height="5" rx="1.2"/><path d="M5.5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13.5h4"/></svg> 数据备份{_dir_action("backup")}<span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>备份文件（backup/ 每类最多 3 份，不对外暴露）</th></tr>{bak_rows or "<tr><td style='color:var(--sub)'>暂无备份（修改数据后自动生成）</td></tr>"}</table></div>
 </div>
