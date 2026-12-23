@@ -1421,10 +1421,9 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
                          f"<button type='button' class='eye-btn' title='显示 / 隐藏完整通行码'>👁</button>")
         else:
             code_cell = f"<span class='code'>•••• {c.get('suffix','??')}</span>"
-        # @108-fix 单个通行码改期：按剩余时长预选最近档位，AJAX 提交后就地更新时间与状态
+        # @108-fix 单个通行码改期：默认 30 分钟档位（与签发默认一致），AJAX 提交后就地更新时间与状态
         cid = c.get("id") or str(c.get("created_at", 0))
-        remaining = max(0.0, exp - time.time())
-        best = min(_ISSUE_TTLS, key=lambda k: abs(_ISSUE_TTLS[k] - remaining))
+        best = "30m"
         resched_sel = "".join(
             f"<option value='{k}' {'selected' if k == best else ''}>{v}</option>"
             for k, v in _ISSUE_TTL_LABEL.items())
