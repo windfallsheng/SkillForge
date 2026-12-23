@@ -801,7 +801,7 @@ button.f-chip.on { color:var(--accent); border-color:var(--accent); background:c
 button.btn-flash-ok { background: var(--ok) !important; border-color: var(--ok) !important; color: #fff !important; transform: none !important; filter: none !important; box-shadow: none !important; }
 button.btn-flash-err { background: var(--danger) !important; border-color: var(--danger) !important; color: #fff !important; transform: none !important; filter: none !important; box-shadow: none !important; }
 /* @108-fix 操作列整齐化：单元格内按钮组水平居中；下拉按钮统一最小宽度（适应最长档位文案，切换时间不变形） */
-td.op-cell { text-align: center; width: 1%; }
+td.op-cell, th.op-cell { text-align: center; width: 1%; }
 td.op-cell form, td.op-cell > a { vertical-align: middle; }
 .sel-custom .sel-btn { min-width: 96px; }
 @keyframes cellPulse { 0% { background: color-mix(in srgb, var(--ok) 30%, transparent); } 100% { background: transparent; } }
@@ -1419,7 +1419,7 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
         sec_rows += (f"<tr><td>{ip}</td><td>{t.get('region','—')}</td><td>{t.get('fails')}</td>"
                      f"<td>{time.strftime('%m-%d %H:%M', time.localtime(int(t.get('last_ts',0))))}</td>"
                      f"<td>{lock_cell}</td>"
-                     f"<td><form method='post' action='/api/admin/unlock_ip' style='margin:0'>"
+                     f"<td class='op-cell'><form method='post' action='/api/admin/unlock_ip' style='margin:0'>"
                      f"<input type='hidden' name='ip' value='{ip}'>"
                      f"<button style='margin:0;padding:4px 10px;font-size:.78rem;width:auto'>解锁</button></form></td></tr>")
     # @sec 被锁但 24h 内无失败记录的 IP（如跨窗口锁残留）也列出，主人必须看得到「谁被锁」
@@ -1429,7 +1429,7 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
             continue
         sec_rows += (f"<tr><td>{lk_ip}</td><td>—</td><td>0</td><td>—</td>"
                      f"<td><span style='color:var(--danger)'>已锁定</span></td>"
-                     f"<td><form method='post' action='/api/admin/unlock_ip' style='margin:0'>"
+                     f"<td class='op-cell'><form method='post' action='/api/admin/unlock_ip' style='margin:0'>"
                      f"<input type='hidden' name='ip' value='{lk_ip}'>"
                      f"<button style='margin:0;padding:4px 10px;font-size:.78rem;width:auto'>解锁</button></form></td></tr>")
     mode_cell = ('<span style="color:var(--danger);font-weight:700">⚠ 保护模式</span>'
@@ -1438,7 +1438,7 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
     sec_block = f"""<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 3.5 19.5 7v5c0 4.6-3.2 7.6-7.5 9-4.3-1.4-7.5-4.4-7.5-9V7z"/><path d="M12 8v4.2M12 15.6v.2"/></svg> 安全态势<span class="fold-arw"></span></h2>
 <div class="fold-sec">
 <div style="margin-bottom:10px">最近 24 小时失败登录 <b>{security.get('fails_24h', 0)}</b> 次 · {mode_cell}{sec_hint}</div>
-<table><tr><th>来源 IP</th><th>位置</th><th>失败次数</th><th>最近时间</th><th>锁定</th><th></th></tr>{sec_rows or "<tr><td colspan='6' style='color:var(--sub)'>近期无失败登录，一切平静</td></tr>"}</table>
+<table><tr><th>来源 IP</th><th>位置</th><th>失败次数</th><th>最近时间</th><th>锁定</th><th class='op-cell'>操作</th></tr>{sec_rows or "<tr><td colspan='6' style='color:var(--sub)'>近期无失败登录，一切平静</td></tr>"}</table>
 </div>
 """
     msg_html = f'<div class="msg show {kind}">{msg}</div>' if msg else ""
@@ -1533,14 +1533,14 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
 <form method="post" action="/api/admin/issue_guest" style="margin:0 0 14px;display:flex;align-items:center;gap:8px">
 <select name="ttl" style="margin:0;padding:4px 6px;font-size:.8rem;width:auto">{issue_ttl_sel}</select>
 <button style="margin:0">签发通行码（只读）</button></form>
-<table>{codes_rows or "<tr><td colspan='4' style='color:var(--sub)'>暂无通行码</td></tr>"}</table>
+<table><tr><th>访客码</th><th>状态</th><th>有效期</th><th class='op-cell'>操作</th></tr>{codes_rows or "<tr><td colspan='4' style='color:var(--sub)'>暂无通行码</td></tr>"}</table>
 </div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></svg> 最近登录<span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>时间</th><th>结果</th><th>位置</th><th>IP</th><th>原因</th></tr>{hist_rows}</table></div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M8.4 8.4a5.1 5.1 0 0 0 0 7.2M15.6 8.4a5.1 5.1 0 0 1 0 7.2M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13"/></svg> 活跃会话<span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>登录时间</th><th>角色</th><th>位置</th><th>IP</th></tr>{sess_rows}</table></div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="m8.9 10.8 6.2-3.6M8.9 13.2l6.2 3.6"/></svg> 分享链接<span class="fold-arw"></span></h2>
-<div class="fold-sec"><table><tr><th>链接</th><th>会话</th><th>消息</th><th>有效期</th><th>创建时间</th><th></th></tr>{share_rows or "<tr><td colspan='6' style='color:var(--sub)'>暂无分享（在会话头部点「分享」按钮生成）</td></tr>"}</table></div>
+<div class="fold-sec"><table><tr><th>链接</th><th>会话</th><th>消息</th><th>有效期</th><th>创建时间</th><th class='op-cell'>操作</th></tr>{share_rows or "<tr><td colspan='6' style='color:var(--sub)'>暂无分享（在会话头部点「分享」按钮生成）</td></tr>"}</table></div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 3.5V9H9"/><path d="M12 8v4.2l3 1.8"/></svg> 回测历史{_dir_action("bt")}<span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>生成时间</th><th>回测区间</th><th>总收益</th><th class='op-cell'>操作</th></tr>{bt_rows or "<tr><td colspan='4' style='color:var(--sub)'>暂无回测历史（管理端跑过一次回测后自动留档 20 份）</td></tr>"}</table></div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3.5" y="4" width="17" height="5" rx="1.2"/><path d="M5.5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13.5h4"/></svg> 数据备份{_dir_action("backup")}<span class="fold-arw"></span></h2>
