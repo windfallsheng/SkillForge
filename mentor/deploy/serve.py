@@ -716,6 +716,22 @@ button.f-chip.on { color:var(--accent); border-color:var(--accent); background:c
   button.fold-all-btn { padding:7px 10px; font-size:.78rem; }
   .wrap.wide .actions { gap:8px; padding:10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
 }
+/* @108-fix 自定义下拉：分享链接改期档位 select 包壳（无原生样式，七套主题自适应；覆盖全局 button 金色默认态） */
+.sel-custom { position: relative; display: inline-flex; min-width: 0; vertical-align: middle; }
+.sel-custom .sel-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+  width: auto; min-width: 0; margin: 0; padding: 4px 9px; border: 1px solid var(--border); border-radius: 7px;
+  background: var(--card); color: var(--text); font-size: .8rem; font-weight: 400; cursor: pointer; text-align: left;
+  transition: border-color .15s; }
+.sel-custom .sel-btn .sel-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-custom .sel-btn .sel-arrow { color: var(--sub); font-size: .62rem; flex: none; transition: transform .18s; }
+.sel-custom .sel-btn.on .sel-arrow { transform: rotate(180deg); }
+.sel-custom .sel-btn:hover, .sel-custom .sel-btn.on { border-color: var(--accent); transform: none; filter: none; box-shadow: none; }
+.sel-list { position: fixed; z-index: 500; max-height: 220px; overflow-y: auto; padding: 5px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.sel-list .sel-opt { display: block; width: 100%; margin: 0; padding: 6px 10px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--sub); font-size: .8rem; font-weight: 400; cursor: pointer; text-align: left; white-space: nowrap; }
+.sel-list .sel-opt:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); transform: none; filter: none; box-shadow: none; }
+.sel-list .sel-opt.on { color: var(--accent); font-weight: 700; background: color-mix(in srgb, var(--accent) 14%, transparent); }
 """
 
 _ADMIN_JS = """/* @54 管理页增强：表格滚动容器 + 筛选工具行 + 全部展开收起 */
@@ -813,6 +829,74 @@ document.querySelectorAll('h2.fold form, h2.fold button').forEach(function (el) 
     btn.textContent = open ? '全部收起 ▾' : '全部展开 ▸';
   });
 })();
+/* @108-fix 自定义下拉：分享链接改期档位 select 包壳（保留 select 做数据源零改逻辑，UI 全自定义） */
+function buildCustomSelect(sel) {
+  if (sel.closest(".sel-custom")) return;
+  var wrap = document.createElement("div");
+  wrap.className = "sel-custom";
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "sel-btn";
+  btn.innerHTML = '<span class="sel-txt"></span><span class="sel-arrow">▾</span>';
+  wrap.insertBefore(btn, sel);
+  var list = document.createElement("div");
+  list.className = "sel-list";
+  list.hidden = true;
+  wrap.appendChild(list);
+  function syncTxt() {
+    var o = sel.options[sel.selectedIndex];
+    var v = o ? o.textContent : (sel.value || "请选择");
+    var t = btn.querySelector(".sel-txt");
+    if (t.textContent !== v) t.textContent = v;
+  }
+  function renderList() {
+    list.innerHTML = "";
+    for (var i = 0; i < sel.options.length; i++) {
+      (function (opt) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "sel-opt" + (sel.selectedIndex === opt.index ? " on" : "");
+        b.textContent = opt.textContent;
+        b.addEventListener("click", function (e) {
+          e.stopPropagation();
+          sel.value = opt.value;
+          syncTxt();
+          list.hidden = true;
+          btn.classList.remove("on");
+          sel.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        list.appendChild(b);
+      })(sel.options[i]);
+    }
+  }
+  btn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    document.querySelectorAll(".sel-list").forEach(function (l) { l.hidden = true; });
+    document.querySelectorAll(".sel-btn.on").forEach(function (b) { b.classList.remove("on"); });
+    if (list.hidden) {
+      renderList();
+      list.hidden = false;
+      btn.classList.add("on");
+      var r = btn.getBoundingClientRect();
+      var w = Math.max(150, Math.round(r.width));
+      list.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 8 - w)) + "px";
+      list.style.top = (r.bottom + 6) + "px";
+      list.style.minWidth = w + "px";
+      list.style.maxWidth = Math.min(300, window.innerWidth - 16) + "px";
+    }
+  });
+  document.addEventListener("click", function (e) {
+    if (!(e.target && e.target.closest && e.target.closest(".sel-custom"))) {
+      list.hidden = true;
+      btn.classList.remove("on");
+    }
+  });
+  sel.style.display = "none";
+  syncTxt();
+}
+document.querySelectorAll("select:not(.sel-custom select)").forEach(buildCustomSelect);
 """
 
 def _page(title: str, inner: str, wide: bool = False, fold_btn: bool = False) -> bytes:
