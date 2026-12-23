@@ -176,6 +176,17 @@ def revoke_guest(code_id: str) -> None:
     _write_guest_codes([c for c in _read_guest_codes()
                         if (c.get("id") or str(c.get("created_at", 0))) != code_id])
 
+
+def update_guest_expiry(code_id: str, ttl_seconds: int) -> bool:
+    """@108-fix 按 id 调整单个通行码有效期（从当前时刻重新起算）；找到并更新返回 True。"""
+    codes = _read_guest_codes()
+    for c in codes:
+        if (c.get("id") or str(c.get("created_at", 0))) == code_id:
+            c["expires_at"] = int(time.time() + ttl_seconds)
+            _write_guest_codes(codes)
+            return True
+    return False
+
 def verify_guest_ttl(code: str) -> int | None:
     """匹配通行码则返回剩余有效秒数（供登录时定会话时长）；无匹配返回 None。"""
     now = time.time()

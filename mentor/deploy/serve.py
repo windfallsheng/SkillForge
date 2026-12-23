@@ -766,6 +766,11 @@ button.f-chip.on { color:var(--accent); border-color:var(--accent); background:c
 /* @108-fix 服务器目录徽章：无图形环境时替代「打开目录」按钮 */
 .dir-badge { margin:0 0 0 auto; font-size:.75rem; color:var(--sub); font-family:ui-monospace,Menlo,monospace;
   padding:3px 9px; border:1px dashed var(--border); border-radius:7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:46%; }
+/* @108-fix 行操作即时反馈：按钮成功/失败闪烁 + 有效期单元格高亮脉冲 */
+button.btn-flash-ok { background: var(--ok) !important; border-color: var(--ok) !important; color: #fff !important; transform: none !important; filter: none !important; box-shadow: none !important; }
+button.btn-flash-err { background: var(--danger) !important; border-color: var(--danger) !important; color: #fff !important; transform: none !important; filter: none !important; box-shadow: none !important; }
+@keyframes cellPulse { 0% { background: color-mix(in srgb, var(--ok) 30%, transparent); } 100% { background: transparent; } }
+.cell-pulse { animation: cellPulse 1.2s ease; }
 """
 
 _ADMIN_JS = """/* @54 管理页增强：表格滚动容器 + 筛选工具行 + 全部展开收起 */
@@ -945,6 +950,100 @@ document.querySelectorAll(".eye-btn").forEach(function (b) {
     b.classList.toggle("on", !shown);
   });
 });
+/* @108-fix 行操作 AJAX 即时反馈：改期就地更新时间、吊销/删除整行淡出，按钮闪烁结果 + 底部 toast */
+function adminToast(msg, kind) {
+  var t = document.getElementById("admin-toast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "admin-toast";
+    t.style.cssText = "position:fixed;left:50%;bottom:30px;transform:translateX(-50%);z-index:9999;padding:10px 18px;border-radius:10px;font-size:.86rem;opacity:0;pointer-events:none;transition:opacity .25s;background:var(--card);border:1px solid var(--border);color:var(--text);box-shadow:0 8px 28px rgba(0,0,0,.4);max-width:82vw";
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.borderColor = kind === "err" ? "var(--danger)" : "var(--ok)";
+  t.style.opacity = "1";
+  clearTimeout(adminToast._tm);
+  adminToast._tm = setTimeout(function () { t.style.opacity = "0"; }, 2800);
+}
+function flashAdminBtn(btn, txt, kind) {
+  if (!btn) return;
+  var old = btn.textContent;
+  btn.textContent = txt;
+  btn.classList.add(kind === "err" ? "btn-flash-err" : "btn-flash-ok");
+  btn.disabled = true;
+  setTimeout(function () {
+    btn.textContent = old;
+    btn.classList.remove("btn-flash-ok", "btn-flash-err");
+    btn.disabled = false;
+  }, 1600);
+}
+function fmtAdminExp(ts) {
+  if (!ts) return "长期有效";
+  var d = new Date(ts * 1000);
+  function p(n) { return (n < 10 ? "0" : "") + n; }
+  return p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+function fadeAdminRow(tr) {
+  var tbl = tr.parentNode;
+  tr.style.transition = "opacity .35s";
+  tr.style.opacity = "0";
+  setTimeout(function () {
+    tr.remove();
+    if (tbl && !tbl.querySelector("tr[data-share-id], tr[data-code-id]")) {
+      var empty = document.createElement("tr");
+      empty.innerHTML = "<td colspan='9' style='color:var(--sub)'>已清空，暂无条目</td>";
+      tbl.appendChild(empty);
+    }
+  }, 380);
+}
+function bindAdminAjax(form) {
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var kind = form.getAttribute("data-ajax");
+    var payload = {};
+    new FormData(form).forEach(function (v, k) { payload[k] = v; });
+    var btn = form.querySelector("button[type=submit], button:not([type])");
+    if (btn) btn.disabled = true;
+    fetch(form.getAttribute("action"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (btn) btn.disabled = false;
+      if (!d.ok) {
+        flashAdminBtn(btn, "失败 ✗", "err");
+        adminToast(d.msg || "操作失败", "err");
+        return;
+      }
+      var tr = form.closest("tr");
+      if (kind === "share-revoke" || kind === "guest-revoke") {
+        fadeAdminRow(tr);
+        flashAdminBtn(btn, "已删除 ✓", "ok");
+        adminToast(kind === "guest-revoke" ? "通行码已吊销，立即失效" : "分享已删除，链接立即失效", "ok");
+      } else {
+        if (tr) {
+          var ec = tr.querySelector(".exp-cell");
+          if (ec) {
+            ec.innerHTML = fmtAdminExp(d.expires_at);
+            ec.classList.add("cell-pulse");
+            setTimeout(function () { ec.classList.remove("cell-pulse"); }, 1200);
+          }
+          if (kind === "guest-resched") {
+            var sc = tr.querySelector(".status-cell");
+            if (sc) sc.textContent = "生效中";
+          }
+        }
+        flashAdminBtn(btn, "已更新 ✓", "ok");
+        adminToast("有效期已更新：" + fmtAdminExp(d.expires_at), "ok");
+      }
+    }).catch(function () {
+      if (btn) btn.disabled = false;
+      flashAdminBtn(btn, "失败 ✗", "err");
+      adminToast("网络异常，请重试", "err");
+    });
+  });
+}
+document.querySelectorAll("form[data-ajax]").forEach(bindAdminAjax);
 """
 
 def _page(title: str, inner: str, wide: bool = False, fold_btn: bool = False) -> bytes:
@@ -1322,11 +1421,24 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
                          f"<button type='button' class='eye-btn' title='显示 / 隐藏完整通行码'>👁</button>")
         else:
             code_cell = f"<span class='code'>•••• {c.get('suffix','??')}</span>"
-        codes_rows += (f"<tr><td>{code_cell}</td><td>{status}</td>"
-                       f"<td>{time.strftime('%m-%d %H:%M', time.localtime(exp))}</td>"
-                       f"<td><form method='post' action='/api/admin/revoke_guest' style='margin:0'>"
-                       f"<input type='hidden' name='code_id' value='{c.get('id','')}'>"
-                       f"<button class='danger' style='margin:0;padding:5px 12px;font-size:.8rem;width:auto'>吊销</button>"
+        # @108-fix 单个通行码改期：按剩余时长预选最近档位，AJAX 提交后就地更新时间与状态
+        cid = c.get("id") or str(c.get("created_at", 0))
+        remaining = max(0.0, exp - time.time())
+        best = min(_ISSUE_TTLS, key=lambda k: abs(_ISSUE_TTLS[k] - remaining))
+        resched_sel = "".join(
+            f"<option value='{k}' {'selected' if k == best else ''}>{v}</option>"
+            for k, v in _ISSUE_TTL_LABEL.items())
+        codes_rows += (f"<tr data-code-id='{cid}'><td>{code_cell}</td>"
+                       f"<td class='status-cell'>{status}</td>"
+                       f"<td class='exp-cell'>{time.strftime('%m-%d %H:%M', time.localtime(exp))}</td>"
+                       f"<td style='white-space:nowrap'>"
+                       f"<form method='post' action='/api/admin/guest_update_expiry' data-ajax='guest-resched' style='margin:0;display:inline-flex;gap:4px;vertical-align:middle'>"
+                       f"<input type='hidden' name='code_id' value='{cid}'>"
+                       f"<select name='ttl' style='margin:0;padding:4px 6px;font-size:.78rem;width:auto'>{resched_sel}</select>"
+                       f"<button style='margin:0;padding:5px 10px;font-size:.78rem;width:auto'>改期</button></form>"
+                       f"<form method='post' action='/api/admin/revoke_guest' data-ajax='guest-revoke' style='margin:0 0 0 6px;display:inline-flex;vertical-align:middle'>"
+                       f"<input type='hidden' name='code_id' value='{cid}'>"
+                       f"<button class='danger' style='margin:0;padding:5px 12px;font-size:.78rem;width:auto'>吊销</button>"
                        f"</form></td></tr>")
     _REASON_TXT = {"bad-password": "密码错", "bad-slider": "拼图未过"}
     hist_rows = ""
@@ -1356,13 +1468,14 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
         ttl_sel = "".join(
             f"<option value='{k}' {'selected' if k == ttl else ''}>{v}</option>"
             for k, v in _SHARE_TTL_LABEL.items())
-        share_rows += (f"<tr><td><a href='/share/{sid}' target='_blank' rel='noopener'>/share/{sid}</a></td>"
-                       f"<td>{s.get('chat_title','')}</td><td>{n} 条</td><td>{exp_txt}</td><td>{s.get('created_at','')}</td>"
-                       f"<td><form method='post' action='/api/share/update_expiry' style='margin:0;display:inline-flex;gap:4px'>"
+        share_rows += (f"<tr data-share-id='{sid}'><td><a href='/share/{sid}' target='_blank' rel='noopener'>/share/{sid}</a></td>"
+                       f"<td>{s.get('chat_title','')}</td><td>{n} 条</td><td class='exp-cell'>{exp_txt}</td><td>{s.get('created_at','')}</td>"
+                       f"<td style='white-space:nowrap'>"
+                       f"<form method='post' action='/api/share/update_expiry' data-ajax='share-resched' style='margin:0;display:inline-flex;gap:4px;vertical-align:middle'>"
                        f"<input type='hidden' name='id' value='{sid}'>"
                        f"<select name='ttl' style='margin:0;padding:4px 6px;font-size:.8rem;width:auto'>{ttl_sel}</select>"
                        f"<button style='margin:0;padding:5px 10px;font-size:.8rem;width:auto'>改期</button></form>"
-                       f"<form method='post' action='/api/share/revoke' style='margin:0 0 0 6px;display:inline-flex'>"
+                       f"<form method='post' action='/api/share/revoke' data-ajax='share-revoke' style='margin:0 0 0 6px;display:inline-flex;vertical-align:middle'>"
                        f"<input type='hidden' name='id' value='{sid}'>"
                        f"<button class='danger' style='margin:0;padding:5px 12px;font-size:.8rem;width:auto'>删除</button>"
                        f"</form></td></tr>")
@@ -2055,6 +2168,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._revoke_guest()
             return
+        if rel == "api/admin/guest_update_expiry":
+            if not self._require("admin"):
+                return
+            self._update_guest_expiry()
+            return
         if rel == "api/backtest-history/delete":
             if not self._require("admin"):
                 return
@@ -2483,12 +2601,46 @@ class Handler(BaseHTTPRequestHandler):
                                      kind="ok"))
 
     def _revoke_guest(self):
-        form = self._body_form()
-        auth.revoke_guest(form.get("code_id", ""))
-        codes = auth.guest_status()
-        history = auth.login_history()
-        sessions = auth.guest_sessions()
-        self._html_bytes(_admin_page(codes, history, sessions, _list_shares(), _list_bt_history(), _list_backups(), msg="已吊销", kind="ok"))
+        """POST /api/admin/revoke_guest：吊销通行码。JSON 或表单均可。"""
+        is_json = "json" in self.headers.get("Content-Type", "")
+        data = self._body_json() if is_json else self._body_form()
+        cid = data.get("code_id") if isinstance(data, dict) else None
+        if not isinstance(cid, str) or not cid:
+            if is_json:
+                self._json_err(422, "通行码 ID 不合法")
+            else:
+                self._redirect("/admin?msg=" + urllib.parse.quote("吊销失败：通行码不存在"))
+            return
+        auth.revoke_guest(cid)
+        if is_json:
+            self._json({"ok": True, "revoked": cid})
+            return
+        self._html_bytes(_admin_page(auth.guest_status(), auth.login_history(), auth.guest_sessions(),
+                                     _list_shares(), _list_bt_history(), _list_backups(), msg="已吊销", kind="ok"))
+
+    def _update_guest_expiry(self):
+        """POST /api/admin/guest_update_expiry：调整单个通行码有效期（从当前时刻重新起算）。JSON 或表单均可。"""
+        is_json = "json" in self.headers.get("Content-Type", "")
+        data = self._body_json() if is_json else self._body_form()
+        cid = data.get("code_id") if isinstance(data, dict) else None
+        ttl_key = str(data.get("ttl", "")) if isinstance(data, dict) else ""
+        if not isinstance(cid, str) or not cid or ttl_key not in _ISSUE_TTLS:
+            if is_json:
+                self._json_err(422, "参数不合法")
+            else:
+                self._redirect("/admin?msg=" + urllib.parse.quote("改期失败：参数不合法"))
+            return
+        if not auth.update_guest_expiry(cid, _ISSUE_TTLS[ttl_key]):
+            if is_json:
+                self._json_err(404, "通行码不存在")
+            else:
+                self._redirect("/admin?msg=" + urllib.parse.quote("改期失败：通行码不存在"))
+            return
+        exp = round(time.time() + _ISSUE_TTLS[ttl_key])
+        if is_json:
+            self._json({"ok": True, "code_id": cid, "expires_at": exp})
+            return
+        self._redirect("/admin?msg=" + urllib.parse.quote("通行码有效期已更新"))
 
 
     def _delete_bt_history(self):
