@@ -792,10 +792,10 @@ button.f-chip.on { color:var(--accent); border-color:var(--accent); background:c
 .tbl-tools .f-search { width:auto; flex:1; min-width:150px; max-width:260px; margin:0; padding:7px 12px !important; font-size:.85rem !important; letter-spacing:0 !important; text-transform:none !important; border-radius:8px; }
 .tbl-empty { display:none; color:var(--sub); font-size:.85rem; padding:10px 12px; border:1px dashed var(--border); border-radius:9px; margin-top:10px; }
 /* @55 底部操作栏悬浮卡片：与内容区同宽居中悬浮于页面底部，内容区底部已留白不遮挡；
-   @111 同宽卡片：width 限 1280 与小屏边距、四角圆角 18、四周投影完全悬浮、按钮区内缩 20px；
+   @111 同宽卡片：width 对齐内容区内容盒（1280 容器减左右 24px padding = 1232；小屏 100%-48）、四角圆角 18、四周投影完全悬浮、按钮区内缩 20px；
    滚动到最底部触底脉冲轻弹（对称首页标题栏到顶呼出），继续上滚带阻尼下沉回弹 */
 .wrap.wide .actions { position:fixed; left:0; right:0; margin:0 auto; bottom:14px; z-index:40; display:flex; gap:12px;
-  width:min(1280px, calc(100% - 32px));
+  width:min(1232px, calc(100% - 48px));
   padding:14px 20px;
   background:linear-gradient(180deg, color-mix(in srgb, var(--bg) 92%, transparent), color-mix(in srgb, var(--bg) 99%, transparent));
   backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
