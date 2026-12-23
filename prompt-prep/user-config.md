@@ -2,7 +2,7 @@
 
 > 升级技能时本文件不会被覆盖，你的修改永久保留。改配置前先看 SKILL.md 的「配置版本机制」。
 
-## CONFIG_VERSION: 5
+CONFIG_VERSION: 5
 
 ## 基础配置
 

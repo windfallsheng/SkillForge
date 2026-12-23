@@ -4,7 +4,32 @@
 
 Version history of the SkillForge npm package `skill-forge-hub` (command name `skill-forge`).
 
+## 1.3.76 (2026-12-23)
+
+**Mentor @105→@108 four-in-a-row + deploy@1.66.0→1.72.0 + docs & guide sync + three-side alignment**
+
+- mentor@105→@108: share overhaul (multi-message selection + three expiry tiers + history management), guest codes stored in plaintext + open-folder entry on admin page, theme sync across all pages (global key mentor-theme), history center enhancements
+- deploy@1.66.0→1.72.0: slider CAPTCHA with 7 random shapes + rotation (auto-enter homepage after verification + double-response fix), admin bottom action bar as floating card (no divider / top shadow / rounded corners / damping bounce), width aligned to content box (1232px) + bottom-hit pulse bounce
+- Docs sync: README / SKILLS_CATALOG / mentor-intro descriptions updated (nine data blocks + seven JSON contracts + AI chat + deploy package); skillforge-guide communication row now includes prompt-coach / prompt-prep, all 28 copies synced via sync-guide
+- Pyxis repo alignment: pyxis/ compute core 12 files synced with source of truth (local repo had fallen behind the cloud, verified file-by-file md5)
+
+## 1.3.75 (2026-12-21)
+
+**Custom dialogs/confirms/dropdowns across all skill pages (zero native controls)**
+
+- mentor@104 / launchpad@150 / prompt-pouch@76 / prompt-coach@21 / dock@46 (incl. modules books/budget/design) / magic-deck@17 / memory-recap@3: all native select dropdowns, confirm dialogs and prompt inputs replaced with custom implementations (sel-custom wrapped dropdown + Promise-style confirm + custom input modal), modal z-index layering above ambient layers
+- Unified component trio: dropdown shell (display:none data source + button + fixed list + MutationObserver for dynamic rows + no-op write for unchanged values), confirm (mask layer + configurable okText/cancelText + resolve true/false), input modal (Enter confirm / Escape cancel / mask click cancel)
+- Reforge: .qoder-cn/skills copies and ~/MyWork/prompt-pouch instance synced to latest version stamps (pouch-id kept, user data untouched)
+
 ## 1.3.74 (2026-12-21)
+
+**Skill rename: spec-doc2spec → doc2md, spec-spec2doc → md2doc (aligned with SpecCore CLI command names)**
+
+- Directory rename (git mv) + SKILL.md frontmatter name field and trigger words synced ("doc2md 使用指南" / "md2doc 使用指南")
+- Repo-wide registrations synced: README catalog, cli.js CATEGORIES, package.json files, llms.txt, SKILLS_CATALOG, docs/architecture, meta-forge skillforge-guide dual versions + all skill snapshots
+- History archives keep old names: CHANGELOG history entries, docs/designs design docs, docs/articles history articles (facts recorded at the time)
+
+
 
 **Skill rename: spec-doc2spec → doc2md, spec-spec2doc → md2doc (aligned with SpecCore CLI command names)**
 
@@ -12,7 +37,6 @@ Version history of the SkillForge npm package `skill-forge-hub` (command name `s
 - Repo-wide registrations synced: README catalog, cli.js CATEGORIES, package.json files, llms.txt, SKILLS_CATALOG, docs/architecture, meta-forge skillforge-guide dual versions + all skill snapshots
 - Historical archives keep old names: CHANGELOG history entries, docs/designs design docs, docs/articles articles (records of the facts at the time)
 
-## 1.3.73 (2026-12-18)
 ## 1.3.73 (2026-12-18)
 
 **Mentor @93→@97 mobile touch-chain fixes + cloud deploy package deploy@1.55.0 + key discipline**

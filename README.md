@@ -48,7 +48,7 @@
 <tr>
 <td align="center" width="50%">
   <img src="docs/images/mentor.png" alt="谋定个人投资罗盘" width="100%"/><br/>
-  <sub>谋定个人投资罗盘（行情快照 / 今日信号 / 网格阶梯 / 风控闸门八区块）</sub>
+  <sub>谋定个人投资罗盘（九数据区块：行情快照 / 今日信号 / 网格阶梯 / 风控闸门）</sub>
 </td>
 <td align="center" width="50%">
   <img src="docs/images/mentor-backtest.png" alt="谋定网格回测报告" width="100%"/><br/>
@@ -69,7 +69,7 @@
 | 演示汇演 | 从内容到演示：HTML 形态的魔法幻灯片（放映 + 模板 + 主题）与 .pptx 登台文稿（原生可编辑页 + 封面截图） | magic-deck、deck-stage |
 | 数据整备 | Excel / CSV / JSON 清洗结构化（清洗项明示、每步留痕、概览报告）、git 提交热力图与通用数据采集器（git/file/remote 三通道 → 标准 JSON，五报表技能统一数据源） | data-prepper、commit-heatmap、report-collector |
 | 沟通协作 | 会议纪要（行动项带负责人与截止时间，汇报链源头）、提示词管理（锦囊本地管理台）、提示词教练与预检（学习 + 优化执行）、决策日志与会话交接（记忆回顾） | meeting-minutes、prompt-pouch、prompt-coach、prompt-prep、decision-log、memory-recap |
-| 投资辅助 | 个人投资罗盘看板：单文件 HTML（行情/信号/持仓/网格阶梯/转债/健康八区块）+ 本地 JSON 数据契约 + Python 计算链一键刷新 + 锚定网格回测（独立 HTML 报告：回撤/净值/分年收益/风险事件账本） | mentor |
+| 投资辅助 | 个人投资罗盘看板：单文件 HTML（七套主题换肤坞 + 九数据区块：行情/信号/持仓/网格阶梯/因子打分/关注池 + AI 会话抽屉）+ 七份本地 JSON 数据契约 + Python 计算链一键刷新 + 锚定网格回测独立 HTML 报告 + 云部署工程包 deploy/ | mentor |
 | 技能自造 | 锻造技能本身的元技能（创建技能 / 插件）与技能体检 | meta-forge、skill-doctor |
 | 本地工作台 | 多工作台标签页 + 模块市场的个人工作台，与把全部技能页面/自托管 HTML 统一到一个 dashboard 的本地服务星港（双击启动器即启动服务，不依赖 AI） | workdock、launchpad |
 

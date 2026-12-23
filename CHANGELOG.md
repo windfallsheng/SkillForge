@@ -4,6 +4,15 @@
 
 SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forge`）版本变更记录。
 
+## 1.3.76（2026-12-23）
+
+**谋定 mentor@105→@108 四连发 + 部署版 deploy@1.66.0→1.72.0 + 文档引导页同步 + 三端统一**
+
+- mentor@105→@108：分享功能大升级（多消息勾选 + 有效期三档 + 历史管理改期）、通行码明文留档 + 管理页打开目录入口、全页面主题同步（全局 key mentor-theme 跨页跟随）、历史中心补强（删除留档 / 打开数据文件夹 / 数据备份分区）
+- 部署版 deploy@1.66.0→1.72.0：拼图滑块业内多形态（7 种轮廓随机 + 旋转角，验证通过自动进入首页 + 双响应畸形修复）、admin 底部操作栏悬浮卡片化（去分割线 / 上缘阴影 / 上左右圆角 / 阻尼回弹）、同内容盒宽度对齐（1232px）+ 触底脉冲回弹
+- 文档同步：README / SKILLS_CATALOG / mentor-intro 的谋定描述更新（九数据区块 + 七份 JSON + AI 会话 + deploy 部署包）；引导页 skillforge-guide 沟通协作行补 prompt-coach / prompt-prep，sync-guide 全仓 28 份副本对齐
+- Pyxis 部署仓库对齐：pyxis/ 计算核心包 12 文件同步真相源（本地仓库曾落后于云端，逐文件 md5 验证一致）
+
 ## 1.3.75（2026-12-21）
 
 **全技能页面「弹框/提示框/下拉框」自定义化（原生控件清零）**
@@ -20,7 +29,6 @@ SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forg
 - 全仓登记同步：README 分类表、cli.js CATEGORIES、package.json files、llms.txt、SKILLS_CATALOG、docs/architecture、meta-forge skillforge-guide 双版 + 全部技能快照
 - 历史档案保留旧名：CHANGELOG 历史条目、docs/designs 设计文档、docs/articles 历史文章（记录当时事实）
 
-## 1.3.73（2026-12-18）
 ## 1.3.73（2026-12-18）
 
 **谋定 mentor @93→@97 移动端触摸链修复全集 + 云部署包 deploy@1.55.0 + 密钥纪律**

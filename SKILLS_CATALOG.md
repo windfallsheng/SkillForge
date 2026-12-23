@@ -115,8 +115,8 @@ At session close/open, distills main ideas / intents / reusable prompts / next s
 ## 投资辅助 · Investing Assistance
 
 ### mentor 谋定 / Mentor
-个人投资罗盘看板：单文件 HTML（行情/信号/持仓/网格阶梯/转债/健康八区块 + 七套主题 + 换肤坞）+ 本地 JSON 数据契约（config/holdings/presets）+ Python 计算链一键刷新信号（AkShare/BaoStock/集思录 → 网格/转债/风控引擎 → 落 JSON）；页面表单写回 JSON、数据走本地 HTTP 服务。
-A personal investment compass dashboard: single-file HTML (quotes/signals/portfolio/grid ladder/convertible bonds/health blocks + seven themes + skin dock) with local JSON data contracts (config/holdings/presets) and a one-click Python computation chain to refresh signals (AkShare/BaoStock/Jisilu → grid/convertible/risk engines → JSON); forms write back to JSON, data served over a local HTTP server.
+个人投资罗盘看板：单文件 HTML（七套主题换肤坞 + 九数据区块：大盘行情（A股/港股/美股 + 黄金白银）/因子打分卡/持仓组合/网格阶梯/关注池/风控中心/情景试算/信号复盘 + AI 会话抽屉多模型 SSE 流式）+ 七份本地 JSON 数据契约（config/holdings/presets/watchlist/simulations/ai/risk-presets）+ Python 计算链一键刷新（AkShare/BaoStock/集思录 → 网格/转债/风控引擎 → 落 JSON）+ 锚定网格回测独立 HTML 报告 + 云部署工程包 deploy/（认证外壳 + 计算链 + 部署版页面）。
+A personal investment compass dashboard: single-file HTML (seven-theme skin dock + nine data blocks: market quotes incl. A/HK/US indices & gold-silver, PE/PB factor scorecard, portfolio, grid ladder, watchlist, risk-control center, scenario calculator, signal replay + AI chat drawer with multi-model SSE streaming) + seven local JSON contracts (config/holdings/presets/watchlist/simulations/ai/risk-presets) + one-click Python refresh chain (AkShare/BaoStock/Jisilu → grid/convertible/risk engines → JSON) + anchored grid backtest HTML report + cloud deployment package deploy/ (auth shell + compute chain + deployed pages).
 
 ## 技能自造 · Meta Skills
 
