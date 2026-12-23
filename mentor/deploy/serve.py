@@ -791,11 +791,17 @@ button.f-chip { width:auto; margin:0; padding:5px 12px; font-size:.8rem; font-we
 button.f-chip.on { color:var(--accent); border-color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, transparent); }
 .tbl-tools .f-search { width:auto; flex:1; min-width:150px; max-width:260px; margin:0; padding:7px 12px !important; font-size:.85rem !important; letter-spacing:0 !important; text-transform:none !important; border-radius:8px; }
 .tbl-empty { display:none; color:var(--sub); font-size:.85rem; padding:10px 12px; border:1px dashed var(--border); border-radius:9px; margin-top:10px; }
-/* @55 底部操作栏悬浮固定：横贯视口底部不随内容滚动，按钮区与 1280 内容区对齐，内容区底部已留白不遮挡 */
+/* @55 底部操作栏悬浮固定：横贯视口底部不随内容滚动，按钮区与 1280 内容区对齐，内容区底部已留白不遮挡；
+   @110 悬浮卡片化：去分割线，上缘背景阴影 + 左右上圆角，滚动到底继续上滚带阻尼下沉回弹 */
 .wrap.wide .actions { position:fixed; left:0; right:0; bottom:0; z-index:40; display:flex; gap:12px;
   padding:14px max(24px, calc((100vw - 1280px)/2 + 24px)) calc(14px + env(safe-area-inset-bottom, 0px));
-  background:linear-gradient(180deg, color-mix(in srgb, var(--bg) 86%, transparent), color-mix(in srgb, var(--bg) 97%, transparent));
-  backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border-top:1px solid var(--border); }
+  background:linear-gradient(180deg, color-mix(in srgb, var(--bg) 90%, transparent), color-mix(in srgb, var(--bg) 98%, transparent));
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  border-radius:18px 18px 0 0;
+  box-shadow:0 -12px 28px -10px rgba(0,0,0,.5), 0 -3px 12px rgba(0,0,0,.22);
+  will-change:transform; }
+[data-theme="mint"] .wrap.wide .actions, [data-theme="paper"] .wrap.wide .actions {
+  box-shadow:0 -12px 28px -12px rgba(15,30,25,.22), 0 -3px 12px rgba(15,30,25,.1); }
 .wrap.wide .actions a { box-shadow:0 8px 22px rgba(0,0,0,.38); }
 @media (max-width:760px) {
   .wrap.wide { padding:36px 12px 112px; }
@@ -935,6 +941,45 @@ document.querySelectorAll('h2.fold form, h2.fold button').forEach(function (el) 
     document.querySelectorAll('h2.fold').forEach(function (x) { x.classList.toggle('off', !open); });
     btn.textContent = open ? '全部收起 ▾' : '全部展开 ▸';
   });
+})();
+/* @110 底部栏阻尼回弹：滚动到页面最底部继续上滚/上拉时，底部栏跟手下沉（带阻尼），松手回弹 */
+(function () {
+  var bar = document.querySelector('.wrap.wide .actions');
+  if (!bar) return;
+  var dy = 0, pulling = false, settleT = 0, lastTouchY = 0, MAX = 46;
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function atBottom() {
+    return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+  }
+  function setDy(v) {
+    dy = Math.max(0, Math.min(MAX, v));
+    bar.style.transform = 'translateY(' + dy.toFixed(1) + 'px)';
+  }
+  function settle() {
+    pulling = false;
+    bar.style.transition = reduceMotion ? 'transform .15s ease-out' : 'transform .5s cubic-bezier(.18,1.25,.4,1)';
+    setDy(0);
+    setTimeout(function () { if (!pulling) bar.style.transition = ''; }, 560);
+  }
+  function pull(amount) {
+    if (!pulling) { pulling = true; bar.style.transition = 'transform 0s'; }
+    setDy(dy + amount);
+    clearTimeout(settleT);
+    settleT = setTimeout(settle, 150);
+  }
+  window.addEventListener('wheel', function (e) {
+    if (e.deltaY < 0 && atBottom()) { pull(Math.min(26, -e.deltaY) * 0.32); }
+  }, { passive: true });
+  window.addEventListener('touchstart', function (e) {
+    if (e.touches && e.touches.length) lastTouchY = e.touches[0].clientY;
+  }, { passive: true });
+  window.addEventListener('touchmove', function (e) {
+    if (!e.touches || !e.touches.length) return;
+    var y = e.touches[0].clientY, d = y - lastTouchY;
+    lastTouchY = y;
+    if (d > 0 && atBottom()) { pull(d * 0.4); }
+  }, { passive: true });
+  window.addEventListener('touchend', settle, { passive: true });
 })();
 /* @108-fix 自定义下拉：分享链接改期档位 select 包壳（保留 select 做数据源零改逻辑，UI 全自定义） */
 function buildCustomSelect(sel) {
@@ -1588,7 +1633,7 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
 <div class="fold-sec"><table><tr><th>备份文件（backup/ 每类最多 3 份，不对外暴露）</th></tr>{bak_rows or "<tr><td style='color:var(--sub)'>暂无备份（修改数据后自动生成）</td></tr>"}</table></div>
 </div>
 <div class="actions">
-<a href="/mentor.html" style="flex:1;text-align:center;padding:12px;border:1px solid var(--border);border-radius:9px;text-decoration:none">← 回到罗盘</a>
+<a href="/mentor.html" style="flex:1;text-align:center;padding:12px;border:1px solid var(--border);border-radius:9px;text-decoration:none">← 回到谋定</a>
 <a href="/api/logout" style="flex:1;text-align:center;padding:12px;border:1px solid rgba(248,113,113,.4);border-radius:9px;text-decoration:none;color:var(--danger)">退出登录</a>
 </div>"""
     return _page("谋定 · 管理", inner, wide=True, fold_btn=True)
