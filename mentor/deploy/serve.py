@@ -557,6 +557,32 @@ def _open_in_host(d: Path):
         return True, ""
     return False, str(d)
 
+# @108-fix 服务主机能否弹文件管理器（启动后探测一次并缓存）：本机桌面=按钮弹目录；无头服务器=只显示路径徽章
+_HOST_CAN_OPEN_CACHE = None
+
+
+def _host_can_open() -> bool:
+    global _HOST_CAN_OPEN_CACHE
+    if _HOST_CAN_OPEN_CACHE is None:
+        import platform
+        n = platform.system()
+        _HOST_CAN_OPEN_CACHE = n in ("Darwin", "Windows") or bool(
+            os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    return _HOST_CAN_OPEN_CACHE
+
+
+def _dir_action(key: str) -> str:
+    """@108-fix 「打开目录」入口：服务主机无图形环境时按钮无意义，改显示目录路径徽章。"""
+    targets = {"bt": OUT_DIR / "backtest-history", "backup": ROOT / "backup"}
+    d = targets.get(key)
+    if d is None:
+        return ""
+    if _host_can_open():
+        return (f"<form method='post' action='/api/admin/open_dir' style='margin:0 0 0 auto'>"
+                f"<input type='hidden' name='dir' value='{key}'>"
+                f"<button type='submit' class='copy-btn' style='margin:0' title='在本机打开目录'>📂 打开目录</button></form>")
+    return (f"<span class='dir-badge' title='服务器无图形界面，目录路径（SSH 可查）'>📁 {d}</span>")
+
 # ══════════════════ 页面实例 ID ══════════════════
 
 def _page_instance_id() -> str:
@@ -732,6 +758,9 @@ button.f-chip.on { color:var(--accent); border-color:var(--accent); background:c
   background: transparent; color: var(--sub); font-size: .8rem; font-weight: 400; cursor: pointer; text-align: left; white-space: nowrap; }
 .sel-list .sel-opt:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); transform: none; filter: none; box-shadow: none; }
 .sel-list .sel-opt.on { color: var(--accent); font-weight: 700; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+/* @108-fix 服务器目录徽章：无图形环境时替代「打开目录」按钮 */
+.dir-badge { margin:0 0 0 auto; font-size:.75rem; color:var(--sub); font-family:ui-monospace,Menlo,monospace;
+  padding:3px 9px; border:1px dashed var(--border); border-radius:7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:46%; }
 """
 
 _ADMIN_JS = """/* @54 管理页增强：表格滚动容器 + 筛选工具行 + 全部展开收起 */
@@ -1336,9 +1365,9 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
 <div class="fold-sec"><table><tr><th>登录时间</th><th>角色</th><th>位置</th><th>IP</th></tr>{sess_rows}</table></div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="m8.9 10.8 6.2-3.6M8.9 13.2l6.2 3.6"/></svg> 分享链接<span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>链接</th><th>会话</th><th>消息</th><th>有效期</th><th>创建时间</th><th></th></tr>{share_rows or "<tr><td colspan='6' style='color:var(--sub)'>暂无分享（在会话头部点「分享」按钮生成）</td></tr>"}</table></div>
-<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 3.5V9H9"/><path d="M12 8v4.2l3 1.8"/></svg> 回测历史<form method="post" action="/api/admin/open_dir" style="margin:0 0 0 auto"><input type="hidden" name="dir" value="bt"><button type="submit" class="copy-btn" style="margin:0" title="在服务器主机上打开 outputs/backtest-history/ 目录（本机运行时直接弹 Finder）">📂 打开目录</button></form><span class="fold-arw"></span></h2>
+<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 3.5V9H9"/><path d="M12 8v4.2l3 1.8"/></svg> 回测历史{_dir_action("bt")}<span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>生成时间</th><th>回测区间</th><th>总收益</th><th></th><th></th></tr>{bt_rows or "<tr><td colspan='5' style='color:var(--sub)'>暂无回测历史（管理端跑过一次回测后自动留档 20 份）</td></tr>"}</table></div>
-<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3.5" y="4" width="17" height="5" rx="1.2"/><path d="M5.5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13.5h4"/></svg> 数据备份<form method="post" action="/api/admin/open_dir" style="margin:0 0 0 auto"><input type="hidden" name="dir" value="backup"><button type="submit" class="copy-btn" style="margin:0" title="在服务器主机上打开 backup/ 目录（本机运行时直接弹 Finder）">📂 打开目录</button></form><span class="fold-arw"></span></h2>
+<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3.5" y="4" width="17" height="5" rx="1.2"/><path d="M5.5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13.5h4"/></svg> 数据备份{_dir_action("backup")}<span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>备份文件（backup/ 每类最多 3 份，不对外暴露）</th></tr>{bak_rows or "<tr><td style='color:var(--sub)'>暂无备份（修改数据后自动生成）</td></tr>"}</table></div>
 </div>
 <div class="actions">
