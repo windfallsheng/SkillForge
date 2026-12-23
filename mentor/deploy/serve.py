@@ -791,17 +791,21 @@ button.f-chip { width:auto; margin:0; padding:5px 12px; font-size:.8rem; font-we
 button.f-chip.on { color:var(--accent); border-color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, transparent); }
 .tbl-tools .f-search { width:auto; flex:1; min-width:150px; max-width:260px; margin:0; padding:7px 12px !important; font-size:.85rem !important; letter-spacing:0 !important; text-transform:none !important; border-radius:8px; }
 .tbl-empty { display:none; color:var(--sub); font-size:.85rem; padding:10px 12px; border:1px dashed var(--border); border-radius:9px; margin-top:10px; }
-/* @55 底部操作栏悬浮固定：横贯视口底部不随内容滚动，按钮区与 1280 内容区对齐，内容区底部已留白不遮挡；
-   @110 悬浮卡片化：去分割线，上缘背景阴影 + 左右上圆角，滚动到底继续上滚带阻尼下沉回弹 */
-.wrap.wide .actions { position:fixed; left:0; right:0; bottom:0; z-index:40; display:flex; gap:12px;
-  padding:14px max(24px, calc((100vw - 1280px)/2 + 24px)) calc(14px + env(safe-area-inset-bottom, 0px));
-  background:linear-gradient(180deg, color-mix(in srgb, var(--bg) 90%, transparent), color-mix(in srgb, var(--bg) 98%, transparent));
+/* @55 底部操作栏悬浮卡片：与内容区同宽居中悬浮于页面底部，内容区底部已留白不遮挡；
+   @111 同宽卡片：width 限 1280 与小屏边距、四角圆角 18、四周投影完全悬浮、按钮区内缩 20px；
+   滚动到最底部触底脉冲轻弹（对称首页标题栏到顶呼出），继续上滚带阻尼下沉回弹 */
+.wrap.wide .actions { position:fixed; left:0; right:0; margin:0 auto; bottom:14px; z-index:40; display:flex; gap:12px;
+  width:min(1280px, calc(100% - 32px));
+  padding:14px 20px;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--bg) 92%, transparent), color-mix(in srgb, var(--bg) 99%, transparent));
   backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
-  border-radius:18px 18px 0 0;
-  box-shadow:0 -12px 28px -10px rgba(0,0,0,.5), 0 -3px 12px rgba(0,0,0,.22);
+  border-radius:18px;
+  box-shadow:0 -12px 28px -10px rgba(0,0,0,.5), 0 -3px 12px rgba(0,0,0,.22), 0 14px 30px -14px rgba(0,0,0,.4);
   will-change:transform; }
 [data-theme="mint"] .wrap.wide .actions, [data-theme="paper"] .wrap.wide .actions {
-  box-shadow:0 -12px 28px -12px rgba(15,30,25,.22), 0 -3px 12px rgba(15,30,25,.1); }
+  box-shadow:0 -12px 28px -12px rgba(15,30,25,.22), 0 -3px 12px rgba(15,30,25,.1), 0 14px 30px -16px rgba(15,30,25,.14); }
+@keyframes barPulse { 0% { transform:translateY(0); } 32% { transform:translateY(12px); } 62% { transform:translateY(-4px); } 100% { transform:translateY(0); } }
+.wrap.wide .actions.bar-pulse { animation:barPulse .52s cubic-bezier(.36,.07,.19,.97); }
 .wrap.wide .actions a { box-shadow:0 8px 22px rgba(0,0,0,.38); }
 @media (max-width:760px) {
   .wrap.wide { padding:36px 12px 112px; }
@@ -815,7 +819,7 @@ button.f-chip.on { color:var(--accent); border-color:var(--accent); background:c
   th, td { padding:7px 8px; }
   .tbl-tools .f-search { min-width:120px; max-width:170px; }
   button.fold-all-btn { padding:7px 10px; font-size:.78rem; }
-  .wrap.wide .actions { gap:8px; padding:10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .wrap.wide .actions { gap:8px; width:calc(100% - 24px); padding:10px 12px; bottom:calc(12px + env(safe-area-inset-bottom, 0px)); border-radius:14px; }
 }
 /* @108-fix 自定义下拉：分享链接改期档位 select 包壳（无原生样式，七套主题自适应；覆盖全局 button 金色默认态） */
 .sel-custom { position: relative; display: inline-flex; min-width: 0; vertical-align: middle; flex: none; }
@@ -980,6 +984,22 @@ document.querySelectorAll('h2.fold form, h2.fold button').forEach(function (el) 
     if (d > 0 && atBottom()) { pull(d * 0.4); }
   }, { passive: true });
   window.addEventListener('touchend', settle, { passive: true });
+  /* @111 触底脉冲：滚动到最底部瞬间轻弹一下（对称首页标题栏到顶呼出），800ms 节流防连发 */
+  var wasBottom = false, lastPulse = 0;
+  window.addEventListener('scroll', function () {
+    var nowBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+    if (nowBottom && !wasBottom) {
+      var t = Date.now();
+      if (t - lastPulse > 800 && !reduceMotion) {
+        lastPulse = t;
+        bar.classList.remove('bar-pulse');
+        void bar.offsetWidth;
+        bar.classList.add('bar-pulse');
+        setTimeout(function () { bar.classList.remove('bar-pulse'); }, 560);
+      }
+    }
+    wasBottom = nowBottom;
+  }, { passive: true });
 })();
 /* @108-fix 自定义下拉：分享链接改期档位 select 包壳（保留 select 做数据源零改逻辑，UI 全自定义） */
 function buildCustomSelect(sel) {
