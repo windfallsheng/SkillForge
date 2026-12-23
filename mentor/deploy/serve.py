@@ -1123,6 +1123,8 @@ input[type=password]:focus {{ border-color:var(--accent); box-shadow:0 0 0 3px c
 .sl-knob:focus-visible{{outline:none;box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);}}
 .sl-knob.ok{{background:linear-gradient(135deg,#86efac,#16a34a);}}
 .sl-knob.bad{{background:linear-gradient(135deg,#fca5a5,#dc2626);}}
+/* @108-fix 移动端触控标准：滑块按钮最小 46px 宽（375/390px 屏下 13.75% 只有 39-41px，低于 iOS 44px 建议值） */
+@media (max-width:560px){{ .sl-knob{{ min-width:46px; }} }}
 .sl-hint{{color:var(--sub);font-size:.75rem;margin-top:8px;min-height:1.2em;}}
 .sl-hint.drag{{color:var(--accent);}}
 .sl-hint.ok{{color:var(--ok);}}
