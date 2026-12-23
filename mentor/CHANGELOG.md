@@ -2,6 +2,12 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N`  写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（deploy/）独立记 `## deploy@X.Y.Z` 条目（版本戳见 deploy/VERSION）。
 
+## deploy@1.69.0（2026-12-23）滑块多形状随机 + 验证通过自动进入 + 双响应修复
+- 拼图滑块业内多形态（极验/阿里云盾风格）：7 种轮廓（round 圆角方块 / circle 圆 / triangle 三角 / pentagon 五边形 / hexagon 六边形 / star5 五角星 / diamond 菱形）每次随机 + 随机旋转角，缺口与拖动块同形状同角度，对齐时星形吻合；凹槽改为同形状 path 渲染（内阴影/高光/暗边随轮廓走）
+- 验证通过自动进入：滑块通过且密码已填 → 420ms 自动提交登录表单跳转首页（业内体验）；密码未填则提示「输入密码后点击进入」不抢跳
+- 修复双响应畸形：登录成功 _set_sid 后残留 _redirect 造成双 302 状态行污染 keep-alive 连接（验证通过却跳转失败）——删 3 处残留调用；_body_json 失败已发 400 后 5 个调用点（share/update_expiry/revoke_guest/update_guest_expiry/slider_check）继续发第二响应——统一提前 return
+- 验证：raw socket 单 302/单 400 + Playwright Chrome 桌面拖拽自动跳转 /mentor.html + 390px 移动端真实触摸通过 + 云端 Pyxis 5 连采样 5 种形状/角度、登录单响应
+
 ## @108（2026-12-21）全页面主题同步（全局 key mentor-theme 跨页跟随）
 - 问题：首页七套主题切换后，回测报告/登录/管理/分享快照等二级页主题不变——三处主题存储割裂（首页 NS+theme、回测页 mentor-bt-theme、登录/管理/分享页固定夜金单套）
 - 方案：不每页放换肤坞——统一全局 key `mentor-theme`：首页/回测页切换时双写（原 key + 全局 key），二级页启动读全局 key + 监听 storage 事件跨页即时同步（同值跳过防回声），各页只跟随不新增切换入口

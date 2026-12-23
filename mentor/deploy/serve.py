@@ -13,6 +13,7 @@ import base64
 import csv
 import hashlib
 import json
+import math
 import os
 import random
 import re
@@ -63,8 +64,43 @@ _BG_W, _BG_H, _PIECE = 320, 160, 44
 _STAR = ("M0,-10 L2.9,-3.1 L10,-3.1 L4.7,1.2 L6.8,9.5 L0,4.8 L-6.8,9.5 L-4.7,1.2 "
          "L-10,-3.1 L-2.9,-3.1 Z")
 
+# @109 拼图多形状（业内极验/阿里云盾风格）：每次随机一种轮廓 + 随机旋转角，
+# 缺口与拖动块同形状同角度，对齐时星形吻合；round 为圆角方块（旧版唯一形态）。
+_SHAPES = ("round", "circle", "triangle", "pentagon", "hexagon", "star5", "diamond")
 
-def _slider_bg_svg(gap_x: float, gap_y: float) -> str:
+
+def _poly_path(pts) -> str:
+    return "M" + " ".join(f"{x:.1f} {y:.1f}" for x, y in pts) + "Z"
+
+
+def _shape_path_d(shape: str) -> str:
+    """形状轮廓 path（中心 0,0、外接半径 20，随 44×44 画布任意旋转不越界）。"""
+    r = 20.0
+    if shape == "circle":
+        return f"M0,{-r:.1f} A{r:.1f},{r:.1f} 0 1 1 0,{r:.1f} A{r:.1f},{r:.1f} 0 1 1 0,{-r:.1f} Z"
+    if shape == "triangle":
+        return _poly_path([(0, -r), (r * .866, r * .5), (-r * .866, r * .5)])
+    if shape == "pentagon":
+        return _poly_path([(r * math.cos(math.radians(90 + 72 * i)), -r * math.sin(math.radians(90 + 72 * i)))
+                           for i in range(5)])
+    if shape == "hexagon":
+        return _poly_path([(r * math.cos(math.radians(90 + 60 * i)), -r * math.sin(math.radians(90 + 60 * i)))
+                           for i in range(6)])
+    if shape == "star5":
+        pts = []
+        for i in range(10):
+            rad = r if i % 2 == 0 else r * .41
+            a = math.radians(90 + 36 * i)
+            pts.append((rad * math.cos(a), -rad * math.sin(a)))
+        return _poly_path(pts)
+    if shape == "diamond":
+        return _poly_path([(0, -r), (r * .82, 0), (0, r), (-r * .82, 0)])
+    return (f"M{-r + 5:.1f},{-r:.1f} H{r - 5:.1f} Q{r:.1f},{-r:.1f} {r:.1f},{-r + 5:.1f} "
+            f"V{r - 5:.1f} Q{r:.1f},{r:.1f} {r - 5:.1f},{r:.1f} H{-r + 5:.1f} "
+            f"Q{-r:.1f},{r:.1f} {-r:.1f},{r - 5:.1f} V{-r + 5:.1f} Q{-r:.1f},{-r:.1f} {-r + 5:.1f},{-r:.1f} Z")
+
+
+def _slider_bg_svg(gap_x: float, gap_y: float, shape: str = "round", rot: float = 0.0) -> str:
     """拼图背景 320×160（业内滑块验证风格）：深色纹理 + 明显缺口凹槽。
 
     SVG 经 <img> 加载为独立文档，宿主 CSS 变量不可见（var() 会失效变黑），
@@ -74,7 +110,7 @@ def _slider_bg_svg(gap_x: float, gap_y: float) -> str:
     gy = gap_y - _PIECE / 2
 
     def in_slot(cx: float, cy: float) -> bool:
-        return gx - 7 < cx < gx + _PIECE + 7 and gy - 7 < cy < gy + _PIECE + 7
+        return (cx - gap_x) ** 2 + (cy - gap_y) ** 2 < 27 ** 2
 
     deco = []
     for _ in range(10):
@@ -90,26 +126,22 @@ def _slider_bg_svg(gap_x: float, gap_y: float) -> str:
             continue
         deco.append(f'<path d="M {cx - r:.1f} {cy:.1f} A {r:.1f} {r:.1f} 0 0 1 {cx + r:.1f} {cy:.1f}" '
                     f'stroke="var(--line)" stroke-width="1.6" fill="none" opacity=".75"/>')
+    d = _shape_path_d(shape)
     slot = (
-        # 凹陷投影：暗块向下错位 2px，形成槽口内阴影
-        f'<rect x="{gx:.1f}" y="{gy + 2:.1f}" width="{_PIECE}" height="{_PIECE}" rx="5" fill="rgba(0,0,0,.55)"/>'
+        f'<g transform="translate({gap_x:.1f} {gap_y:.1f}) rotate({rot:.1f})">'
+        # 凹陷投影：同形状暗块向下错位 2.2px，形成槽口内阴影
+        f'<path d="{d}" transform="translate(0 2.2)" fill="rgba(0,0,0,.55)"/>'
         # 槽底：明显深于背景
-        f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{_PIECE}" height="{_PIECE}" rx="5" fill="var(--slot)"/>'
-        # 上缘 + 左缘金色高光（受光边，视觉凸出缺口边界）
-        f'<path d="M {gx + 6:.1f} {gy + .8:.1f} L {gx + _PIECE - 6:.1f} {gy + .8:.1f}" '
-        f'stroke="var(--hi)" stroke-width="2" stroke-linecap="round" opacity=".95"/>'
-        f'<path d="M {gx + .8:.1f} {gy + 6:.1f} L {gx + .8:.1f} {gy + _PIECE - 6:.1f}" '
-        f'stroke="var(--hi)" stroke-width="2" stroke-linecap="round" opacity=".95"/>'
-        # 下缘 + 右缘暗边（背光边）
-        f'<path d="M {gx + 6:.1f} {gy + _PIECE - .8:.1f} L {gx + _PIECE - 6:.1f} {gy + _PIECE - .8:.1f}" '
-        f'stroke="rgba(0,0,0,.6)" stroke-width="1.2" stroke-linecap="round"/>'
-        f'<path d="M {gx + _PIECE - .8:.1f} {gy + 6:.1f} L {gx + _PIECE - .8:.1f} {gy + _PIECE - 6:.1f}" '
-        f'stroke="rgba(0,0,0,.6)" stroke-width="1.2" stroke-linecap="round"/>'
+        f'<path d="{d}" fill="var(--slot)"/>'
+        # 左上金色高光（受光边，视觉凸出缺口边界）
+        f'<path d="{d}" transform="translate(-1.2 -1.2)" fill="none" stroke="var(--hi)" stroke-width="2" opacity=".9"/>'
+        # 右下暗边（背光边）
+        f'<path d="{d}" transform="translate(1.5 1.5)" fill="none" stroke="rgba(0,0,0,.65)" stroke-width="1.6"/>'
         # 全周细描边：缺口形状轮廓一目了然
-        f'<rect x="{gx + .75:.1f}" y="{gy + .75:.1f}" width="{_PIECE - 1.5}" height="{_PIECE - 1.5}" rx="4.5" '
-        f'fill="none" stroke="var(--edge)" stroke-width="1.2"/>'
-        # 槽内暗星：与拖动块金星同位，对齐时图案吻合
-        f'<path d="{_STAR}" transform="translate({gap_x:.1f} {gap_y:.1f})" fill="var(--accent)" fill-opacity=".32"/>')
+        f'<path d="{d}" fill="none" stroke="var(--edge)" stroke-width="1.3"/>'
+        # 槽内暗星：与拖动块金星同位同角度，对齐时图案吻合
+        f'<path d="{_STAR}" fill="var(--accent)" fill-opacity=".32"/>'
+        '</g>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{_BG_W}" height="{_BG_H}" '
             f'viewBox="0 0 {_BG_W} {_BG_H}">'
             '<style>:root{--bg:#16223f;--slot:#04070f;--accent:#f0b90b;--hi:#f9dd7d;'
@@ -118,15 +150,16 @@ def _slider_bg_svg(gap_x: float, gap_y: float) -> str:
             + "".join(deco) + slot + "</svg>")
 
 
-def _slider_piece_svg() -> str:
-    """拼图块 44×44：亮底 + 金色实线框 + 金星（与背景缺口同形状，内嵌配色不依赖宿主变量）。"""
+def _slider_piece_svg(shape: str = "round", rot: float = 0.0) -> str:
+    """拼图块 44×44：亮底 + 金色实线框 + 金星（与背景缺口同形状同角度，内嵌配色不依赖宿主变量）。"""
+    d = _shape_path_d(shape)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{_PIECE}" height="{_PIECE}" '
             f'viewBox="0 0 {_PIECE} {_PIECE}">'
             '<style>:root{--card:#2a3d68;--accent:#f0b90b;--star:#f9dd7d}</style>'
-            f'<rect x=".75" y=".75" width="{_PIECE - 1.5}" height="{_PIECE - 1.5}" rx="4" fill="var(--card)" '
-            f'stroke="var(--accent)" stroke-width="1.5"/>'
-            f'<path d="{_STAR}" transform="translate(22 22)" fill="var(--star)"/>'
-            "</svg>")
+            f'<g transform="translate(22 22) rotate({rot:.1f})">'
+            f'<path d="{d}" fill="var(--card)" stroke="var(--accent)" stroke-width="1.5"/>'
+            f'<path d="{_STAR}" fill="var(--star)"/>'
+            '</g></svg>')
 
 
 def _issue_slider() -> tuple[str, float, float]:
@@ -1293,12 +1326,20 @@ _SLIDER_BLOCK = """<div class="slider-wrap">
       if (d.ok) {
         ok = true;
         pass.value = d.pass;
-        hint.textContent = '✓ 拼图验证通过';
-        hint.className = 'sl-hint ok';
         knob.classList.add('ok');
         fill.classList.add('ok');
         piece.classList.add('ok');
         box.classList.add('ok');
+        /* @109 业内体验：密码已填则验证通过即自动进入；密码未填则提示待输密码 */
+        var pwd = document.querySelector('input[name="password"]');
+        if (pwd && pwd.value) {
+          hint.textContent = '✓ 验证通过，正在进入…';
+          hint.className = 'sl-hint ok';
+          setTimeout(function () { if (pwd.form) { pwd.form.submit(); } }, 420);
+        } else {
+          hint.textContent = '✓ 拼图验证通过，输入密码后点击进入';
+          hint.className = 'sl-hint ok';
+        }
       } else {
         hint.textContent = (d.msg || '没对齐') + '，自动换新…';
         hint.className = 'sl-hint bad';
@@ -1977,9 +2018,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if rel == "api/slider":
             sid, gap_x, gap_y = _issue_slider()
+            shape = random.choice(_SHAPES)
+            rot = 0.0 if shape == "round" else random.uniform(0, 360)
             body = json.dumps({"ok": True,
-                               "bg": base64.b64encode(_slider_bg_svg(gap_x, gap_y).encode("utf-8")).decode("ascii"),
-                               "piece": base64.b64encode(_slider_piece_svg().encode("utf-8")).decode("ascii"),
+                               "bg": base64.b64encode(_slider_bg_svg(gap_x, gap_y, shape, rot).encode("utf-8")).decode("ascii"),
+                               "piece": base64.b64encode(_slider_piece_svg(shape, rot).encode("utf-8")).decode("ascii"),
                                "piece_top": gap_y - _PIECE / 2}).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -2363,7 +2406,8 @@ class Handler(BaseHTTPRequestHandler):
         返回 /share/{id} 链接。"""
         data = self._body_json()
         if not isinstance(data, dict):
-            self._json_err(422, "参数缺失")
+            if data is not None:
+                self._json_err(422, "参数缺失")
             return
         chat_id = data.get("chat")
         indexes = data.get("indexes")
@@ -2432,6 +2476,8 @@ class Handler(BaseHTTPRequestHandler):
             data = self._body_json()
         else:
             data = self._body_form()
+        if data is None:
+            return
         sid = data.get("id") if isinstance(data, dict) else None
         if not isinstance(sid, str) or not _SHARE_ID_RE.match(sid):
             if is_json:
@@ -2459,6 +2505,8 @@ class Handler(BaseHTTPRequestHandler):
             data = self._body_json()
         else:
             data = self._body_form()
+        if data is None:
+            return
         sid = data.get("id") if isinstance(data, dict) else None
         ttl = data.get("ttl") if isinstance(data, dict) else None
         if not isinstance(sid, str) or not _SHARE_ID_RE.match(sid) or ttl not in _SHARE_TTLS:
@@ -2515,7 +2563,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         data = self._body_json()
         if not isinstance(data, dict):
-            self._json({"ok": False, "msg": "参数缺失"})
+            if data is not None:
+                self._json({"ok": False, "msg": "参数缺失"})
             return
         try:
             x = float(data.get("x", 0))
@@ -2557,7 +2606,6 @@ class Handler(BaseHTTPRequestHandler):
             auth.record_login("admin", ip, ua, True, region)
             sid = auth.issue_session("admin", auth.SESSION_TTL, ip, ua, region)
             self._set_sid(sid, auth.SESSION_TTL)
-            self._redirect("/mentor.html")
             return
         if not cap_ok:
             auth.record_login("failed", ip, ua, False, region, reason="bad-slider")
@@ -2570,7 +2618,6 @@ class Handler(BaseHTTPRequestHandler):
             auth.record_login("admin", ip, ua, True, region)
             sid = auth.issue_session("admin", auth.SESSION_TTL, ip, ua, region)
             self._set_sid(sid, auth.SESSION_TTL)
-            self._redirect("/mentor.html")
             return
         # @sec per-IP 锁：只拦失败来源 IP 的继续尝试（主人密码对时已在上一步放行）
         lock_rem = auth.lock_remaining(ip)
@@ -2583,7 +2630,6 @@ class Handler(BaseHTTPRequestHandler):
             auth.record_login("guest", ip, ua, True, region)
             sid = auth.issue_session("guest", ttl, ip, ua, region)
             self._set_sid(sid, ttl)
-            self._redirect("/mentor.html")
             return
         rem = auth.record_failure(ip)
         auth.record_login("failed", ip, ua, False, region, reason="bad-password")
@@ -2641,6 +2687,8 @@ class Handler(BaseHTTPRequestHandler):
         """POST /api/admin/revoke_guest：吊销通行码。JSON 或表单均可。"""
         is_json = "json" in self.headers.get("Content-Type", "")
         data = self._body_json() if is_json else self._body_form()
+        if data is None:
+            return
         cid = data.get("code_id") if isinstance(data, dict) else None
         if not isinstance(cid, str) or not cid:
             if is_json:
@@ -2659,6 +2707,8 @@ class Handler(BaseHTTPRequestHandler):
         """POST /api/admin/guest_update_expiry：调整单个通行码有效期（从当前时刻重新起算）。JSON 或表单均可。"""
         is_json = "json" in self.headers.get("Content-Type", "")
         data = self._body_json() if is_json else self._body_form()
+        if data is None:
+            return
         cid = data.get("code_id") if isinstance(data, dict) else None
         ttl_key = str(data.get("ttl", "")) if isinstance(data, dict) else ""
         if not isinstance(cid, str) or not cid or ttl_key not in _ISSUE_TTLS:
