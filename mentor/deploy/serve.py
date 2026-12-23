@@ -966,13 +966,13 @@ body::after {{ content:''; position:fixed; left:0; right:0; top:-22%; height:150
 .wrap {{ position:relative; z-index:1; max-width:460px; margin:0 auto; padding:56px 20px 40px; }}
 /* @53 管理页宽版布局：登录 460px；管理页与罗盘主页同宽 1280px，底部留白给悬浮操作栏（不遮挡） */
 .wrap.wide {{ max-width:1280px; padding:48px 24px 116px; }}
-.brand {{ text-align:center; margin-bottom:28px; animation:brandIn .6s cubic-bezier(.22,1,.36,1) both; }}
+.brand {{ text-align:center; margin-bottom:28px; animation:brandIn .6s cubic-bezier(.22,1,.36,1) backwards; }}
 @keyframes brandIn {{ from {{ opacity:0; transform:translateY(-8px); }} }}
 .brand h1 {{ font-size:2rem; margin:10px 0 0; letter-spacing:2px; }}
 .brand .slogan {{ color:var(--sub); font-size:.92rem; margin-top:6px; }}
 .brand .en {{ color:var(--accent); font-size:.85rem; letter-spacing:3px; margin-left:8px; }}
 /* @38 卡片语义色条（登录/管理 = 决策核心金）+ 入场动效 */
-.card {{ background:var(--card); border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:14px; padding:26px 24px; box-shadow:0 8px 32px rgba(0,0,0,.4); animation:cardIn .5s .08s cubic-bezier(.22,1,.36,1) both; }}
+.card {{ background:var(--card); border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:14px; padding:26px 24px; box-shadow:0 8px 32px rgba(0,0,0,.4); animation:cardIn .5s .08s cubic-bezier(.22,1,.36,1) backwards; }}
 @keyframes cardIn {{ from {{ opacity:0; transform:translateY(14px); }} to {{ opacity:1; transform:none; }} }}
 label {{ display:block; color:var(--sub); font-size:.85rem; margin-bottom:8px; }}
 input[type=password] {{ width:100%; padding:12px 14px; border-radius:9px; border:1px solid var(--border);
@@ -1023,7 +1023,7 @@ button.ghost:hover {{ border-color:var(--accent); color:var(--accent); filter:no
 button.danger {{ background:transparent; border:1px solid rgba(248,113,113,.4); color:var(--danger); }}
 button.danger:hover {{ background:rgba(248,113,113,.12); filter:none; box-shadow:none; }}
 .msg {{ margin-top:14px; font-size:.88rem; border-radius:8px; padding:10px 12px; display:none; }}
-.msg.show {{ display:block; animation:msgIn .3s ease both; }}
+.msg.show {{ display:block; animation:msgIn .3s ease backwards; }}
 @keyframes msgIn {{ from {{ opacity:0; transform:translateY(-4px); }} }}
 .msg.err {{ background:rgba(248,113,113,.12); color:#fca5a5; border:1px solid rgba(248,113,113,.3); }}
 .msg.warn {{ background:rgba(251,191,36,.12); color:#fcd34d; border:1px solid rgba(251,191,36,.3); }}
@@ -1336,7 +1336,7 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
                        f"<input type='hidden' name='id' value='{sid}'>"
                        f"<select name='ttl' style='margin:0;padding:4px 6px;font-size:.8rem;width:auto'>{ttl_sel}</select>"
                        f"<button style='margin:0;padding:5px 10px;font-size:.8rem;width:auto'>改期</button></form>"
-                       f"<form method='post' action='/api/share/revoke' style='margin:0'>"
+                       f"<form method='post' action='/api/share/revoke' style='margin:0 0 0 6px;display:inline-flex'>"
                        f"<input type='hidden' name='id' value='{sid}'>"
                        f"<button class='danger' style='margin:0;padding:5px 12px;font-size:.8rem;width:auto'>删除</button>"
                        f"</form></td></tr>")
@@ -1352,11 +1352,10 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
                     f"</form></td></tr>")
     bak_rows = "".join(f"<tr><td>{b}</td></tr>" for b in (backups or []))
     inner = f"""<div class="card">
-{sec_block}<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="8" cy="15.5" r="4.2"/><path d="M11 12.5 20.5 3"/><path d="m15.5 6 2.5 2.5M18.5 3l2.5 2.5"/></svg> 访客通行码<span class="fold-arw"></span></h2>
+{msg_html}{sec_block}<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="8" cy="15.5" r="4.2"/><path d="M11 12.5 20.5 3"/><path d="m15.5 6 2.5 2.5M18.5 3l2.5 2.5"/></svg> 访客通行码<span class="fold-arw"></span></h2>
 <div class="fold-sec">
 <form method="post" action="/api/admin/issue_guest" style="margin:0">
 <button style="margin:0 0 14px">签发 30 分钟通行码（只读）</button></form>
-{msg_html}
 <table>{codes_rows or "<tr><td colspan='4' style='color:var(--sub)'>暂无通行码</td></tr>"}</table>
 </div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></svg> 最近登录<span class="fold-arw"></span></h2>
