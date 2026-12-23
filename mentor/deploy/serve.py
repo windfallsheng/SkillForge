@@ -712,6 +712,11 @@ button.copy-btn { width:auto; margin:0 6px 0 0; padding:5px 12px; font-size:.8re
 button.copy-btn:hover { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, transparent); filter:none; box-shadow:none; transform:none; }
 button.copy-btn.ok { color:var(--ok); border-color:var(--ok); background:rgba(74,222,128,.1); }
 td .copy-btn { margin-left:8px; vertical-align:middle; }
+/* @108-fix 通行码脱敏眼睛切换：与复制同规格小按钮 */
+button.eye-btn { width:auto; margin:0 0 0 6px; padding:5px 8px; font-size:.8rem; font-weight:500;
+  background:transparent; border:1px solid var(--border); color:var(--sub); }
+button.eye-btn:hover { border-color:var(--accent); color:var(--accent); filter:none; box-shadow:none; transform:none; }
+button.eye-btn.on { color:var(--accent); border-color:var(--accent); }
 .tbl-scroll { max-height:340px; overflow:auto; border:1px solid var(--border); border-radius:9px; margin-top:10px; }
 .tbl-scroll table { min-width:560px; margin-bottom:0; }
 .tbl-scroll th { position:sticky; top:0; z-index:2; background:var(--thead-bg); box-shadow:0 1px 0 var(--border); }
@@ -743,7 +748,7 @@ button.f-chip.on { color:var(--accent); border-color:var(--accent); background:c
   .wrap.wide .actions { gap:8px; padding:10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
 }
 /* @108-fix 自定义下拉：分享链接改期档位 select 包壳（无原生样式，七套主题自适应；覆盖全局 button 金色默认态） */
-.sel-custom { position: relative; display: inline-flex; min-width: 0; vertical-align: middle; }
+.sel-custom { position: relative; display: inline-flex; min-width: 0; vertical-align: middle; flex: none; }
 .sel-custom .sel-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
   width: auto; min-width: 0; margin: 0; padding: 4px 9px; border: 1px solid var(--border); border-radius: 7px;
   background: var(--card); color: var(--text); font-size: .8rem; font-weight: 400; cursor: pointer; text-align: left;
@@ -926,6 +931,20 @@ function buildCustomSelect(sel) {
   syncTxt();
 }
 document.querySelectorAll("select:not(.sel-custom select)").forEach(buildCustomSelect);
+/* @108-fix 通行码脱敏：默认遮罩显示，👁 点击切换明文（值在 data-full/data-mask，复制不受影响） */
+document.querySelectorAll(".eye-btn").forEach(function (b) {
+  b.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var td = b.closest("td");
+    var c = td ? td.querySelector(".code[data-full]") : null;
+    if (!c) return;
+    var shown = c.getAttribute("data-shown") === "1";
+    c.textContent = shown ? c.getAttribute("data-mask") : c.getAttribute("data-full");
+    c.setAttribute("data-shown", shown ? "0" : "1");
+    b.textContent = shown ? "👁" : "🙈";
+    b.classList.toggle("on", !shown);
+  });
+});
 """
 
 def _page(title: str, inner: str, wide: bool = False, fold_btn: bool = False) -> bytes:
@@ -1287,15 +1306,22 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
 </div>
 """
     msg_html = f'<div class="msg show {kind}">{msg}</div>' if msg else ""
+    issue_ttl_sel = "".join(
+        f"<option value='{k}' {'selected' if k == '30m' else ''}>{v}</option>"
+        for k, v in _ISSUE_TTL_LABEL.items())
     codes_rows = ""
     for c in codes:
         exp = float(c.get("expires_at", 0))
         status = "生效中" if time.time() < exp else "已过期"
-        # @107 明文留档：登录人可随时查看完整码并一键复制（旧码无 code 字段则回退脱敏显示）
+        # @107 明文留档 + @108-fix 默认脱敏：列表常显遮罩（防肩窥），👁 点击切换明文，复制始终可用
         full = c.get("code")
-        code_cell = (f"<span class='code'>{full}</span>"
-                     f"<button type='button' class='copy-btn' data-copy='{full}'>复制</button>") if full \
-            else f"<span class='code'>•••• {c.get('suffix','??')}</span>"
+        if full:
+            mask = full[:3] + "•••"
+            code_cell = (f"<span class='code' data-full='{full}' data-mask='{mask}' data-shown='0'>{mask}</span>"
+                         f"<button type='button' class='copy-btn' data-copy='{full}'>复制</button>"
+                         f"<button type='button' class='eye-btn' title='显示 / 隐藏完整通行码'>👁</button>")
+        else:
+            code_cell = f"<span class='code'>•••• {c.get('suffix','??')}</span>"
         codes_rows += (f"<tr><td>{code_cell}</td><td>{status}</td>"
                        f"<td>{time.strftime('%m-%d %H:%M', time.localtime(exp))}</td>"
                        f"<td><form method='post' action='/api/admin/revoke_guest' style='margin:0'>"
@@ -1354,8 +1380,9 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
     inner = f"""<div class="card">
 {msg_html}{sec_block}<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="8" cy="15.5" r="4.2"/><path d="M11 12.5 20.5 3"/><path d="m15.5 6 2.5 2.5M18.5 3l2.5 2.5"/></svg> 访客通行码<span class="fold-arw"></span></h2>
 <div class="fold-sec">
-<form method="post" action="/api/admin/issue_guest" style="margin:0">
-<button style="margin:0 0 14px">签发 30 分钟通行码（只读）</button></form>
+<form method="post" action="/api/admin/issue_guest" style="margin:0 0 14px;display:flex;align-items:center;gap:8px">
+<select name="ttl" style="margin:0;padding:4px 6px;font-size:.8rem;width:auto">{issue_ttl_sel}</select>
+<button style="margin:0">签发通行码（只读）</button></form>
 <table>{codes_rows or "<tr><td colspan='4' style='color:var(--sub)'>暂无通行码</td></tr>"}</table>
 </div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></svg> 最近登录<span class="fold-arw"></span></h2>
@@ -1389,6 +1416,9 @@ _CHAT_IDLE = 180          # 流式空闲超时（秒）
 SHARE_DIR = ROOT / "outputs" / "share"   # 消息分享快照（匿名只读页数据源，撤销即删）
 _SHARE_TTLS = {"7d": 7 * 86400, "30d": 30 * 86400, "forever": None}   # 分享有效期档位（forever=长期有效）
 _SHARE_TTL_LABEL = {"7d": "7 天", "30d": "30 天", "forever": "长期有效"}
+# @108-fix 通行码签发时长档位（白名单映射秒数；非法 key 回落 30 分钟）
+_ISSUE_TTLS = {"15m": 900, "30m": 1800, "1h": 3600, "2h": 7200, "6h": 21600, "12h": 43200, "1d": 86400, "7d": 604800}
+_ISSUE_TTL_LABEL = {"15m": "15 分钟", "30m": "30 分钟", "1h": "1 小时", "2h": "2 小时", "6h": "6 小时", "12h": "12 小时", "1d": "1 天", "7d": "7 天"}
 _SHARE_MAX_MSGS = 50   # 单次分享最多消息条数
 
 
@@ -2437,15 +2467,18 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"ok": True, "code": "started", "started_at": started}, 202)
 
     def _issue_guest(self):
-        code = auth.issue_guest()
+        form = self._body_form()
+        ttl_key = str(form.get("ttl", "30m"))
+        code = auth.issue_guest(_ISSUE_TTLS.get(ttl_key, 1800))
         if not code:
             self._json_err(500, "签发失败")
             return
+        label = _ISSUE_TTL_LABEL.get(ttl_key, "30 分钟")
         codes = auth.guest_status()
         history = auth.login_history()
         sessions = auth.guest_sessions()
         self._html_bytes(_admin_page(codes, history, sessions, _list_shares(), _list_bt_history(), _list_backups(),
-                                     msg=(f"通行码已签发：<span class='code'>{code}</span>（30 分钟有效）"
+                                     msg=(f"通行码已签发：<span class='code'>{code}</span>（{label}有效）"
                                           f"<button type='button' class='copy-btn' data-copy='{code}'>复制</button>"),
                                      kind="ok"))
 
