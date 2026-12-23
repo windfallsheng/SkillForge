@@ -75,16 +75,16 @@ def _slider_bg_svg(gap_x: float, gap_y: float) -> str:
         cy = random.uniform(20, 140)
         r = random.uniform(14, 30)
         deco.append(f'<path d="M {cx - r:.1f} {cy:.1f} A {r:.1f} {r:.1f} 0 0 1 {cx + r:.1f} {cy:.1f}" '
-                    f'stroke="#22304f" stroke-width="2" fill="none" opacity=".8"/>')
+                    f'stroke="var(--border)" stroke-width="2" fill="none" opacity=".8"/>')
     gx = gap_x - _PIECE / 2
     gy = gap_y - _PIECE / 2
-    slot = (f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{_PIECE}" height="{_PIECE}" rx="4" fill="#16203a"/>'
+    slot = (f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{_PIECE}" height="{_PIECE}" rx="4" fill="var(--thead-bg)"/>'
             f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{_PIECE}" height="{_PIECE}" rx="4" fill="none" '
-            f'stroke="#f0b90b" stroke-dasharray="5 4" stroke-opacity=".55"/>'
-            f'<path d="{_STAR}" transform="translate({gap_x:.1f} {gap_y:.1f})" fill="#f0b90b" fill-opacity=".3"/>')
+            f'stroke="var(--accent)" stroke-dasharray="5 4" stroke-opacity=".55"/>'
+            f'<path d="{_STAR}" transform="translate({gap_x:.1f} {gap_y:.1f})" fill="var(--accent)" fill-opacity=".3"/>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{_BG_W}" height="{_BG_H}" '
             f'viewBox="0 0 {_BG_W} {_BG_H}" preserveAspectRatio="none">'
-            f'<rect width="{_BG_W}" height="{_BG_H}" fill="#101a2f"/>'
+            f'<rect width="{_BG_W}" height="{_BG_H}" fill="var(--bg)"/>'
             + "".join(deco) + slot + "</svg>")
 
 
@@ -92,8 +92,8 @@ def _slider_piece_svg() -> str:
     """拼图块 44×44：亮底 + 金色实线框 + 金星。"""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{_PIECE}" height="{_PIECE}" '
             f'viewBox="0 0 {_PIECE} {_PIECE}">'
-            f'<rect x=".75" y=".75" width="{_PIECE - 1.5}" height="{_PIECE - 1.5}" rx="4" fill="#22304f" '
-            f'stroke="#f0b90b" stroke-width="1.5"/>'
+            f'<rect x=".75" y=".75" width="{_PIECE - 1.5}" height="{_PIECE - 1.5}" rx="4" fill="var(--thead-bg)" '
+            f'stroke="var(--accent)" stroke-width="1.5"/>'
             f'<path d="{_STAR}" transform="translate(22 22)" fill="#f9dd7d"/>'
             "</svg>")
 
@@ -587,9 +587,94 @@ def _serve_mentor_html(role: str) -> bytes:
 
 # ══════════════════ 登录 / 管理页 HTML ══════════════════
 
+# @108 七套主题变量（与首页 reference.html 同源色值，--thead-bg 为滑块/表头底色）+ 跨主题过渡；登录/管理页共用
+_THEME_CSS = """:root, [data-theme="night-gold"] {
+  --bg:#0a1929; --card:#0b1e37; --border:#0f3350; --text:#f8fafc; --sub:#94a3b8;
+  --accent:#f0b90b; --accent-2:#fbbf24; --ok:#86efac; --warn:#fcd34d; --danger:#f87171;
+  --thead-bg:rgba(240,185,11,.09);
+}
+[data-theme="tech-blue"] {
+  --bg:#06121f; --card:#08243a; --border:#0b3a5e; --text:#e6fbff; --sub:#7ea8bd;
+  --accent:#00e5ff; --accent-2:#67e8f9; --ok:#86efac; --warn:#67e8f9; --danger:#f87171;
+  --thead-bg:rgba(0,229,255,.08);
+}
+[data-theme="warm-gold"] {
+  --bg:#191309; --card:#261d10; --border:#453218; --text:#fdf6e9; --sub:#b09c7e;
+  --accent:#e8a33d; --accent-2:#f5c06a; --ok:#86efac; --warn:#f5c06a; --danger:#f87171;
+  --thead-bg:rgba(232,163,61,.09);
+}
+[data-theme="mint"] {
+  --bg:#eef4f1; --card:#ffffff; --border:#c9dcd1; --text:#1a2e26; --sub:#5b6f66;
+  --accent:#0ea371; --accent-2:#0d9c6b; --ok:#15803d; --warn:#b45309; --danger:#dc2626;
+  --thead-bg:rgba(14,163,113,.08);
+}
+[data-theme="paper"] {
+  --bg:#f6f7f9; --card:#ffffff; --border:#dfe3ea; --text:#17233a; --sub:#5b6b84;
+  --accent:#2563eb; --accent-2:#1d4ed8; --ok:#15803d; --warn:#b45309; --danger:#dc2626;
+  --thead-bg:rgba(37,99,235,.07);
+}
+[data-theme="bull-red"] {
+  --bg:#150a0d; --card:#221014; --border:#4a1f26; --text:#fdf2f2; --sub:#b98b90;
+  --accent:#e53935; --accent-2:#ff6b5e; --ok:#86efac; --warn:#ff8a80; --danger:#ff5b52;
+  --thead-bg:rgba(229,57,53,.10);
+}
+[data-theme="terminal"] {
+  --bg:#060906; --card:#0c100c; --border:#1f2b1f; --text:#e9f2e9; --sub:#8fa38f;
+  --accent:#ffb000; --accent-2:#ffcf4d; --ok:#86efac; --warn:#ffcf4d; --danger:#ff5252;
+  --thead-bg:rgba(0,230,118,.08);
+}
+body, .card, input, button, table, th, td, .brand, .wrap, a, .tbl-scroll th { transition: background-color .4s cubic-bezier(.4,0,.2,1), color .4s cubic-bezier(.4,0,.2,1), border-color .4s cubic-bezier(.4,0,.2,1), box-shadow .4s cubic-bezier(.4,0,.2,1); }
+html.theme-instant, html.theme-instant * { transition: none !important; }
+[data-theme="mint"] .card, [data-theme="paper"] .card { box-shadow: 0 4px 16px rgba(15,30,25,.08); }
+"""
+
+# @108 主题跟随 JS：读全局 key mentor-theme（首页/回测页切换即跟随），storage 事件跨页即时同步
+_THEME_JS = """
+/* @108 主题跟随：读全局 key mentor-theme（首页/回测页切换即跟随），storage 事件跨页即时同步 */
+(function () {
+  var THEMES = ["night-gold","tech-blue","warm-gold","mint","paper","bull-red","terminal"];
+  function ok(n) { return THEMES.indexOf(n) >= 0; }
+  function apply(n, instant) {
+    var root = document.documentElement;
+    if (instant) {
+      root.classList.add("theme-instant");
+      root.setAttribute("data-theme", ok(n) ? n : "night-gold");
+      void root.offsetWidth;
+      root.classList.remove("theme-instant");
+    } else {
+      root.setAttribute("data-theme", ok(n) ? n : "night-gold");
+    }
+  }
+  var saved = null;
+  try { saved = localStorage.getItem("mentor-theme"); } catch (e) {}
+  apply(saved || "night-gold", true);
+  try { window.addEventListener("storage", function (ev) {
+    if (ev.key !== "mentor-theme" || !ev.newValue || !ok(ev.newValue)) return;
+    if ((document.documentElement.getAttribute("data-theme") || "night-gold") === ev.newValue) return;
+    apply(ev.newValue, false);
+  }); } catch (e) {}
+})();
+"""
+
+# @108 分享族错误页（404/过期）七套主题变量 + 过渡
+_SHARE_ERR_CSS = """:root, [data-theme="night-gold"]{--bg:#0a1929;--tx:#f8fafc;--sub:#94a3b8;--acc:#f0b90b}
+[data-theme="tech-blue"]{--bg:#06121f;--tx:#e6fbff;--sub:#7ea8bd;--acc:#00e5ff}
+[data-theme="warm-gold"]{--bg:#191309;--tx:#fdf6e9;--sub:#b09c7e;--acc:#e8a33d}
+[data-theme="mint"]{--bg:#eef4f1;--tx:#1a2e26;--sub:#5b6f66;--acc:#0ea371}
+[data-theme="paper"]{--bg:#f6f7f9;--tx:#17233a;--sub:#5b6b84;--acc:#2563eb}
+[data-theme="bull-red"]{--bg:#150a0d;--tx:#fdf2f2;--sub:#b98b90;--acc:#e53935}
+[data-theme="terminal"]{--bg:#060906;--tx:#e9f2e9;--sub:#8fa38f;--acc:#ffb000}
+body{background:var(--bg);color:var(--sub);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0;transition:background-color .4s cubic-bezier(.4,0,.2,1),color .4s cubic-bezier(.4,0,.2,1)}
+html.theme-instant,html.theme-instant *{transition:none!important}
+.box{text-align:center;line-height:2}
+.big{font-size:3rem;color:var(--tx)}
+.sub{font-size:.9rem}
+.sub a{color:var(--acc)}
+"""
+
 _ADMIN_CSS = """/* @54 管理页增强：粘性压缩品牌条 + 全部展开收起 + 表格滚动容器 + 筛选工具行 */
 .wrap.wide .brand { display:flex; align-items:center; gap:14px; text-align:left; position:sticky; top:0; z-index:20; margin-bottom:10px; padding:12px 4px 18px;
-  background:linear-gradient(180deg, rgba(11,17,32,.97) 72%, rgba(11,17,32,0)); backdrop-filter:blur(6px); }
+  background:linear-gradient(180deg, color-mix(in srgb, var(--bg) 97%, transparent) 72%, transparent); backdrop-filter:blur(6px); }
 .wrap.wide .brand svg { width:42px; height:42px; flex:0 0 auto; }
 .wrap.wide .brand .brand-txt { flex:1; min-width:0; }
 .wrap.wide .brand h1 { font-size:1.3rem; margin:0; letter-spacing:1px; }
@@ -598,23 +683,23 @@ button.fold-all-btn { margin:0 0 0 auto; width:auto; padding:8px 14px; font-size
 /* @107 管理页小按钮：复制通行码 / 打开目录（与吊销同规格，不抢主按钮金色外观） */
 button.copy-btn { width:auto; margin:0 6px 0 0; padding:5px 12px; font-size:.8rem; font-weight:500;
   background:transparent; border:1px solid var(--border); color:var(--accent); }
-button.copy-btn:hover { border-color:var(--accent); background:rgba(240,185,11,.1); filter:none; box-shadow:none; transform:none; }
+button.copy-btn:hover { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, transparent); filter:none; box-shadow:none; transform:none; }
 button.copy-btn.ok { color:var(--ok); border-color:var(--ok); background:rgba(74,222,128,.1); }
 td .copy-btn { margin-left:8px; vertical-align:middle; }
 .tbl-scroll { max-height:340px; overflow:auto; border:1px solid var(--border); border-radius:9px; margin-top:10px; }
 .tbl-scroll table { min-width:560px; margin-bottom:0; }
-.tbl-scroll th { position:sticky; top:0; z-index:2; background:#16203a; box-shadow:0 1px 0 var(--border); }
+.tbl-scroll th { position:sticky; top:0; z-index:2; background:var(--thead-bg); box-shadow:0 1px 0 var(--border); }
 .tbl-scroll th, .tbl-scroll td { white-space:nowrap; }
 .tbl-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:12px; }
 .tbl-tools .f-chips { display:inline-flex; gap:6px; flex-wrap:wrap; }
 button.f-chip { width:auto; margin:0; padding:5px 12px; font-size:.8rem; font-weight:500; background:transparent; border:1px solid var(--border); color:var(--sub); }
-button.f-chip.on { color:var(--accent); border-color:var(--accent); background:rgba(240,185,11,.1); }
+button.f-chip.on { color:var(--accent); border-color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, transparent); }
 .tbl-tools .f-search { width:auto; flex:1; min-width:150px; max-width:260px; margin:0; padding:7px 12px !important; font-size:.85rem !important; letter-spacing:0 !important; text-transform:none !important; border-radius:8px; }
 .tbl-empty { display:none; color:var(--sub); font-size:.85rem; padding:10px 12px; border:1px dashed var(--border); border-radius:9px; margin-top:10px; }
 /* @55 底部操作栏悬浮固定：横贯视口底部不随内容滚动，按钮区与 1280 内容区对齐，内容区底部已留白不遮挡 */
 .wrap.wide .actions { position:fixed; left:0; right:0; bottom:0; z-index:40; display:flex; gap:12px;
   padding:14px max(24px, calc((100vw - 1280px)/2 + 24px)) calc(14px + env(safe-area-inset-bottom, 0px));
-  background:linear-gradient(180deg, rgba(11,17,32,.86), rgba(11,17,32,.97));
+  background:linear-gradient(180deg, color-mix(in srgb, var(--bg) 86%, transparent), color-mix(in srgb, var(--bg) 97%, transparent));
   backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border-top:1px solid var(--border); }
 .wrap.wide .actions a { box-shadow:0 8px 22px rgba(0,0,0,.38); }
 @media (max-width:760px) {
@@ -738,30 +823,30 @@ def _page(title: str, inner: str, wide: bool = False, fold_btn: bool = False) ->
 <title>{title}</title>
 <link rel="icon" href="/favicon.png" type="image/png">
 <style>
-:root {{ --bg:#0b1120; --card:#111a2e; --border:#1e2b47; --text:#e6edf7; --sub:#8b98b3; --accent:#f0b90b; --accent-2:#fbbf24; --ok:#4ade80; --warn:#fbbf24; --danger:#f87171; }}
+{_THEME_CSS}
 * {{ box-sizing:border-box; }}
 body {{ margin:0; background-color:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
   background-image:
-    repeating-linear-gradient(0deg, rgba(240,185,11,.012) 0 1px, transparent 1px 4px),
-    radial-gradient(1px 1px at 18% 22%, rgba(255,255,255,.4), transparent),
-    radial-gradient(1px 1px at 64% 12%, rgba(240,185,11,.5), transparent),
-    radial-gradient(1.5px 1.5px at 82% 38%, rgba(255,255,255,.32), transparent),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--accent) 1.2%, transparent) 0 1px, transparent 1px 4px),
+    radial-gradient(1px 1px at 18% 22%, color-mix(in srgb, var(--text) 40%, transparent), transparent),
+    radial-gradient(1px 1px at 64% 12%, color-mix(in srgb, var(--accent) 50%, transparent), transparent),
+    radial-gradient(1.5px 1.5px at 82% 38%, color-mix(in srgb, var(--text) 32%, transparent), transparent),
     radial-gradient(1px 1px at 36% 62%, rgba(168,85,247,.38), transparent),
-    radial-gradient(1px 1px at 52% 82%, rgba(240,185,11,.45), transparent),
-    radial-gradient(1.5px 1.5px at 12% 88%, rgba(255,255,255,.3), transparent),
+    radial-gradient(1px 1px at 52% 82%, color-mix(in srgb, var(--accent) 45%, transparent), transparent),
+    radial-gradient(1.5px 1.5px at 12% 88%, color-mix(in srgb, var(--text) 30%, transparent), transparent),
     radial-gradient(1px 1px at 74% 70%, rgba(0,255,136,.32), transparent),
-    radial-gradient(1px 1px at 42% 34%, rgba(240,185,11,.35), transparent),
-    linear-gradient(rgba(240,185,11,.025) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(240,185,11,.025) 1px,transparent 1px);
+    radial-gradient(1px 1px at 42% 34%, color-mix(in srgb, var(--accent) 35%, transparent), transparent),
+    linear-gradient(color-mix(in srgb, var(--accent) 2.5%, transparent) 1px,transparent 1px),
+    linear-gradient(90deg,color-mix(in srgb, var(--accent) 2.5%, transparent) 1px,transparent 1px);
   background-size:
     auto, 220px 220px, 220px 220px, 220px 220px, 220px 220px, 220px 220px, 220px 220px, 220px 220px, 220px 220px,
     60px 60px, 60px 60px;
   min-height:100vh; }}
 /* @52 五层科技氛围（同主页面）：顶部光晕 + 移动光带走伪元素，reduced-motion 关动画 */
 body::before {{ content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
-  background:radial-gradient(640px 300px at 50% -120px, rgba(240,185,11,.10), transparent); }}
+  background:radial-gradient(640px 300px at 50% -120px, color-mix(in srgb, var(--accent) 10%, transparent), transparent); }}
 body::after {{ content:''; position:fixed; left:0; right:0; top:-22%; height:150px; z-index:0; pointer-events:none;
-  background:linear-gradient(180deg, transparent, rgba(240,185,11,.012) 50%, transparent);
+  background:linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 1.2%, transparent) 50%, transparent);
   animation:mentorBand 11s linear infinite; }}
 @keyframes mentorBand {{ from {{ top:-22%; }} to {{ top:112%; }} }}
 @media (prefers-reduced-motion:reduce) {{ body::after {{ animation:none; }} }}
@@ -778,29 +863,29 @@ body::after {{ content:''; position:fixed; left:0; right:0; top:-22%; height:150
 @keyframes cardIn {{ from {{ opacity:0; transform:translateY(14px); }} to {{ opacity:1; transform:none; }} }}
 label {{ display:block; color:var(--sub); font-size:.85rem; margin-bottom:8px; }}
 input[type=password] {{ width:100%; padding:12px 14px; border-radius:9px; border:1px solid var(--border);
-  background:#0d1526; color:var(--text); font-size:.98rem; outline:none; transition:border-color .15s, box-shadow .2s; }}
-input[type=password]:focus {{ border-color:var(--accent); box-shadow:0 0 0 3px rgba(240,185,11,.15); }}
+  background:color-mix(in srgb, var(--accent) 4%, var(--card)); color:var(--text); font-size:.98rem; outline:none; transition:border-color .15s, box-shadow .2s; }}
+input[type=password]:focus {{ border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }}
 /* @43 密码可见性切换：眼睛按钮嵌在输入框右侧（不抢按钮全局样式） */
 .pwd-wrap{{position:relative;}}
 .pwd-wrap input{{padding-right:42px;}}
 .pwd-eye{{position:absolute;right:5px;top:50%;width:32px;height:32px;margin:0;padding:0;border:none;background:none;
   display:flex;align-items:center;justify-content:center;border-radius:7px;cursor:pointer;color:var(--sub);
   transform:translateY(-50%);transition:color .15s, background .15s, transform .15s;}}
-.pwd-eye:hover{{color:var(--accent);background:rgba(240,185,11,.1);box-shadow:none;filter:none;transform:translateY(-50%);}}
+.pwd-eye:hover{{color:var(--accent);background:color-mix(in srgb, var(--accent) 10%, transparent);box-shadow:none;filter:none;transform:translateY(-50%);}}
 .pwd-eye .eye-slash{{display:none;}}
 .pwd-eye.on .eye{{display:none;}}
 .pwd-eye.on .eye-slash{{display:block;}}
 .slider-wrap{{margin-top:14px;}}
-.sl-box{{position:relative;aspect-ratio:2/1;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#101a2f;}}
+.sl-box{{position:relative;aspect-ratio:2/1;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--thead-bg);}}
 .sl-bg{{position:absolute;inset:0;width:100%;height:100%;display:block;}}
 .sl-piece{{position:absolute;top:0;left:0;width:13.75%;height:27.5%;pointer-events:none;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.5);transition:left .12s ease;}}
 .sl-piece.ok{{opacity:0;transform:scale(1.15);transition:opacity .25s, transform .25s;}}
-.sl-track{{position:relative;margin-top:10px;height:48px;border-radius:9px;border:1px solid var(--border);background:#0d1526;touch-action:none;overflow:hidden;}}
-.sl-fill{{position:absolute;top:0;left:0;height:100%;width:0;border-radius:8px 0 0 8px;background:linear-gradient(90deg,rgba(240,185,11,.18),rgba(240,185,11,.42));pointer-events:none;}}
+.sl-track{{position:relative;margin-top:10px;height:48px;border-radius:9px;border:1px solid var(--border);background:color-mix(in srgb, var(--accent) 4%, var(--card));touch-action:none;overflow:hidden;}}
+.sl-fill{{position:absolute;top:0;left:0;height:100%;width:0;border-radius:8px 0 0 8px;background:linear-gradient(90deg,color-mix(in srgb, var(--accent) 18%, transparent),color-mix(in srgb, var(--accent) 42%, transparent));pointer-events:none;}}
 .sl-fill.ok{{background:linear-gradient(90deg,rgba(74,222,128,.16),rgba(74,222,128,.38));}}
 .sl-knob{{position:absolute;top:0;left:0;height:100%;width:13.75%;border-radius:8px;cursor:grab;display:flex;align-items:center;justify-content:center;color:#201a05;background:linear-gradient(135deg,#f9dd7d,#c98a12);user-select:none;-webkit-user-select:none;touch-action:none;}}
 .sl-knob:active{{cursor:grabbing;}}
-.sl-knob:focus-visible{{outline:none;box-shadow:inset 0 0 0 2px rgba(240,185,11,.55);}}
+.sl-knob:focus-visible{{outline:none;box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);}}
 .sl-knob.ok{{background:linear-gradient(135deg,#86efac,#16a34a);}}
 .sl-knob.bad{{background:linear-gradient(135deg,#fca5a5,#dc2626);}}
 .sl-hint{{color:var(--sub);font-size:.75rem;margin-top:8px;min-height:1.2em;}}
@@ -810,12 +895,12 @@ input[type=password]:focus {{ border-color:var(--accent); box-shadow:0 0 0 3px r
 .sl-box.bad{{animation:slShake .4s;}}
 .sl-box.ok{{border-color:rgba(74,222,128,.55);}}
 .sl-box.ok .sl-bg{{opacity:.55;transition:opacity .3s;}}
-.sl-box.loading::after{{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(240,185,11,.14) 50%,transparent 60%);animation:slScan 1.2s linear infinite;}}
+.sl-box.loading::after{{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,color-mix(in srgb, var(--accent) 14%, transparent) 50%,transparent 60%);animation:slScan 1.2s linear infinite;}}
 @keyframes slShake{{0%,100%{{transform:translateX(0)}}20%{{transform:translateX(-6px)}}40%{{transform:translateX(6px)}}60%{{transform:translateX(-4px)}}80%{{transform:translateX(4px)}}}}
 @keyframes slScan{{0%{{transform:translateX(-100%)}}100%{{transform:translateX(100%)}}}}
 input[type=text] {{ width:100%; padding:12px 14px; border-radius:9px; border:1px solid var(--border);
-  background:#0d1526; color:var(--text); font-size:.98rem; letter-spacing:3px; outline:none; text-transform:uppercase; transition:border-color .15s, box-shadow .2s; }}
-input[type=text]:focus {{ border-color:var(--accent); box-shadow:0 0 0 3px rgba(240,185,11,.15); }}
+  background:color-mix(in srgb, var(--accent) 4%, var(--card)); color:var(--text); font-size:.98rem; letter-spacing:3px; outline:none; text-transform:uppercase; transition:border-color .15s, box-shadow .2s; }}
+input[type=text]:focus {{ border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }}
 button {{ width:100%; margin-top:16px; padding:12px; border:none; border-radius:9px; cursor:pointer;
   background:linear-gradient(135deg,#f9dd7d,#c98a12); color:#201a05; font-size:1rem; font-weight:700;
   transition:transform .15s, box-shadow .2s, filter .2s; }}
@@ -855,7 +940,7 @@ h2.fold.off .fold-arw {{ transform:rotate(-90deg); }}
   .sl-piece {{ transition:none; }}
 }}
 {_ADMIN_CSS}
-</style></head><body><div class="wrap{wide_cls}">
+</style><script>{_THEME_JS}</script></head><body><div class="wrap{wide_cls}">
 <div class="brand">{_LOGO}<div class="brand-txt"><h1>谋定 <span class="en">MENTOR</span></h1>
 <div class="slogan">先胜而后求战 · Win before you fight.</div></div>{fold_btn_html}</div>
 {inner}
@@ -1369,9 +1454,19 @@ SHARE_PAGE_TMPL = """<!DOCTYPE html>
 <title>__TITLE__ · 谋定分享</title>
 <link rel="icon" href="/favicon.png" type="image/png">
 <style>
-:root{--bg:#0b1020;--card:#121a30;--border:#223052;--tx:#e8ecf8;--sub:#8ea0c9;--acc:#f0b45a}
+/* @108 七套主题变量（与首页同源）+ 跨主题过渡；启动读全局 key 跟随 */
+:root,[data-theme="night-gold"]{--bg:#0a1929;--card:#0b1e37;--border:#0f3350;--tx:#f8fafc;--sub:#94a3b8;--acc:#f0b90b}
+[data-theme="tech-blue"]{--bg:#06121f;--card:#08243a;--border:#0b3a5e;--tx:#e6fbff;--sub:#7ea8bd;--acc:#00e5ff}
+[data-theme="warm-gold"]{--bg:#191309;--card:#261d10;--border:#453218;--tx:#fdf6e9;--sub:#b09c7e;--acc:#e8a33d}
+[data-theme="mint"]{--bg:#eef4f1;--card:#ffffff;--border:#c9dcd1;--tx:#1a2e26;--sub:#5b6f66;--acc:#0ea371}
+[data-theme="paper"]{--bg:#f6f7f9;--card:#ffffff;--border:#dfe3ea;--tx:#17233a;--sub:#5b6b84;--acc:#2563eb}
+[data-theme="bull-red"]{--bg:#150a0d;--card:#221014;--border:#4a1f26;--tx:#fdf2f2;--sub:#b98b90;--acc:#e53935}
+[data-theme="terminal"]{--bg:#060906;--card:#0c100c;--border:#1f2b1f;--tx:#e9f2e9;--sub:#8fa38f;--acc:#ffb000}
+body,.card,.head,.body,.foot,.brand,.msg{transition:background-color .4s cubic-bezier(.4,0,.2,1),color .4s cubic-bezier(.4,0,.2,1),border-color .4s cubic-bezier(.4,0,.2,1)}
+html.theme-instant,html.theme-instant *{transition:none!important}
+[data-theme="mint"] .card,[data-theme="paper"] .card{box-shadow:0 3px 14px rgba(15,30,25,.07)}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background-color:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;padding:32px 16px 48px;background-image:repeating-linear-gradient(0deg,rgba(240,180,90,.012) 0 1px,transparent 1px 4px),radial-gradient(1px 1px at 18% 22%,rgba(255,255,255,.28),transparent),radial-gradient(1px 1px at 64% 12%,rgba(240,180,90,.35),transparent),radial-gradient(1.5px 1.5px at 82% 38%,rgba(255,255,255,.2),transparent),radial-gradient(1px 1px at 36% 62%,rgba(168,85,247,.28),transparent),radial-gradient(1px 1px at 52% 82%,rgba(240,180,90,.32),transparent),radial-gradient(1.5px 1.5px at 12% 88%,rgba(255,255,255,.2),transparent),radial-gradient(1px 1px at 74% 70%,rgba(0,255,136,.22),transparent),radial-gradient(1px 1px at 42% 34%,rgba(240,180,90,.25),transparent),radial-gradient(640px 300px at 50% -120px,rgba(240,180,90,.08),transparent),linear-gradient(rgba(240,180,90,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(240,180,90,.025) 1px,transparent 1px);background-size:auto,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,auto,60px 60px,60px 60px}
+body{background-color:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;padding:32px 16px 48px;background-image:repeating-linear-gradient(0deg,color-mix(in srgb,var(--acc) 1.2%,transparent) 0 1px,transparent 1px 4px),radial-gradient(1px 1px at 18% 22%,rgba(255,255,255,.28),transparent),radial-gradient(1px 1px at 64% 12%,color-mix(in srgb,var(--acc) 35%,transparent),transparent),radial-gradient(1.5px 1.5px at 82% 38%,rgba(255,255,255,.2),transparent),radial-gradient(1px 1px at 36% 62%,rgba(168,85,247,.28),transparent),radial-gradient(1px 1px at 52% 82%,color-mix(in srgb,var(--acc) 32%,transparent),transparent),radial-gradient(1.5px 1.5px at 12% 88%,rgba(255,255,255,.2),transparent),radial-gradient(1px 1px at 74% 70%,rgba(0,255,136,.22),transparent),radial-gradient(1px 1px at 42% 34%,color-mix(in srgb,var(--acc) 25%,transparent),transparent),radial-gradient(640px 300px at 50% -120px,color-mix(in srgb,var(--acc) 8%,transparent),transparent),linear-gradient(color-mix(in srgb,var(--acc) 2.5%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--acc) 2.5%,transparent) 1px,transparent 1px);background-size:auto,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,auto,60px 60px,60px 60px}
 .wrap{max-width:760px;margin:0 auto}
 .brand{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:.85rem;margin-bottom:20px}
 .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc)}
@@ -1380,13 +1475,13 @@ body{background-color:var(--bg);color:var(--tx);font-family:-apple-system,BlinkM
 .head .who{font-weight:700;font-size:1.05rem}
 .head .who.user{color:#7fb7ff}
 .head .who.bot{color:var(--acc)}
-.head .model{font-size:.78rem;color:var(--sub);background:rgba(255,255,255,.05);border:1px solid var(--border);padding:2px 10px;border-radius:999px}
+.head .model{font-size:.78rem;color:var(--sub);background:color-mix(in srgb,var(--acc) 8%,transparent);border:1px solid var(--border);padding:2px 10px;border-radius:999px}
 .head .time{margin-left:auto;font-size:.75rem;color:var(--sub)}
 .body{margin-top:16px;line-height:1.75;font-size:.98rem;word-break:break-word}
 .body p{margin:0 0 12px}
-.body code{background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:6px;padding:1px 7px;font-size:.88em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#cfe3ff}
-.body pre{background:#080d1a;border:1px solid var(--border);border-radius:10px;padding:14px 16px;overflow-x:auto;margin:0 0 14px}
-.body pre code{background:none;border:none;padding:0;font-size:.88rem;color:#c8d4f0}
+.body code{background:color-mix(in srgb,var(--acc) 10%,transparent);border:1px solid var(--border);border-radius:6px;padding:1px 7px;font-size:.88em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--tx)}
+.body pre{background:color-mix(in srgb,var(--acc) 6%,var(--bg));border:1px solid var(--border);border-radius:10px;padding:14px 16px;overflow-x:auto;margin:0 0 14px}
+.body pre code{background:none;border:none;padding:0;font-size:.88rem;color:var(--tx)}
 .msg+.msg{border-top:1px dashed var(--border);margin-top:26px;padding-top:24px}
 .foot{text-align:center;color:var(--sub);font-size:.75rem;margin-top:26px;line-height:1.8}
 .foot a{color:var(--sub)}
@@ -1401,6 +1496,7 @@ __MSGS__
 </div>
 <div class="foot">此页为会话「__TITLE__」的 __N__ 条消息只读快照 · __EXP__<br><a href="/">打开「谋定」投资罗盘查看完整会话</a></div>
 </div>
+<script>__THEME_JS__</script>
 </body>
 </html>
 """
@@ -1434,7 +1530,8 @@ def _share_page(rec) -> bytes:
     else:
         exp_txt = "长期有效"
     html = (SHARE_PAGE_TMPL.replace("__TITLE__", title).replace("__MSGS__", "".join(blocks))
-            .replace("__N__", str(len(blocks))).replace("__EXP__", exp_txt))
+            .replace("__N__", str(len(blocks))).replace("__EXP__", exp_txt)
+            .replace("__THEME_JS__", _THEME_JS))
     return html.encode("utf-8")
 
 
@@ -1449,20 +1546,18 @@ def _share_missing() -> bytes:
 <title>分享不存在 · 谋定</title>
 <link rel="icon" href="/favicon.png" type="image/png">
 <style>
-body{background:#0b1020;color:#8ea0c9;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0}
-.box{text-align:center;line-height:2}
-.big{font-size:3rem;color:#e8ecf8}
-.sub{font-size:.9rem}
-.sub a{color:#f0b45a}
+__SHARE_ERR_CSS__
 </style>
 </head>
 <body>
 <div class="box"><div class="big">404</div>
 <div>分享不存在或已被撤销</div>
 <div class="sub">如需查看，请向分享人索取新的链接</div></div>
+<script>__THEME_JS__</script>
 </body>
 </html>
 """
+    html = html.replace("__SHARE_ERR_CSS__", _SHARE_ERR_CSS).replace("__THEME_JS__", _THEME_JS)
     return html.encode("utf-8")
 
 
@@ -1477,20 +1572,18 @@ def _share_expired() -> bytes:
 <title>分享已过期 · 谋定</title>
 <link rel="icon" href="/favicon.png" type="image/png">
 <style>
-body{background:#0b1020;color:#8ea0c9;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0}
-.box{text-align:center;line-height:2}
-.big{font-size:3rem;color:#e8ecf8}
-.sub{font-size:.9rem}
-.sub a{color:#f0b45a}
+__SHARE_ERR_CSS__
 </style>
 </head>
 <body>
 <div class="box"><div class="big">已过期</div>
 <div>这条分享已超过有效期</div>
 <div class="sub">如需继续查看，请向分享人索取新的链接</div></div>
+<script>__THEME_JS__</script>
 </body>
 </html>
 """
+    html = html.replace("__SHARE_ERR_CSS__", _SHARE_ERR_CSS).replace("__THEME_JS__", _THEME_JS)
     return html.encode("utf-8")
 
 

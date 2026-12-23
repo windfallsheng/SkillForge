@@ -2,6 +2,15 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N`  写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（deploy/）独立记 `## deploy@X.Y.Z` 条目（版本戳见 deploy/VERSION）。
 
+## @108（2026-12-21）全页面主题同步（全局 key mentor-theme 跨页跟随）
+- 问题：首页七套主题切换后，回测报告/登录/管理/分享快照等二级页主题不变——三处主题存储割裂（首页 NS+theme、回测页 mentor-bt-theme、登录/管理/分享页固定夜金单套）
+- 方案：不每页放换肤坞——统一全局 key `mentor-theme`：首页/回测页切换时双写（原 key + 全局 key），二级页启动读全局 key + 监听 storage 事件跨页即时同步（同值跳过防回声），各页只跟随不新增切换入口
+- 首页（reference.html）：applyTheme 双写 mentor-theme；启动读 mentor-theme 优先（旧 NS+theme 回退）；补 storage 监听
+- 回测报告（deploy/core/backtest.py）：双写 mentor-theme + mentor-bt-theme（旧 key 兼容迁移）；启动读全局优先；补 storage 监听；terminal 主题强调色与首页对齐（#10b981→#ffb000）
+- 登录/管理页（deploy/serve.py _page）：单套 :root 换七套主题变量（含 --thead-bg 表头背景补全），启动读全局 + storage 跟随；浅色 mint/paper 用深色 ok/warn/danger
+- 分享快照/404/过期页：七套主题变量 + 氛围背景金色硬编码改 color-mix 变量化 + THEME_JS 注入（三页均读全局 key 跟随）
+- 版本戳 @107→@108；四处回炉（reference 模板 / qoder-cn 副本 / MyWork / deploy/web）+ Pyxis 仓库 + 华为云（部署版 deploy@1.67.0→1.68.0）
+
 ## @107（2026-12-21）通行码完整码留档 + 打开目录入口 + 历史中心补强
 - 访客通行码明文留档（auth.py）：issue_guest 额外存 code 字段、guest_status 返回明文——管理页列表从「•••• 后两位」改为显示完整码 + 每行「复制」按钮（旧码无字段回退脱敏显示），签发成功提示条同样带完整码 + 复制按钮；登录人随时可查看/转发（.auth/ 600 权限不落日志，哈希验证路径不变；明文只在 admin 管理页下发）
 - 管理页「打开目录」：回测历史/数据备份两个分区标题行右侧各加「📂 打开目录」按钮（POST /api/admin/open_dir，白名单 bt→outputs/backtest-history、backup→backup/）——本机跑服务直接弹 Finder；Linux 无图形环境返回目录路径提示（h2 内按钮防冒泡不触发分区折叠）

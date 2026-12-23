@@ -1070,12 +1070,16 @@ var THEMES = [
   ["mint", "薄荷", "#6ee7b7"],
   ["paper", "素纸", "#e8e4dc"],
   ["bull-red", "红牛", "#ef4444"],
-  ["terminal", "终端", "#10b981"]
+  ["terminal", "终端", "#ffb000"]
 ];
 function applyTheme(name) {
   var hit = THEMES.some(function (t) { return t[0] === name; });
   document.documentElement.setAttribute("data-theme", hit ? name : "night-gold");
-  try { localStorage.setItem("mentor-bt-theme", hit ? name : "night-gold"); } catch (e) {}
+  try {
+    /* @108 主题全局跟随：写同源共享 key（首页/二级页互通）；旧 key 保留兼容 */
+    localStorage.setItem("mentor-theme", hit ? name : "night-gold");
+    localStorage.setItem("mentor-bt-theme", hit ? name : "night-gold");
+  } catch (e) {}
   markSkin();
   renderCharts();
 }
@@ -1098,9 +1102,17 @@ function buildSkinPanel() {
   });
 }
 var savedTheme = null;
-try { savedTheme = localStorage.getItem("mentor-bt-theme"); } catch (e) {}
+try { /* @108 全局跟随：mentor-theme 优先（首页切过主题则跟随），旧独立 key 兜底迁移 */
+  savedTheme = localStorage.getItem("mentor-theme") || localStorage.getItem("mentor-bt-theme");
+} catch (e) {}
 applyTheme(savedTheme || "night-gold");
 buildSkinPanel();
+/* @108 跨页即时跟随：首页切换主题时本页即时同步（同值跳过防回声） */
+try { window.addEventListener("storage", function (ev) {
+  if (ev.key !== "mentor-theme" || !ev.newValue) return;
+  if ((document.documentElement.getAttribute("data-theme") || "night-gold") === ev.newValue) return;
+  applyTheme(ev.newValue);
+}); } catch (e) {}
 document.getElementById("skinBtn").addEventListener("click", function () {
   document.getElementById("skinPanel").classList.toggle("open");
 });
