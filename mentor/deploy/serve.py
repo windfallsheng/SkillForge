@@ -65,36 +65,67 @@ _STAR = ("M0,-10 L2.9,-3.1 L10,-3.1 L4.7,1.2 L6.8,9.5 L0,4.8 L-6.8,9.5 L-4.7,1.2
 
 
 def _slider_bg_svg(gap_x: float, gap_y: float) -> str:
-    """拼图背景 320×160：暗底 + 装饰圆点/弧线 + 缺口槽（虚线框 + 暗星）。"""
-    deco = []
-    for _ in range(7):
-        deco.append(f'<circle cx="{random.uniform(10, 310):.1f}" cy="{random.uniform(10, 150):.1f}" '
-                    f'r="{random.uniform(3, 9):.1f}" fill="#22304f"/>')
-    for _ in range(3):
-        cx = random.uniform(40, 280)
-        cy = random.uniform(20, 140)
-        r = random.uniform(14, 30)
-        deco.append(f'<path d="M {cx - r:.1f} {cy:.1f} A {r:.1f} {r:.1f} 0 0 1 {cx + r:.1f} {cy:.1f}" '
-                    f'stroke="var(--border)" stroke-width="2" fill="none" opacity=".8"/>')
+    """拼图背景 320×160（业内滑块验证风格）：深色纹理 + 明显缺口凹槽。
+
+    SVG 经 <img> 加载为独立文档，宿主 CSS 变量不可见（var() 会失效变黑），
+    故配色全部硬编码进 SVG 内嵌 <style>；缺口 = 凹陷阴影 + 金色高光边 + 全周轮廓 + 槽内暗星，
+    与拖动块同形状同大小，对齐时星形吻合；背景装饰避开缺口区域形成挖空感。"""
     gx = gap_x - _PIECE / 2
     gy = gap_y - _PIECE / 2
-    slot = (f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{_PIECE}" height="{_PIECE}" rx="4" fill="var(--thead-bg)"/>'
-            f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{_PIECE}" height="{_PIECE}" rx="4" fill="none" '
-            f'stroke="var(--accent)" stroke-dasharray="5 4" stroke-opacity=".55"/>'
-            f'<path d="{_STAR}" transform="translate({gap_x:.1f} {gap_y:.1f})" fill="var(--accent)" fill-opacity=".3"/>')
+
+    def in_slot(cx: float, cy: float) -> bool:
+        return gx - 7 < cx < gx + _PIECE + 7 and gy - 7 < cy < gy + _PIECE + 7
+
+    deco = []
+    for _ in range(10):
+        cx, cy = random.uniform(8, 312), random.uniform(8, 152)
+        if in_slot(cx, cy):
+            continue
+        deco.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{random.uniform(2.5, 7):.1f}" fill="var(--deco)"/>')
+    for _ in range(4):
+        cx = random.uniform(44, 276)
+        cy = random.uniform(18, 142)
+        r = random.uniform(13, 26)
+        if in_slot(cx, cy) or in_slot(cx + r, cy):
+            continue
+        deco.append(f'<path d="M {cx - r:.1f} {cy:.1f} A {r:.1f} {r:.1f} 0 0 1 {cx + r:.1f} {cy:.1f}" '
+                    f'stroke="var(--line)" stroke-width="1.6" fill="none" opacity=".75"/>')
+    slot = (
+        # 凹陷投影：暗块向下错位 2px，形成槽口内阴影
+        f'<rect x="{gx:.1f}" y="{gy + 2:.1f}" width="{_PIECE}" height="{_PIECE}" rx="5" fill="rgba(0,0,0,.55)"/>'
+        # 槽底：明显深于背景
+        f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{_PIECE}" height="{_PIECE}" rx="5" fill="var(--slot)"/>'
+        # 上缘 + 左缘金色高光（受光边，视觉凸出缺口边界）
+        f'<path d="M {gx + 6:.1f} {gy + .8:.1f} L {gx + _PIECE - 6:.1f} {gy + .8:.1f}" '
+        f'stroke="var(--hi)" stroke-width="2" stroke-linecap="round" opacity=".95"/>'
+        f'<path d="M {gx + .8:.1f} {gy + 6:.1f} L {gx + .8:.1f} {gy + _PIECE - 6:.1f}" '
+        f'stroke="var(--hi)" stroke-width="2" stroke-linecap="round" opacity=".95"/>'
+        # 下缘 + 右缘暗边（背光边）
+        f'<path d="M {gx + 6:.1f} {gy + _PIECE - .8:.1f} L {gx + _PIECE - 6:.1f} {gy + _PIECE - .8:.1f}" '
+        f'stroke="rgba(0,0,0,.6)" stroke-width="1.2" stroke-linecap="round"/>'
+        f'<path d="M {gx + _PIECE - .8:.1f} {gy + 6:.1f} L {gx + _PIECE - .8:.1f} {gy + _PIECE - 6:.1f}" '
+        f'stroke="rgba(0,0,0,.6)" stroke-width="1.2" stroke-linecap="round"/>'
+        # 全周细描边：缺口形状轮廓一目了然
+        f'<rect x="{gx + .75:.1f}" y="{gy + .75:.1f}" width="{_PIECE - 1.5}" height="{_PIECE - 1.5}" rx="4.5" '
+        f'fill="none" stroke="var(--edge)" stroke-width="1.2"/>'
+        # 槽内暗星：与拖动块金星同位，对齐时图案吻合
+        f'<path d="{_STAR}" transform="translate({gap_x:.1f} {gap_y:.1f})" fill="var(--accent)" fill-opacity=".32"/>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{_BG_W}" height="{_BG_H}" '
-            f'viewBox="0 0 {_BG_W} {_BG_H}" preserveAspectRatio="none">'
+            f'viewBox="0 0 {_BG_W} {_BG_H}">'
+            '<style>:root{--bg:#16223f;--slot:#04070f;--accent:#f0b90b;--hi:#f9dd7d;'
+            '--deco:#26365a;--line:#33446a;--edge:rgba(249,221,125,.45)}</style>'
             f'<rect width="{_BG_W}" height="{_BG_H}" fill="var(--bg)"/>'
             + "".join(deco) + slot + "</svg>")
 
 
 def _slider_piece_svg() -> str:
-    """拼图块 44×44：亮底 + 金色实线框 + 金星。"""
+    """拼图块 44×44：亮底 + 金色实线框 + 金星（与背景缺口同形状，内嵌配色不依赖宿主变量）。"""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{_PIECE}" height="{_PIECE}" '
             f'viewBox="0 0 {_PIECE} {_PIECE}">'
-            f'<rect x=".75" y=".75" width="{_PIECE - 1.5}" height="{_PIECE - 1.5}" rx="4" fill="var(--thead-bg)" '
+            '<style>:root{--card:#2a3d68;--accent:#f0b90b;--star:#f9dd7d}</style>'
+            f'<rect x=".75" y=".75" width="{_PIECE - 1.5}" height="{_PIECE - 1.5}" rx="4" fill="var(--card)" '
             f'stroke="var(--accent)" stroke-width="1.5"/>'
-            f'<path d="{_STAR}" transform="translate(22 22)" fill="#f9dd7d"/>'
+            f'<path d="{_STAR}" transform="translate(22 22)" fill="var(--star)"/>'
             "</svg>")
 
 
@@ -1358,7 +1389,7 @@ def _login_page(err: str = "", kind: str = "err", locked: str = "", last_fail: s
 <label style="margin-top:14px">再输一遍</label>
 <span class="pwd-wrap"><input type="password" name="password2" required minlength="6">{_PWD_EYE}</span>
 {_SLIDER_BLOCK}
-<button>创建并进入罗盘</button></form>{msg_html}
+<button>创建并进入 谋定</button></form>{msg_html}
 {_PWD_EYE_SCRIPT}
 </div>"""
     else:
@@ -1367,7 +1398,7 @@ def _login_page(err: str = "", kind: str = "err", locked: str = "", last_fail: s
 <label>主密码 / 访客通行码</label>
 <span class="pwd-wrap"><input type="password" name="password" required autofocus>{_PWD_EYE}</span>
 {_SLIDER_BLOCK}
-<button><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg> 进入罗盘</button></form>{msg_html}
+<button><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg> 进入 谋定</button></form>{msg_html}
 <div class="tip">朋友来访请向管理员索取 30 分钟通行码（只读）。</div>{fail_html}
 {_PWD_EYE_SCRIPT}
 </div>"""
