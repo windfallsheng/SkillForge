@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@126">
+<meta name="sf-template" content="mentor@127">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -238,7 +238,7 @@ main.grid > section { scroll-margin-top: 132px; }
 #sec-cb, #sec-ai { --acc: var(--px-acc-tool); }
 .card h2 { font-size: 1.02rem; color: var(--acc, var(--px-accent-2)); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; letter-spacing: .4px; flex-wrap: wrap; transition: color .2s; }
 /* 标题右侧统计徽章组（数据健康 / 大盘行情 / 快照 / 信号 / 持仓 / 阶梯） */
-.h-stats { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.h-stats { margin-left: auto; flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .h-stat {
   display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 9px;
   border-radius: 999px; border: 1px solid var(--px-border);
@@ -304,6 +304,8 @@ main.grid > section { scroll-margin-top: 132px; }
 .fs-btn:hover { color: var(--px-accent-2); border-color: var(--px-accent); }
 /* @44 箭头与全屏按钮间距收紧：h2 flex gap 8px 对箭头↔按钮也生效，负 margin 拉回 4px 呼吸感 */
 .fold-arw { margin-right: -4px; }
+/* @127 标题按钮组（折叠箭头+全屏）收进单一 flex 项钉在行尾永不换行；溢出时左侧徽章组收缩换行 */
+.sec-ops { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
 /* @44 无统计徽章的卡片（AI 隔离区/转债双低等）：弹性占位把箭头顶到标题最右 */
 .h-spacer { flex: 1 1 4px; min-width: 4px; }
 .card.fs {
@@ -6708,16 +6710,20 @@ function initCardFold() {
       sp.className = "h-spacer";
       h2.appendChild(sp);
     }
+    /* @127 箭头+全屏收进 .sec-ops 单一 flex 项：按钮组钉行尾永不换行，全屏按钮展开时挤压左侧徽章组换行 */
+    var ops = document.createElement("span");
+    ops.className = "sec-ops";
     var arw = document.createElement("span");
     arw.className = "fold-arw";
     arw.title = "收起 / 展开";
-    h2.appendChild(arw);
+    ops.appendChild(arw);
     /* @41 卡片全屏查看按钮（⛶），ESC 退出 */
     var fs = document.createElement("span");
     fs.className = "fs-btn";
     fs.title = "全屏查看";
     fs.textContent = "⛶";
-    h2.appendChild(fs);
+    ops.appendChild(fs);
+    h2.appendChild(ops);
     fs.addEventListener("click", function (e) {
       e.stopPropagation();
       var on = !c.classList.contains("fs");
