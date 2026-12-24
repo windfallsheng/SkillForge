@@ -13,7 +13,6 @@ import base64
 import csv
 import hashlib
 import json
-import math
 import os
 import random
 import re
@@ -64,102 +63,39 @@ _BG_W, _BG_H, _PIECE = 320, 160, 44
 _STAR = ("M0,-10 L2.9,-3.1 L10,-3.1 L4.7,1.2 L6.8,9.5 L0,4.8 L-6.8,9.5 L-4.7,1.2 "
          "L-10,-3.1 L-2.9,-3.1 Z")
 
-# @109 拼图多形状（业内极验/阿里云盾风格）：每次随机一种轮廓 + 随机旋转角，
-# 缺口与拖动块同形状同角度，对齐时星形吻合；round 为圆角方块（旧版唯一形态）。
-_SHAPES = ("round", "circle", "triangle", "pentagon", "hexagon", "star5", "diamond")
 
-
-def _poly_path(pts) -> str:
-    return "M" + " ".join(f"{x:.1f} {y:.1f}" for x, y in pts) + "Z"
-
-
-def _shape_path_d(shape: str) -> str:
-    """形状轮廓 path（中心 0,0、外接半径 20，随 44×44 画布任意旋转不越界）。"""
-    r = 20.0
-    if shape == "circle":
-        return f"M0,{-r:.1f} A{r:.1f},{r:.1f} 0 1 1 0,{r:.1f} A{r:.1f},{r:.1f} 0 1 1 0,{-r:.1f} Z"
-    if shape == "triangle":
-        return _poly_path([(0, -r), (r * .866, r * .5), (-r * .866, r * .5)])
-    if shape == "pentagon":
-        return _poly_path([(r * math.cos(math.radians(90 + 72 * i)), -r * math.sin(math.radians(90 + 72 * i)))
-                           for i in range(5)])
-    if shape == "hexagon":
-        return _poly_path([(r * math.cos(math.radians(90 + 60 * i)), -r * math.sin(math.radians(90 + 60 * i)))
-                           for i in range(6)])
-    if shape == "star5":
-        pts = []
-        for i in range(10):
-            rad = r if i % 2 == 0 else r * .41
-            a = math.radians(90 + 36 * i)
-            pts.append((rad * math.cos(a), -rad * math.sin(a)))
-        return _poly_path(pts)
-    if shape == "diamond":
-        return _poly_path([(0, -r), (r * .82, 0), (0, r), (-r * .82, 0)])
-    return (f"M{-r + 5:.1f},{-r:.1f} H{r - 5:.1f} Q{r:.1f},{-r:.1f} {r:.1f},{-r + 5:.1f} "
-            f"V{r - 5:.1f} Q{r:.1f},{r:.1f} {r - 5:.1f},{r:.1f} H{-r + 5:.1f} "
-            f"Q{-r:.1f},{r:.1f} {-r:.1f},{r - 5:.1f} V{-r + 5:.1f} Q{-r:.1f},{-r:.1f} {-r + 5:.1f},{-r:.1f} Z")
-
-
-def _slider_bg_svg(gap_x: float, gap_y: float, shape: str = "round", rot: float = 0.0) -> str:
-    """拼图背景 320×160（业内滑块验证风格）：深色纹理 + 明显缺口凹槽。
-
-    SVG 经 <img> 加载为独立文档，宿主 CSS 变量不可见（var() 会失效变黑），
-    故配色全部硬编码进 SVG 内嵌 <style>；缺口 = 凹陷阴影 + 金色高光边 + 全周轮廓 + 槽内暗星，
-    与拖动块同形状同大小，对齐时星形吻合；背景装饰避开缺口区域形成挖空感。"""
+def _slider_bg_svg(gap_x: float, gap_y: float) -> str:
+    """拼图背景 320×160：暗底 + 装饰圆点/弧线 + 缺口槽（虚线框 + 暗星）。"""
+    deco = []
+    for _ in range(7):
+        deco.append(f'<circle cx="{random.uniform(10, 310):.1f}" cy="{random.uniform(10, 150):.1f}" '
+                    f'r="{random.uniform(3, 9):.1f}" fill="#22304f"/>')
+    for _ in range(3):
+        cx = random.uniform(40, 280)
+        cy = random.uniform(20, 140)
+        r = random.uniform(14, 30)
+        deco.append(f'<path d="M {cx - r:.1f} {cy:.1f} A {r:.1f} {r:.1f} 0 0 1 {cx + r:.1f} {cy:.1f}" '
+                    f'stroke="#22304f" stroke-width="2" fill="none" opacity=".8"/>')
     gx = gap_x - _PIECE / 2
     gy = gap_y - _PIECE / 2
-
-    def in_slot(cx: float, cy: float) -> bool:
-        return (cx - gap_x) ** 2 + (cy - gap_y) ** 2 < 27 ** 2
-
-    deco = []
-    for _ in range(10):
-        cx, cy = random.uniform(8, 312), random.uniform(8, 152)
-        if in_slot(cx, cy):
-            continue
-        deco.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{random.uniform(2.5, 7):.1f}" fill="var(--deco)"/>')
-    for _ in range(4):
-        cx = random.uniform(44, 276)
-        cy = random.uniform(18, 142)
-        r = random.uniform(13, 26)
-        if in_slot(cx, cy) or in_slot(cx + r, cy):
-            continue
-        deco.append(f'<path d="M {cx - r:.1f} {cy:.1f} A {r:.1f} {r:.1f} 0 0 1 {cx + r:.1f} {cy:.1f}" '
-                    f'stroke="var(--line)" stroke-width="1.6" fill="none" opacity=".75"/>')
-    d = _shape_path_d(shape)
-    slot = (
-        f'<g transform="translate({gap_x:.1f} {gap_y:.1f}) rotate({rot:.1f})">'
-        # 凹陷投影：同形状暗块向下错位 2.2px，形成槽口内阴影
-        f'<path d="{d}" transform="translate(0 2.2)" fill="rgba(0,0,0,.55)"/>'
-        # 槽底：明显深于背景
-        f'<path d="{d}" fill="var(--slot)"/>'
-        # 左上金色高光（受光边，视觉凸出缺口边界）
-        f'<path d="{d}" transform="translate(-1.2 -1.2)" fill="none" stroke="var(--hi)" stroke-width="2" opacity=".9"/>'
-        # 右下暗边（背光边）
-        f'<path d="{d}" transform="translate(1.5 1.5)" fill="none" stroke="rgba(0,0,0,.65)" stroke-width="1.6"/>'
-        # 全周细描边：缺口形状轮廓一目了然
-        f'<path d="{d}" fill="none" stroke="var(--edge)" stroke-width="1.3"/>'
-        # 槽内暗星：与拖动块金星同位同角度，对齐时图案吻合
-        f'<path d="{_STAR}" fill="var(--accent)" fill-opacity=".32"/>'
-        '</g>')
+    slot = (f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{_PIECE}" height="{_PIECE}" rx="4" fill="#16203a"/>'
+            f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{_PIECE}" height="{_PIECE}" rx="4" fill="none" '
+            f'stroke="#f0b90b" stroke-dasharray="5 4" stroke-opacity=".55"/>'
+            f'<path d="{_STAR}" transform="translate({gap_x:.1f} {gap_y:.1f})" fill="#f0b90b" fill-opacity=".3"/>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{_BG_W}" height="{_BG_H}" '
-            f'viewBox="0 0 {_BG_W} {_BG_H}">'
-            '<style>:root{--bg:#16223f;--slot:#04070f;--accent:#f0b90b;--hi:#f9dd7d;'
-            '--deco:#26365a;--line:#33446a;--edge:rgba(249,221,125,.45)}</style>'
-            f'<rect width="{_BG_W}" height="{_BG_H}" fill="var(--bg)"/>'
+            f'viewBox="0 0 {_BG_W} {_BG_H}" preserveAspectRatio="none">'
+            f'<rect width="{_BG_W}" height="{_BG_H}" fill="#101a2f"/>'
             + "".join(deco) + slot + "</svg>")
 
 
-def _slider_piece_svg(shape: str = "round", rot: float = 0.0) -> str:
-    """拼图块 44×44：亮底 + 金色实线框 + 金星（与背景缺口同形状同角度，内嵌配色不依赖宿主变量）。"""
-    d = _shape_path_d(shape)
+def _slider_piece_svg() -> str:
+    """拼图块 44×44：亮底 + 金色实线框 + 金星。"""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{_PIECE}" height="{_PIECE}" '
             f'viewBox="0 0 {_PIECE} {_PIECE}">'
-            '<style>:root{--card:#2a3d68;--accent:#f0b90b;--star:#f9dd7d}</style>'
-            f'<g transform="translate(22 22) rotate({rot:.1f})">'
-            f'<path d="{d}" fill="var(--card)" stroke="var(--accent)" stroke-width="1.5"/>'
-            f'<path d="{_STAR}" fill="var(--star)"/>'
-            '</g></svg>')
+            f'<rect x=".75" y=".75" width="{_PIECE - 1.5}" height="{_PIECE - 1.5}" rx="4" fill="#22304f" '
+            f'stroke="#f0b90b" stroke-width="1.5"/>'
+            f'<path d="{_STAR}" transform="translate(22 22)" fill="#f9dd7d"/>'
+            "</svg>")
 
 
 def _issue_slider() -> tuple[str, float, float]:
@@ -389,9 +325,18 @@ def _sync_holdings_json() -> None:
                     "note": r.get("note", ""),
                     "current_price": float(r.get("current_price", 0) or 0),
                 })
+    out = {"positions": positions, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S+08:00")}
+    # @114 保留 history：CSV 不承载清仓历史，重建时合并旧 JSON 的 history 防止丢失
+    hj = DATA_DIR / "holdings.json"
+    if hj.exists():
+        try:
+            old = json.loads(hj.read_text(encoding="utf-8"))
+            if isinstance(old, dict) and isinstance(old.get("history"), list):
+                out["history"] = old["history"]
+        except Exception:
+            pass
     (DATA_DIR / "holdings.json").write_text(
-        json.dumps({"positions": positions, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S+08:00")},
-                   ensure_ascii=False, indent=2), encoding="utf-8")
+        json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def _sync_presets_json(cfg: dict) -> None:
@@ -604,49 +549,6 @@ def _list_backups() -> list:
         return []
     return sorted((p.name for p in bdir.glob("*.bak-*")), reverse=True)
 
-
-def _open_in_host(d: Path):
-    """@107 在服务主机上打开目录（本地跑=用户自己的 Mac 弹 Finder；云端 Linux 无图形环境只回路径）。
-    返回 (已执行打开, 提示文本)。"""
-    import platform
-    sys_name = platform.system()
-    if sys_name == "Darwin":
-        subprocess.Popen(["open", str(d)])
-        return True, ""
-    if sys_name == "Windows":
-        subprocess.Popen(["explorer", str(d)])
-        return True, ""
-    if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
-        subprocess.Popen(["xdg-open", str(d)])
-        return True, ""
-    return False, str(d)
-
-# @108-fix 服务主机能否弹文件管理器（启动后探测一次并缓存）：本机桌面=按钮弹目录；无头服务器=只显示路径徽章
-_HOST_CAN_OPEN_CACHE = None
-
-
-def _host_can_open() -> bool:
-    global _HOST_CAN_OPEN_CACHE
-    if _HOST_CAN_OPEN_CACHE is None:
-        import platform
-        n = platform.system()
-        _HOST_CAN_OPEN_CACHE = n in ("Darwin", "Windows") or bool(
-            os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
-    return _HOST_CAN_OPEN_CACHE
-
-
-def _dir_action(key: str) -> str:
-    """@108-fix 「打开目录」入口：服务主机无图形环境时按钮无意义，改显示目录路径徽章。"""
-    targets = {"bt": OUT_DIR / "backtest-history", "backup": ROOT / "backup"}
-    d = targets.get(key)
-    if d is None:
-        return ""
-    if _host_can_open():
-        return (f"<form method='post' action='/api/admin/open_dir' style='margin:0 0 0 auto'>"
-                f"<input type='hidden' name='dir' value='{key}'>"
-                f"<button type='submit' class='copy-btn' style='margin:0' title='在本机打开目录'>📂 打开目录</button></form>")
-    return (f"<span class='dir-badge' title='服务器无图形界面，目录路径（SSH 可查）'>📁 {d}</span>")
-
 # ══════════════════ 页面实例 ID ══════════════════
 
 def _page_instance_id() -> str:
@@ -677,50 +579,43 @@ def _serve_mentor_html(role: str) -> bytes:
 
 # ══════════════════ 登录 / 管理页 HTML ══════════════════
 
-# @108 七套主题变量（与首页 reference.html 同源色值，--thead-bg 为滑块/表头底色）+ 跨主题过渡；登录/管理页共用
-_THEME_CSS = """:root, [data-theme="night-gold"] {
+# @108 七套主题变量（与首页 reference.html 同源色值）+ 跨主题过渡；登录/管理/分享/404 页共用
+_THEME_CSS = """
+:root, [data-theme="night-gold"] {
   --bg:#0a1929; --card:#0b1e37; --border:#0f3350; --text:#f8fafc; --sub:#94a3b8;
   --accent:#f0b90b; --accent-2:#fbbf24; --ok:#86efac; --warn:#fcd34d; --danger:#f87171;
-  --thead-bg:rgba(240,185,11,.09);
 }
 [data-theme="tech-blue"] {
   --bg:#06121f; --card:#08243a; --border:#0b3a5e; --text:#e6fbff; --sub:#7ea8bd;
   --accent:#00e5ff; --accent-2:#67e8f9; --ok:#86efac; --warn:#67e8f9; --danger:#f87171;
-  --thead-bg:rgba(0,229,255,.08);
 }
 [data-theme="warm-gold"] {
   --bg:#191309; --card:#261d10; --border:#453218; --text:#fdf6e9; --sub:#b09c7e;
   --accent:#e8a33d; --accent-2:#f5c06a; --ok:#86efac; --warn:#f5c06a; --danger:#f87171;
-  --thead-bg:rgba(232,163,61,.09);
 }
 [data-theme="mint"] {
   --bg:#eef4f1; --card:#ffffff; --border:#c9dcd1; --text:#1a2e26; --sub:#5b6f66;
   --accent:#0ea371; --accent-2:#0d9c6b; --ok:#15803d; --warn:#b45309; --danger:#dc2626;
-  --thead-bg:rgba(14,163,113,.08);
 }
 [data-theme="paper"] {
   --bg:#f6f7f9; --card:#ffffff; --border:#dfe3ea; --text:#17233a; --sub:#5b6b84;
   --accent:#2563eb; --accent-2:#1d4ed8; --ok:#15803d; --warn:#b45309; --danger:#dc2626;
-  --thead-bg:rgba(37,99,235,.07);
 }
 [data-theme="bull-red"] {
   --bg:#150a0d; --card:#221014; --border:#4a1f26; --text:#fdf2f2; --sub:#b98b90;
   --accent:#e53935; --accent-2:#ff6b5e; --ok:#86efac; --warn:#ff8a80; --danger:#ff5b52;
-  --thead-bg:rgba(229,57,53,.10);
 }
 [data-theme="terminal"] {
   --bg:#060906; --card:#0c100c; --border:#1f2b1f; --text:#e9f2e9; --sub:#8fa38f;
   --accent:#ffb000; --accent-2:#ffcf4d; --ok:#86efac; --warn:#ffcf4d; --danger:#ff5252;
-  --thead-bg:rgba(0,230,118,.08);
 }
-body, .card, input, button, table, th, td, .brand, .wrap, a, .tbl-scroll th { transition: background-color .4s cubic-bezier(.4,0,.2,1), color .4s cubic-bezier(.4,0,.2,1), border-color .4s cubic-bezier(.4,0,.2,1), box-shadow .4s cubic-bezier(.4,0,.2,1); }
+body, .card, input, button, table, th, td, .brand, .wrap, a { transition: background-color .4s cubic-bezier(.4,0,.2,1), color .4s cubic-bezier(.4,0,.2,1), border-color .4s cubic-bezier(.4,0,.2,1), box-shadow .4s cubic-bezier(.4,0,.2,1); }
 html.theme-instant, html.theme-instant * { transition: none !important; }
 [data-theme="mint"] .card, [data-theme="paper"] .card { box-shadow: 0 4px 16px rgba(15,30,25,.08); }
 """
 
 # @108 主题跟随 JS：读全局 key mentor-theme（首页/回测页切换即跟随），storage 事件跨页即时同步
-_THEME_JS = """
-/* @108 主题跟随：读全局 key mentor-theme（首页/回测页切换即跟随），storage 事件跨页即时同步 */
+_THEME_JS = """<script>
 (function () {
   var THEMES = ["night-gold","tech-blue","warm-gold","mint","paper","bull-red","terminal"];
   function ok(n) { return THEMES.indexOf(n) >= 0; }
@@ -744,516 +639,55 @@ _THEME_JS = """
     apply(ev.newValue, false);
   }); } catch (e) {}
 })();
-"""
+</script>"""
 
-# @108 分享族错误页（404/过期）七套主题变量 + 过渡
-_SHARE_ERR_CSS = """:root, [data-theme="night-gold"]{--bg:#0a1929;--tx:#f8fafc;--sub:#94a3b8;--acc:#f0b90b}
-[data-theme="tech-blue"]{--bg:#06121f;--tx:#e6fbff;--sub:#7ea8bd;--acc:#00e5ff}
-[data-theme="warm-gold"]{--bg:#191309;--tx:#fdf6e9;--sub:#b09c7e;--acc:#e8a33d}
-[data-theme="mint"]{--bg:#eef4f1;--tx:#1a2e26;--sub:#5b6f66;--acc:#0ea371}
-[data-theme="paper"]{--bg:#f6f7f9;--tx:#17233a;--sub:#5b6b84;--acc:#2563eb}
-[data-theme="bull-red"]{--bg:#150a0d;--tx:#fdf2f2;--sub:#b98b90;--acc:#e53935}
-[data-theme="terminal"]{--bg:#060906;--tx:#e9f2e9;--sub:#8fa38f;--acc:#ffb000}
-body{background:var(--bg);color:var(--sub);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0;transition:background-color .4s cubic-bezier(.4,0,.2,1),color .4s cubic-bezier(.4,0,.2,1)}
-html.theme-instant,html.theme-instant *{transition:none!important}
-.box{text-align:center;line-height:2}
-.big{font-size:3rem;color:var(--tx)}
-.sub{font-size:.9rem}
-.sub a{color:var(--acc)}
-"""
 
-_ADMIN_CSS = """/* @54 管理页增强：粘性压缩品牌条 + 全部展开收起 + 表格滚动容器 + 筛选工具行 */
-.wrap.wide .brand { display:flex; align-items:center; gap:14px; text-align:left; position:sticky; top:0; z-index:20; margin-bottom:10px; padding:12px 4px 18px;
-  background:linear-gradient(180deg, color-mix(in srgb, var(--bg) 97%, transparent) 72%, transparent); backdrop-filter:blur(6px); }
-.wrap.wide .brand svg { width:42px; height:42px; flex:0 0 auto; }
-.wrap.wide .brand .brand-txt { flex:1; min-width:0; }
-.wrap.wide .brand h1 { font-size:1.3rem; margin:0; letter-spacing:1px; }
-.wrap.wide .brand .slogan { font-size:.78rem; margin-top:2px; }
-button.fold-all-btn { margin:0 0 0 auto; width:auto; padding:8px 14px; font-size:.85rem; flex:0 0 auto; }
-/* @107 管理页小按钮：复制通行码 / 打开目录（与吊销同规格，不抢主按钮金色外观） */
-button.copy-btn { width:auto; margin:0 6px 0 0; padding:5px 12px; font-size:.8rem; font-weight:500;
-  background:transparent; border:1px solid var(--border); color:var(--accent); }
-button.copy-btn:hover { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, transparent); filter:none; box-shadow:none; transform:none; }
-button.copy-btn.ok { color:var(--ok); border-color:var(--ok); background:rgba(74,222,128,.1); }
-td .copy-btn { margin-left:8px; vertical-align:middle; }
-/* @108-fix 通行码脱敏眼睛切换：与复制同规格小按钮 */
-button.eye-btn { width:auto; margin:0 0 0 6px; padding:5px 8px; font-size:.8rem; font-weight:500;
-  background:transparent; border:1px solid var(--border); color:var(--sub); }
-button.eye-btn:hover { border-color:var(--accent); color:var(--accent); filter:none; box-shadow:none; transform:none; }
-button.eye-btn.on { color:var(--accent); border-color:var(--accent); }
-.tbl-scroll { max-height:340px; overflow:auto; border:1px solid var(--border); border-radius:9px; margin-top:10px; }
-.tbl-scroll table { min-width:560px; margin-bottom:0; }
-.tbl-scroll th { position:sticky; top:0; z-index:2; background:var(--thead-bg); box-shadow:0 1px 0 var(--border); }
-.tbl-scroll th, .tbl-scroll td { white-space:nowrap; }
-.tbl-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:12px; }
-.tbl-tools .f-chips { display:inline-flex; gap:6px; flex-wrap:wrap; }
-button.f-chip { width:auto; margin:0; padding:5px 12px; font-size:.8rem; font-weight:500; background:transparent; border:1px solid var(--border); color:var(--sub); }
-button.f-chip.on { color:var(--accent); border-color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, transparent); }
-.tbl-tools .f-search { width:auto; flex:1; min-width:150px; max-width:260px; margin:0; padding:7px 12px !important; font-size:.85rem !important; letter-spacing:0 !important; text-transform:none !important; border-radius:8px; }
-.tbl-empty { display:none; color:var(--sub); font-size:.85rem; padding:10px 12px; border:1px dashed var(--border); border-radius:9px; margin-top:10px; }
-/* @55 底部操作栏悬浮卡片：与内容区同宽居中悬浮于页面底部，内容区底部已留白不遮挡；
-   @111 同宽卡片：width 对齐内容区内容盒（1280 容器减左右 24px padding = 1232；小屏 100%-48）、四角圆角 18、四周投影完全悬浮、按钮区内缩 20px；
-   滚动到最底部触底脉冲轻弹（对称首页标题栏到顶呼出），继续上滚带阻尼下沉回弹 */
-.wrap.wide .actions { position:fixed; left:0; right:0; margin:0 auto; bottom:14px; z-index:40; display:flex; gap:12px;
-  width:min(1232px, calc(100% - 48px));
-  padding:14px 20px;
-  background:linear-gradient(180deg, color-mix(in srgb, var(--bg) 92%, transparent), color-mix(in srgb, var(--bg) 99%, transparent));
-  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
-  border-radius:18px;
-  box-shadow:0 -12px 28px -10px rgba(0,0,0,.5), 0 -3px 12px rgba(0,0,0,.22), 0 14px 30px -14px rgba(0,0,0,.4);
-  will-change:transform; }
-[data-theme="mint"] .wrap.wide .actions, [data-theme="paper"] .wrap.wide .actions {
-  box-shadow:0 -12px 28px -12px rgba(15,30,25,.22), 0 -3px 12px rgba(15,30,25,.1), 0 14px 30px -16px rgba(15,30,25,.14); }
-@keyframes barPulse { 0% { transform:translateY(0); } 32% { transform:translateY(12px); } 62% { transform:translateY(-4px); } 100% { transform:translateY(0); } }
-.wrap.wide .actions.bar-pulse { animation:barPulse .52s cubic-bezier(.36,.07,.19,.97); }
-.wrap.wide .actions a { box-shadow:0 8px 22px rgba(0,0,0,.38); }
-@media (max-width:760px) {
-  .wrap.wide { padding:36px 12px 112px; }
-  .wrap.wide .brand { gap:10px; padding:8px 2px 14px; }
-  .wrap.wide .brand svg { width:34px; height:34px; }
-  .wrap.wide .brand h1 { font-size:1.12rem; }
-  .wrap.wide .brand .slogan { display:none; }
-  .wrap.wide .card { padding:18px 14px; }
-  .tbl-scroll { max-height:280px; }
-  table { font-size:.8rem; }
-  th, td { padding:7px 8px; }
-  .tbl-tools .f-search { min-width:120px; max-width:170px; }
-  button.fold-all-btn { padding:7px 10px; font-size:.78rem; }
-  .wrap.wide .actions { gap:8px; width:calc(100% - 24px); padding:10px 12px; bottom:calc(12px + env(safe-area-inset-bottom, 0px)); border-radius:14px; }
-}
-/* @108-fix 自定义下拉：分享链接改期档位 select 包壳（无原生样式，七套主题自适应；覆盖全局 button 金色默认态） */
-.sel-custom { position: relative; display: inline-flex; min-width: 0; vertical-align: middle; flex: none; }
-.sel-custom .sel-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
-  width: auto; min-width: 0; margin: 0; padding: 4px 9px; border: 1px solid var(--border); border-radius: 7px;
-  background: var(--card); color: var(--text); font-size: .8rem; font-weight: 400; cursor: pointer; text-align: left;
-  transition: border-color .15s; }
-.sel-custom .sel-btn .sel-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sel-custom .sel-btn .sel-arrow { color: var(--sub); font-size: .62rem; flex: none; transition: transform .18s; }
-.sel-custom .sel-btn.on .sel-arrow { transform: rotate(180deg); }
-.sel-custom .sel-btn:hover, .sel-custom .sel-btn.on { border-color: var(--accent); transform: none; filter: none; box-shadow: none; }
-.sel-list { position: fixed; z-index: 500; max-height: 220px; overflow-y: auto; padding: 5px;
-  background: var(--card); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
-.sel-list .sel-opt { display: block; width: 100%; margin: 0; padding: 6px 10px; border: 0; border-radius: 6px;
-  background: transparent; color: var(--sub); font-size: .8rem; font-weight: 400; cursor: pointer; text-align: left; white-space: nowrap; }
-.sel-list .sel-opt:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); transform: none; filter: none; box-shadow: none; }
-.sel-list .sel-opt.on { color: var(--accent); font-weight: 700; background: color-mix(in srgb, var(--accent) 14%, transparent); }
-/* @108-fix 服务器目录徽章：无图形环境时替代「打开目录」按钮 */
-.dir-badge { margin:0 0 0 auto; font-size:.75rem; color:var(--sub); font-family:ui-monospace,Menlo,monospace;
-  padding:3px 9px; border:1px dashed var(--border); border-radius:7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:46%; }
-/* @108-fix 行操作即时反馈：按钮成功/失败闪烁 + 有效期单元格高亮脉冲 */
-button.btn-flash-ok { background: var(--ok) !important; border-color: var(--ok) !important; color: #fff !important; transform: none !important; filter: none !important; box-shadow: none !important; }
-button.btn-flash-err { background: var(--danger) !important; border-color: var(--danger) !important; color: #fff !important; transform: none !important; filter: none !important; box-shadow: none !important; }
-/* @108-fix 操作列整齐化：单元格内按钮组水平居中；下拉按钮统一最小宽度（适应最长档位文案，切换时间不变形） */
-td.op-cell, th.op-cell { text-align: center; width: 1%; }
-td.op-cell form, td.op-cell > a { vertical-align: middle; }
-.sel-custom .sel-btn { min-width: 96px; }
-@keyframes cellPulse { 0% { background: color-mix(in srgb, var(--ok) 30%, transparent); } 100% { background: transparent; } }
-.cell-pulse { animation: cellPulse 1.2s ease; }
-"""
-
-_ADMIN_JS = """/* @54 管理页增强：表格滚动容器 + 筛选工具行 + 全部展开收起 */
-/* @107 复制按钮：data-copy 一键复制通行码（clipboard 失败降级 execCommand） */
-document.querySelectorAll('[data-copy]').forEach(function (b) {
-  b.addEventListener('click', function (e) {
-    e.stopPropagation();
-    var t = b.getAttribute('data-copy') || '';
-    var done = function () {
-      var o = b.textContent; b.textContent = '已复制 ✓'; b.classList.add('ok');
-      setTimeout(function () { b.textContent = o; b.classList.remove('ok'); }, 1300);
-    };
-    var fb = function () {
-      var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); done(); } catch (err) {}
-      document.body.removeChild(ta);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(t).then(done, fb);
-    } else fb();
-  });
-});
-/* @107 h2 标题行内的表单/按钮不触发分区折叠 */
-document.querySelectorAll('h2.fold form, h2.fold button').forEach(function (el) {
-  el.addEventListener('click', function (e) { e.stopPropagation(); });
-});
-(function () {
-  /* 表格包滚动容器（横向滚动 + 纵向限高 + 吸顶表头） */
-  document.querySelectorAll('.fold-sec > table').forEach(function (tb) {
-    var d = document.createElement('div');
-    d.className = 'tbl-scroll';
-    tb.parentNode.insertBefore(d, tb);
-    d.appendChild(tb);
-  });
-  /* 按区块注入筛选工具行（文本搜索；最近登录加成功/失败状态筛选） */
-  var PLACEHOLDER = { '安全态势': '筛选 IP / 位置', '最近登录': '筛选 IP / 位置 / 原因', '分享链接': '筛选链接 / 会话', '回测历史': '筛选区间 / 收益' };
-  document.querySelectorAll('h2.fold').forEach(function (h) {
-    var sec = h.nextElementSibling;
-    if (!sec || !sec.classList || !sec.classList.contains('fold-sec')) return;
-    var name = h.textContent.replace(/\\s+/g, '');
-    var ph = '';
-    Object.keys(PLACEHOLDER).forEach(function (k) { if (name.indexOf(k) >= 0) ph = PLACEHOLDER[k]; });
-    if (!ph) return;
-    var tools = document.createElement('div');
-    tools.className = 'tbl-tools';
-    var html = '';
-    if (name.indexOf('最近登录') >= 0) {
-      html = '<span class="f-chips"><button type="button" class="f-chip on" data-v="all">全部</button><button type="button" class="f-chip" data-v="ok">成功</button><button type="button" class="f-chip" data-v="fail">失败</button></span>';
-    }
-    html += '<input type="text" class="f-search" placeholder="' + ph + '" autocomplete="off">';
-    tools.innerHTML = html;
-    var em = document.createElement('div');
-    em.className = 'tbl-empty';
-    em.textContent = '无匹配记录';
-    sec.insertBefore(em, sec.firstChild);
-    sec.insertBefore(tools, sec.firstChild);
-    var tbl = sec.querySelector('.tbl-scroll table');
-    var q = tools.querySelector('.f-search');
-    var state = 'all';
-    function applyFilter() {
-      if (!tbl) return;
-      var rows = tbl.querySelectorAll('tbody tr');
-      var kw = q.value.trim().toLowerCase();
-      var empty = true;
-      Array.prototype.forEach.call(rows, function (r) {
-        var okRow = r.textContent.indexOf('✓') >= 0;
-        var hitState = state === 'all' || (state === 'ok' && okRow) || (state === 'fail' && !okRow);
-        var hitKw = !kw || r.textContent.toLowerCase().indexOf(kw) >= 0;
-        var show = hitState && hitKw;
-        r.style.display = show ? '' : 'none';
-        if (show) empty = false;
-      });
-      em.style.display = empty ? 'block' : 'none';
-    }
-    q.addEventListener('input', applyFilter);
-    var chips = tools.querySelectorAll('.f-chip');
-    Array.prototype.forEach.call(chips, function (c) {
-      c.addEventListener('click', function () {
-        state = c.getAttribute('data-v');
-        Array.prototype.forEach.call(chips, function (x) { x.classList.toggle('on', x === c); });
-        applyFilter();
-      });
-    });
-  });
-  /* 全部展开 / 收起 */
-  var btn = document.getElementById('foldAllBtn');
-  if (btn) btn.addEventListener('click', function () {
-    var secs = document.querySelectorAll('.fold-sec');
-    var anyOpen = false;
-    Array.prototype.forEach.call(secs, function (s) { if (!s.classList.contains('off')) anyOpen = true; });
-    var open = !anyOpen;
-    Array.prototype.forEach.call(secs, function (s) { s.classList.toggle('off', !open); });
-    document.querySelectorAll('h2.fold').forEach(function (x) { x.classList.toggle('off', !open); });
-    btn.textContent = open ? '全部收起 ▾' : '全部展开 ▸';
-  });
-})();
-/* @110 底部栏阻尼回弹：滚动到页面最底部继续上滚/上拉时，底部栏跟手下沉（带阻尼），松手回弹 */
-(function () {
-  var bar = document.querySelector('.wrap.wide .actions');
-  if (!bar) return;
-  var dy = 0, pulling = false, settleT = 0, lastTouchY = 0, MAX = 46;
-  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function atBottom() {
-    return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-  }
-  function setDy(v) {
-    dy = Math.max(0, Math.min(MAX, v));
-    bar.style.transform = 'translateY(' + dy.toFixed(1) + 'px)';
-  }
-  function settle() {
-    pulling = false;
-    bar.style.transition = reduceMotion ? 'transform .15s ease-out' : 'transform .5s cubic-bezier(.18,1.25,.4,1)';
-    setDy(0);
-    setTimeout(function () { if (!pulling) bar.style.transition = ''; }, 560);
-  }
-  function pull(amount) {
-    if (!pulling) { pulling = true; bar.style.transition = 'transform 0s'; }
-    setDy(dy + amount);
-    clearTimeout(settleT);
-    settleT = setTimeout(settle, 150);
-  }
-  window.addEventListener('wheel', function (e) {
-    if (e.deltaY < 0 && atBottom()) { pull(Math.min(26, -e.deltaY) * 0.32); }
-  }, { passive: true });
-  window.addEventListener('touchstart', function (e) {
-    if (e.touches && e.touches.length) lastTouchY = e.touches[0].clientY;
-  }, { passive: true });
-  window.addEventListener('touchmove', function (e) {
-    if (!e.touches || !e.touches.length) return;
-    var y = e.touches[0].clientY, d = y - lastTouchY;
-    lastTouchY = y;
-    if (d > 0 && atBottom()) { pull(d * 0.4); }
-  }, { passive: true });
-  window.addEventListener('touchend', settle, { passive: true });
-  /* @111 触底脉冲：滚动到最底部瞬间轻弹一下（对称首页标题栏到顶呼出），800ms 节流防连发 */
-  var wasBottom = false, lastPulse = 0;
-  window.addEventListener('scroll', function () {
-    var nowBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-    if (nowBottom && !wasBottom) {
-      var t = Date.now();
-      if (t - lastPulse > 800 && !reduceMotion) {
-        lastPulse = t;
-        bar.classList.remove('bar-pulse');
-        void bar.offsetWidth;
-        bar.classList.add('bar-pulse');
-        setTimeout(function () { bar.classList.remove('bar-pulse'); }, 560);
-      }
-    }
-    wasBottom = nowBottom;
-  }, { passive: true });
-})();
-/* @108-fix 自定义下拉：分享链接改期档位 select 包壳（保留 select 做数据源零改逻辑，UI 全自定义） */
-function buildCustomSelect(sel) {
-  if (sel.closest(".sel-custom")) return;
-  var wrap = document.createElement("div");
-  wrap.className = "sel-custom";
-  sel.parentNode.insertBefore(wrap, sel);
-  wrap.appendChild(sel);
-  var btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "sel-btn";
-  btn.innerHTML = '<span class="sel-txt"></span><span class="sel-arrow">▾</span>';
-  wrap.insertBefore(btn, sel);
-  var list = document.createElement("div");
-  list.className = "sel-list";
-  list.hidden = true;
-  wrap.appendChild(list);
-  function syncTxt() {
-    var o = sel.options[sel.selectedIndex];
-    var v = o ? o.textContent : (sel.value || "请选择");
-    var t = btn.querySelector(".sel-txt");
-    if (t.textContent !== v) t.textContent = v;
-  }
-  function renderList() {
-    list.innerHTML = "";
-    for (var i = 0; i < sel.options.length; i++) {
-      (function (opt) {
-        var b = document.createElement("button");
-        b.type = "button";
-        b.className = "sel-opt" + (sel.selectedIndex === opt.index ? " on" : "");
-        b.textContent = opt.textContent;
-        b.addEventListener("click", function (e) {
-          e.stopPropagation();
-          sel.value = opt.value;
-          syncTxt();
-          list.hidden = true;
-          btn.classList.remove("on");
-          sel.dispatchEvent(new Event("change", { bubbles: true }));
-        });
-        list.appendChild(b);
-      })(sel.options[i]);
-    }
-  }
-  btn.addEventListener("click", function (e) {
-    e.stopPropagation();
-    document.querySelectorAll(".sel-list").forEach(function (l) { l.hidden = true; });
-    document.querySelectorAll(".sel-btn.on").forEach(function (b) { b.classList.remove("on"); });
-    if (list.hidden) {
-      renderList();
-      list.hidden = false;
-      btn.classList.add("on");
-      var r = btn.getBoundingClientRect();
-      var w = Math.max(150, Math.round(r.width));
-      list.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 8 - w)) + "px";
-      list.style.top = (r.bottom + 6) + "px";
-      list.style.minWidth = w + "px";
-      list.style.maxWidth = Math.min(300, window.innerWidth - 16) + "px";
-    }
-  });
-  document.addEventListener("click", function (e) {
-    if (!(e.target && e.target.closest && e.target.closest(".sel-custom"))) {
-      list.hidden = true;
-      btn.classList.remove("on");
-    }
-  });
-  sel.style.display = "none";
-  syncTxt();
-}
-document.querySelectorAll("select:not(.sel-custom select)").forEach(buildCustomSelect);
-/* @108-fix 通行码脱敏：默认遮罩显示，👁 点击切换明文（值在 data-full/data-mask，复制不受影响） */
-document.querySelectorAll(".eye-btn").forEach(function (b) {
-  b.addEventListener("click", function (e) {
-    e.stopPropagation();
-    var td = b.closest("td");
-    var c = td ? td.querySelector(".code[data-full]") : null;
-    if (!c) return;
-    var shown = c.getAttribute("data-shown") === "1";
-    c.textContent = shown ? c.getAttribute("data-mask") : c.getAttribute("data-full");
-    c.setAttribute("data-shown", shown ? "0" : "1");
-    b.textContent = shown ? "👁" : "🙈";
-    b.classList.toggle("on", !shown);
-  });
-});
-/* @108-fix 行操作 AJAX 即时反馈：改期就地更新时间、吊销/删除整行淡出，按钮闪烁结果 + 底部 toast */
-function adminToast(msg, kind) {
-  var t = document.getElementById("admin-toast");
-  if (!t) {
-    t = document.createElement("div");
-    t.id = "admin-toast";
-    t.style.cssText = "position:fixed;left:50%;bottom:30px;transform:translateX(-50%);z-index:9999;padding:10px 18px;border-radius:10px;font-size:.86rem;opacity:0;pointer-events:none;transition:opacity .25s;background:var(--card);border:1px solid var(--border);color:var(--text);box-shadow:0 8px 28px rgba(0,0,0,.4);max-width:82vw";
-    document.body.appendChild(t);
-  }
-  t.textContent = msg;
-  t.style.borderColor = kind === "err" ? "var(--danger)" : "var(--ok)";
-  t.style.opacity = "1";
-  clearTimeout(adminToast._tm);
-  adminToast._tm = setTimeout(function () { t.style.opacity = "0"; }, 2800);
-}
-function flashAdminBtn(btn, txt, kind) {
-  if (!btn) return;
-  var old = btn.textContent;
-  btn.textContent = txt;
-  btn.classList.add(kind === "err" ? "btn-flash-err" : "btn-flash-ok");
-  btn.disabled = true;
-  setTimeout(function () {
-    btn.textContent = old;
-    btn.classList.remove("btn-flash-ok", "btn-flash-err");
-    btn.disabled = false;
-  }, 1600);
-}
-function fmtAdminExp(ts) {
-  if (!ts) return "长期有效";
-  var d = new Date(ts * 1000);
-  function p(n) { return (n < 10 ? "0" : "") + n; }
-  return p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
-}
-function fadeAdminRow(tr) {
-  var tbl = tr.parentNode;
-  tr.style.transition = "opacity .35s";
-  tr.style.opacity = "0";
-  setTimeout(function () {
-    tr.remove();
-    if (tbl && !tbl.querySelector("tr[data-share-id], tr[data-code-id]")) {
-      var empty = document.createElement("tr");
-      empty.innerHTML = "<td colspan='9' style='color:var(--sub)'>已清空，暂无条目</td>";
-      tbl.appendChild(empty);
-    }
-  }, 380);
-}
-function bindAdminAjax(form) {
-  form.addEventListener("submit", function (e) {
-    e.preventDefault();
-    var kind = form.getAttribute("data-ajax");
-    var payload = {};
-    new FormData(form).forEach(function (v, k) { payload[k] = v; });
-    var btn = form.querySelector("button[type=submit], button:not([type])");
-    if (btn) btn.disabled = true;
-    fetch(form.getAttribute("action"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      if (btn) btn.disabled = false;
-      if (!d.ok) {
-        flashAdminBtn(btn, "失败 ✗", "err");
-        adminToast(d.msg || "操作失败", "err");
-        return;
-      }
-      var tr = form.closest("tr");
-      if (kind === "share-revoke" || kind === "guest-revoke") {
-        fadeAdminRow(tr);
-        flashAdminBtn(btn, "已删除 ✓", "ok");
-        adminToast(kind === "guest-revoke" ? "通行码已吊销，立即失效" : "分享已删除，链接立即失效", "ok");
-      } else {
-        if (tr) {
-          var ec = tr.querySelector(".exp-cell");
-          if (ec) {
-            ec.innerHTML = fmtAdminExp(d.expires_at);
-            ec.classList.add("cell-pulse");
-            setTimeout(function () { ec.classList.remove("cell-pulse"); }, 1200);
-          }
-          if (kind === "guest-resched") {
-            var sc = tr.querySelector(".status-cell");
-            if (sc) sc.textContent = "生效中";
-          }
-        }
-        flashAdminBtn(btn, "已更新 ✓", "ok");
-        adminToast("有效期已更新：" + fmtAdminExp(d.expires_at), "ok");
-      }
-    }).catch(function () {
-      if (btn) btn.disabled = false;
-      flashAdminBtn(btn, "失败 ✗", "err");
-      adminToast("网络异常，请重试", "err");
-    });
-  });
-}
-document.querySelectorAll("form[data-ajax]").forEach(bindAdminAjax);
-"""
-
-def _page(title: str, inner: str, wide: bool = False, fold_btn: bool = False) -> bytes:
-    wide_cls = " wide" if wide else ""
-    fold_btn_html = '<button type="button" class="fold-all-btn" id="foldAllBtn">全部收起 ▾</button>' if fold_btn else ""
+def _page(title: str, inner: str) -> bytes:
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title>
-<link rel="icon" href="/favicon.png" type="image/png">
 <style>
 {_THEME_CSS}
 * {{ box-sizing:border-box; }}
-body {{ margin:0; background-color:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-  background-image:
-    repeating-linear-gradient(0deg, color-mix(in srgb, var(--accent) 1.2%, transparent) 0 1px, transparent 1px 4px),
-    radial-gradient(1px 1px at 18% 22%, color-mix(in srgb, var(--text) 40%, transparent), transparent),
-    radial-gradient(1px 1px at 64% 12%, color-mix(in srgb, var(--accent) 50%, transparent), transparent),
-    radial-gradient(1.5px 1.5px at 82% 38%, color-mix(in srgb, var(--text) 32%, transparent), transparent),
-    radial-gradient(1px 1px at 36% 62%, rgba(168,85,247,.38), transparent),
-    radial-gradient(1px 1px at 52% 82%, color-mix(in srgb, var(--accent) 45%, transparent), transparent),
-    radial-gradient(1.5px 1.5px at 12% 88%, color-mix(in srgb, var(--text) 30%, transparent), transparent),
-    radial-gradient(1px 1px at 74% 70%, rgba(0,255,136,.32), transparent),
-    radial-gradient(1px 1px at 42% 34%, color-mix(in srgb, var(--accent) 35%, transparent), transparent),
-    linear-gradient(color-mix(in srgb, var(--accent) 2.5%, transparent) 1px,transparent 1px),
-    linear-gradient(90deg,color-mix(in srgb, var(--accent) 2.5%, transparent) 1px,transparent 1px);
-  background-size:
-    auto, 220px 220px, 220px 220px, 220px 220px, 220px 220px, 220px 220px, 220px 220px, 220px 220px, 220px 220px,
-    60px 60px, 60px 60px;
-  min-height:100vh; }}
-/* @52 五层科技氛围（同主页面）：顶部光晕 + 移动光带走伪元素，reduced-motion 关动画 */
-body::before {{ content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
-  background:radial-gradient(640px 300px at 50% -120px, color-mix(in srgb, var(--accent) 10%, transparent), transparent); }}
-body::after {{ content:''; position:fixed; left:0; right:0; top:-22%; height:150px; z-index:0; pointer-events:none;
-  background:linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 1.2%, transparent) 50%, transparent);
-  animation:mentorBand 11s linear infinite; }}
-@keyframes mentorBand {{ from {{ top:-22%; }} to {{ top:112%; }} }}
-@media (prefers-reduced-motion:reduce) {{ body::after {{ animation:none; }} }}
-.wrap {{ position:relative; z-index:1; max-width:460px; margin:0 auto; padding:56px 20px 40px; }}
-/* @53 管理页宽版布局：登录 460px；管理页与罗盘主页同宽 1280px，底部留白给悬浮操作栏（不遮挡） */
-.wrap.wide {{ max-width:1280px; padding:48px 24px 116px; }}
-.brand {{ text-align:center; margin-bottom:28px; animation:brandIn .6s cubic-bezier(.22,1,.36,1) backwards; }}
+body {{ margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  background-image:linear-gradient(rgba(240,185,11,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(240,185,11,.03) 1px,transparent 1px);
+  background-size:32px 32px; min-height:100vh; }}
+.wrap {{ max-width:460px; margin:0 auto; padding:56px 20px 40px; }}
+.brand {{ text-align:center; margin-bottom:28px; animation:brandIn .6s cubic-bezier(.22,1,.36,1) both; }}
 @keyframes brandIn {{ from {{ opacity:0; transform:translateY(-8px); }} }}
 .brand h1 {{ font-size:2rem; margin:10px 0 0; letter-spacing:2px; }}
 .brand .slogan {{ color:var(--sub); font-size:.92rem; margin-top:6px; }}
 .brand .en {{ color:var(--accent); font-size:.85rem; letter-spacing:3px; margin-left:8px; }}
 /* @38 卡片语义色条（登录/管理 = 决策核心金）+ 入场动效 */
-.card {{ background:var(--card); border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:14px; padding:26px 24px; box-shadow:0 8px 32px rgba(0,0,0,.4); animation:cardIn .5s .08s cubic-bezier(.22,1,.36,1) backwards; }}
+.card {{ background:var(--card); border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:14px; padding:26px 24px; box-shadow:0 8px 32px rgba(0,0,0,.4); animation:cardIn .5s .08s cubic-bezier(.22,1,.36,1) both; }}
 @keyframes cardIn {{ from {{ opacity:0; transform:translateY(14px); }} to {{ opacity:1; transform:none; }} }}
 label {{ display:block; color:var(--sub); font-size:.85rem; margin-bottom:8px; }}
 input[type=password] {{ width:100%; padding:12px 14px; border-radius:9px; border:1px solid var(--border);
-  background:color-mix(in srgb, var(--accent) 4%, var(--card)); color:var(--text); font-size:.98rem; outline:none; transition:border-color .15s, box-shadow .2s; }}
-input[type=password]:focus {{ border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }}
+  background:rgba(0,0,0,.28); color:var(--text); font-size:.98rem; outline:none; transition:border-color .15s, box-shadow .2s; }}
+input[type=password]:focus {{ border-color:var(--accent); box-shadow:0 0 0 3px rgba(240,185,11,.15); }}
 /* @43 密码可见性切换：眼睛按钮嵌在输入框右侧（不抢按钮全局样式） */
 .pwd-wrap{{position:relative;}}
 .pwd-wrap input{{padding-right:42px;}}
 .pwd-eye{{position:absolute;right:5px;top:50%;width:32px;height:32px;margin:0;padding:0;border:none;background:none;
   display:flex;align-items:center;justify-content:center;border-radius:7px;cursor:pointer;color:var(--sub);
   transform:translateY(-50%);transition:color .15s, background .15s, transform .15s;}}
-.pwd-eye:hover{{color:var(--accent);background:color-mix(in srgb, var(--accent) 10%, transparent);box-shadow:none;filter:none;transform:translateY(-50%);}}
+.pwd-eye:hover{{color:var(--accent);background:rgba(240,185,11,.1);box-shadow:none;filter:none;transform:translateY(-50%);}}
 .pwd-eye .eye-slash{{display:none;}}
 .pwd-eye.on .eye{{display:none;}}
 .pwd-eye.on .eye-slash{{display:block;}}
 .slider-wrap{{margin-top:14px;}}
-.sl-box{{position:relative;aspect-ratio:2/1;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--thead-bg);}}
+.sl-box{{position:relative;aspect-ratio:2/1;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:rgba(0,0,0,.3);}}
 .sl-bg{{position:absolute;inset:0;width:100%;height:100%;display:block;}}
 .sl-piece{{position:absolute;top:0;left:0;width:13.75%;height:27.5%;pointer-events:none;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.5);transition:left .12s ease;}}
 .sl-piece.ok{{opacity:0;transform:scale(1.15);transition:opacity .25s, transform .25s;}}
-.sl-track{{position:relative;margin-top:10px;height:48px;border-radius:9px;border:1px solid var(--border);background:color-mix(in srgb, var(--accent) 4%, var(--card));touch-action:none;overflow:hidden;}}
-.sl-fill{{position:absolute;top:0;left:0;height:100%;width:0;border-radius:8px 0 0 8px;background:linear-gradient(90deg,color-mix(in srgb, var(--accent) 18%, transparent),color-mix(in srgb, var(--accent) 42%, transparent));pointer-events:none;}}
+.sl-track{{position:relative;margin-top:10px;height:48px;border-radius:9px;border:1px solid var(--border);background:rgba(0,0,0,.32);touch-action:none;overflow:hidden;}}
+.sl-fill{{position:absolute;top:0;left:0;height:100%;width:0;border-radius:8px 0 0 8px;background:linear-gradient(90deg,rgba(240,185,11,.18),rgba(240,185,11,.42));pointer-events:none;}}
 .sl-fill.ok{{background:linear-gradient(90deg,rgba(74,222,128,.16),rgba(74,222,128,.38));}}
 .sl-knob{{position:absolute;top:0;left:0;height:100%;width:13.75%;border-radius:8px;cursor:grab;display:flex;align-items:center;justify-content:center;color:#201a05;background:linear-gradient(135deg,#f9dd7d,#c98a12);user-select:none;-webkit-user-select:none;touch-action:none;}}
 .sl-knob:active{{cursor:grabbing;}}
-.sl-knob:focus-visible{{outline:none;box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);}}
+.sl-knob:focus-visible{{outline:none;box-shadow:inset 0 0 0 2px rgba(240,185,11,.55);}}
 .sl-knob.ok{{background:linear-gradient(135deg,#86efac,#16a34a);}}
 .sl-knob.bad{{background:linear-gradient(135deg,#fca5a5,#dc2626);}}
-/* @108-fix 移动端触控标准：滑块按钮最小 46px 宽（375/390px 屏下 13.75% 只有 39-41px，低于 iOS 44px 建议值） */
-@media (max-width:560px){{ .sl-knob{{ min-width:46px; }} }}
 .sl-hint{{color:var(--sub);font-size:.75rem;margin-top:8px;min-height:1.2em;}}
 .sl-hint.drag{{color:var(--accent);}}
 .sl-hint.ok{{color:var(--ok);}}
@@ -1261,12 +695,12 @@ input[type=password]:focus {{ border-color:var(--accent); box-shadow:0 0 0 3px c
 .sl-box.bad{{animation:slShake .4s;}}
 .sl-box.ok{{border-color:rgba(74,222,128,.55);}}
 .sl-box.ok .sl-bg{{opacity:.55;transition:opacity .3s;}}
-.sl-box.loading::after{{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,color-mix(in srgb, var(--accent) 14%, transparent) 50%,transparent 60%);animation:slScan 1.2s linear infinite;}}
+.sl-box.loading::after{{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(240,185,11,.14) 50%,transparent 60%);animation:slScan 1.2s linear infinite;}}
 @keyframes slShake{{0%,100%{{transform:translateX(0)}}20%{{transform:translateX(-6px)}}40%{{transform:translateX(6px)}}60%{{transform:translateX(-4px)}}80%{{transform:translateX(4px)}}}}
 @keyframes slScan{{0%{{transform:translateX(-100%)}}100%{{transform:translateX(100%)}}}}
 input[type=text] {{ width:100%; padding:12px 14px; border-radius:9px; border:1px solid var(--border);
-  background:color-mix(in srgb, var(--accent) 4%, var(--card)); color:var(--text); font-size:.98rem; letter-spacing:3px; outline:none; text-transform:uppercase; transition:border-color .15s, box-shadow .2s; }}
-input[type=text]:focus {{ border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }}
+  background:rgba(0,0,0,.28); color:var(--text); font-size:.98rem; letter-spacing:3px; outline:none; text-transform:uppercase; transition:border-color .15s, box-shadow .2s; }}
+input[type=text]:focus {{ border-color:var(--accent); box-shadow:0 0 0 3px rgba(240,185,11,.15); }}
 button {{ width:100%; margin-top:16px; padding:12px; border:none; border-radius:9px; cursor:pointer;
   background:linear-gradient(135deg,#f9dd7d,#c98a12); color:#201a05; font-size:1rem; font-weight:700;
   transition:transform .15s, box-shadow .2s, filter .2s; }}
@@ -1276,7 +710,7 @@ button.ghost:hover {{ border-color:var(--accent); color:var(--accent); filter:no
 button.danger {{ background:transparent; border:1px solid rgba(248,113,113,.4); color:var(--danger); }}
 button.danger:hover {{ background:rgba(248,113,113,.12); filter:none; box-shadow:none; }}
 .msg {{ margin-top:14px; font-size:.88rem; border-radius:8px; padding:10px 12px; display:none; }}
-.msg.show {{ display:block; animation:msgIn .3s ease backwards; }}
+.msg.show {{ display:block; animation:msgIn .3s ease both; }}
 @keyframes msgIn {{ from {{ opacity:0; transform:translateY(-4px); }} }}
 .msg.err {{ background:rgba(248,113,113,.12); color:#fca5a5; border:1px solid rgba(248,113,113,.3); }}
 .msg.warn {{ background:rgba(251,191,36,.12); color:#fcd34d; border:1px solid rgba(251,191,36,.3); }}
@@ -1305,10 +739,9 @@ h2.fold.off .fold-arw {{ transform:rotate(-90deg); }}
   button:hover, .actions a:hover {{ transform:none; }}
   .sl-piece {{ transition:none; }}
 }}
-{_ADMIN_CSS}
-</style><script>{_THEME_JS}</script></head><body><div class="wrap{wide_cls}">
-<div class="brand">{_LOGO}<div class="brand-txt"><h1>谋定 <span class="en">MENTOR</span></h1>
-<div class="slogan">先胜而后求战 · Win before you fight.</div></div>{fold_btn_html}</div>
+</style></head><body><div class="wrap">
+<div class="brand">{_LOGO}<h1>谋定 <span class="en">MENTOR</span></h1>
+<div class="slogan">先胜而后求战 · Win before you fight.</div></div>
 {inner}
 </div>
 <script>
@@ -1321,8 +754,8 @@ document.querySelectorAll('h2.fold').forEach(function (h) {{
     h.classList.toggle('off', off);
   }});
 }});
-{_ADMIN_JS}
 </script>
+{_THEME_JS}
 </body></html>""".encode("utf-8")
 
 
@@ -1391,20 +824,12 @@ _SLIDER_BLOCK = """<div class="slider-wrap">
       if (d.ok) {
         ok = true;
         pass.value = d.pass;
+        hint.textContent = '✓ 拼图验证通过';
+        hint.className = 'sl-hint ok';
         knob.classList.add('ok');
         fill.classList.add('ok');
         piece.classList.add('ok');
         box.classList.add('ok');
-        /* @109 业内体验：密码已填则验证通过即自动进入；密码未填则提示待输密码 */
-        var pwd = document.querySelector('input[name="password"]');
-        if (pwd && pwd.value) {
-          hint.textContent = '✓ 验证通过，正在进入…';
-          hint.className = 'sl-hint ok';
-          setTimeout(function () { if (pwd.form) { pwd.form.submit(); } }, 420);
-        } else {
-          hint.textContent = '✓ 拼图验证通过，输入密码后点击进入';
-          hint.className = 'sl-hint ok';
-        }
       } else {
         hint.textContent = (d.msg || '没对齐') + '，自动换新…';
         hint.className = 'sl-hint bad';
@@ -1495,7 +920,7 @@ def _login_page(err: str = "", kind: str = "err", locked: str = "", last_fail: s
 <label style="margin-top:14px">再输一遍</label>
 <span class="pwd-wrap"><input type="password" name="password2" required minlength="6">{_PWD_EYE}</span>
 {_SLIDER_BLOCK}
-<button>创建并进入 谋定</button></form>{msg_html}
+<button>创建并进入罗盘</button></form>{msg_html}
 {_PWD_EYE_SCRIPT}
 </div>"""
     else:
@@ -1504,7 +929,7 @@ def _login_page(err: str = "", kind: str = "err", locked: str = "", last_fail: s
 <label>主密码 / 访客通行码</label>
 <span class="pwd-wrap"><input type="password" name="password" required autofocus>{_PWD_EYE}</span>
 {_SLIDER_BLOCK}
-<button><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg> 进入 谋定</button></form>{msg_html}
+<button><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg> 进入罗盘</button></form>{msg_html}
 <div class="tip">朋友来访请向管理员索取 30 分钟通行码（只读）。</div>{fail_html}
 {_PWD_EYE_SCRIPT}
 </div>"""
@@ -1525,7 +950,7 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
         sec_rows += (f"<tr><td>{ip}</td><td>{t.get('region','—')}</td><td>{t.get('fails')}</td>"
                      f"<td>{time.strftime('%m-%d %H:%M', time.localtime(int(t.get('last_ts',0))))}</td>"
                      f"<td>{lock_cell}</td>"
-                     f"<td class='op-cell'><form method='post' action='/api/admin/unlock_ip' style='margin:0'>"
+                     f"<td><form method='post' action='/api/admin/unlock_ip' style='margin:0'>"
                      f"<input type='hidden' name='ip' value='{ip}'>"
                      f"<button style='margin:0;padding:4px 10px;font-size:.78rem;width:auto'>解锁</button></form></td></tr>")
     # @sec 被锁但 24h 内无失败记录的 IP（如跨窗口锁残留）也列出，主人必须看得到「谁被锁」
@@ -1535,7 +960,7 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
             continue
         sec_rows += (f"<tr><td>{lk_ip}</td><td>—</td><td>0</td><td>—</td>"
                      f"<td><span style='color:var(--danger)'>已锁定</span></td>"
-                     f"<td class='op-cell'><form method='post' action='/api/admin/unlock_ip' style='margin:0'>"
+                     f"<td><form method='post' action='/api/admin/unlock_ip' style='margin:0'>"
                      f"<input type='hidden' name='ip' value='{lk_ip}'>"
                      f"<button style='margin:0;padding:4px 10px;font-size:.78rem;width:auto'>解锁</button></form></td></tr>")
     mode_cell = ('<span style="color:var(--danger);font-weight:700">⚠ 保护模式</span>'
@@ -1544,43 +969,19 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
     sec_block = f"""<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 3.5 19.5 7v5c0 4.6-3.2 7.6-7.5 9-4.3-1.4-7.5-4.4-7.5-9V7z"/><path d="M12 8v4.2M12 15.6v.2"/></svg> 安全态势<span class="fold-arw"></span></h2>
 <div class="fold-sec">
 <div style="margin-bottom:10px">最近 24 小时失败登录 <b>{security.get('fails_24h', 0)}</b> 次 · {mode_cell}{sec_hint}</div>
-<table><tr><th>来源 IP</th><th>位置</th><th>失败次数</th><th>最近时间</th><th>锁定</th><th class='op-cell'>操作</th></tr>{sec_rows or "<tr><td colspan='6' style='color:var(--sub)'>近期无失败登录，一切平静</td></tr>"}</table>
+<table><tr><th>来源 IP</th><th>位置</th><th>失败次数</th><th>最近时间</th><th>锁定</th><th></th></tr>{sec_rows or "<tr><td colspan='6' style='color:var(--sub)'>近期无失败登录，一切平静</td></tr>"}</table>
 </div>
 """
     msg_html = f'<div class="msg show {kind}">{msg}</div>' if msg else ""
-    issue_ttl_sel = "".join(
-        f"<option value='{k}' {'selected' if k == '30m' else ''}>{v}</option>"
-        for k, v in _ISSUE_TTL_LABEL.items())
     codes_rows = ""
     for c in codes:
         exp = float(c.get("expires_at", 0))
         status = "生效中" if time.time() < exp else "已过期"
-        # @107 明文留档 + @108-fix 默认脱敏：列表常显遮罩（防肩窥），👁 点击切换明文，复制始终可用
-        full = c.get("code")
-        if full:
-            mask = full[:3] + "•••"
-            code_cell = (f"<span class='code' data-full='{full}' data-mask='{mask}' data-shown='0'>{mask}</span>"
-                         f"<button type='button' class='copy-btn' data-copy='{full}'>复制</button>"
-                         f"<button type='button' class='eye-btn' title='显示 / 隐藏完整通行码'>👁</button>")
-        else:
-            code_cell = f"<span class='code'>•••• {c.get('suffix','??')}</span>"
-        # @108-fix 单个通行码改期：默认 30 分钟档位（与签发默认一致），AJAX 提交后就地更新时间与状态
-        cid = c.get("id") or str(c.get("created_at", 0))
-        best = "30m"
-        resched_sel = "".join(
-            f"<option value='{k}' {'selected' if k == best else ''}>{v}</option>"
-            for k, v in _ISSUE_TTL_LABEL.items())
-        codes_rows += (f"<tr data-code-id='{cid}'><td>{code_cell}</td>"
-                       f"<td class='status-cell'>{status}</td>"
-                       f"<td class='exp-cell'>{time.strftime('%m-%d %H:%M', time.localtime(exp))}</td>"
-                       f"<td class='op-cell' style='white-space:nowrap'>"
-                       f"<form method='post' action='/api/admin/guest_update_expiry' data-ajax='guest-resched' style='margin:0;display:inline-flex;gap:4px;vertical-align:middle'>"
-                       f"<input type='hidden' name='code_id' value='{cid}'>"
-                       f"<select name='ttl' style='margin:0;padding:4px 6px;font-size:.78rem;width:auto'>{resched_sel}</select>"
-                       f"<button style='margin:0;padding:5px 10px;font-size:.78rem;width:auto'>改期</button></form>"
-                       f"<form method='post' action='/api/admin/revoke_guest' data-ajax='guest-revoke' style='margin:0 0 0 6px;display:inline-flex;vertical-align:middle'>"
-                       f"<input type='hidden' name='code_id' value='{cid}'>"
-                       f"<button class='danger' style='margin:0;padding:5px 12px;font-size:.78rem;width:auto'>吊销</button>"
+        codes_rows += (f"<tr><td class='code'>•••• {c.get('suffix','??')}</td><td>{status}</td>"
+                       f"<td>{time.strftime('%m-%d %H:%M', time.localtime(exp))}</td>"
+                       f"<td><form method='post' action='/api/admin/revoke_guest' style='margin:0'>"
+                       f"<input type='hidden' name='code_id' value='{c.get('id','')}'>"
+                       f"<button class='danger' style='margin:0;padding:5px 12px;font-size:.8rem;width:auto'>吊销</button>"
                        f"</form></td></tr>")
     _REASON_TXT = {"bad-password": "密码错", "bad-slider": "拼图未过"}
     hist_rows = ""
@@ -1598,65 +999,47 @@ def _admin_page(codes, history, sessions, shares, bt_hist=None, backups=None, ms
     share_rows = ""
     for s in shares:
         sid = str(s.get("id", ""))
-        n = len(s.get("messages") or []) if s.get("v") == 2 else 1
-        ttl = str(s.get("ttl") or "forever")
-        exp = s.get("expires_at")
-        if isinstance(exp, (int, float)) and exp > 0:
-            exp_txt = time.strftime("%m-%d %H:%M", time.localtime(float(exp)))
-            if time.time() > float(exp):
-                exp_txt = "<span style='color:var(--danger)'>已过期 " + exp_txt + "</span>"
-        else:
-            exp_txt = "长期有效"
-        ttl_sel = "".join(
-            f"<option value='{k}' {'selected' if k == ttl else ''}>{v}</option>"
-            for k, v in _SHARE_TTL_LABEL.items())
-        share_rows += (f"<tr data-share-id='{sid}'><td><a href='/share/{sid}' target='_blank' rel='noopener'>/share/{sid}</a></td>"
-                       f"<td>{s.get('chat_title','')}</td><td>{n} 条</td><td class='exp-cell'>{exp_txt}</td><td>{s.get('created_at','')}</td>"
-                       f"<td class='op-cell' style='white-space:nowrap'>"
-                       f"<form method='post' action='/api/share/update_expiry' data-ajax='share-resched' style='margin:0;display:inline-flex;gap:4px;vertical-align:middle'>"
+        who = "AI" if s.get("role") == "assistant" else "用户"
+        share_rows += (f"<tr><td><a href='/share/{sid}' target='_blank' rel='noopener'>/share/{sid}</a></td>"
+                       f"<td>{s.get('chat_title','')}</td><td>{who}</td><td>{s.get('created_at','')}</td>"
+                       f"<td><form method='post' action='/api/share/revoke' style='margin:0'>"
                        f"<input type='hidden' name='id' value='{sid}'>"
-                       f"<select name='ttl' style='margin:0;padding:4px 6px;font-size:.8rem;width:auto'>{ttl_sel}</select>"
-                       f"<button style='margin:0;padding:5px 10px;font-size:.8rem;width:auto'>改期</button></form>"
-                       f"<form method='post' action='/api/share/revoke' data-ajax='share-revoke' style='margin:0 0 0 6px;display:inline-flex;vertical-align:middle'>"
-                       f"<input type='hidden' name='id' value='{sid}'>"
-                       f"<button class='danger' style='margin:0;padding:5px 12px;font-size:.8rem;width:auto'>删除</button>"
+                       f"<button class='danger' style='margin:0;padding:5px 12px;font-size:.8rem;width:auto'>撤销</button>"
                        f"</form></td></tr>")
     bt_rows = ""
     for x in (bt_hist or [])[:20]:
         fname = str(x.get("file", ""))
-        # @108-fix 操作统一收拢最右列：打开 + 删除同行并排
         bt_rows += (f"<tr><td>{x.get('at','—')}</td>"
                     f"<td>{x.get('range','') or '—'}</td><td>{x.get('ret','') or '—'}</td>"
-                    f"<td class='op-cell' style='white-space:nowrap'><a href='/outputs/backtest-history/{fname}' target='_blank' rel='noopener'>打开</a>"
-                    f"<form method='post' action='/api/backtest-history/delete' style='margin:0 0 0 8px;display:inline-flex;vertical-align:middle'>"
+                    f"<td><a href='/outputs/backtest-history/{fname}' target='_blank' rel='noopener'>打开</a></td>"
+                    f"<td><form method='post' action='/api/backtest-history/delete' style='margin:0'>"
                     f"<input type='hidden' name='file' value='{fname}'>"
                     f"<button class='danger' style='margin:0;padding:5px 12px;font-size:.8rem;width:auto'>删除</button>"
                     f"</form></td></tr>")
     bak_rows = "".join(f"<tr><td>{b}</td></tr>" for b in (backups or []))
     inner = f"""<div class="card">
-{msg_html}{sec_block}<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="8" cy="15.5" r="4.2"/><path d="M11 12.5 20.5 3"/><path d="m15.5 6 2.5 2.5M18.5 3l2.5 2.5"/></svg> 访客通行码<span class="fold-arw"></span></h2>
+{sec_block}<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="8" cy="15.5" r="4.2"/><path d="M11 12.5 20.5 3"/><path d="m15.5 6 2.5 2.5M18.5 3l2.5 2.5"/></svg> 访客通行码<span class="fold-arw"></span></h2>
 <div class="fold-sec">
-<form method="post" action="/api/admin/issue_guest" style="margin:0 0 14px;display:flex;align-items:center;gap:8px">
-<select name="ttl" style="margin:0;padding:4px 6px;font-size:.8rem;width:auto">{issue_ttl_sel}</select>
-<button style="margin:0">签发通行码（只读）</button></form>
-<table><tr><th>访客码</th><th>状态</th><th>有效期</th><th class='op-cell'>操作</th></tr>{codes_rows or "<tr><td colspan='4' style='color:var(--sub)'>暂无通行码</td></tr>"}</table>
+<form method="post" action="/api/admin/issue_guest" style="margin:0">
+<button style="margin:0 0 14px">签发 30 分钟通行码（只读）</button></form>
+{msg_html}
+<table>{codes_rows or "<tr><td colspan='4' style='color:var(--sub)'>暂无通行码</td></tr>"}</table>
 </div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></svg> 最近登录<span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>时间</th><th>结果</th><th>位置</th><th>IP</th><th>原因</th></tr>{hist_rows}</table></div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M8.4 8.4a5.1 5.1 0 0 0 0 7.2M15.6 8.4a5.1 5.1 0 0 1 0 7.2M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13"/></svg> 活跃会话<span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>登录时间</th><th>角色</th><th>位置</th><th>IP</th></tr>{sess_rows}</table></div>
 <h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="m8.9 10.8 6.2-3.6M8.9 13.2l6.2 3.6"/></svg> 分享链接<span class="fold-arw"></span></h2>
-<div class="fold-sec"><table><tr><th>链接</th><th>会话</th><th>消息</th><th>有效期</th><th>创建时间</th><th class='op-cell'>操作</th></tr>{share_rows or "<tr><td colspan='6' style='color:var(--sub)'>暂无分享（在会话头部点「分享」按钮生成）</td></tr>"}</table></div>
-<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 3.5V9H9"/><path d="M12 8v4.2l3 1.8"/></svg> 回测历史{_dir_action("bt")}<span class="fold-arw"></span></h2>
-<div class="fold-sec"><table><tr><th>生成时间</th><th>回测区间</th><th>总收益</th><th class='op-cell'>操作</th></tr>{bt_rows or "<tr><td colspan='4' style='color:var(--sub)'>暂无回测历史（管理端跑过一次回测后自动留档 20 份）</td></tr>"}</table></div>
-<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3.5" y="4" width="17" height="5" rx="1.2"/><path d="M5.5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13.5h4"/></svg> 数据备份{_dir_action("backup")}<span class="fold-arw"></span></h2>
+<div class="fold-sec"><table><tr><th>链接</th><th>会话</th><th>角色</th><th>创建时间</th><th></th></tr>{share_rows or "<tr><td colspan='5' style='color:var(--sub)'>暂无分享（在会话消息上点「分享」生成）</td></tr>"}</table></div>
+<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 3.5V9H9"/><path d="M12 8v4.2l3 1.8"/></svg> 回测历史<span class="fold-arw"></span></h2>
+<div class="fold-sec"><table><tr><th>生成时间</th><th>回测区间</th><th>总收益</th><th></th><th></th></tr>{bt_rows or "<tr><td colspan='5' style='color:var(--sub)'>暂无回测历史（管理端跑过一次回测后自动留档 20 份）</td></tr>"}</table></div>
+<h2 class="fold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="3.5" y="4" width="17" height="5" rx="1.2"/><path d="M5.5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13.5h4"/></svg> 数据备份<span class="fold-arw"></span></h2>
 <div class="fold-sec"><table><tr><th>备份文件（backup/ 每类最多 3 份，不对外暴露）</th></tr>{bak_rows or "<tr><td style='color:var(--sub)'>暂无备份（修改数据后自动生成）</td></tr>"}</table></div>
-</div>
-<div class="actions">
-<a href="/mentor.html" style="flex:1;text-align:center;padding:12px;border:1px solid var(--border);border-radius:9px;text-decoration:none">← 回到谋定</a>
+<div class="actions" style="margin-top:20px">
+<a href="/mentor.html" style="flex:1;text-align:center;padding:12px;border:1px solid var(--border);border-radius:9px;text-decoration:none">← 回到罗盘</a>
 <a href="/api/logout" style="flex:1;text-align:center;padding:12px;border:1px solid rgba(248,113,113,.4);border-radius:9px;text-decoration:none;color:var(--danger)">退出登录</a>
-</div>"""
-    return _page("谋定 · 管理", inner, wide=True, fold_btn=True)
+</div></div>"""
+    return _page("谋定 · 管理", inner)
 
 
 # ══════════════════ AI 会话（云部署：服务端模型清单 + 多用户会话存储） ══════════════════
@@ -1670,12 +1053,6 @@ _CHAT_MAX_OUTPUT = 2 * 1024 * 1024
 _CHAT_TIMEOUT = 25        # 上游连接/单次读超时（秒）
 _CHAT_IDLE = 180          # 流式空闲超时（秒）
 SHARE_DIR = ROOT / "outputs" / "share"   # 消息分享快照（匿名只读页数据源，撤销即删）
-_SHARE_TTLS = {"7d": 7 * 86400, "30d": 30 * 86400, "forever": None}   # 分享有效期档位（forever=长期有效）
-_SHARE_TTL_LABEL = {"7d": "7 天", "30d": "30 天", "forever": "长期有效"}
-# @108-fix 通行码签发时长档位（白名单映射秒数；非法 key 回落 30 分钟）
-_ISSUE_TTLS = {"15m": 900, "30m": 1800, "1h": 3600, "2h": 7200, "6h": 21600, "12h": 43200, "1d": 86400, "7d": 604800}
-_ISSUE_TTL_LABEL = {"15m": "15 分钟", "30m": "30 分钟", "1h": "1 小时", "2h": "2 小时", "6h": "6 小时", "12h": "12 小时", "1d": "1 天", "7d": "7 天"}
-_SHARE_MAX_MSGS = 50   # 单次分享最多消息条数
 
 
 def _ai_models_from_yaml():
@@ -1850,21 +1227,20 @@ SHARE_PAGE_TMPL = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>__TITLE__ · 谋定分享</title>
-<link rel="icon" href="/favicon.png" type="image/png">
 <style>
 /* @108 七套主题变量（与首页同源）+ 跨主题过渡；启动读全局 key 跟随 */
-:root,[data-theme="night-gold"]{--bg:#0a1929;--card:#0b1e37;--border:#0f3350;--tx:#f8fafc;--sub:#94a3b8;--acc:#f0b90b}
+:root, [data-theme="night-gold"]{--bg:#0a1929;--card:#0b1e37;--border:#0f3350;--tx:#f8fafc;--sub:#94a3b8;--acc:#f0b90b}
 [data-theme="tech-blue"]{--bg:#06121f;--card:#08243a;--border:#0b3a5e;--tx:#e6fbff;--sub:#7ea8bd;--acc:#00e5ff}
 [data-theme="warm-gold"]{--bg:#191309;--card:#261d10;--border:#453218;--tx:#fdf6e9;--sub:#b09c7e;--acc:#e8a33d}
 [data-theme="mint"]{--bg:#eef4f1;--card:#ffffff;--border:#c9dcd1;--tx:#1a2e26;--sub:#5b6f66;--acc:#0ea371}
 [data-theme="paper"]{--bg:#f6f7f9;--card:#ffffff;--border:#dfe3ea;--tx:#17233a;--sub:#5b6b84;--acc:#2563eb}
 [data-theme="bull-red"]{--bg:#150a0d;--card:#221014;--border:#4a1f26;--tx:#fdf2f2;--sub:#b98b90;--acc:#e53935}
 [data-theme="terminal"]{--bg:#060906;--card:#0c100c;--border:#1f2b1f;--tx:#e9f2e9;--sub:#8fa38f;--acc:#ffb000}
-body,.card,.head,.body,.foot,.brand,.msg{transition:background-color .4s cubic-bezier(.4,0,.2,1),color .4s cubic-bezier(.4,0,.2,1),border-color .4s cubic-bezier(.4,0,.2,1)}
+body,.card,.head,.body,.foot{transition:background-color .4s cubic-bezier(.4,0,.2,1),color .4s cubic-bezier(.4,0,.2,1),border-color .4s cubic-bezier(.4,0,.2,1)}
 html.theme-instant,html.theme-instant *{transition:none!important}
 [data-theme="mint"] .card,[data-theme="paper"] .card{box-shadow:0 3px 14px rgba(15,30,25,.07)}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background-color:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;padding:32px 16px 48px;background-image:repeating-linear-gradient(0deg,color-mix(in srgb,var(--acc) 1.2%,transparent) 0 1px,transparent 1px 4px),radial-gradient(1px 1px at 18% 22%,rgba(255,255,255,.28),transparent),radial-gradient(1px 1px at 64% 12%,color-mix(in srgb,var(--acc) 35%,transparent),transparent),radial-gradient(1.5px 1.5px at 82% 38%,rgba(255,255,255,.2),transparent),radial-gradient(1px 1px at 36% 62%,rgba(168,85,247,.28),transparent),radial-gradient(1px 1px at 52% 82%,color-mix(in srgb,var(--acc) 32%,transparent),transparent),radial-gradient(1.5px 1.5px at 12% 88%,rgba(255,255,255,.2),transparent),radial-gradient(1px 1px at 74% 70%,rgba(0,255,136,.22),transparent),radial-gradient(1px 1px at 42% 34%,color-mix(in srgb,var(--acc) 25%,transparent),transparent),radial-gradient(640px 300px at 50% -120px,color-mix(in srgb,var(--acc) 8%,transparent),transparent),linear-gradient(color-mix(in srgb,var(--acc) 2.5%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--acc) 2.5%,transparent) 1px,transparent 1px);background-size:auto,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,220px 220px,auto,60px 60px,60px 60px}
+body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;padding:32px 16px 48px}
 .wrap{max-width:760px;margin:0 auto}
 .brand{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:.85rem;margin-bottom:20px}
 .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc)}
@@ -1873,14 +1249,13 @@ body{background-color:var(--bg);color:var(--tx);font-family:-apple-system,BlinkM
 .head .who{font-weight:700;font-size:1.05rem}
 .head .who.user{color:#7fb7ff}
 .head .who.bot{color:var(--acc)}
-.head .model{font-size:.78rem;color:var(--sub);background:color-mix(in srgb,var(--acc) 8%,transparent);border:1px solid var(--border);padding:2px 10px;border-radius:999px}
+.head .model{font-size:.78rem;color:var(--sub);background:rgba(127,140,160,.14);border:1px solid var(--border);padding:2px 10px;border-radius:999px}
 .head .time{margin-left:auto;font-size:.75rem;color:var(--sub)}
 .body{margin-top:16px;line-height:1.75;font-size:.98rem;word-break:break-word}
 .body p{margin:0 0 12px}
-.body code{background:color-mix(in srgb,var(--acc) 10%,transparent);border:1px solid var(--border);border-radius:6px;padding:1px 7px;font-size:.88em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--tx)}
-.body pre{background:color-mix(in srgb,var(--acc) 6%,var(--bg));border:1px solid var(--border);border-radius:10px;padding:14px 16px;overflow-x:auto;margin:0 0 14px}
+.body code{background:rgba(127,140,160,.16);border:1px solid var(--border);border-radius:6px;padding:1px 7px;font-size:.88em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--tx)}
+.body pre{background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:10px;padding:14px 16px;overflow-x:auto;margin:0 0 14px}
 .body pre code{background:none;border:none;padding:0;font-size:.88rem;color:var(--tx)}
-.msg+.msg{border-top:1px dashed var(--border);margin-top:26px;padding-top:24px}
 .foot{text-align:center;color:var(--sub);font-size:.75rem;margin-top:26px;line-height:1.8}
 .foot a{color:var(--sub)}
 @media (max-width:560px){.card{padding:20px 16px}body{padding:20px 10px 40px}}
@@ -1890,45 +1265,29 @@ body{background-color:var(--bg);color:var(--tx);font-family:-apple-system,BlinkM
 <div class="wrap">
 <div class="brand"><span class="dot"></span>谋定 · 消息分享</div>
 <div class="card">
-__MSGS__
+<div class="head"><span class="who __ROLE_CLS__">__ROLE_NAME__</span>__MODEL__<span class="time">__TIME__</span></div>
+<div class="body">__BODY__</div>
 </div>
-<div class="foot">此页为会话「__TITLE__」的 __N__ 条消息只读快照 · __EXP__<br><a href="/">打开「谋定」投资罗盘查看完整会话</a></div>
+<div class="foot">此页为该条消息的只读快照 · 来自会话「__TITLE__」<br><a href="/">打开「谋定」投资罗盘查看完整会话</a></div>
 </div>
-<script>__THEME_JS__</script>
+__THEME_JS__
 </body>
 </html>
 """
 
 
 def _share_page(rec) -> bytes:
-    """独立分享页：夜主题深色卡片 + 消息快照（多消息），匿名只读、无外部资源依赖。"""
+    """独立分享页：夜主题深色卡片 + 消息快照，匿名只读、无外部资源依赖。"""
     title = _share_escape(rec.get("chat_title") or "谋定会话")
-    msgs = rec.get("messages")
-    if not isinstance(msgs, list) or not msgs:
-        # 兼容旧 v1 单消息记录
-        msgs = [{"role": rec.get("role"), "content": rec.get("content", ""),
-                 "at": rec.get("at"), "modelName": rec.get("model_name")}]
-    blocks = []
-    for m in msgs:
-        if not isinstance(m, dict):
-            continue
-        role_name = "谋定 AI" if m.get("role") == "assistant" else "提问者"
-        role_cls = "bot" if m.get("role") == "assistant" else "user"
-        model = _share_escape(m.get("modelName") or m.get("model_name") or "")
-        model_html = f"<span class='model'>{model}</span>" if model.strip() else ""
-        t = _share_escape(m.get("at") or "")
-        body = _share_body(m.get("content") or "")
-        blocks.append(
-            "<div class='msg'><div class='head'><span class='who {rcls}'>{rname}</span>{mh}"
-            "<span class='time'>{t}</span></div><div class='body'>{b}</div></div>".format(
-                rcls=role_cls, rname=role_name, mh=model_html, t=t, b=body))
-    exp = rec.get("expires_at")
-    if isinstance(exp, (int, float)) and exp > 0:
-        exp_txt = "有效期至 " + time.strftime("%Y-%m-%d %H:%M", time.localtime(float(exp)))
-    else:
-        exp_txt = "长期有效"
-    html = (SHARE_PAGE_TMPL.replace("__TITLE__", title).replace("__MSGS__", "".join(blocks))
-            .replace("__N__", str(len(blocks))).replace("__EXP__", exp_txt)
+    role_name = "谋定 AI" if rec.get("role") == "assistant" else "提问者"
+    role_cls = "bot" if rec.get("role") == "assistant" else "user"
+    model = _share_escape(rec.get("model_name") or "")
+    model_html = f"<span class='model'>{model}</span>" if model.strip() else ""
+    t = _share_escape(rec.get("at") or "")
+    body = _share_body(rec.get("content", ""))
+    html = (SHARE_PAGE_TMPL.replace("__TITLE__", title).replace("__ROLE_NAME__", role_name)
+            .replace("__ROLE_CLS__", role_cls).replace("__MODEL__", model_html)
+            .replace("__TIME__", t).replace("__BODY__", body)
             .replace("__THEME_JS__", _THEME_JS))
     return html.encode("utf-8")
 
@@ -1942,46 +1301,31 @@ def _share_missing() -> bytes:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>分享不存在 · 谋定</title>
-<link rel="icon" href="/favicon.png" type="image/png">
 <style>
-__SHARE_ERR_CSS__
+/* @108 七套主题变量（与首页同源）+ 跨主题过渡；启动读全局 key 跟随 */
+:root, [data-theme="night-gold"]{--bg:#0a1929;--tx:#f8fafc;--sub:#94a3b8;--acc:#f0b90b}
+[data-theme="tech-blue"]{--bg:#06121f;--tx:#e6fbff;--sub:#7ea8bd;--acc:#00e5ff}
+[data-theme="warm-gold"]{--bg:#191309;--tx:#fdf6e9;--sub:#b09c7e;--acc:#e8a33d}
+[data-theme="mint"]{--bg:#eef4f1;--tx:#1a2e26;--sub:#5b6f66;--acc:#0ea371}
+[data-theme="paper"]{--bg:#f6f7f9;--tx:#17233a;--sub:#5b6b84;--acc:#2563eb}
+[data-theme="bull-red"]{--bg:#150a0d;--tx:#fdf2f2;--sub:#b98b90;--acc:#e53935}
+[data-theme="terminal"]{--bg:#060906;--tx:#e9f2e9;--sub:#8fa38f;--acc:#ffb000}
+body{background:var(--bg);color:var(--sub);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0;transition:background-color .4s cubic-bezier(.4,0,.2,1),color .4s cubic-bezier(.4,0,.2,1)}
+html.theme-instant,html.theme-instant *{transition:none!important}
+.box{text-align:center;line-height:2}
+.big{font-size:3rem;color:var(--tx)}
+.sub{font-size:.9rem}
+.sub a{color:var(--acc)}
 </style>
 </head>
 <body>
 <div class="box"><div class="big">404</div>
 <div>分享不存在或已被撤销</div>
 <div class="sub">如需查看，请向分享人索取新的链接</div></div>
-<script>__THEME_JS__</script>
+__THEME_JS__
 </body>
 </html>
-"""
-    html = html.replace("__SHARE_ERR_CSS__", _SHARE_ERR_CSS).replace("__THEME_JS__", _THEME_JS)
-    return html.encode("utf-8")
-
-
-def _share_expired() -> bytes:
-    """分享过期页：链接存在但已超过有效期。"""
-    html = """<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<title>分享已过期 · 谋定</title>
-<link rel="icon" href="/favicon.png" type="image/png">
-<style>
-__SHARE_ERR_CSS__
-</style>
-</head>
-<body>
-<div class="box"><div class="big">已过期</div>
-<div>这条分享已超过有效期</div>
-<div class="sub">如需继续查看，请向分享人索取新的链接</div></div>
-<script>__THEME_JS__</script>
-</body>
-</html>
-"""
-    html = html.replace("__SHARE_ERR_CSS__", _SHARE_ERR_CSS).replace("__THEME_JS__", _THEME_JS)
+""".replace("__THEME_JS__", _THEME_JS)
     return html.encode("utf-8")
 
 
@@ -2083,11 +1427,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if rel == "api/slider":
             sid, gap_x, gap_y = _issue_slider()
-            shape = random.choice(_SHAPES)
-            rot = 0.0 if shape == "round" else random.uniform(0, 360)
             body = json.dumps({"ok": True,
-                               "bg": base64.b64encode(_slider_bg_svg(gap_x, gap_y, shape, rot).encode("utf-8")).decode("ascii"),
-                               "piece": base64.b64encode(_slider_piece_svg(shape, rot).encode("utf-8")).decode("ascii"),
+                               "bg": base64.b64encode(_slider_bg_svg(gap_x, gap_y).encode("utf-8")).decode("ascii"),
+                               "piece": base64.b64encode(_slider_piece_svg().encode("utf-8")).decode("ascii"),
                                "piece_top": gap_y - _PIECE / 2}).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -2298,11 +1640,6 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._revoke_share()
             return
-        if rel == "api/share/update_expiry":
-            if not self._require("admin"):
-                return
-            self._update_share_expiry()
-            return
         if rel == "api/admin/issue_guest":
             if not self._require("admin"):
                 return
@@ -2313,20 +1650,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._revoke_guest()
             return
-        if rel == "api/admin/guest_update_expiry":
-            if not self._require("admin"):
-                return
-            self._update_guest_expiry()
-            return
         if rel == "api/backtest-history/delete":
             if not self._require("admin"):
                 return
             self._delete_bt_history()
-            return
-        if rel == "api/admin/open_dir":
-            if not self._require("admin"):
-                return
-            self._open_dir()
             return
         self._json_err(404, "未知接口")
 
@@ -2466,28 +1793,16 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"ok": True, "saved": len(chats)})
 
     def _post_share(self):
-        """POST /api/share：admin 从服务端会话存档取指定消息（可多选）生成匿名只读快照。
-        正文以服务端存档为准（不信任前端提交的内容），支持有效期档位（7d/30d/forever）。
-        返回 /share/{id} 链接。"""
+        """POST /api/share：admin 从服务端会话存档取指定消息生成匿名只读快照。
+        正文以服务端存档为准（不信任前端提交的内容），返回 /share/{id} 链接。"""
         data = self._body_json()
         if not isinstance(data, dict):
-            if data is not None:
-                self._json_err(422, "参数缺失")
+            self._json_err(422, "参数缺失")
             return
         chat_id = data.get("chat")
-        indexes = data.get("indexes")
-        ttl = data.get("ttl", "7d")
-        if not isinstance(chat_id, str):
+        idx = data.get("index")
+        if not isinstance(chat_id, str) or not isinstance(idx, int):
             self._json_err(422, "参数格式不对")
-            return
-        if not isinstance(indexes, list) or not all(isinstance(i, int) for i in indexes) or not indexes:
-            self._json_err(422, "请选择要分享的消息")
-            return
-        if len(indexes) > _SHARE_MAX_MSGS:
-            self._json_err(422, f"单次最多分享 {_SHARE_MAX_MSGS} 条消息")
-            return
-        if ttl not in _SHARE_TTLS:
-            self._json_err(422, "有效期参数不对")
             return
         chats = _load_chats_file(_ai_chat_file("admin", self._cookie("px_sid")))
         chat = next((c for c in chats if isinstance(c, dict) and c.get("id") == chat_id), None)
@@ -2495,112 +1810,47 @@ class Handler(BaseHTTPRequestHandler):
             self._json_err(404, "会话不存在")
             return
         msgs = chat.get("messages")
-        if not isinstance(msgs, list):
+        if not isinstance(msgs, list) or not (0 <= idx < len(msgs)):
             self._json_err(404, "消息不存在")
             return
-        picked = []
-        for i in sorted(set(indexes)):
-            if not (0 <= i < len(msgs)):
-                self._json_err(404, "消息不存在")
-                return
-            m = msgs[i]
-            content = m.get("content") if isinstance(m, dict) else None
-            if not isinstance(content, str) or not content.strip():
-                continue   # 空消息自动跳过
-            picked.append({
-                "role": str(m.get("role") or "user")[:12],
-                "content": content[:20000],
-                "at": str(m.get("at") or "")[:40],
-                "modelName": str(m.get("modelName") or "")[:40],
-            })
-        if not picked:
-            self._json_err(422, "选中的消息没有可分享的内容")
+        msg = msgs[idx]
+        content = msg.get("content") if isinstance(msg, dict) else None
+        if not isinstance(content, str) or not content.strip():
+            self._json_err(422, "这条消息没有可分享的内容")
             return
         share_id = secrets.token_urlsafe(9)
-        ttl_sec = _SHARE_TTLS[ttl]
         rec = {
-            "v": 2,
+            "v": 1,
             "id": share_id,
             "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
             "chat_title": str(chat.get("title") or "未命名会话")[:60],
-            "ttl": ttl,
-            "expires_at": round(time.time() + ttl_sec) if ttl_sec else None,
-            "messages": picked,
+            "role": str(msg.get("role") or "user")[:12],
+            "content": content[:20000],
+            "at": str(msg.get("at") or "")[:40],
+            "model_name": str(msg.get("modelName") or "")[:40],
         }
         SHARE_DIR.mkdir(parents=True, exist_ok=True)
         tmp = SHARE_DIR / (share_id + ".json.tmp")
         tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(tmp, SHARE_DIR / (share_id + ".json"))
-        self._json({"ok": True, "id": share_id, "url": "/share/" + share_id,
-                    "count": len(picked)})
+        self._json({"ok": True, "id": share_id, "url": "/share/" + share_id})
 
     def _revoke_share(self):
         """POST /api/share/revoke：删除分享快照，链接立即失效（404）。JSON 或表单均可。"""
-        is_json = "json" in self.headers.get("Content-Type", "")
-        if is_json:
+        if "json" in self.headers.get("Content-Type", ""):
             data = self._body_json()
         else:
             data = self._body_form()
-        if data is None:
-            return
         sid = data.get("id") if isinstance(data, dict) else None
         if not isinstance(sid, str) or not _SHARE_ID_RE.match(sid):
-            if is_json:
-                self._json_err(422, "分享 ID 不合法")
-            else:
-                self._redirect("/admin?msg=" + urllib.parse.quote("分享链接删除失败"))
+            self._json_err(422, "分享 ID 不合法")
             return
         try:
             (SHARE_DIR / (sid + ".json")).unlink(missing_ok=True)
         except OSError:
-            if is_json:
-                self._json_err(500, "撤销失败")
-            else:
-                self._redirect("/admin?msg=" + urllib.parse.quote("分享链接删除失败"))
+            self._json_err(500, "撤销失败")
             return
-        if is_json:
-            self._json({"ok": True, "revoked": sid})
-        else:
-            self._redirect("/admin?msg=" + urllib.parse.quote("分享链接已删除，链接已失效"))
-
-    def _update_share_expiry(self):
-        """POST /api/share/update_expiry：修改分享有效期（从当前时刻重新起算）。JSON 或表单均可。"""
-        is_json = "json" in self.headers.get("Content-Type", "")
-        if is_json:
-            data = self._body_json()
-        else:
-            data = self._body_form()
-        if data is None:
-            return
-        sid = data.get("id") if isinstance(data, dict) else None
-        ttl = data.get("ttl") if isinstance(data, dict) else None
-        if not isinstance(sid, str) or not _SHARE_ID_RE.match(sid) or ttl not in _SHARE_TTLS:
-            if is_json:
-                self._json_err(422, "参数不合法")
-            else:
-                self._redirect("/admin?msg=" + urllib.parse.quote("改期失败：参数不合法"))
-            return
-        p = SHARE_DIR / (sid + ".json")
-        try:
-            rec = json.loads(p.read_text(encoding="utf-8"))
-            if not isinstance(rec, dict) or rec.get("id") != sid:
-                raise ValueError("bad rec")
-            ttl_sec = _SHARE_TTLS[ttl]
-            rec["ttl"] = ttl
-            rec["expires_at"] = round(time.time() + ttl_sec) if ttl_sec else None
-            tmp = SHARE_DIR / (sid + ".json.tmp")
-            tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
-            os.replace(tmp, p)
-        except Exception:
-            if is_json:
-                self._json_err(500, "改期失败")
-            else:
-                self._redirect("/admin?msg=" + urllib.parse.quote("改期失败：分享不存在"))
-            return
-        if is_json:
-            self._json({"ok": True, "id": sid, "expires_at": rec.get("expires_at")})
-        else:
-            self._redirect("/admin?msg=" + urllib.parse.quote("有效期已更新"))
+        self._json({"ok": True, "revoked": sid})
 
     def _serve_share_page(self, sid):
         """GET /share/{id}：匿名只读快照页（不经登录）；id 白名单防路径穿越，失效则 404 页。"""
@@ -2611,10 +1861,6 @@ class Handler(BaseHTTPRequestHandler):
             rec = json.loads((SHARE_DIR / (sid + ".json")).read_text(encoding="utf-8"))
         except Exception:
             self._html_bytes(_share_missing(), 404)
-            return
-        exp = rec.get("expires_at")
-        if isinstance(exp, (int, float)) and exp > 0 and time.time() > float(exp):
-            self._html_bytes(_share_expired(), 404)
             return
         self._html_bytes(_share_page(rec))
 
@@ -2628,8 +1874,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         data = self._body_json()
         if not isinstance(data, dict):
-            if data is not None:
-                self._json({"ok": False, "msg": "参数缺失"})
+            self._json({"ok": False, "msg": "参数缺失"})
             return
         try:
             x = float(data.get("x", 0))
@@ -2671,6 +1916,7 @@ class Handler(BaseHTTPRequestHandler):
             auth.record_login("admin", ip, ua, True, region)
             sid = auth.issue_session("admin", auth.SESSION_TTL, ip, ua, region)
             self._set_sid(sid, auth.SESSION_TTL)
+            self._redirect("/mentor.html")
             return
         if not cap_ok:
             auth.record_login("failed", ip, ua, False, region, reason="bad-slider")
@@ -2683,6 +1929,7 @@ class Handler(BaseHTTPRequestHandler):
             auth.record_login("admin", ip, ua, True, region)
             sid = auth.issue_session("admin", auth.SESSION_TTL, ip, ua, region)
             self._set_sid(sid, auth.SESSION_TTL)
+            self._redirect("/mentor.html")
             return
         # @sec per-IP 锁：只拦失败来源 IP 的继续尝试（主人密码对时已在上一步放行）
         lock_rem = auth.lock_remaining(ip)
@@ -2695,6 +1942,7 @@ class Handler(BaseHTTPRequestHandler):
             auth.record_login("guest", ip, ua, True, region)
             sid = auth.issue_session("guest", ttl, ip, ua, region)
             self._set_sid(sid, ttl)
+            self._redirect("/mentor.html")
             return
         rem = auth.record_failure(ip)
         auth.record_login("failed", ip, ua, False, region, reason="bad-password")
@@ -2733,66 +1981,23 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"ok": True, "code": "started", "started_at": started}, 202)
 
     def _issue_guest(self):
-        form = self._body_form()
-        ttl_key = str(form.get("ttl", "30m"))
-        code = auth.issue_guest(_ISSUE_TTLS.get(ttl_key, 1800))
+        code = auth.issue_guest()
         if not code:
             self._json_err(500, "签发失败")
             return
-        label = _ISSUE_TTL_LABEL.get(ttl_key, "30 分钟")
         codes = auth.guest_status()
         history = auth.login_history()
         sessions = auth.guest_sessions()
         self._html_bytes(_admin_page(codes, history, sessions, _list_shares(), _list_bt_history(), _list_backups(),
-                                     msg=(f"通行码已签发：<span class='code'>{code}</span>（{label}有效）"
-                                          f"<button type='button' class='copy-btn' data-copy='{code}'>复制</button>"),
-                                     kind="ok"))
+                                     msg=f"通行码已签发：{code}（30 分钟有效）", kind="ok"))
 
     def _revoke_guest(self):
-        """POST /api/admin/revoke_guest：吊销通行码。JSON 或表单均可。"""
-        is_json = "json" in self.headers.get("Content-Type", "")
-        data = self._body_json() if is_json else self._body_form()
-        if data is None:
-            return
-        cid = data.get("code_id") if isinstance(data, dict) else None
-        if not isinstance(cid, str) or not cid:
-            if is_json:
-                self._json_err(422, "通行码 ID 不合法")
-            else:
-                self._redirect("/admin?msg=" + urllib.parse.quote("吊销失败：通行码不存在"))
-            return
-        auth.revoke_guest(cid)
-        if is_json:
-            self._json({"ok": True, "revoked": cid})
-            return
-        self._html_bytes(_admin_page(auth.guest_status(), auth.login_history(), auth.guest_sessions(),
-                                     _list_shares(), _list_bt_history(), _list_backups(), msg="已吊销", kind="ok"))
-
-    def _update_guest_expiry(self):
-        """POST /api/admin/guest_update_expiry：调整单个通行码有效期（从当前时刻重新起算）。JSON 或表单均可。"""
-        is_json = "json" in self.headers.get("Content-Type", "")
-        data = self._body_json() if is_json else self._body_form()
-        if data is None:
-            return
-        cid = data.get("code_id") if isinstance(data, dict) else None
-        ttl_key = str(data.get("ttl", "")) if isinstance(data, dict) else ""
-        if not isinstance(cid, str) or not cid or ttl_key not in _ISSUE_TTLS:
-            if is_json:
-                self._json_err(422, "参数不合法")
-            else:
-                self._redirect("/admin?msg=" + urllib.parse.quote("改期失败：参数不合法"))
-            return
-        if not auth.update_guest_expiry(cid, _ISSUE_TTLS[ttl_key]):
-            if is_json:
-                self._json_err(404, "通行码不存在")
-            else:
-                self._redirect("/admin?msg=" + urllib.parse.quote("改期失败：通行码不存在"))
-            return
-        exp = round(time.time() + _ISSUE_TTLS[ttl_key])
-        if is_json:
-            self._json({"ok": True, "code_id": cid, "expires_at": exp})
-            return
-        self._redirect("/admin?msg=" + urllib.parse.quote("通行码有效期已更新"))
+        form = self._body_form()
+        auth.revoke_guest(form.get("code_id", ""))
+        codes = auth.guest_status()
+        history = auth.login_history()
+        sessions = auth.guest_sessions()
+        self._html_bytes(_admin_page(codes, history, sessions, _list_shares(), _list_bt_history(), _list_backups(), msg="已吊销", kind="ok"))
 
 
     def _delete_bt_history(self):
@@ -2810,20 +2015,6 @@ class Handler(BaseHTTPRequestHandler):
                 p.unlink()
         self._html_bytes(_admin_page(auth.guest_status(), auth.login_history(), auth.guest_sessions(),
                                      _list_shares(), _list_bt_history(), _list_backups(), msg=msg, kind=kind))
-
-    def _open_dir(self):
-        """@107 管理页「打开目录」：白名单目录在服务主机上打开，结果回显提示。"""
-        key = self._body_form().get("dir", "")
-        targets = {"bt": OUT_DIR / "backtest-history", "backup": ROOT / "backup"}
-        d = targets.get(key)
-        if d is None:
-            self._redirect("/admin?msg=" + urllib.parse.quote("未知目录"))
-            return
-        d.mkdir(parents=True, exist_ok=True)
-        opened, path_txt = _open_in_host(d)
-        msg = (f"已在服务器主机打开目录：{d}" if opened
-               else f"服务器无图形界面，目录路径：{path_txt}")
-        self._redirect("/admin?msg=" + urllib.parse.quote(msg))
 
     def log_message(self, fmt, *args):
         sys.stderr.write("[serve] %s\n" % (fmt % args))

@@ -94,8 +94,13 @@ def main() -> int:
 
     wd = Path(args.dir).expanduser()
     px = Path(args.core).expanduser()
-    if not (px / "core").is_dir():
-        print(f"[谋定] 错误：计算核心不在 {px}，请确认部署包 core/ 目录完整",
+    # 部署包名可能为 pyxis（私有部署）或 core（SkillForge 本体）：按目录存在性选择
+    if (px / "core").is_dir():
+        pkg_name = "core"
+    elif (px / "pyxis").is_dir():
+        pkg_name = "pyxis"
+    else:
+        print(f"[谋定] 错误：计算核心不在 {px}，请确认部署包 core/（或 pyxis/）目录完整",
               file=sys.stderr)
         return 1
 
@@ -115,12 +120,13 @@ def main() -> int:
         print("[谋定] 依赖缺失：pandas。请 pip3 install pandas akshare baostock requests", file=sys.stderr)
         return 2
     try:
-        import core.fetch_market as fetch_market
-        import core.fetch_cb as fetch_cb
-        import core.fetch_indices as fetch_indices
-        import core.grid_engine as grid_engine
-        import core.cb_engine as cb_engine
-        import core.risk_gate as risk_gate
+        import importlib
+        fetch_market = importlib.import_module(f"{pkg_name}.fetch_market")
+        fetch_cb = importlib.import_module(f"{pkg_name}.fetch_cb")
+        fetch_indices = importlib.import_module(f"{pkg_name}.fetch_indices")
+        grid_engine = importlib.import_module(f"{pkg_name}.grid_engine")
+        cb_engine = importlib.import_module(f"{pkg_name}.cb_engine")
+        risk_gate = importlib.import_module(f"{pkg_name}.risk_gate")
     except ModuleNotFoundError as e:
         print(f"[谋定] 依赖缺失：{e.name}。请 pip3 install akshare baostock", file=sys.stderr)
         return 2
@@ -246,6 +252,8 @@ def main() -> int:
     health_payload = {
         "ok": bool(health_markets) and all(bool(m.get("ok")) for m in health_markets.values())
               and bool(health_cb.get("ok")),
+        # @114 健康面板触发时间（本次刷新完成时刻，页面据此展示「最近刷新」）
+        "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "markets": {sym: {"source": st.get("source", "unknown"),
                           "stale": bool(st.get("stale")),
                           "warnings": st.get("warnings", [])}

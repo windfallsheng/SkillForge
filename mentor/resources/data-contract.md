@@ -65,6 +65,10 @@
     {"type": "stock", "code": "600001", "name": "示例科技", "quantity": 100,
      "cost_price": 33.0, "note": "一手底仓"}
   ],
+  "history": [
+    {"type": "etf", "code": "510888", "name": "示例ETF", "quantity": 500,
+     "cost_price": 4.1, "note": "清仓离场", "removed_at": "2026-12-23T10:00:00+08:00"}
+  ],
   "updated_at": "2026-11-13T10:00:00+08:00"
 }
 ```
@@ -77,6 +81,11 @@
 | positions[].quantity | 持股数量 | 正整数 |
 | positions[].cost_price | 成本价（元） | 浮亏/浮盈按此算；0 = 未回填 |
 | positions[].note | 备注 | 可选 |
+| positions[].group | 分组（@113 起，与关注池同款；清仓转关注时默认带入） | 可选 |
+| history[] | 清仓留档（@114 起） | 保存时对比前后 positions，被移除的条目自动写 入；滚动保留 20 条；历史中心「💼 持仓历史」可「↩ 重新持仓」恢复或「删除」清除 |
+| history[].type/code/name | 原持仓快照 | 与 positions[] 同构 |
+| history[].quantity/cost_price/note | 原持仓快照 | 清仓时点快照 |
+| history[].removed_at | 清仓时间（ISO 8601） | 页面写回时自动填；恢复/删除的定位键（含 code） |
 | updated_at | 最近修改时间 | 页面写回时自动刷新 |
 
 ## 4.3 outputs/signals.json —— 信号结果（refresh.py 落盘，页面只读）
@@ -250,13 +259,19 @@
 
 ## 4.6 data/watchlist.json —— 关注池（页面表单 ↔ 行情/因子/阶梯预览）
 
-@22 新增：三级标的体系「持仓 positions ⊂ 关注池 watchlist ⊂ 标的池 targets」。关注池 = 盯着还没买的标的，refresh.py 把它们并入行情快照 / 因子打分卡 / 网格阶梯（可预览）但**不触发买入提醒**（信号只在标的池内出）。想动手时把标的加进 config.grid.targets 即可。初始化模板 `watch: []`。
+@22 新增：关注池 = 盯着还没买的标的，refresh.py 把它们并入行情快照 / 因子打分卡 / 网格阶梯（可预览）但**不触发买入提醒**（信号只在标的池内出）。想动手时把标的加进 config.grid.targets 即可。初始化模板 `watch: []`。
+
+@113 起**关注与持仓可并存**（不再是「持仓 ⊂ 关注池」的包含关系）：同一标的可以同时挂在两边，页面互打标记——关注卡显示「💼 已在持仓」、持仓表单行显示「👁 已关注」。联动交互：关注行「➕ 持仓」预填持仓表单，持仓保存后询问「从关注移除 / 两边都保留」；持仓清仓保存后逐个询问「是否转入关注池（可填分组名）」；关注/持仓均支持 `group` 分组字段，关注池弹框顶部分组 chips 筛选。
 
 ```json
 {
   "version": 1,
   "watch": [
     {"symbol": "600519", "name": "示例白酒", "type": "stock", "note": "等回调到 1500 再看"}
+  ],
+  "history": [
+    {"symbol": "601318", "name": "示例保险", "type": "stock", "note": "短期不 看",
+     "removed_at": "2026-12-23T10:30:00+08:00"}
   ],
   "updated_at": "2026-12-16T10:00:00+08:00"
 }
@@ -269,11 +284,15 @@
 | watch[].name | 显示名 | 必填；页面行情快照用它显示 |
 | watch[].type | 类型 ∈ stock/etf/index/cb | 因子打分只评 stock；cb 走转债引擎预览 |
 | watch[].note | 备注（为什么关注/什么价位想买） | 可选 |
+| watch[].group | 分组（如「科技组」「资源组」，弹框分组筛选用） | 可选（@113） |
+| history[] | 移除留档（@114 起） | 保存时对比前后 watch，被移除的条目自动写入；滚动保留 20 条；历史中心「👁 关注历史」可「↩ 重新关注」恢复或「删除」清除 |
+| history[].symbol/name/type/note | 原关注快照 | 与 watch[] 同构 |
+| history[].removed_at | 移除时间（ISO 8601） | 页面写回时自动填；恢复/删除的定位键（含 symbol） |
 | updated_at | 最近修改时间 | 页面写回时自动刷新 |
 
 语义：
 
-- **去重**：refresh.py 拉数时 fetch_list = targets ∪ watch（同 symbol 去重，以 targets 为准）——已在标的池的标的无需再进关注池
+- **去重**：refresh.py 拉数时 fetch_list = targets ∪ watch（同 symbol 去重，以 targets 为准）；@113 起关注与持仓可并存——已在持仓的标的仍可留在关注池（页面互打标记），已进标的池的标的无需再进关注池
 - **不产生信号**：关注池标的只出现在 quotes/levels/factors 里，signals[] 不含它们
 - **页面入口**：右下角「关注」按钮；行情快照表格对关注池标的打「👁 关注」徽章
 - 页面写回走 serve.py PUT（白名单第五文件），备份/导出导入同规则
