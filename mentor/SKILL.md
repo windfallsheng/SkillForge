@@ -161,7 +161,7 @@ disable-model-invocation: true
 ## 云部署（远程拉包：一键上云 + 升级提示）
 
 部署版完整工程（认证外壳 serve.py + core 计算链 + 页面 + vendor 五件套 + presets + geoip 库，结构见包内 README.md）不再随 skill 分发，改为**双源远程拉取**（无需 git、无需账号，任何人 curl 匿名可拉）：
-- **主源 GitHub 公开包仓库**：`curl -L --connect-timeout 8 --max-time 90 https://raw.githubusercontent.com/windfallsheng/mentor-all-packages/main/mentor-deploy-1.73.30.tar.gz -o /tmp/mentor-deploy.tar.gz`（URL 版本号随 deploy 升级递增；8 秒连不上/90 秒下不完即判失败，立即切备源，禁止无限等待）
+- **主源 GitHub 公开包仓库**：`curl -L --connect-timeout 8 --max-time 90 https://raw.githubusercontent.com/windfallsheng/mentor-all-packages/main/mentor-deploy-1.73.31.tar.gz -o /tmp/mentor-deploy.tar.gz`（URL 版本号随 deploy 升级递增；8 秒连不上/90 秒下不完即判失败，立即切备源，禁止无限等待）
 - **备源华为云公开端点**：`curl -L --connect-timeout 8 --max-time 120 http://101.245.106.84:8501/dl/mentor-deploy.tar.gz -o /tmp/mentor-deploy.tar.gz`（恒指向最新包）
 
 拉包顺序固定：先主源、失败立即切备源（两源都失败则告知用户「当前网络拉不到部署包，稍后重试」并停手，禁止跳过拉包直接用旧包）。**拉包后必校验完整性**：`tar tzf /tmp/mentor-deploy.tar.gz | head -5` 应能看到 `serve.py` 与 `core/`（无输出或报错 = 包损坏，删掉重拉备源），再 `tar xzf` 解到临时目录走部署流程（见任务⑤）。用户说「部署谋定/部署到服务器/云部署/部署到我的云」走任务⑤，说「升级部署/部署版升级」走任务⑥。部署版独有：**消息分享**——AI 会话头部「分享」按钮（仅 admin，与 ✎/🔍 同排放大）弹窗勾选消息（默认全选可手动取消）+ 有效期三档（7 天/30 天/长期有效）生成匿名只读链接 `/share/{id}`（独立夜主题快照页 + 轻 Markdown 渲染 + 多消息分条展示，无需登录即可看；管理页「分享链接」区显示消息数/有效期，可改期或删除——删除即链接失效、过期自动失效）。**通行码完整码留档**（@107）：管理页通行码列表显示完整码 + 每行复制按钮（签发提示条同样可复制，登录人随时查看/转发）；**管理页「打开目录」**（@107）：回测历史/数据备份分区标题行「📂 打开目录」按钮——本机跑服务直接弹 Finder，云端 Linux 无图形环境返回目录路径。
@@ -226,7 +226,7 @@ disable-model-invocation: true
 
 ## 产物升级（回炉）
 
-看板生成时头部写版本戳 `<meta name="sf-template" content="mentor@137">`（模板升级时递增 @N 并同步 reference.html 与本文档）。用户说「升级谋定/回炉谋定页面」时：扫 `<DIR>` 下 mentor 生成的 html 读版本戳筛旧版（无版本戳或缺少 mentor-id meta 的产物视为 v0 最旧版，一并进清单）→ 列清单（文件/旧版本）→ AskUserQuestion 选全部或部分 → 逐份升级：浅升级（仅 CSS/JS 变化）对旧页替换 `<style>` 块与交互脚本、正文与数据契约不变；深升级（DOM 结构变化）从 reference.html 重建（先备份旧版 `.bak-<时间戳>`，滚动上限：同目录 `mentor.html.bak-*` 只留最近 3 份、超出删旧），**重建必须沿用原页 mentor-id meta 值**（换 ID = 换肤记忆失联），`<DIR>/data/`、`<DIR>/outputs/` 数据文件一概不动。版本递增判定：业务改动（区块/表单/标题体系）、数据格式改动（JSON 字段/存储结构）、页面改动（样式/布局/交互）任一发生即模板升级，版本戳 +1 并同步 reference.html 与本文档，同时在本技能 CHANGELOG.md 记一条（版本/日期/改了什么）；纯措辞润色不 bump。
+看板生成时头部写版本戳 `<meta name="sf-template" content="mentor@138">`（模板升级时递增 @N 并同步 reference.html 与本文档）。用户说「升级谋定/回炉谋定页面」时：扫 `<DIR>` 下 mentor 生成的 html 读版本戳筛旧版（无版本戳或缺少 mentor-id meta 的产物视为 v0 最旧版，一并进清单）→ 列清单（文件/旧版本）→ AskUserQuestion 选全部或部分 → 逐份升级：浅升级（仅 CSS/JS 变化）对旧页替换 `<style>` 块与交互脚本、正文与数据契约不变；深升级（DOM 结构变化）从 reference.html 重建（先备份旧版 `.bak-<时间戳>`，滚动上限：同目录 `mentor.html.bak-*` 只留最近 3 份、超出删旧），**重建必须沿用原页 mentor-id meta 值**（换 ID = 换肤记忆失联），`<DIR>/data/`、`<DIR>/outputs/` 数据文件一概不动。版本递增判定：业务改动（区块/表单/标题体系）、数据格式改动（JSON 字段/存储结构）、页面改动（样式/布局/交互）任一发生即模板升级，版本戳 +1 并同步 reference.html 与本文档，同时在本技能 CHANGELOG.md 记一条（版本/日期/改了什么）；纯措辞润色不 bump。
 
 ## 文档同步自检纪律（维护者必读）
 
