@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@129">
+<meta name="sf-template" content="mentor@130">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -1862,6 +1862,13 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
 .ai-hist-item .del { flex: none; opacity: 0; background: none; border: none; color: var(--px-muted); cursor: pointer; font-size: .8rem; }
 .ai-hist-item:hover .del { opacity: 1; }
 .ai-hist-item .del:hover { color: #f87171; }
+/* @130 置顶：置顶项底色微亮 + 📌 常显金色；非置顶 hover 才见 📌 */
+.ai-hist-item.pinned { background: color-mix(in srgb, var(--px-accent) 6%, transparent); }
+.ai-hist-item.pinned:hover { background: color-mix(in srgb, var(--px-accent) 9%, transparent); }
+.ai-hist-item .pin { flex: none; opacity: 0; background: none; border: none; color: var(--px-muted); cursor: pointer; font-size: .8rem; line-height: 1; padding: 0; }
+.ai-hist-item:hover .pin, .ai-hist-item .pin.on { opacity: 1; }
+.ai-hist-item .pin.on { color: var(--px-accent); }
+.ai-hist-item .pin:hover { color: var(--px-accent); }
 .ai-hist-search { display: flex; gap: 6px; align-items: center; padding: 0 12px 6px; flex-wrap: wrap; }  /* @80 关键词+日期双框搜索条（与消息搜索条同风格） */
 .ai-hist-search input { flex: 1; min-width: 0; box-sizing: border-box; height: 26px; padding: 0 8px; font-size: .78rem;
   background: var(--px-card); border: 1px solid var(--px-border); border-radius: 8px; color: var(--px-text); outline: none; }
@@ -7394,8 +7401,13 @@ function aiRenderHist() {
   var dv = (dbox && dbox.value || "").trim();
   /* @80 日期框复用 @77 aiParseDate：今天/昨天/N天前/MM-DD/YYYY-MM-DD/M月D日 → MM-DD 精确匹配（与关键词 AND 组合） */
   var dk = dv ? aiParseDate(dv) : "";
-  /* @129 按最后活跃时间倒序（最近聊过的在前）；旧数据无 touched 降级 createdAt */
-  var all = aiState.chats.slice().sort(function (a, b) { return (b.touched || b.createdAt || 0) - (a.touched || a.createdAt || 0); });
+  /* @130 置顶优先（组内按最近置顶倒序）；非置顶按最后活跃倒序（旧数据无 touched 降级 createdAt） */
+  var all = aiState.chats.slice().sort(function (a, b) {
+    var pa = a.pinnedAt ? 1 : 0, pb = b.pinnedAt ? 1 : 0;
+    if (pa !== pb) return pb - pa;
+    if (pa) return (b.pinnedAt || 0) - (a.pinnedAt || 0);
+    return (b.touched || b.createdAt || 0) - (a.touched || a.createdAt || 0);
+  });
   /* @36 搜索范围：标题 + 日期文案（今天/昨天/MM-DD）+ 消息内容 */
   var list = all.filter(function (c) {
     if (q) {
@@ -7418,10 +7430,12 @@ function aiRenderHist() {
   }
   var shown = searching ? list : list.slice(0, aiState.histLimit);
   shown.forEach(function (c) {
-    html += "<div class=\"ai-hist-item" + (c.id === aiState.curId ? " on" : "") + "\" data-cid=\"" + esc(c.id) + "\" title=\"点击切换 · 双击重命名\">"
+    var pinned = !!c.pinnedAt;   /* @130 置顶态（多会话可同时置顶） */
+    html += "<div class=\"ai-hist-item" + (c.id === aiState.curId ? " on" : "") + (pinned ? " pinned" : "") + "\" data-cid=\"" + esc(c.id) + "\" title=\"点击切换 · 双击重命名\">"
       + "<span class=\"t\">" + esc(c.title || "新会话") + (c.kind === "review" ? "<span class=\"ai-hist-badge\">解读</span>" : "") + "</span>"
       + "<span class=\"d\">" + aiHistDate(c.touched || c.createdAt) + "</span>"
       + "<span class=\"n\">" + c.messages.length + "</span>"
+      + "<button class=\"pin" + (pinned ? " on" : "") + "\" data-hpin=\"" + esc(c.id) + "\" title=\"" + (pinned ? "取消置顶" : "置顶（可同时置顶多个会话）") + "\">📌</button>"
       + "<button class=\"del\" data-hdel=\"" + esc(c.id) + "\" title=\"删除会话\">✕</button></div>";
   });
   if (!searching && list.length > aiState.histLimit) {
@@ -7465,7 +7479,7 @@ function aiRenderHist() {
   box.querySelectorAll(".ai-hist-item").forEach(function (it) {
     it.addEventListener("click", function () { aiSwitchChat(it.getAttribute("data-cid")); });
     it.addEventListener("dblclick", function (e) {
-      if (e.target.closest && e.target.closest("[data-hdel]")) return;
+      if (e.target.closest && e.target.closest("[data-hdel], [data-hpin]")) return;
       aiRenameChat(it.getAttribute("data-cid"));
     });
   });
@@ -7473,6 +7487,13 @@ function aiRenderHist() {
     b.addEventListener("click", function (e) {
       e.stopPropagation();
       aiDeleteChat(b.getAttribute("data-hdel"));
+    });
+  });
+  /* @130 置顶按钮：点击切换置顶态（不触发切换会话） */
+  box.querySelectorAll("[data-hpin]").forEach(function (b) {
+    b.addEventListener("click", function (e) {
+      e.stopPropagation();
+      aiTogglePin(b.getAttribute("data-hpin"));
     });
   });
 }
@@ -7492,6 +7513,15 @@ function aiSwitchChat(id) {
   aiEl("aiSearchBar").classList.remove("open");
   aiCloseHistDlg();
   aiRenderHist(); aiRenderMsgs(); aiScrollToBottom(true);
+}
+/* @130 置顶/取消置顶：pinnedAt 记录置顶时刻，多个会话可同时置顶（组内按最近置顶排序） */
+function aiTogglePin(id) {
+  var c = null;
+  aiState.chats.forEach(function (x) { if (x.id === id) c = x; });
+  if (!c) return;
+  if (c.pinnedAt) { delete c.pinnedAt; } else { c.pinnedAt = Date.now(); }
+  aiRenderHist();
+  aiSaveSoon();
 }
 function aiDeleteChat(id) {
   aiState.chats = aiState.chats.filter(function (c) { return c.id !== id; });
