@@ -4,6 +4,14 @@
 
 Version history of the SkillForge npm package `skill-forge-hub` (command name `skill-forge`).
 
+## 1.3.78 (2026-12-24)
+
+**Mentor @137 + @138 double release (deploy@1.73.30 → 1.73.31)**
+
+- @137 polish: tech-blue theme warning badge switched from cyan to amber (cyan diverged from the universal "yellow/amber = warning" intuition; all three color tokens now align with night-gold warning semantics)
+- @138 fix: History Center dialog content flush against edges — body had overridden padding to 4px 2px, making section cards nearly touch the dialog border; now inherits default dialog-body padding (16px 20px desktop / 14px 14px mobile). Audited all other dialogs: no similar issue
+- Deploy package deploy@1.73.30 → 1.73.31, synced to the Huawei Cloud instance
+
 ## 1.3.77 (2026-12-24)
 
 **Mentor @109→@136 full catch-up + deploy package moved out of skill with dual-source remote pull (deploy@1.73.28)**
