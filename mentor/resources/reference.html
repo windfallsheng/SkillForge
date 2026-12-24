@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@134">
+<meta name="sf-template" content="mentor@135">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -1797,8 +1797,10 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
   font-size: .8rem; padding: 2px 4px; border-radius: 5px; display: inline-flex; align-items: center; }
 .ai-title .ai-searchbtn:hover, .ai-title .ai-sharebtn:hover, .ai-title .ai-pinbtn:hover { color: var(--px-accent); background: color-mix(in srgb, var(--px-text) 6%, transparent); }
 .ai-title .ai-searchbtn svg, .ai-title .ai-sharebtn svg { width: 16px; height: 16px; }
-.ai-title .ai-pinbtn { font-size: .78rem; line-height: 1; transition: transform .12s ease; }
+.ai-title .ai-pinbtn svg { width: 14px; height: 14px; transform: rotate(45deg); transition: transform .18s ease; }
 .ai-title .ai-pinbtn.on { color: var(--px-accent); }
+.ai-title .ai-pinbtn.on svg { transform: rotate(0); }
+.ai-title .ai-pinbtn.on svg .pin-head { fill: currentColor; }
 .ai-title .ai-pinbtn:active { transform: scale(1.3); }
 /* @110 关闭按钮真正右上角：头部右侧改纵向两行（第一行 ✕ 顶到最右上角、第二行操作按钮组），
    不再被按钮行占位挤离右缘（@109 放标题行 margin-left:auto 只到按钮行左侧） */
@@ -1870,9 +1872,12 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
 /* @130 置顶：置顶项底色微亮 + 📌 常显金色；非置顶 hover 才见 📌 */
 .ai-hist-item.pinned { background: color-mix(in srgb, var(--px-accent) 6%, transparent); }
 .ai-hist-item.pinned:hover { background: color-mix(in srgb, var(--px-accent) 9%, transparent); }
-.ai-hist-item .pin { flex: none; opacity: 0; background: none; border: none; color: var(--px-muted); cursor: pointer; font-size: .8rem; line-height: 1; padding: 0; }
+.ai-hist-item .pin { flex: none; opacity: 0; background: none; border: none; color: var(--px-muted); cursor: pointer; padding: 0; display: inline-flex; align-items: center; }
+.ai-hist-item .pin svg { width: 13px; height: 13px; transform: rotate(45deg); transition: transform .18s ease; }
 .ai-hist-item:hover .pin, .ai-hist-item .pin.on { opacity: 1; }
 .ai-hist-item .pin.on { color: var(--px-accent); }
+.ai-hist-item .pin.on svg { transform: rotate(0); }
+.ai-hist-item .pin.on svg .pin-head { fill: currentColor; }
 .ai-hist-item .pin:active { transform: scale(1.25); }
 .ai-hist-item .pin:hover { color: var(--px-accent); }
 .ai-hist-search { display: flex; gap: 6px; align-items: center; padding: 0 12px 6px; flex-wrap: wrap; }  /* @80 关键词+日期双框搜索条（与消息搜索条同风格） */
@@ -7447,7 +7452,7 @@ function aiRenderHist() {
       + "<span class=\"t\">" + esc(c.title || "新会话") + (c.kind === "review" ? "<span class=\"ai-hist-badge\">解读</span>" : "") + "</span>"
       + "<span class=\"d\">" + aiHistDate(c.touched || c.createdAt) + "</span>"
       + "<span class=\"n\">" + c.messages.length + "</span>"
-      + "<button class=\"pin" + (pinned ? " on" : "") + "\" data-hpin=\"" + esc(c.id) + "\" title=\"" + (pinned ? "取消置顶" : "置顶（可同时置顶多个会话）") + "\">📌</button>"
+      + "<button class=\"pin" + (pinned ? " on" : "") + "\" data-hpin=\"" + esc(c.id) + "\" title=\"" + (pinned ? "取消置顶" : "置顶（可同时置顶多个会话）") + "\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path class=\"pin-head\" d=\"M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z\"/><path d=\"M12 17v5\"/></svg></button>"
       + "<button class=\"del\" data-hdel=\"" + esc(c.id) + "\" title=\"删除会话\">✕</button></div>";
   });
   if (!searching && list.length > aiState.histLimit) {
@@ -8535,7 +8540,7 @@ window.addEventListener("load", function () { aiEnsureMmd(); });
           <span id="aiChatTitle">谋定助手</span>
           <button class="ai-sharebtn" id="aiShareBtn" type="button" title="分享会话消息（选择消息 + 有效期）" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/></svg></button>
           <button class="ai-rename" id="aiRenameBtn" type="button" title="重命名会话">✎</button>
-          <button class="ai-pinbtn" id="aiPinBtn" type="button" title="置顶当前会话（可同时置顶多个会话）">📌</button>
+          <button class="ai-pinbtn" id="aiPinBtn" type="button" title="置顶当前会话（可同时置顶多个会话）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path class="pin-head" d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z"/><path d="M12 17v5"/></svg></button>
           <button class="ai-searchbtn" id="aiSearchBtn" type="button" title="搜索会话内消息"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
         </div>
         <div class="ai-model-bar">
