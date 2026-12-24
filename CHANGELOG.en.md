@@ -4,6 +4,16 @@
 
 Version history of the SkillForge npm package `skill-forge-hub` (command name `skill-forge`).
 
+## 1.3.77 (2026-12-24)
+
+**Mentor @109→@136 full catch-up + deploy package moved out of skill with dual-source remote pull (deploy@1.73.28)**
+
+- Chat management overhaul: @130 multi-chat pinning, @133 title-bar pin button for current chat, @134 toasts for pin/rename/delete, @135 SVG pin dual-state icon (tilted hollow grey ↔ upright solid gold + rotation), @129 recent-activity ordering, @132 card title-bar button wrap fix
+- Interaction & deploy fixes: @109-@113 (admin entry / close button / slider CAPTCHA / model config / model dropdown width / watchlist-holdings grouping), @114 read-only guest mode, @127 data health card
+- @131 three-line consistency audit: byte-level alignment of standalone/deploy pages with source of truth
+- **@136 architecture: deploy project moved out of the skill** — deploy/ (~23MB) migrated to Pyxis repo mentor-deploy/, replaced by dual-source remote pull (GitHub public package repo mentor-all-packages primary + Huawei Cloud /dl public endpoint backup, anonymous curl without git/account); new deploy-version file as upgrade-check anchor; npm package size greatly reduced
+- Deploy pull flow hardening: curl timeouts + tar integrity check + explicit failover order
+
 ## 1.3.76 (2026-12-23)
 
 **Mentor @105→@108 four-in-a-row + deploy@1.66.0→1.72.0 + docs & guide sync + three-side alignment**

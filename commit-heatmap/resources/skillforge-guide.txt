@@ -9,7 +9,7 @@ SkillForge 是一套个人技能仓库 + 命令行分发器（npm 包 skill-forg
 2、命令行分发器：npm 包 skill-forge-hub，命令 skill-forge（ls / init / update），自动探测 AI 助手技能目录，交互或非交互安装
 3、配置保护：每个技能的用户配置出站在 user-config.md，升级永不覆盖；配置结构变化时备份 + 三选一，官方新配置另存对照文件供手动合并
 
-技能全景（26 个）：
+技能全景（28 个）：
 
 | 分类 | 技能 | 一句话触发语 |
 |:---|:---|:---|
@@ -31,6 +31,8 @@ SkillForge 是一套个人技能仓库 + 命令行分发器（npm 包 skill-forg
 | 数据整备 | commit-heatmap | 「生成提交热力图」 |
 | 数据整备 | report-collector | 「采集 git 提交数据（五报表统一数据源）」 |
 | 投资辅助 | mentor | 「打开谋定投资看板 / 刷新信号」 |
+| 技能自造 | meta-forge | 「帮我创建一个新技能」 |
+| 技能自造 | skill-doctor | 「给技能体检」 |
 | 沟通协作 | meeting-minutes | 「记会议」 |
 | 沟通协作 | prompt-pouch | 「做一个锦囊管理页面」 |
 | 沟通协作 | decision-log | 「记决策」 |
