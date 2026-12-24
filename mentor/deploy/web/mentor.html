@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@114">
+<meta name="sf-template" content="mentor@117">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -567,6 +567,9 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .chip b { color: var(--px-text); font-weight: 600; }
+/* @117 快照对比标的筛选下拉 */
+.snap-filter { margin-left: 8px; padding: 3px 8px; border: 1px solid var(--px-border); border-radius: 6px;
+  background: var(--px-metric-bg); color: var(--px-text); font-size: .78rem; max-width: 140px; }
 .chip .chip-ts { color: var(--px-sub); font-weight: 500; font-size: .78em; letter-spacing: .3px; }
 
 /* ── AI 隔离区 ── */
@@ -2432,6 +2435,7 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
       <button class="dlg-close" id="holdClose" title="关闭">✕</button>
     </div>
     <div class="dialog-body">
+      <div class="chips" id="holdGroups" style="margin-bottom:10px"></div>
       <div id="hold-positions"></div>
       <button class="btn ghost" id="holdAdd" type="button">＋ 添加持仓</button>
       <p class="f-note">current_price 由行情自动回填（不在表单）；code 与 config 标的池对齐才能联动信号。</p>
@@ -2555,7 +2559,7 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
   <div class="dialog" role="dialog" aria-label="历史中心">
     <div class="dialog-head">
       <div class="dialog-title"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg> 历史中心</div>
-      <input type="search" class="hc-search" id="histSearch" placeholder="搜索：代码 / 名称 / 区间 / 收益…" autocomplete="off" title="过滤所有分区的表格行">
+      <input type="search" class="hc-search" id="histSearch" placeholder="搜索：代码 / 名称 / 分组 / 区间 / 收益…" autocomplete="off" title="过滤所有分区的表格行">
       <button class="hc-exp-btn" id="histExpBtn" type="button" title="全部展开 / 收起各分区">展开全部</button>
       <label class="dlg-tgl" title="全屏：点击铺满视口，再点恢复浮起"><input type="checkbox" id="fsChk5"><span></span></label>
       <button class="dlg-close" id="histCtrClose" title="关闭">✕</button>
@@ -3032,7 +3036,7 @@ function renderHistCenter(bt, sg, sm, bk, hd, wl) {
       (CLOUD ? "" : opBtn("删除", 'data-hc-del="sim" data-kind="sim" data-symbol="' + esc(f.symbol || "") + '" data-at="' + esc(f.at || "") + '"', "del")) + '</td></tr>';
   }).join("");
   var hdRows = newest(hd, "removed_at").map(function (h) {
-    return '<tr data-s="' + esc(String((h.removed_at || "") + " " + (h.code || "") + " " + (h.name || "") + " " + (h.type || "") + " " + (h.quantity != null ? h.quantity : "") + " " + (h.cost_price != null ? h.cost_price : "") + " " + (h.note || "")).toLowerCase()) + '"><td>' + fmtAt(h.removed_at) + '</td><td>' + esc(h.code || "—") + '</td><td>' + esc(h.name || "—") + '</td><td>' + esc(h.type || "—") + '</td>' +
+    return '<tr data-s="' + esc(String((h.removed_at || "") + " " + (h.code || "") + " " + (h.name || "") + " " + (h.type || "") + " " + (h.group || "") + " " + (h.quantity != null ? h.quantity : "") + " " + (h.cost_price != null ? h.cost_price : "") + " " + (h.note || "")).toLowerCase()) + '"><td>' + fmtAt(h.removed_at) + '</td><td>' + esc(h.code || "—") + '</td><td>' + esc(h.name || "—") + '</td><td>' + esc(h.type || "—") + '</td>' +
       '<td class="num">' + (h.quantity != null ? esc(String(h.quantity)) : "—") + '</td>' +
       '<td class="num">' + (h.cost_price != null ? esc(String(h.cost_price)) : "—") + '</td>' +
       '<td>' + esc(h.note || "—") + '</td>' +
@@ -3040,7 +3044,7 @@ function renderHistCenter(bt, sg, sm, bk, hd, wl) {
       opBtn("删除", 'data-hc-del="hold" data-kind="hold" data-code="' + esc(h.code || "") + '" data-at="' + esc(h.removed_at || "") + '"', "del")) + '</td></tr>';
   }).join("");
   var wlRows = newest(wl, "removed_at").map(function (h) {
-    return '<tr data-s="' + esc(String((h.removed_at || "") + " " + (h.symbol || "") + " " + (h.name || "") + " " + (h.type || "") + " " + (h.note || "")).toLowerCase()) + '"><td>' + fmtAt(h.removed_at) + '</td><td>' + esc(h.symbol || "—") + '</td><td>' + esc(h.name || "—") + '</td><td>' + esc(h.type || "—") + '</td>' +
+    return '<tr data-s="' + esc(String((h.removed_at || "") + " " + (h.symbol || "") + " " + (h.name || "") + " " + (h.type || "") + " " + (h.group || "") + " " + (h.note || "")).toLowerCase()) + '"><td>' + fmtAt(h.removed_at) + '</td><td>' + esc(h.symbol || "—") + '</td><td>' + esc(h.name || "—") + '</td><td>' + esc(h.type || "—") + '</td>' +
       '<td>' + esc(h.note || "—") + '</td>' +
       '<td class="hc-td-ops">' + (CLOUD ? "" : opBtn("↩ 重新关注", 'data-hc="rewatch" data-symbol="' + esc(h.symbol || "") + '" data-at="' + esc(h.removed_at || "") + '"', "restore") +
       opBtn("删除", 'data-hc-del="watch" data-kind="watch" data-symbol="' + esc(h.symbol || "") + '" data-at="' + esc(h.removed_at || "") + '"', "del")) + '</td></tr>';
@@ -4572,6 +4576,7 @@ document.getElementById("cfgAddTgt").addEventListener("click", function () { add
 
 /* ── 8. 持仓动态行（holdings.positions）────────────────── */
 var HOLD_TYPES = ["stock", "etf", "index", "cb"];
+var HOLD_GROUP_FILTER = "";  /* @117 持仓回填分组筛选：空 = 全部，__none = 未分组 */
 function addHoldRow(p) {
   p = p || {};
   var wrap = document.getElementById("hold-positions");
@@ -4608,12 +4613,47 @@ function addHoldRow(p) {
   row.querySelector(".rm").addEventListener("click", function () {
     var nm = nameInput.value.trim() || codeInput.value.trim() || "该行";
     qdDialog({ title: "删除持仓行", body: "移除「" + nm + "」？保存后该持仓将从组合消失，届时会询问是否转入关注池继续跟踪。", okText: "移除", danger: true })
-      .then(function (v) { if (v) row.remove(); });
+      .then(function (v) { if (v) { row.remove(); renderHoldGroups(); applyHoldGroupFilter(); } });
+  });
+  /* @117 分组：输入即更新行归属 + 重建筛选 chips + 应用当前筛选 */
+  row.querySelector(".h-group").addEventListener("input", function () {
+    renderHoldGroups();
+    applyHoldGroupFilter();
   });
   wrap.appendChild(row);
   return row;
 }
 document.getElementById("holdAdd").addEventListener("click", function () { addHoldRow(); });
+/* @117 分组筛选：chips 从当前表单行实时收集组名；未分组 = __none */
+function renderHoldGroups() {
+  var bar = document.getElementById("holdGroups");
+  if (!bar) return;
+  var groups = [];
+  document.querySelectorAll("#hold-positions .tgt-row").forEach(function (row) {
+    var g = row.querySelector(".h-group").value.trim();
+    if (g && groups.indexOf(g) < 0) groups.push(g);
+  });
+  var html = '<button type="button" class="chip' + (HOLD_GROUP_FILTER === "" ? " on" : "") + '" data-g="">全部</button>';
+  if (groups.length) {
+    html += '<button type="button" class="chip' + (HOLD_GROUP_FILTER === "__none" ? " on" : "") + '" data-g="__none">未分组</button>';
+    groups.forEach(function (g) {
+      html += '<button type="button" class="chip' + (HOLD_GROUP_FILTER === g ? " on" : "") + '" data-g="' + esc(g) + '">' + esc(g) + "</button>";
+    });
+  }
+  bar.innerHTML = html;
+  bar.querySelectorAll(".chip").forEach(function (c) {
+    c.addEventListener("click", function () {
+      HOLD_GROUP_FILTER = c.getAttribute("data-g");
+      renderHoldGroups(); applyHoldGroupFilter();
+    });
+  });
+}
+function applyHoldGroupFilter() {
+  document.querySelectorAll("#hold-positions .tgt-row").forEach(function (row) {
+    var g = row.querySelector(".h-group").value.trim() || "__none";
+    row.style.display = (HOLD_GROUP_FILTER === "" || HOLD_GROUP_FILTER === g) ? "" : "none";
+  });
+}
 
 /* ── 9. 打开弹框时填充表单 ─────────────────────────────── */
 function openCfg() {
@@ -4664,6 +4704,8 @@ function openHold() {
     document.getElementById("hold-positions").innerHTML = "";
     (h.positions || []).forEach(addHoldRow);
     if (!(h.positions || []).length) addHoldRow();
+    HOLD_GROUP_FILTER = "";                   /* @117 每次打开重置为「全部」 */
+    renderHoldGroups(); applyHoldGroupFilter();
     document.getElementById("holdMsg").textContent = "";
     document.getElementById("holdMsg").className = "f-msg";
     openMask(holdMask);
@@ -5501,6 +5543,8 @@ function openHoldPrefill() {
     }
     /* @114 修复：预填行已充当新行，仅当表单最终一行都没有时才补空模板行（旧逻辑先加空行再加预填行，空持仓时出现「空行 + 预填行」两行） */
     if (!document.querySelectorAll("#hold-positions .tgt-row").length) addHoldRow();
+    HOLD_GROUP_FILTER = "";                   /* @117 预填打开也重置为「全部」，确保预填行可见 */
+    renderHoldGroups(); applyHoldGroupFilter();
     document.getElementById("holdMsg").textContent = "「" + PENDING_WATCH.name + "」已预填：补数量/成本价后点保存（保存后询问是否从关注池移除）";
     document.getElementById("holdMsg").className = "f-msg";
     openMask(holdMask);
@@ -5956,12 +6000,25 @@ function simHeat(v, out) {
 function simSnaps(v, out) {
   var list = (state.sims && state.sims.list) || [];
   if (!list.length) { out.innerHTML = '<div class="empty">还没有快照——填好试算后点底部「💾 存为快照」，多份快照在这里横向对比</div>'; return; }
+  /* @117 标的筛选：快照多时按标的过滤对比 */
+  var syms = [];
+  list.forEach(function (s) { if (syms.indexOf(String(s.symbol)) < 0) syms.push(String(s.symbol)); });
+  var snapFilter = '<select class="snap-filter"><option value="">全部标的（' + list.length + '）</option>' + syms.map(function (sy) {
+    return '<option value="' + esc(sy) + '">' + esc(sy) + '</option>';
+  }).join("") + '</select>';
   var rows = list.map(function (s, i) {
-    return '<tr><td>' + esc(s.at || "—") + '</td><td>' + esc(s.symbol) + '</td><td class="num">' + Number(s.price).toFixed(3) + '</td><td class="num">' + (s.stepPct * 100).toFixed(1) + '%</td>' +
+    return '<tr data-sym="' + esc(String(s.symbol)) + '"><td>' + esc(s.at || "—") + '</td><td>' + esc(s.symbol) + '</td><td class="num">' + Number(s.price).toFixed(3) + '</td><td class="num">' + (s.stepPct * 100).toFixed(1) + '%</td>' +
       '<td class="num">' + s.levels + '</td><td class="num neg">' + Number(s.stop).toFixed(3) + '</td><td class="num pos">' + Number(s.avgRt).toFixed(1) + '%</td>' +
       '<td><button class="btn danger snap-del" data-i="' + i + '" type="button">删</button></td></tr>';
   }).join("");
-  out.innerHTML = '<div class="sim-sec"><h4>已存快照（' + list.length + ' 份）</h4><div class="tb-wrap"><table class="tb small"><thead><tr><th>时间</th><th>标的</th><th class="num">买入价</th><th class="num">间距</th><th class="num">档位</th><th class="num">止损价</th><th class="num">往返均值</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+  out.innerHTML = '<div class="sim-sec"><h4>已存快照（' + list.length + ' 份）<span style="margin-left:10px">按标的筛选：' + snapFilter + '</span></h4><div class="tb-wrap"><table class="tb small"><thead><tr><th>时间</th><th>标的</th><th class="num">买入价</th><th class="num">间距</th><th class="num">档位</th><th class="num">止损价</th><th class="num">往返均值</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+  var snapSel = out.querySelector(".snap-filter");
+  if (snapSel) snapSel.addEventListener("change", function () {
+    var q = snapSel.value;
+    out.querySelectorAll("tbody tr").forEach(function (tr) {
+      tr.style.display = (!q || tr.getAttribute("data-sym") === q) ? "" : "none";
+    });
+  });
   $$("#sim-tool-out .snap-del").forEach(function (b) {
     b.addEventListener("click", function () {
       var i = parseInt(b.getAttribute("data-i"), 10);
