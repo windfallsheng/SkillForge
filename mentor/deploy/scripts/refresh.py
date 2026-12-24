@@ -86,6 +86,152 @@ def _backup(wd, target) -> None:
     for old in olds[BACKUP_KEEP:]:
         old.unlink()
 
+
+def _telegram_send(tg: dict, text: str) -> None:
+    """Telegram Bot 推送（@123 起）：标准库 urllib，无第三方依赖。"""
+    token = str(tg.get("token") or "").strip()
+    chat = str(tg.get("chat_id") or "").strip()
+    if not token or not chat:
+        raise RuntimeError("Telegram token/chat_id 未配置")
+    import urllib.request
+    url = "https://api.telegram.org/bot" + token + "/sendMessage"
+    data = json.dumps({"chat_id": chat, "text": text}).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+    if not body.get("ok"):
+        raise RuntimeError(str(body.get("description", "unknown"))[:200])
+    print("[谋定] Telegram 推送成功 → " + chat)
+
+
+def _smtp_send(sm: dict, text: str) -> None:
+    """SMTP 邮件推送（@123 起）：标准库 smtplib，SSL/STARTTLS 双模式。"""
+    import smtplib
+    from email.mime.text import MIMEText
+    host = str(sm.get("host") or "").strip()
+    sender = str(sm.get("from") or "").strip()
+    pwd = str(sm.get("password") or "")
+    to = str(sm.get("to") or "").strip()
+    if not host or not sender or not to:
+        raise RuntimeError("SMTP host/发件/收件未配置")
+    port = int(sm.get("port") or 465)
+    msg = MIMEText(text, "plain", "utf-8")
+    msg["Subject"] = "谋定 · 纪律提醒"
+    msg["From"] = sender
+    msg["To"] = to
+    if str(sm.get("mode")) == "starttls":
+        with smtplib.SMTP(host, port, timeout=15) as s:
+            s.starttls()
+            if pwd:
+                s.login(sender, pwd)
+            s.sendmail(sender, [to], msg.as_string())
+    else:
+        with smtplib.SMTP_SSL(host, port, timeout=15) as s:
+            if pwd:
+                s.login(sender, pwd)
+            s.sendmail(sender, [to], msg.as_string())
+    print("[谋定] SMTP 推送成功 → " + to)
+
+
+def _push_alerts(wd: Path, cfg: dict, payload: dict) -> None:
+    """推送纪律提醒（@123 起）：档位到价提醒 + 计划偏离，Telegram / SMTP 送达。
+
+    与页面「网格阶梯 @122 到价提醒」「持仓 @122 计划偏离」同口径：现价距最近卖/买档
+    < alert_pct 提醒；总仓位 / 单标的占比超上限提醒。静默去重：同一 key 在 requiet_hours
+    内只推一次（outputs/push-state.json 记上次推送时刻），条件解除即移除、再次命中重新推。
+    未配置通道或推送失败均不阻塞刷新链。
+    """
+    p = cfg.get("push") if isinstance(cfg, dict) else None
+    if not isinstance(p, dict) or str(p.get("channel", "none")) not in ("telegram", "smtp"):
+        return
+
+    alert_pct = float(p.get("alert_pct") or 0.02)
+    quiet = max(1.0, float(p.get("requiet_hours") or 12)) * 3600
+    hits = []  # (key, 类别, 文本)
+
+    # ── 到价提醒：按标的聚合档位，现价距最近卖/买档距离 ──
+    groups: dict = {}
+    for lv in payload.get("levels", []):
+        sym = str(lv.get("symbol", ""))
+        if not sym:
+            continue
+        groups.setdefault(sym, {"name": lv.get("name", sym), "rows": []})
+        groups[sym]["rows"].append(lv)
+    for sym, g in groups.items():
+        rows = g["rows"]
+        if not rows:
+            continue
+        cur = float(rows[0].get("current_price") or 0)
+        if cur <= 0:
+            continue
+        sells = sorted(float(r.get("upper_sell") or 0) for r in rows
+                       if float(r.get("upper_sell") or 0) > cur)
+        buys = sorted((float(r.get("lower_buy") or 0) for r in rows
+                       if float(r.get("lower_buy") or 0) < cur), reverse=True)
+        up = (sells[0] - cur) / cur if sells else None
+        dn = (cur - buys[0]) / cur if buys else None
+        parts = []
+        if up is not None and up <= alert_pct:
+            parts.append("距卖档 %.3f 仅 %.1f%%" % (sells[0], up * 100))
+        if dn is not None and dn <= alert_pct:
+            parts.append("距买档 %.3f 仅 %.1f%%" % (buys[0], dn * 100))
+        if parts:
+            hits.append(("lv:" + sym, "lv",
+                         "· %s（%s）现价 %.3f，" % (g["name"], sym, cur) + "；".join(parts)))
+
+    # ── 计划偏离：总仓位 / 单标的占比超上限 ──
+    snap = payload.get("portfolio") or {}
+    pos_pct = float(snap.get("position_pct") or 0)
+    max_pos = float((cfg.get("risk") or {}).get("max_total_position") or 0.88)
+    if pos_pct > max_pos * 100:
+        hits.append(("pf:total", "pf",
+                     "· 总仓位 %.1f%% 已超上限 %.0f%%" % (pos_pct, max_pos * 100)))
+    mx = float(snap.get("max_single") or 0)
+    max_share = float((cfg.get("grid") or {}).get("max_position_ratio") or 0.2)
+    if max_share > 0 and mx > max_share * 100:
+        hits.append(("pf:single", "pf",
+                     "· 单一标的占比 %.1f%% 已超上限 %.0f%%" % (mx, max_share * 100)))
+
+    # ── 静默去重 + 状态维护（无命中也清理已解除的 key） ──
+    state_path = wd / "outputs" / "push-state.json"
+    state = _load_json(state_path, {"items": {}})
+    items = state.get("items", {}) if isinstance(state, dict) else {}
+    now = time.time()
+    live = set(k for k, _c, _t in hits)
+    fresh = []
+    for key, _c, _t in hits:
+        if float(items.get(key) or 0) + quiet <= now:
+            items[key] = now
+            fresh.append(key)
+    for key in list(items.keys()):
+        if key not in live:
+            del items[key]
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    state_path.write_text(json.dumps({"items": items}, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    fresh_hits = [(c, t) for k, c, t in hits if k in fresh]
+    if not fresh_hits:
+        return
+
+    # ── 组装消息并发送 ──
+    lv_lines = [t for c, t in fresh_hits if c == "lv"]
+    pf_lines = [t for c, t in fresh_hits if c == "pf"]
+    body = "📣 谋定 · 纪律提醒 " + datetime.now().strftime("%m-%d %H:%M") + "\n"
+    if lv_lines:
+        body += "\n⏰ 到价提醒：\n" + "\n".join(lv_lines)
+    if pf_lines:
+        body += "\n⚠️ 计划偏离：\n" + "\n".join(pf_lines)
+    body += "\n（自动消息，仅供纪律参考，不构成操作指令）"
+
+    try:
+        if str(p.get("channel")) == "telegram":
+            _telegram_send(p.get("telegram") or {}, body)
+        else:
+            _smtp_send(p.get("smtp") or {}, body)
+    except Exception as e:
+        print("[谋定] 推送失败：%s（不阻塞刷新链）" % e, file=sys.stderr)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="谋定 · 刷新信号（拉数→引擎→落 signals.json）")
     parser.add_argument("--dir", default=str(Path.home() / "mentor"), help="看板落盘根目录")
@@ -294,6 +440,10 @@ def main() -> int:
     for s in payload["signals"][:10]:
         print(f"  · [{s.get('priority', '?')}] {s.get('action', '?').upper()} {s.get('target_name', '')} "
               f"| {s.get('trigger_reason', '')} | {s.get('risk_status', '?')}")
+
+    # ── 9.5 推送通道（@123 起）：到价提醒 + 计划偏离，未配置静默跳过 ──
+    _push_alerts(wd, cfg, payload)
+
     return 0
 
 

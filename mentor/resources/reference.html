@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@122">
+<meta name="sf-template" content="mentor@123">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -2314,6 +2314,7 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
       <div class="dlg-tab" data-tab="t3">转债</div>
       <div class="dlg-tab" data-tab="t4">标的池</div>
       <div class="dlg-tab" data-tab="t5">方案</div>
+      <div class="dlg-tab" data-tab="t6">推送</div>
     </div>
     <div class="dialog-body">
       <div class="dlg-pane on" id="t0">
@@ -2386,6 +2387,36 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
           </div></div>
         </div>
         <p class="f-note">方案 = 完整参数快照（data/presets.json）。切换 = 用方案覆盖当前 config.json（写前自动备份）；另存 = 把当前已生效参数存为新方案；删除 = 只删快照，不影响当前参数。系统预置方案（default/新手稳健/均衡成长/进取积极）参数不可修改、不可删除，想改可先「另存当前为方案」建副本。切换后需重新刷新信号才生效。</p>
+      </div>
+      <div class="dlg-pane" id="t6">
+        <div class="f-row">
+          <div class="f-item"><label>推送通道</label><select id="cfg-push_channel">
+            <option value="none">不推送（只看页面）</option>
+            <option value="telegram">Telegram 机器人</option>
+            <option value="smtp">SMTP 邮件</option>
+          </select></div>
+          <div class="f-item"><label>到价提醒阈值（%）</label><input type="number" id="cfg-push_alert_pct" min="0.5" max="10" step="0.1"></div>
+          <div class="f-item"><label>同项静默周期（小时）</label><input type="number" id="cfg-push_requiet_hours" min="1" max="168" step="1"></div>
+        </div>
+        <div class="push-sec" id="push-tg" style="display:none">
+          <div class="f-row">
+            <div class="f-item" style="flex:2"><label>Bot Token</label><input type="text" id="cfg-push_tg_token" autocomplete="off" placeholder="123456:ABC-DEF…（@BotFather 创建）"></div>
+            <div class="f-item"><label>Chat ID</label><input type="text" id="cfg-push_tg_chat" autocomplete="off" placeholder="发给 @userinfobot 获取"></div>
+          </div>
+        </div>
+        <div class="push-sec" id="push-sm" style="display:none">
+          <div class="f-row">
+            <div class="f-item"><label>SMTP 服务器</label><input type="text" id="cfg-push_sm_host" autocomplete="off" placeholder="smtp.qq.com"></div>
+            <div class="f-item"><label>端口</label><input type="number" id="cfg-push_sm_port" min="1" max="65535" step="1"></div>
+            <div class="f-item"><label>加密</label><select id="cfg-push_sm_ssl"><option value="ssl">SSL</option><option value="starttls">STARTTLS</option></select></div>
+          </div>
+          <div class="f-row">
+            <div class="f-item"><label>发件邮箱</label><input type="text" id="cfg-push_sm_from" autocomplete="off" placeholder="you@qq.com"></div>
+            <div class="f-item"><label>授权码 / 密码</label><input type="password" id="cfg-push_sm_pass" autocomplete="off"></div>
+            <div class="f-item"><label>收件邮箱</label><input type="text" id="cfg-push_sm_to" autocomplete="off" placeholder="you@qq.com"></div>
+          </div>
+        </div>
+        <p class="f-note">刷新信号完成后，按通道推送「⏰ 到价提醒」与「⚠️ 计划偏离」（命中才推、静默周期内同项不重复，未配置静默跳过）。凭据只存本地 data/config.json（refresh.py 直接读取），推送直连 Telegram / 邮件服务器，不经过任何第三方中转。</p>
       </div>
     </div>
     <div class="dialog-foot">
@@ -4724,6 +4755,13 @@ function applyHoldGroupFilter() {
 }
 
 /* ── 9. 打开弹框时填充表单 ─────────────────────────────── */
+/* @123 推送通道：切通道时联动显示对应凭据段 */
+function syncPushSec() {
+  var ch = document.getElementById("cfg-push_channel").value;
+  document.getElementById("push-tg").style.display = ch === "telegram" ? "" : "none";
+  document.getElementById("push-sm").style.display = ch === "smtp" ? "" : "none";
+}
+document.getElementById("cfg-push_channel").addEventListener("change", syncPushSec);
 function openCfg() {
   jget("data/presets.json").then(function (v) { state.presets = v; renderPresets(); })
     .catch(function () { state.presets = freshPresets(); renderPresets(); });
@@ -4752,6 +4790,21 @@ function openCfg() {
     document.getElementById("cfg-sell_premium_gt").value = b.sell_premium_gt;
     document.getElementById("cfg-sell_double_low_pct").value = fmtPct(b.sell_double_low_pct);
     document.getElementById("cfg-combo_stop_loss").value = fmtPct(b.combo_stop_loss);
+    /* @123 推送通道配置回填（旧配置无 push 段时用默认值） */
+    var pu = cfg.push || {};
+    document.getElementById("cfg-push_channel").value = pu.channel || "none";
+    document.getElementById("cfg-push_alert_pct").value = pu.alert_pct != null ? pu.alert_pct : 2;
+    document.getElementById("cfg-push_requiet_hours").value = pu.requiet_hours || 12;
+    document.getElementById("cfg-push_tg_token").value = (pu.telegram || {}).token || "";
+    document.getElementById("cfg-push_tg_chat").value = (pu.telegram || {}).chat_id || "";
+    var psm = pu.smtp || {};
+    document.getElementById("cfg-push_sm_host").value = psm.host || "";
+    document.getElementById("cfg-push_sm_port").value = psm.port || 465;
+    document.getElementById("cfg-push_sm_ssl").value = psm.mode === "starttls" ? "starttls" : "ssl";
+    document.getElementById("cfg-push_sm_from").value = psm.from || "";
+    document.getElementById("cfg-push_sm_pass").value = psm.password || "";
+    document.getElementById("cfg-push_sm_to").value = psm.to || "";
+    syncPushSec();
     document.getElementById("cfg-targets").innerHTML = "";
     (g.targets || []).forEach(addTgtRow);
     if (!(g.targets || []).length) addTgtRow();
@@ -5042,6 +5095,8 @@ function applyPreset(name) {
   var p = getPresets();
   if (!name || !(p.presets || {})[name]) { toast("请先选择有效方案", false); syncPresetHead(); return; }
   var cfg = p.presets[name];
+  /* @123 推送段（凭据）不进方案快照：切换方案保留当前 push 配置不被覆盖 */
+  if (state.cfg && state.cfg.push) cfg = Object.assign({}, cfg, { push: state.cfg.push });
   fetch("data/config.json", {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg)
   }).then(function (r) {
@@ -5352,6 +5407,20 @@ document.getElementById("cfgSave").addEventListener("click", function () {
       sell_premium_gt: num("cfg-sell_premium_gt"),
       sell_double_low_pct: Math.round(pct("cfg-sell_double_low_pct") * 10000) / 10000,
       combo_stop_loss: Math.round(pct("cfg-combo_stop_loss") * 10000) / 10000
+    },
+    push: {
+      channel: document.getElementById("cfg-push_channel").value,
+      alert_pct: num("cfg-push_alert_pct"),
+      requiet_hours: iint("cfg-push_requiet_hours"),
+      telegram: { token: document.getElementById("cfg-push_tg_token").value.trim(), chat_id: document.getElementById("cfg-push_tg_chat").value.trim() },
+      smtp: {
+        host: document.getElementById("cfg-push_sm_host").value.trim(),
+        port: iint("cfg-push_sm_port"),
+        mode: document.getElementById("cfg-push_sm_ssl").value === "starttls" ? "starttls" : "ssl",
+        from: document.getElementById("cfg-push_sm_from").value.trim(),
+        password: document.getElementById("cfg-push_sm_pass").value,
+        to: document.getElementById("cfg-push_sm_to").value.trim()
+      }
     }
   };
   var msg = document.getElementById("cfgMsg");
