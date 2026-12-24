@@ -24,6 +24,7 @@ import sys
 import threading
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 import uuid
 from functools import partial
@@ -1096,6 +1097,160 @@ def _ssl_context():
     return ssl.create_default_context()
 
 
+# ── AI 解读：POST /api/ai-review（admin 手动触发大模型生成审查附注，只写 signals.json 的 ai_review 隔离字段）──
+# 四道防线（与本地版 serve.py 同源）：只输出自然语言 / 隔离字段不碰规则数据 / 失败不阻塞 / 带时间戳
+_AI_REVIEW_TIMEOUT = 90  # 解读生成上游超时（秒）
+_AI_REVIEW_SYSTEM = """你是谋定罗盘系统的 AI 审查附注层。规则引擎已生成今日交易信号，你只做三件事：
+1. 压缩信息：用一两句话说明今日哪些标的触发了什么条件；
+2. 审查合理性：结合行情快照的现价涨跌、因子估值分位、网格档位与持仓集中度，指出当前触发是否合理；
+3. 给出「不操作」的理由：当信号为 hold/paused 时，用人类可读的语言解释为什么不动是对的。
+
+硬性约束：
+- 只输出自然语言附注，严禁输出任何结构化指令字段（action/quantity/risk_status/source）；
+- 严禁给出与规则信号冲突或替代规则的买卖指令；
+- 明确标注：你的输出仅供参考，不构成投资建议。"""
+
+
+def _model_once(m, messages, temperature=0.2):
+    """非流式单模型请求（OpenAI 兼容），返回完整文本；失败抛异常。Key 只从环境变量读。"""
+    payload = {"model": m.get("model"), "messages": messages, "stream": False, "temperature": temperature}
+    headers = {"Content-Type": "application/json"}
+    key = os.environ.get(m.get("api_key_env", ""), "")
+    if key.strip():
+        headers["Authorization"] = "Bearer " + key.strip()
+    req = urllib.request.Request(_chat_endpoint(m), data=json.dumps(payload).encode("utf-8"),
+                                 headers=headers, method="POST")
+    resp = urllib.request.urlopen(req, timeout=_AI_REVIEW_TIMEOUT, context=_ssl_context())
+    data = json.loads(resp.read().decode("utf-8"))
+    choices = data.get("choices") or []
+    if not choices:
+        raise ValueError("上游响应无 choices")
+    return (choices[0].get("message") or {}).get("content") or ""
+
+
+def _build_review_prompt():
+    """拼审查附注输入：规则信号 + 持仓 + 组合快照 + 数据健康（全来自已落盘的 signals.json/holdings.json）。"""
+    sig_path = OUT_DIR / "signals.json"
+    if not sig_path.exists():
+        return None, "signals.json 不存在：请先刷新信号"
+    try:
+        sig = json.loads(sig_path.read_text(encoding="utf-8"))
+    except Exception:
+        return None, "signals.json 解析失败"
+    parts = ["【规则信号】（来源=RULE，唯一可信信号）"]
+    sigs = sig.get("signals") or []
+    if not sigs:
+        parts.append("（今日无规则信号）")
+    else:
+        for x in sigs:
+            if not isinstance(x, dict):
+                continue
+            parts.append(f"- {x.get('target_name', '?')}({x.get('target_code', '?')}) {x.get('action', '?')} "
+                         f"{x.get('amount', '?')}元 | 风控: {x.get('risk_status', '?')} | 原因: {x.get('trigger_reason', '?')}")
+    parts.append("")
+    parts.append("【行情快照】")
+    quotes = sig.get("quotes") or {}
+    if not quotes:
+        parts.append("（无行情数据）")
+    else:
+        name_of = {}
+        for it in (sig.get("factors") or {}).get("items") or []:
+            if isinstance(it, dict) and it.get("symbol"):
+                name_of[str(it["symbol"])] = it.get("name", "")
+        for lv in sig.get("levels") or []:
+            if isinstance(lv, dict) and lv.get("symbol"):
+                name_of.setdefault(str(lv["symbol"]), lv.get("name", ""))
+        for sym, q in quotes.items():
+            if not isinstance(q, dict):
+                continue
+            pct = q.get("pct_change")
+            pct_s = f"{pct:+.2f}%" if isinstance(pct, (int, float)) else "?"
+            parts.append(f"- {name_of.get(str(sym), '')}({sym}) 现价 {q.get('price', '?')} 涨跌 {pct_s}")
+    parts.append("")
+    parts.append("【因子估值】")
+    fitems = (sig.get("factors") or {}).get("items") or []
+    if not fitems:
+        parts.append("（无因子数据）")
+    else:
+        for x in fitems:
+            if not isinstance(x, dict):
+                continue
+            parts.append(f"- {x.get('name', '?')}({x.get('symbol', '?')}) 等级{x.get('grade', '?')} 评分{x.get('score', '?')} "
+                         f"PE {x.get('pe_ttm', '?')}(分位{x.get('pe_pct_self', '?')}) PB {x.get('pb', '?')}(分位{x.get('pb_pct_self', '?')}) 股息率{x.get('dy', '?')}")
+    parts.append("")
+    parts.append("【网格档位】")
+    levels = sig.get("levels") or []
+    if not levels:
+        parts.append("（无档位数据）")
+    else:
+        for r in levels:
+            if not isinstance(r, dict):
+                continue
+            parts.append(f"- {r.get('name', '?')}({r.get('symbol', '?')}) 现价{r.get('current_price', '?')} 第{r.get('level', '?')}档 "
+                         f"买{r.get('lower_buy', '?')} / 卖{r.get('upper_sell', '?')}")
+    parts.append("")
+    gate = sig.get("risk_gate") or {}
+    parts.append(f"【风控闸门】市场状态 {gate.get('market_status', '?')}"
+                 f"（blocked {gate.get('blocked', 0)} 条 / observe {gate.get('observe', 0)} 条）")
+    parts.append("")
+    parts.append("【当前持仓】")
+    try:
+        hold = json.loads((DATA_DIR / "holdings.json").read_text(encoding="utf-8"))
+        poses = [p for p in (hold.get("positions") or []) if isinstance(p, dict) and float(p.get("quantity") or 0) > 0]
+    except Exception:
+        poses = []
+    if not poses:
+        parts.append("（空仓）")
+    else:
+        for p in poses:
+            parts.append(f"- {p.get('name', '?')}({p.get('code', '?')}) {p.get('quantity', '?')}份 成本{p.get('cost_price', '?')}")
+    parts.append("")
+    snap = sig.get("portfolio") or {}
+    parts.append(f"【组合快照】{json.dumps(snap, ensure_ascii=False) if snap else '（无）'}")
+    health = sig.get("health") or {}
+    parts.append(f"【数据健康】{json.dumps(health, ensure_ascii=False) if health else '（无）'}")
+    parts.append("")
+    parts.append("请输出审查附注（自然语言，禁止结构化字段）。")
+    return "\n".join(parts), None
+
+
+def _gen_ai_review():
+    """调已配置模型生成解读并只写 signals.json 的 ai_review 字段。返回 (note, err)：err 非空表示失败。"""
+    prompt, err = _build_review_prompt()
+    if err:
+        return None, err
+    models = [m for m in _ai_models_from_yaml() if m.get("enabled")]
+    if not models:
+        return None, "未配置可用模型：请到管理页配置 config.yaml 的 ai.models（OpenAI 兼容接口）"
+    messages = [{"role": "system", "content": _AI_REVIEW_SYSTEM}, {"role": "user", "content": prompt}]
+    content, last = None, ""
+    for m in models:
+        try:
+            content = _model_once(m, messages)
+            break
+        except urllib.error.HTTPError as e:
+            last = f"HTTP {e.code}"
+        except urllib.error.URLError as e:
+            last = f"连接失败: {e.reason}"
+        except TimeoutError as e:
+            last = str(e)
+        except Exception as e:
+            last = str(e)[:200]
+    if content is None:
+        return None, f"所有模型均不可用（{last}）"
+    sig_path = OUT_DIR / "signals.json"
+    try:
+        data = json.loads(sig_path.read_text(encoding="utf-8"))
+        data["ai_review"] = f"[{time.strftime('%Y-%m-%d %H:%M:%S')} · 模型解读] {content.strip()}"
+        tmp = sig_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        _backup(sig_path)
+        os.replace(tmp, sig_path)
+    except Exception as e:
+        return None, f"写入 ai_review 失败: {e}"
+    return data["ai_review"], None
+
+
 def _try_model_stream(m, payload):
     """向单个模型发流式请求，产出 delta 文本；失败抛异常。"""
     headers = {"Content-Type": "application/json"}
@@ -1622,6 +1777,16 @@ class Handler(BaseHTTPRequestHandler):
             if not self._require("admin"):
                 return
             self._post_backtest()
+            return
+        if rel == "api/ai-review":
+            # @114 隔离区「模型解读」手动触发：admin 调已配置模型生成解读（只写 ai_review 隔离字段，失败不阻塞）
+            if not self._require("admin"):
+                return
+            note, err = _gen_ai_review()
+            if err:
+                self._json_err(502, err)
+                return
+            self._json({"ok": True, "review": note})
             return
         if rel == "api/chat":
             # AI 会话：登录即可（admin + guest；只读性质对话，不写业务数据）
