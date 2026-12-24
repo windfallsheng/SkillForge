@@ -411,9 +411,11 @@ def main() -> int:
 
     # ── 6.6 转债轮动排行（@125 起）：全量双低排序前 20，供页面轮动排序器多维排序 ──
     cb_ranking = []
+    cb_updated = ""   # @126 转债数据文件修改时刻（数据可信度标注，缺失留空）
     try:
         if cb_file.exists():
             import pandas as pd
+            cb_updated = datetime.fromtimestamp(cb_file.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
             _cdf = pd.read_parquet(cb_file)
             _cols = [c for c in ["code", "name", "price", "premium_rt", "double_low", "ytm"] if c in _cdf.columns]
             if _cols:
@@ -442,7 +444,9 @@ def main() -> int:
                       "observe": risk_statuses.count("observe")},
         "cb": {"candidates": [r for r in _records(cb_sigs) if str(r.get("action", "")).lower() == "buy"],
                "sells": [r for r in _records(cb_sigs) if str(r.get("action", "")).lower() == "sell"],
-               "ranking": cb_ranking},
+               "ranking": cb_ranking,
+               "source": "集思录",
+               "updated_at": cb_updated},
         "health": health_payload,
         "ai_review": "",
     }
