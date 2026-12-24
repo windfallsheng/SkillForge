@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@120">
+<meta name="sf-template" content="mentor@121">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -537,6 +537,16 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
 .hold-card .code { color: var(--px-sub); font-size: .78rem; margin-left: 6px; }
 .hold-card .pnl { font-weight: 700; font-variant-numeric: tabular-nums; }
 .hold-card .pnl.up { color: var(--px-up); } .hold-card .pnl.down { color: var(--px-down); }
+/* @121 收益归因条（持仓区块顶部）与历史中心已实现盈亏 */
+.pf-pnl-bar { display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; margin-bottom: 12px; padding: 9px 14px; border: 1px solid var(--px-border); border-radius: 10px; background: var(--px-metric-bg); font-size: .84rem; }
+.pf-pnl-t { font-weight: 700; color: var(--px-sub); margin-right: 2px; }
+.pf-pnl-i b { font-variant-numeric: tabular-nums; margin-left: 3px; }
+.pf-pnl-bar b.up, .hold-card .meta span.up { color: var(--px-up); }
+.pf-pnl-bar b.down, .hold-card .meta span.down { color: var(--px-down); }
+.hc-pnl-sum { margin-top: 8px; font-size: .84rem; color: var(--px-sub); text-align: right; }
+.hc-pnl-sum b { font-variant-numeric: tabular-nums; margin-left: 4px; }
+.hc-pnl-sum b.up, .hc-tbl-scroll td.num.up { color: var(--px-up); }
+.hc-pnl-sum b.down, .hc-tbl-scroll td.num.down { color: var(--px-down); }
 .hold-card .meta { display: flex; gap: 14px; flex-wrap: wrap; color: var(--px-sub); font-size: .8rem; margin-top: 7px; }
 .pos-bar { height: 5px; background: var(--px-border); border-radius: 3px; margin-top: 8px; overflow: hidden; }
 .pos-bar i { display: block; height: 100%; background: var(--px-accent); border-radius: 3px; }
@@ -3053,13 +3063,24 @@ function renderHistCenter(bt, sg, sm, bk, hd, wl) {
       (CLOUD ? "" : opBtn("删除", 'data-hc-del="sim" data-kind="sim" data-symbol="' + esc(f.symbol || "") + '" data-at="' + esc(f.at || "") + '"', "del")) + '</td></tr>';
   }).join("");
   var hdRows = newest(hd, "removed_at").map(function (h) {
-    return '<tr data-s="' + esc(String((h.removed_at || "") + " " + (h.code || "") + " " + (h.name || "") + " " + (h.type || "") + " " + (h.group || "") + " " + (h.quantity != null ? h.quantity : "") + " " + (h.cost_price != null ? h.cost_price : "") + " " + (h.note || "")).toLowerCase()) + '"><td>' + fmtAt(h.removed_at) + '</td><td>' + esc(h.code || "—") + '</td><td>' + esc(h.name || "—") + '</td><td>' + esc(h.type || "—") + '</td>' +
+    /* @121 清仓价 sell_price（@121 起留档）+ 已实现盈亏；旧数据无 sell_price 显示「—」 */
+    var hsp = h.sell_price != null ? Number(h.sell_price) : null;
+    var hrp = (hsp != null && h.cost_price != null) ? (hsp - Number(h.cost_price)) * (Number(h.quantity) || 0) : null;
+    return '<tr data-s="' + esc(String((h.removed_at || "") + " " + (h.code || "") + " " + (h.name || "") + " " + (h.type || "") + " " + (h.group || "") + " " + (h.quantity != null ? h.quantity : "") + " " + (h.cost_price != null ? h.cost_price : "") + " " + (hsp != null ? hsp : "") + " " + (h.note || "")).toLowerCase()) + '"><td>' + fmtAt(h.removed_at) + '</td><td>' + esc(h.code || "—") + '</td><td>' + esc(h.name || "—") + '</td><td>' + esc(h.type || "—") + '</td>' +
       '<td class="num">' + (h.quantity != null ? esc(String(h.quantity)) : "—") + '</td>' +
       '<td class="num">' + (h.cost_price != null ? esc(String(h.cost_price)) : "—") + '</td>' +
+      '<td class="num">' + (hsp != null ? esc(String(hsp)) : "—") + '</td>' +
+      '<td class="num' + (hrp != null ? (hrp >= 0 ? " up" : " down") : "") + '">' + (hrp != null ? (hrp >= 0 ? "+" : "") + wMoney(hrp) : "—") + '</td>' +
       '<td>' + esc(h.note || "—") + '</td>' +
       '<td class="hc-td-ops">' + (CLOUD ? "" : opBtn("↩ 重新持仓", 'data-hc="rehold" data-code="' + esc(h.code || "") + '" data-at="' + esc(h.removed_at || "") + '"', "restore") +
       opBtn("删除", 'data-hc-del="hold" data-kind="hold" data-code="' + esc(h.code || "") + '" data-at="' + esc(h.removed_at || "") + '"', "del")) + '</td></tr>';
   }).join("");
+  /* @121 已实现收益合计（有 sell_price 的历史条目才计入） */
+  var hdRealSum = 0;
+  (hd || []).forEach(function (h) {
+    var sp = h.sell_price != null ? Number(h.sell_price) : null;
+    if (sp != null && h.cost_price != null) hdRealSum += (sp - Number(h.cost_price)) * (Number(h.quantity) || 0);
+  });
   var wlRows = newest(wl, "removed_at").map(function (h) {
     return '<tr data-s="' + esc(String((h.removed_at || "") + " " + (h.symbol || "") + " " + (h.name || "") + " " + (h.type || "") + " " + (h.group || "") + " " + (h.note || "")).toLowerCase()) + '"><td>' + fmtAt(h.removed_at) + '</td><td>' + esc(h.symbol || "—") + '</td><td>' + esc(h.name || "—") + '</td><td>' + esc(h.type || "—") + '</td>' +
       '<td>' + esc(h.note || "—") + '</td>' +
@@ -3077,7 +3098,8 @@ function renderHistCenter(bt, sg, sm, bk, hd, wl) {
       smRows ? tWrap('<th>时间</th><th>标的</th><th>买入价</th><th>操作</th>', smRows)
         : emptySec("还没有试算快照。在情景试算器点「💾 存为快照」即可留档，供档位快照对比。", '<button type="button" class="btn" data-hc="open-sim">🧮 去试算</button>'), false) +
     hcSec("hd", secTitle("💼 持仓历史", (hd ? hd.length : 0) + " 条"),
-      hdRows ? tWrap('<th>清仓时间</th><th>代码</th><th>名称</th><th>类型</th><th>数量</th><th>成本价</th><th>备注</th><th>操作</th>', hdRows)
+      hdRows ? tWrap('<th>清仓时间</th><th>代码</th><th>名称</th><th>类型</th><th>数量</th><th>成本价</th><th>清仓价</th><th>已实现</th><th>备注</th><th>操作</th>', hdRows) +
+        '<div class="hc-pnl-sum">已实现合计 <b class="' + (hdRealSum >= 0 ? "up" : "down") + '">' + (hdRealSum >= 0 ? "+" : "") + wMoney(hdRealSum) + '</b></div>'
         : emptySec("还没有持仓历史。在「持仓回填」里删除某行并保存（清仓）会自动留档，滚动保留 20 条，可一键重新持仓。"), true) +
     hcSec("wl", secTitle("👁 关注历史", (wl ? wl.length : 0) + " 条"),
       wlRows ? tWrap('<th>移除时间</th><th>代码</th><th>名称</th><th>类型</th><th>备注</th><th>操作</th>', wlRows)
@@ -4329,18 +4351,37 @@ function renderPortfolio() {
   } else {
     pb.innerHTML = "";
   }
-  pb.innerHTML += pos.map(function (p) {
+  /* @121 收益归因：已实现（历史留档 sell_price）+ 未实现（持仓浮盈）+ 合计，本地数据直接算，不依赖信号链 */
+  var unrl = 0;
+  pos.forEach(function (p) {
+    var q2 = quotes[String(p.code)] || {};
+    var pr2 = q2.price != null ? q2.price : (p.cost_price || 0);
+    unrl += (pr2 - (p.cost_price || 0)) * (p.quantity || 0);
+  });
+  var histH = (state.hold && state.hold.history) || [];
+  var realH = 0, realN = 0;
+  histH.forEach(function (h) {
+    if (h.sell_price != null && h.cost_price != null) { realH += (Number(h.sell_price) - Number(h.cost_price)) * (Number(h.quantity) || 0); realN++; }
+  });
+  var totalPnl = realH + unrl;
+  var pnlBar = '<div class="pf-pnl-bar"><span class="pf-pnl-t">收益归因</span>' +
+    '<span class="pf-pnl-i">已实现落袋' + (realN ? "（" + realN + " 笔）" : "") + ' <b class="' + (realH >= 0 ? "up" : "down") + '">' + (realH >= 0 ? "+" : "") + wMoney(realH) + '</b></span>' +
+    '<span class="pf-pnl-i">未实现浮盈 <b class="' + (unrl >= 0 ? "up" : "down") + '">' + (unrl >= 0 ? "+" : "") + wMoney(unrl) + '</b></span>' +
+    '<span class="pf-pnl-i">合计 <b class="' + (totalPnl >= 0 ? "up" : "down") + '">' + (totalPnl >= 0 ? "+" : "") + wMoney(totalPnl) + '</b></span></div>';
+  pb.innerHTML += pnlBar + pos.map(function (p) {
     var q = quotes[String(p.code)] || {};
     var price = q.price != null ? q.price : (p.cost_price || 0);
     var pnl = p.cost_price ? (price / p.cost_price - 1) * 100 : 0;
     var cls = pnl >= 0 ? "up" : "down";
     var mv = (p.quantity || 0) * price;
+    var pnlAmt = (price - (p.cost_price || 0)) * (p.quantity || 0);
     var share = allocTotal > 0 ? mv / allocTotal * 100 : 0;
     return '<div class="hold-card"><div class="top"><span class="nm">' + esc(p.name) +
       '<span class="code">' + esc(p.code) + '</span></span>' +
       '<span class="pnl ' + cls + '">' + (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + '%</span></div>' +
       '<div class="meta"><span>数量 ' + esc(p.quantity) + '</span><span>成本 ' + esc(p.cost_price) +
-      '</span><span>现价 ' + esc(price) + '</span></div>' +
+      '</span><span>现价 ' + esc(price) + '</span>' +
+      '<span class="' + cls + '">浮盈 ' + (pnlAmt >= 0 ? "+" : "") + wMoney(pnlAmt) + '</span></div>' +
       '<div class="pos-row"><span class="pos-num">' + mv.toFixed(0) + '</span>' +
       '<div class="pos-track" data-pos-w="' + Math.min(100, share).toFixed(1) + '"><i></i></div>' +
       '<span class="pos-pct">' + share.toFixed(1) + '%</span></div>' +
@@ -5337,7 +5378,7 @@ document.getElementById("holdSave").addEventListener("click", function () {
   var holdGone = holdOld.filter(function (p) { return !holdKept[String(p.code)]; });
   var holdNow = new Date().toISOString();
   var holdHist = ((state.hold && state.hold.history) || []).slice();
-  holdGone.forEach(function (p) { holdHist.unshift({ type: p.type || "stock", code: p.code, name: p.name || "", quantity: p.quantity || 0, cost_price: p.cost_price || 0, note: p.note || "", group: p.group || "", removed_at: holdNow }); });
+  holdGone.forEach(function (p) { holdHist.unshift({ type: p.type || "stock", code: p.code, name: p.name || "", quantity: p.quantity || 0, cost_price: p.cost_price || 0, sell_price: p.current_price || 0, note: p.note || "", group: p.group || "", removed_at: holdNow }); });
   var payload = { positions: positions, updated_at: holdNow, history: holdHist.slice(0, HIST_ROLL) };
   fetch("data/holdings.json", {
     method: "PUT",
