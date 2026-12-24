@@ -2,6 +2,11 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N` 写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（Pyxis 仓库 mentor-deploy/）独立记 `## deploy@X.Y.Z` 条目（skill 包根 deploy-version 文件为版本自检锚点）。
 
+## @137 微调（2026-12-24）tech-blue 主题告警色改琥珀黄
+- tech-blue 主题下「告警」徽章原为青色（#67e8f9），与通用「黄/琥珀=告警」直觉偏离、易被当成信息提示——三件套（text/border/bg）改为琥珀黄系，对齐 night-gold 告警语义
+- 其余六套主题告警色不变（各主题以强调警示色呈现，danger 恒为红）
+- 页面戳 @136→@137，deploy@1.73.29 → 1.73.30
+
 ## @136 页面修复（2026-12-24）滚动条滚动才显现 + 移动端全屏按钮常显
 - 滚动条渐隐：主页面 / 卡片内容体 / 全屏态滚动条改为滚动时渐显、停止 800ms 后渐隐（thumb 透明过渡，模拟 iOS overlay 行为）——此前 Chromium 自定义滚动条常驻显示
 - 滚动条贴近内容：卡片内容体右缘外扩（margin-right:-10px + padding-right 补偿）贴卡片边框，全屏态右侧 padding 28→22px——滚动条不再孤悬留白中
