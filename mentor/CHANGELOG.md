@@ -2,6 +2,12 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N` 写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（Pyxis 仓库 mentor-deploy/）独立记 `## deploy@X.Y.Z` 条目（skill 包根 deploy-version 文件为版本自检锚点）。
 
+## @136 页面修复（2026-12-24）滚动条滚动才显现 + 移动端全屏按钮常显
+- 滚动条渐隐：主页面 / 卡片内容体 / 全屏态滚动条改为滚动时渐显、停止 800ms 后渐隐（thumb 透明过渡，模拟 iOS overlay 行为）——此前 Chromium 自定义滚动条常驻显示
+- 滚动条贴近内容：卡片内容体右缘外扩（margin-right:-10px + padding-right 补偿）贴卡片边框，全屏态右侧 padding 28→22px——滚动条不再孤悬留白中
+- 移动端全屏按钮：@media (hover:none), (max-width:640px) 下 ⛶ 常显——此前依赖 hover 滑出，触屏点不到全屏
+- 页面戳 @135→@136（架构 @136 条目未动页面戳，本次页面戳首次进入 @136），deploy@1.73.28 → 1.73.29
+
 ## @136 架构（2026-12-24）部署包移出 skill：双源远程拉取（deploy@1.73.28）
 - 结构变化：部署版工程从 skill 包 `deploy/`（约 23MB）迁入 Pyxis 仓库 `mentor-deploy/`，skill 包不再内置部署工程，体积 35MB→11MB；新增 deploy-version 文件（版本自检锚点，替代 deploy/VERSION）
 - 双源拉包（任何人匿名可拉，无需 git/账号）：

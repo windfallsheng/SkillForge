@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@135">
+<meta name="sf-template" content="mentor@136">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -301,6 +301,10 @@ main.grid > section { scroll-margin-top: 132px; }
     opacity .18s, color .15s, border-color .15s;
 }
 .card:hover .fs-btn, .card.fs .fs-btn { width: 26px; margin-left: 0; opacity: 1; border-width: 1px; }
+/* @136 移动端无 hover：全屏按钮常显，触屏可达 */
+@media (hover: none), (max-width: 640px) {
+  .fs-btn { width: 26px; margin-left: 0; opacity: 1; border-width: 1px; }
+}
 .fs-btn:hover { color: var(--px-accent-2); border-color: var(--px-accent); }
 /* @44 箭头与全屏按钮间距收紧：h2 flex gap 8px 对箭头↔按钮也生效，负 margin 拉回 4px 呼吸感 */
 .fold-arw { margin-right: -4px; }
@@ -317,6 +321,12 @@ main.grid > section { scroll-margin-top: 132px; }
 }
 .card.fs .card-body { display: block; max-height: none; overflow: visible; }
 .card.fs .fs-btn { opacity: 1; width: 26px; margin-left: 0; border-width: 1px; }
+/* @136 全屏态滚动条：右侧 padding 收窄贴近内容 + 滚动才显现 */
+.card.fs { padding: 22px 22px 40px; }
+.card.fs::-webkit-scrollbar { width: 6px; }
+.card.fs::-webkit-scrollbar-track { background: transparent; }
+.card.fs::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; transition: background .35s; }
+.card.fs.scr::-webkit-scrollbar-thumb { background: var(--px-border); }
 /* 页脚：数据来源 + 免责 + 版本 */
 .site-foot {
   margin-top: 30px; padding-top: 16px; border-top: 1px solid var(--px-border);
@@ -811,10 +821,19 @@ p.hint.nv { border-left: 2px solid var(--acc, var(--px-accent)); padding-left: 8
 .card.folded .fold-arw { transform: rotate(-90deg); }
 .card.folded .card-body { display: none; }
 .card.folded .hint { margin-bottom: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.card-body { max-height: 560px; overflow-y: auto; animation: fold-in .3s cubic-bezier(.4,0,.2,1); }
+/* @136 主页面滚动条：细轨道 + 滚动才显现（scroll 时 html.scr 渐显 thumb，模拟 iOS overlay） */
+html::-webkit-scrollbar { width: 6px; }
+html::-webkit-scrollbar-track { background: transparent; }
+html::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; transition: background .35s; }
+html.scr::-webkit-scrollbar-thumb { background: var(--px-border); }
+html.scr::-webkit-scrollbar-thumb:hover { background: var(--px-muted); }
+.card-body { max-height: 560px; overflow-y: auto; margin-right: -10px; padding-right: 10px; animation: fold-in .3s cubic-bezier(.4,0,.2,1); }   /* @136 右缘外扩贴卡片边框，滚动条不再孤悬留白中 */
+/* @136 滚动条滚动才显现：thumb 默认透明，scroll 加 .scr 渐显、停后渐隐 */
 .card-body::-webkit-scrollbar { width: 6px; }
-.card-body::-webkit-scrollbar-thumb { background: var(--px-border); border-radius: 3px; }
-.card-body::-webkit-scrollbar-thumb:hover { background: var(--px-muted); }
+.card-body::-webkit-scrollbar-track { background: transparent; }
+.card-body::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; transition: background .35s; }
+.card-body.scr::-webkit-scrollbar-thumb { background: var(--px-border); }
+.card-body.scr::-webkit-scrollbar-thumb:hover { background: var(--px-muted); }
 @keyframes fold-in { from { opacity: 0; transform: translateY(-6px); } }
 
 /* ② 行情卡 sparkline 迷你走势（腾讯分时，失败静默降级） */
@@ -6803,6 +6822,23 @@ document.addEventListener("keydown", function (e) {
 });
 
 /* ── 13. 启动 ───────────────────────────────────────────── */
+/* @136 滚动条滚动才显现：scroll 加 .scr、停 800ms 渐隐（主页面 / 卡片内容体 / 全屏态） */
+(function scrollbarAutoHide() {
+  var T = new WeakMap();
+  function bindScr(el) {
+    if (!el) return;
+    el.addEventListener("scroll", function () {
+      el.classList.add("scr");
+      var t = T.get(el);
+      if (t) clearTimeout(t);
+      T.set(el, setTimeout(function () { el.classList.remove("scr"); }, 800));
+    }, { passive: true });
+  }
+  bindScr(document.documentElement);
+  document.querySelectorAll(".card-body").forEach(bindScr);
+  document.querySelectorAll(".card").forEach(bindScr);   /* 全屏态滚动容器是 .card.fs */
+})();
+
 buildAnchorNav();
 initCardFold();
 loadAll();
