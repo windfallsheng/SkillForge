@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@127">
+<meta name="sf-template" content="mentor@128">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -721,17 +721,17 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
 .mkt-ve-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
 .mkt-ve-name { flex: 0 0 78px; font-size: .8rem; }
 .mkt-ve-track { flex: 1; position: relative; height: 8px; border-radius: 999px; background: linear-gradient(90deg, #4ade80 0 30%, #d4a72c 30% 70%, #f87171 70% 100%); }
-.mkt-ve-dot { position: absolute; top: -3.5px; width: 15px; height: 15px; border-radius: 50%; background: var(--px-ink); border: 2.5px solid var(--px-acc); transform: translateX(-50%); box-shadow: 0 0 6px rgba(0,0,0,.4); }
+.mkt-ve-dot { position: absolute; top: -4.5px; width: 17px; height: 17px; border-radius: 50%; background: #fff; border: 2px solid var(--px-text); transform: translateX(-50%); box-shadow: 0 0 0 2.5px var(--px-card), 0 2px 8px rgba(0,0,0,.45); }
 .mkt-ve-val { flex: 0 0 auto; font-size: .76rem; color: var(--px-muted); white-space: nowrap; }
 .cb-rank { margin: 8px 0 10px; }
 .cb-rank .tb th.srt { cursor: pointer; user-select: none; }
-.cb-rank .tb th.srt:hover { color: var(--px-acc); }
+.cb-rank .tb th.srt:hover { color: var(--acc, var(--px-accent)); }
 .cb-rank .arrow { opacity: .6; margin-left: 3px; font-size: .7rem; }
 .fa-dy-hot { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: .7rem; border: 1px solid var(--px-warn-border); color: var(--px-warn-text); background: var(--px-warn-bg); }
-.fa-sort-btn.on { border-color: var(--px-acc); color: var(--px-acc); }
+.fa-sort-btn.on { border-color: var(--acc, var(--px-accent)); color: var(--acc, var(--px-accent)); }
 /* @126 新手模式开关 + 白话说明条 */
-#st-novice.on { color: var(--px-acc); border-color: var(--px-acc); }
-p.hint.nv { border-left: 2px solid var(--px-acc); padding-left: 8px; color: var(--px-text); }
+#st-novice.on { color: var(--acc, var(--px-accent)); border-color: var(--acc, var(--px-accent)); }
+p.hint.nv { border-left: 2px solid var(--acc, var(--px-accent)); padding-left: 8px; color: var(--px-text); }
 @property --px-bg { syntax: '<color>'; inherits: true; initial-value: #888888; }
 @property --px-card { syntax: '<color>'; inherits: true; initial-value: #888888; }
 @property --px-side { syntax: '<color>'; inherits: true; initial-value: #888888; }
