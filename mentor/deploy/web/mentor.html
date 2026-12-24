@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@123">
+<meta name="sf-template" content="mentor@124">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -543,6 +543,15 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
 .pf-pnl-i b { font-variant-numeric: tabular-nums; margin-left: 3px; }
 .pf-pnl-bar b.up, .hold-card .meta span.up { color: var(--px-up); }
 .pf-pnl-bar b.down, .hold-card .meta span.down { color: var(--px-down); }
+/* @124 组合体检条（单一标的集中度 / 行业集中度 / 股债暴露） */
+.pf-health { display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; margin-bottom: 12px; padding: 9px 14px; border: 1px solid var(--px-border); border-radius: 10px; background: var(--px-metric-bg); font-size: .84rem; }
+.pf-health.warn { border-color: var(--px-warn-border); background: var(--px-warn-bg); }
+.pf-health-warn { color: var(--px-warn-text); margin-left: 6px; }
+.pf-health-ok { color: var(--px-ok-text); margin-left: 6px; }
+.pf-health b.down { color: var(--px-down); }
+.pf-expo { flex: 1 1 220px; min-width: 170px; display: flex; align-items: center; gap: 8px; }
+.pf-expo-bar { flex: 1; display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--px-metric-border); }
+.pf-expo-bar span { height: 100%; }
 .hc-pnl-sum { margin-top: 8px; font-size: .84rem; color: var(--px-sub); text-align: right; }
 .hc-pnl-sum b { font-variant-numeric: tabular-nums; margin-left: 4px; }
 .hc-pnl-sum b.up, .hc-tbl-scroll td.num.up { color: var(--px-up); }
@@ -3302,6 +3311,7 @@ function hcRehold(code, at) {
     var item = { type: h.type || "stock", code: h.code, name: h.name || "", quantity: h.quantity || 0, cost_price: h.cost_price || 0 };
     if (h.group) item.group = h.group;
     if (h.note) item.note = h.note;
+    if (h.industry) item.industry = h.industry;
     obj.positions.push(item);
     obj.updated_at = new Date().toISOString();
   }, "已重新持仓 " + code);
@@ -4409,7 +4419,54 @@ function renderPortfolio() {
     '<span class="pf-pnl-i">已实现落袋' + (realN ? "（" + realN + " 笔）" : "") + ' <b class="' + (realH >= 0 ? "up" : "down") + '">' + (realH >= 0 ? "+" : "") + wMoney(realH) + '</b></span>' +
     '<span class="pf-pnl-i">未实现浮盈 <b class="' + (unrl >= 0 ? "up" : "down") + '">' + (unrl >= 0 ? "+" : "") + wMoney(unrl) + '</b></span>' +
     '<span class="pf-pnl-i">合计 <b class="' + (totalPnl >= 0 ? "up" : "down") + '">' + (totalPnl >= 0 ? "+" : "") + wMoney(totalPnl) + '</b></span></div>';
-  pb.innerHTML += pnlBar + pos.map(function (p) {
+  /* @124 组合体检：单一标的集中度 + 行业集中度 + 股债暴露（本地数据直接算） */
+  var healthWarns = [];
+  var mxSingle = Number(snap.max_single || 0);
+  var mxHtml = '<b' + (maxShare > 0 && mxSingle > maxShare * 100 ? ' class="down"' : '') + '>' + mxSingle.toFixed(1) + '%</b>' + (maxShare > 0 ? ' / 上限 ' + Math.round(maxShare * 100) + '%' : '');
+  if (maxShare > 0 && mxSingle > maxShare * 100) healthWarns.push("单一标的超限");
+  var cr3 = segs.slice(0, 3).reduce(function (a, x) { return a + (allocTotal > 0 ? x.mv / allocTotal * 100 : 0); }, 0);
+  if (cr3 > 50) healthWarns.push("前3集中");
+  var indMap = {}, indN = 0;
+  pos.forEach(function (p) {
+    var iv = String(p.industry || "").trim();
+    if (!iv) return;
+    indN++;
+    var q3 = quotes[String(p.code)] || {};
+    var pr3 = q3.price != null ? q3.price : (p.cost_price || 0);
+    indMap[iv] = (indMap[iv] || 0) + (p.quantity || 0) * pr3;
+  });
+  var indHtml;
+  if (!indN) {
+    indHtml = '行业未填写（持仓回填可补「行业」）';
+  } else {
+    var indTops = Object.keys(indMap).map(function (k) { return { k: k, v: indMap[k] }; }).sort(function (a, b) { return b.v - a.v; });
+    var indTotal = 0;
+    pos.forEach(function (p) { var q4 = quotes[String(p.code)] || {}; var pr4 = q4.price != null ? q4.price : (p.cost_price || 0); indTotal += (p.quantity || 0) * pr4; });
+    var topPct = indTotal > 0 ? indTops[0].v / indTotal * 100 : 0;
+    if (topPct > 40) healthWarns.push("行业集中");
+    indHtml = 'Top ' + esc(indTops[0].k) + ' <b' + (topPct > 40 ? ' class="down"' : '') + '>' + topPct.toFixed(1) + '%</b>（' + indTops.length + ' 个行业' + (indN < pos.length ? '，' + (pos.length - indN) + ' 只未填' : '') + '）';
+  }
+  var expStock = 0, expEtf = 0, expCb = Number(snap.cb_value || 0), expCash = Number(snap.cash || 0);
+  pos.forEach(function (p) {
+    var q5 = quotes[String(p.code)] || {};
+    var pr5 = q5.price != null ? q5.price : (p.cost_price || 0);
+    var mv5 = (p.quantity || 0) * pr5;
+    if (p.type === "cb") expCb += mv5; else if (p.type === "etf" || p.type === "index") expEtf += mv5; else expStock += mv5;
+  });
+  var expTotal = expStock + expEtf + expCb + expCash;
+  var expSegs = [];
+  if (expTotal > 0) {
+    [["股票", expStock, "#f87171"], ["ETF", expEtf, "#60a5fa"], ["转债", expCb, "#22d3ee"], ["现金", expCash, "#475569"]].forEach(function (x) {
+      var xp = x[1] / expTotal * 100;
+      if (xp >= 0.5) expSegs.push('<span style="width:' + xp.toFixed(1) + '%;background:' + x[2] + '" title="' + x[0] + ' ' + xp.toFixed(1) + '%"></span>');
+    });
+  }
+  var healthBar = '<div class="pf-health' + (healthWarns.length ? ' warn' : '') + '"><span class="pf-pnl-t">🧭 组合体检 ' +
+    (healthWarns.length ? '<b class="pf-health-warn">' + healthWarns.length + ' 项需关注</b>' : '<b class="pf-health-ok">各项良好</b>') + '</span>' +
+    '<span class="pf-pnl-i">集中度 最大单一 ' + mxHtml + ' · 前 3 合计 <b' + (cr3 > 50 ? ' class="down"' : '') + '>' + cr3.toFixed(1) + '%</b></span>' +
+    '<span class="pf-pnl-i">行业 ' + indHtml + '</span>' +
+    '<span class="pf-pnl-i pf-expo">股债暴露 <span class="pf-expo-bar">' + expSegs.join("") + '</span></span></div>';
+  pb.innerHTML += pnlBar + healthBar + pos.map(function (p) {
     var q = quotes[String(p.code)] || {};
     var price = q.price != null ? q.price : (p.cost_price || 0);
     var pnl = p.cost_price ? (price / p.cost_price - 1) * 100 : 0;
@@ -4717,6 +4774,7 @@ function addHoldRow(p) {
     '<div class="f-item"><label>成本价</label><input type="number" class="h-cost" min="0" step="0.01" value="' + (p.cost_price || 0) + '"></div>' +
     '<div class="f-item"><label>备注</label><input type="text" class="h-note" value="' + esc(p.note || "") + '"></div>' +
     '<div class="f-item"><label>分组</label><input type="text" class="h-group" value="' + esc(p.group || "") + '"></div>' +
+    '<div class="f-item"><label>行业</label><input type="text" class="h-industry" value="' + esc(p.industry || "") + '" placeholder="如：银行 / 白酒" title="可选，用于组合体检的行业集中度"></div>' +
     '<span class="h-tag" title="也在关注池中" style="display:none">👁 已关注</span>' +
     '<button class="rm" type="button" title="删除">✕</button>';
   var codeInput = row.querySelector(".h-code");
@@ -5399,6 +5457,9 @@ function collectHoldings(errs) {
     var item = { type: tp, code: code, name: nm, quantity: qty, cost_price: cost, note: note };
     var grp = row.querySelector(".h-group").value.trim();
     if (grp) item.group = grp;
+    /* @124 行业字段（可选）：组合体检行业集中度用 */
+    var ind = row.querySelector(".h-industry").value.trim();
+    if (ind) item.industry = ind;
     list.push(item);
   });
   return list;
@@ -5482,7 +5543,7 @@ document.getElementById("holdSave").addEventListener("click", function () {
   var holdGone = holdOld.filter(function (p) { return !holdKept[String(p.code)]; });
   var holdNow = new Date().toISOString();
   var holdHist = ((state.hold && state.hold.history) || []).slice();
-  holdGone.forEach(function (p) { holdHist.unshift({ type: p.type || "stock", code: p.code, name: p.name || "", quantity: p.quantity || 0, cost_price: p.cost_price || 0, sell_price: p.current_price || 0, note: p.note || "", group: p.group || "", removed_at: holdNow }); });
+  holdGone.forEach(function (p) { holdHist.unshift({ type: p.type || "stock", code: p.code, name: p.name || "", quantity: p.quantity || 0, cost_price: p.cost_price || 0, sell_price: p.current_price || 0, note: p.note || "", group: p.group || "", industry: p.industry || "", removed_at: holdNow }); });
   var payload = { positions: positions, updated_at: holdNow, history: holdHist.slice(0, HIST_ROLL) };
   fetch("data/holdings.json", {
     method: "PUT",

@@ -324,6 +324,8 @@ def _sync_holdings_json() -> None:
                     "quantity": int(float(r.get("quantity", 0) or 0)),
                     "cost_price": float(r.get("cost_price", 0) or 0),
                     "note": r.get("note", ""),
+                    # @124 行业字段（可选，组合体检用）：旧 CSV 无此列时为空串
+                    "industry": r.get("industry", "").strip(),
                     "current_price": float(r.get("current_price", 0) or 0),
                 })
     out = {"positions": positions, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S+08:00")}
@@ -367,11 +369,12 @@ def _write_json_to_yaml(rel: str, data) -> None:
                 "type": p.get("type", "stock"), "code": p.get("code", ""), "name": p.get("name", ""),
                 "quantity": int(p.get("quantity", 0)), "cost_price": float(p.get("cost_price", 0) or 0),
                 "note": p.get("note", ""),
+                "industry": p.get("industry", ""),
             })
         hf = ROOT / "data" / "holdings.csv"
         hf.parent.mkdir(parents=True, exist_ok=True)
         with hf.open("w", encoding="utf-8-sig", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=["type", "code", "name", "quantity", "cost_price", "note"])
+            w = csv.DictWriter(f, fieldnames=["type", "code", "name", "quantity", "cost_price", "note", "industry"])
             w.writeheader()
             w.writerows(rows)
     elif rel == "data/presets.json":
