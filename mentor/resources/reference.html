@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@118">
+<meta name="sf-template" content="mentor@119">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -569,6 +569,12 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
 .chip b { color: var(--px-text); font-weight: 600; }
 /* @118 筛选 chips 前缀标签 */
 .chip-lbl { align-self: center; font-size: .72rem; color: var(--px-sub); margin-right: 2px; }
+/* @119 持仓/关注弹框：搜索框 + 分组筛选组合条 */
+.grp-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.grp-search { flex: 1; min-width: 130px; max-width: 260px; font-size: .82rem; border: 1px solid var(--px-border);
+  border-radius: 999px; padding: 5px 14px; background: var(--px-metric-bg); color: var(--px-text); outline: none; transition: border-color .15s; }
+.grp-search:focus { border-color: var(--px-accent); }
+.grp-search::placeholder { color: var(--px-muted); }
 /* @117 快照对比标的筛选下拉 */
 .snap-filter { margin-left: 8px; padding: 3px 8px; border: 1px solid var(--px-border); border-radius: 6px;
   background: var(--px-metric-bg); color: var(--px-text); font-size: .78rem; max-width: 140px; }
@@ -2429,7 +2435,10 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
       <button class="dlg-close" id="holdClose" title="关闭">✕</button>
     </div>
     <div class="dialog-body">
-      <div class="chips" id="holdGroups" style="margin-bottom:10px"></div>
+      <div class="grp-bar">
+      <input type="search" class="grp-search" id="holdSearch" placeholder="搜索：代码 / 名称" autocomplete="off" title="按代码或名称过滤持仓行">
+      <div class="chips" id="holdGroups"></div>
+      </div>
       <div id="hold-positions"></div>
       <button class="btn ghost" id="holdAdd" type="button">＋ 添加持仓</button>
       <p class="f-note">current_price 由行情自动回填（不在表单）；code 与 config 标的池对齐才能联动信号。</p>
@@ -2474,7 +2483,10 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
       <button class="dlg-close" id="watchClose" title="关闭">✕</button>
     </div>
     <div class="dialog-body">
-      <div class="chips" id="watchGroups" style="margin-bottom:10px"></div>
+      <div class="grp-bar">
+      <input type="search" class="grp-search" id="watchSearch" placeholder="搜索：代码 / 名称" autocomplete="off" title="按代码或名称过滤关注行">
+      <div class="chips" id="watchGroups"></div>
+      </div>
       <div id="watch-items"></div>
       <button class="btn ghost" id="watchAdd" type="button">＋ 添加关注</button>
       <p class="f-note">关注池 = 盯着还没买的标的：每行自动关联数据卡（现价/涨跌、因子等级、阶梯档位、最近信号、历史买点命中率），刷新信号后还并入行情快照 / 因子打分卡 / 网格阶梯（可预览）且不触发买入提醒。点「🧮 试算」一键带出该标的进情景试算器，「📜 复盘」一键按标的过滤历史买点命中率。想动手时把它加进「参数配置 → 标的池」即可；已持仓的直接走「持仓回填」。</p>
@@ -4619,9 +4631,16 @@ function renderHoldGroups() {
   });
 }
 function applyHoldGroupFilter() {
+  /* @119 搜索词（代码/名称）+ 分组双条件组合过滤 */
+  var qEl = document.getElementById("holdSearch");
+  var q = qEl && qEl.value ? qEl.value.trim().toLowerCase() : "";
   document.querySelectorAll("#hold-positions .tgt-row").forEach(function (row) {
     var g = row.querySelector(".h-group").value.trim() || "__none";
-    row.style.display = (HOLD_GROUP_FILTER === "" || HOLD_GROUP_FILTER === g) ? "" : "none";
+    var sym = row.querySelector(".h-code").value.trim().toLowerCase();
+    var nm = row.querySelector(".h-name").value.trim().toLowerCase();
+    var okQ = !q || sym.indexOf(q) >= 0 || nm.indexOf(q) >= 0;
+    var okG = HOLD_GROUP_FILTER === "" || HOLD_GROUP_FILTER === g;
+    row.style.display = (okQ && okG) ? "" : "none";
   });
 }
 
@@ -4675,6 +4694,8 @@ function openHold() {
     (h.positions || []).forEach(addHoldRow);
     if (!(h.positions || []).length) addHoldRow();
     HOLD_GROUP_FILTER = "";                   /* @117 每次打开重置为「全部」 */
+    var hsr = document.getElementById("holdSearch");
+    if (hsr) { hsr.value = ""; hsr.oninput = applyHoldGroupFilter; }   /* @119 搜索框：按代码/名称过滤 */
     renderHoldGroups(); applyHoldGroupFilter();
     document.getElementById("holdMsg").textContent = "";
     document.getElementById("holdMsg").className = "f-msg";
@@ -5493,9 +5514,16 @@ function renderWatchGroups() {
   });
 }
 function applyWatchGroupFilter() {
+  /* @119 搜索词（代码/名称）+ 分组双条件组合过滤 */
+  var qEl = document.getElementById("watchSearch");
+  var q = qEl && qEl.value ? qEl.value.trim().toLowerCase() : "";
   document.querySelectorAll("#watch-items .tgt-row").forEach(function (row) {
     var g = row.querySelector(".w-group").value.trim() || "__none";
-    row.style.display = (WATCH_GROUP_FILTER === "" || WATCH_GROUP_FILTER === g) ? "" : "none";
+    var sym = row.querySelector(".w-sym").value.trim().toLowerCase();
+    var nm = row.querySelector(".w-name").value.trim().toLowerCase();
+    var okQ = !q || sym.indexOf(q) >= 0 || nm.indexOf(q) >= 0;
+    var okG = WATCH_GROUP_FILTER === "" || WATCH_GROUP_FILTER === g;
+    row.style.display = (okQ && okG) ? "" : "none";
   });
 }
 /* @113 关注 → 持仓预填：打开持仓表单并预填该标的（已在表单中则提示直接编辑） */
@@ -5517,6 +5545,8 @@ function openHoldPrefill() {
     /* @114 修复：预填行已充当新行，仅当表单最终一行都没有时才补空模板行 */
     if (!document.querySelectorAll("#hold-positions .tgt-row").length) addHoldRow();
     HOLD_GROUP_FILTER = "";                   /* @117 预填打开也重置为「全部」，确保预填行可见 */
+    var hsr2 = document.getElementById("holdSearch");
+    if (hsr2) { hsr2.value = ""; hsr2.oninput = applyHoldGroupFilter; }   /* @119 搜索框：按代码/名称过滤 */
     renderHoldGroups(); applyHoldGroupFilter();
     document.getElementById("holdMsg").textContent = "「" + PENDING_WATCH.name + "」已预填：补数量/成本价后点保存（保存后询问是否从关注池移除）";
     document.getElementById("holdMsg").className = "f-msg";
@@ -5590,6 +5620,8 @@ function openWatch() {
     document.getElementById("watchMsg").textContent = "";
     document.getElementById("watchMsg").className = "f-msg";
     WATCH_GROUP_FILTER = "";                     /* @113 每次打开重置为「全部」 */
+    var wsr = document.getElementById("watchSearch");
+    if (wsr) { wsr.value = ""; wsr.oninput = applyWatchGroupFilter; }   /* @119 搜索框：按代码/名称过滤 */
     renderWatchGroups(); applyWatchGroupFilter();
     openMask(watchMask);
     loadHistCache().then(refreshWatchRowsData);  // 历史快照回来后补填命中率徽章
