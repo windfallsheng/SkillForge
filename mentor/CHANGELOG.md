@@ -2,6 +2,18 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N` 写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（deploy/）独立记 `## deploy@X.Y.Z` 条目（版本戳见 deploy/VERSION）。
 
+## @132 修复（2026-12-24）卡片标题栏按钮组换行根治：徽章组 flex-basis 0 化
+- 现象：窄卡片下「折叠箭头 + 全屏按钮」仍被挤到第二行左对齐——@127 的 .h-stats flex:1 1 auto 只在同内容宽度内有效，flex 换行判定先于收缩：徽章组以内容假设宽占满第一行后按钮组放不下即换行
+- 根因与修复：.h-stats flex-basis 改 0（flex: 1 1 0）——假设主尺寸为 0，第一行恒容得下按钮组；徽章组吃满剩余空间、内部自行 wrap（右对齐换行）；按钮组（.sec-ops）钉行尾永不换行
+- 三线同步：单机版 / 部署包 / 私有部署（华为云 mentor.html）已更新；版本戳 @131→@132，deploy@1.73.23 → 1.73.24
+
+## @131 补丁（2026-12-24）三线一致性审计：skill 模板与部署版全量统一
+- 审计发现：reference.html（技能包页面模板）与 deploy/web/mentor.html（部署版页面）在历史版本中漏同步部分改动——reference 缺 @108 主题双写合并 / @110 关闭按钮右上角 / @111 模型下拉同行 / @114 只读访客 CLOUD_RO / 持仓回填 group·note·industry 字段 / 试算删除按钮 CLOUD 判断；部署版缺 @114 只读访客模式整块
+- 修复方式：以 Pyxis 真相源为唯一真源，reference.html 与 deploy/web/mentor.html 字节级对齐（三线 md5 一致），后续维护只改真相源再同步两线；CLOUD_RO 在无 mentor-role meta 环境下恒 false，本地/无访客部署行为不变
+- 同步补齐 SkillForge 仓库滞后文件：deploy/core/main.py（@114 健康面板 generated_at）、scripts/refresh.py（@123 Telegram/SMTP 推送通道，仓库版缺失 145 行）、user-config.md 模板（补 JSL_COOKIE 字段）
+- 清理：deploy/data/holdings.json 运行时数据移出版本控制；.gitignore 新增 deployments.json（本机部署档案含服务器地址，不进公开仓库）
+- 三线同步：单机版 / 部署包 / 私有部署（华为云 mentor.html）已更新；版本戳 @130→@131，deploy@1.73.22 → 1.73.23
+
 ## @130 补丁（2026-12-24）会话历史置顶功能：支持同时置顶多个会话
 - 新增置顶：会话列表每行 hover 浮现 📌 按钮（置顶态常显金色，随主题强调色），点击置顶/取消置顶；多个会话可同时置顶互不影响
 - 数据模型：会话加 pinnedAt 字段（置顶时刻时间戳）；置顶取消即删字段，旧数据零迁移成本；服务端无字段白名单，pinnedAt 自动随会话往返

@@ -142,6 +142,8 @@ def main() -> int:
 
     health_payload = {
         "date": today.strftime("%Y-%m-%d"),
+        # @114 健康面板触发时间（本次运行完成时刻，页面据此展示「最近刷新」）
+        "generated_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "markets": {sym: {k: _jsonable(v) for k, v in st.items()} for sym, st in health["markets"].items()},
         "cb": {k: _jsonable(v) for k, v in health["cb"].items()},
         "signal_file": signal_file.name,

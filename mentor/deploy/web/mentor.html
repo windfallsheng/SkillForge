@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@130">
+<meta name="sf-template" content="mentor@132">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -238,7 +238,7 @@ main.grid > section { scroll-margin-top: 132px; }
 #sec-cb, #sec-ai { --acc: var(--px-acc-tool); }
 .card h2 { font-size: 1.02rem; color: var(--acc, var(--px-accent-2)); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; letter-spacing: .4px; flex-wrap: wrap; transition: color .2s; }
 /* 标题右侧统计徽章组（数据健康 / 大盘行情 / 快照 / 信号 / 持仓 / 阶梯） */
-.h-stats { margin-left: auto; flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.h-stats { margin-left: auto; flex: 1 1 0; min-width: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .h-stat {
   display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 9px;
   border-radius: 999px; border: 1px solid var(--px-border);
@@ -304,7 +304,8 @@ main.grid > section { scroll-margin-top: 132px; }
 .fs-btn:hover { color: var(--px-accent-2); border-color: var(--px-accent); }
 /* @44 箭头与全屏按钮间距收紧：h2 flex gap 8px 对箭头↔按钮也生效，负 margin 拉回 4px 呼吸感 */
 .fold-arw { margin-right: -4px; }
-/* @127 标题按钮组（折叠箭头+全屏）收进单一 flex 项钉在行尾永不换行；溢出时左侧徽章组收缩换行 */
+/* @127 标题按钮组（折叠箭头+全屏）收进单一 flex 项钉在行尾永不换行；溢出时左侧徽章组收缩换行
+   @132 徽章组 flex-basis 0 化：flex 换行判定先于收缩，basis:auto 的内容宽会把按钮组挤到第二行；basis:0 后第一行恒容得下按钮组，徽章组吃满剩余空间、内部自行 wrap */
 .sec-ops { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
 /* @44 无统计徽章的卡片（AI 隔离区/转债双低等）：弹性占位把箭头顶到标题最右 */
 .h-spacer { flex: 1 1 4px; min-width: 4px; }
@@ -3127,15 +3128,15 @@ function renderHistCenter(bt, sg, sm, bk, hd, wl) {
   var btRows = newest(bt).map(function (f) {
     return '<tr data-s="' + esc(String((f.at || "") + " " + (f.range || "") + " " + (f.ret || "") + " " + (f.file || "")).toLowerCase()) + '"><td>' + fmtAt(f.at) + '</td><td>' + esc(f.range || "—") + '</td><td>' + esc(f.ret || "—") + '</td>' +
       '<td class="hc-td-ops">' + opBtn("看报告 →", 'data-hc="bt" data-file="' + esc(f.file || "") + '"') +
-      (CLOUD ? "" : opBtn("删除", 'data-hc-del="bt" data-kind="bt" data-file="' + esc(f.file || "") + '"', "del")) + '</td></tr>';
+      (CLOUD_RO ? "" : opBtn("删除", 'data-hc-del="bt" data-kind="bt" data-file="' + esc(f.file || "") + '"', "del")) + '</td></tr>';
   }).join("");
   var sgRows = newest(sg).map(function (f) {
     return '<tr data-s="' + esc(String((f.at || "") + " 信号快照留档").toLowerCase()) + '"><td>' + fmtAt(f.at) + '</td><td>信号快照留档</td><td class="hc-td-ops">' + opBtn("复盘 →", 'data-hc="hist"') +
-      (CLOUD ? "" : opBtn("删除", 'data-hc-del="sig" data-kind="sig" data-file="' + esc(f.file || "") + '"', "del")) + '</td></tr>';
+      (CLOUD_RO ? "" : opBtn("删除", 'data-hc-del="sig" data-kind="sig" data-file="' + esc(f.file || "") + '"', "del")) + '</td></tr>';
   }).join("");
   var smRows = newest(sm).map(function (f) {
     return '<tr data-s="' + esc(String((f.at || "") + " " + (f.symbol || "") + " " + (f.price != null ? f.price : "")).toLowerCase()) + '"><td>' + fmtAt(f.at) + '</td><td>' + esc(f.symbol || "—") + '</td><td class="num">' + (f.price != null ? esc(String(f.price)) : "—") + '</td><td class="hc-td-ops">' + opBtn("看快照 →", 'data-hc="sim"') +
-      (CLOUD ? "" : opBtn("删除", 'data-hc-del="sim" data-kind="sim" data-symbol="' + esc(f.symbol || "") + '" data-at="' + esc(f.at || "") + '"', "del")) + '</td></tr>';
+      (CLOUD_RO ? "" : opBtn("删除", 'data-hc-del="sim" data-kind="sim" data-symbol="' + esc(f.symbol || "") + '" data-at="' + esc(f.at || "") + '"', "del")) + '</td></tr>';
   }).join("");
   var hdRows = newest(hd, "removed_at").map(function (h) {
     /* @121 清仓价 sell_price（@121 起留档）+ 已实现盈亏；旧数据无 sell_price 显示「—」 */
@@ -3147,7 +3148,7 @@ function renderHistCenter(bt, sg, sm, bk, hd, wl) {
       '<td class="num">' + (hsp != null ? esc(String(hsp)) : "—") + '</td>' +
       '<td class="num' + (hrp != null ? (hrp >= 0 ? " up" : " down") : "") + '">' + (hrp != null ? (hrp >= 0 ? "+" : "") + wMoney(hrp) : "—") + '</td>' +
       '<td>' + esc(h.note || "—") + '</td>' +
-      '<td class="hc-td-ops">' + (CLOUD ? "" : opBtn("↩ 重新持仓", 'data-hc="rehold" data-code="' + esc(h.code || "") + '" data-at="' + esc(h.removed_at || "") + '"', "restore") +
+      '<td class="hc-td-ops">' + (CLOUD_RO ? "" : opBtn("↩ 重新持仓", 'data-hc="rehold" data-code="' + esc(h.code || "") + '" data-at="' + esc(h.removed_at || "") + '"', "restore") +
       opBtn("删除", 'data-hc-del="hold" data-kind="hold" data-code="' + esc(h.code || "") + '" data-at="' + esc(h.removed_at || "") + '"', "del")) + '</td></tr>';
   }).join("");
   /* @121 已实现收益合计（有 sell_price 的历史条目才计入） */
@@ -3159,7 +3160,7 @@ function renderHistCenter(bt, sg, sm, bk, hd, wl) {
   var wlRows = newest(wl, "removed_at").map(function (h) {
     return '<tr data-s="' + esc(String((h.removed_at || "") + " " + (h.symbol || "") + " " + (h.name || "") + " " + (h.type || "") + " " + (h.group || "") + " " + (h.note || "")).toLowerCase()) + '"><td>' + fmtAt(h.removed_at) + '</td><td>' + esc(h.symbol || "—") + '</td><td>' + esc(h.name || "—") + '</td><td>' + esc(h.type || "—") + '</td>' +
       '<td>' + esc(h.note || "—") + '</td>' +
-      '<td class="hc-td-ops">' + (CLOUD ? "" : opBtn("↩ 重新关注", 'data-hc="rewatch" data-symbol="' + esc(h.symbol || "") + '" data-at="' + esc(h.removed_at || "") + '"', "restore") +
+      '<td class="hc-td-ops">' + (CLOUD_RO ? "" : opBtn("↩ 重新关注", 'data-hc="rewatch" data-symbol="' + esc(h.symbol || "") + '" data-at="' + esc(h.removed_at || "") + '"', "restore") +
       opBtn("删除", 'data-hc-del="watch" data-kind="watch" data-symbol="' + esc(h.symbol || "") + '" data-at="' + esc(h.removed_at || "") + '"', "del")) + '</td></tr>';
   }).join("");
   body.innerHTML =
@@ -3179,13 +3180,13 @@ function renderHistCenter(bt, sg, sm, bk, hd, wl) {
     hcSec("wl", secTitle("👁 关注历史", (wl ? wl.length : 0) + " 条"),
       wlRows ? tWrap('<th>移除时间</th><th>代码</th><th>名称</th><th>类型</th><th>备注</th><th>操作</th>', wlRows)
         : emptySec("还没有关注历史。在「关注池」里删除某行并保存（移除关注）会自动留档，滚动保留 20 条，可一键重新关注。"), true) +
-    (CLOUD ? "" : hcSec("bk",
+    (CLOUD_RO ? "" : hcSec("bk",
       secTitle("🗄 数据备份", bk ? bk.length : 0) + '<button type="button" class="hc-open" data-hc="open-backup-dir">📂 打开备份目录</button>',
       (bk && bk.length)
         ? '<div class="hc-bak-wrap">' + bk.map(function (n) { return '<div class="hc-bak">' + esc(n) + '</div>'; }).join("") + '</div>'
         : '<div class="hc-empty">暂无备份（修改数据后自动生成，backup/ 每类最多留 3 份，内容不对外暴露）</div>', false)) +
     '<div class="hc-foot-line">' +
-      (CLOUD ? "" : '<button type="button" class="btn ghost" data-hc="open-data-dir">📂 打开数据文件夹</button>') +
+      (CLOUD_RO ? "" : '<button type="button" class="btn ghost" data-hc="open-data-dir">📂 打开数据文件夹</button>') +
       '<button type="button" class="btn ghost" data-hc="chat">💬 AI 会话历史在抽屉内管理 →</button></div>';
   body.querySelectorAll("[data-hc]").forEach(function (el) {
     el.addEventListener("click", function () {
@@ -6868,7 +6869,12 @@ var AI_MSG_PAGE = 50;   /* @70 会话内消息分批渲染：默认渲染最近 
 /* 云部署模式（部署版 serve.py 注入 mentor-role）：模型清单走服务端 config.yaml、
    会话历史按登录主体服务端存储；本地版无此 meta，走 data/ai.json 原逻辑 */
 var CLOUD = !!document.querySelector('meta[name="mentor-role"]');
-
+/* @114 只读访客模式：guest 登录隐藏历史中心的删除/恢复等写操作，admin（主人）完整可用；
+   与 CLOUD（AI 会话等服务端模式）区分——CLOUD 仅 guest/admin 均置位，写操作细粒度交给 CLOUD_RO */
+var CLOUD_RO = (function () {
+  var m = document.querySelector('meta[name="mentor-role"]');
+  return !!(m && String(m.getAttribute("content") || "").trim() === "guest");
+})();
 var _mrMeta = document.querySelector('meta[name="mentor-role"]');
 var IS_ADMIN = !!(CLOUD && _mrMeta && _mrMeta.content === "admin");
 /* @100 标题栏账户入口：部署版 admin=管理下拉（管理页/退出登录），guest=直接退出；本地版隐藏（adminWrap 默认 hidden） */

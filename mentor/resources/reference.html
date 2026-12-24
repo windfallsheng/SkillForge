@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@130">
+<meta name="sf-template" content="mentor@132">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -238,7 +238,7 @@ main.grid > section { scroll-margin-top: 132px; }
 #sec-cb, #sec-ai { --acc: var(--px-acc-tool); }
 .card h2 { font-size: 1.02rem; color: var(--acc, var(--px-accent-2)); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; letter-spacing: .4px; flex-wrap: wrap; transition: color .2s; }
 /* 标题右侧统计徽章组（数据健康 / 大盘行情 / 快照 / 信号 / 持仓 / 阶梯） */
-.h-stats { margin-left: auto; flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.h-stats { margin-left: auto; flex: 1 1 0; min-width: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .h-stat {
   display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 9px;
   border-radius: 999px; border: 1px solid var(--px-border);
@@ -304,7 +304,8 @@ main.grid > section { scroll-margin-top: 132px; }
 .fs-btn:hover { color: var(--px-accent-2); border-color: var(--px-accent); }
 /* @44 箭头与全屏按钮间距收紧：h2 flex gap 8px 对箭头↔按钮也生效，负 margin 拉回 4px 呼吸感 */
 .fold-arw { margin-right: -4px; }
-/* @127 标题按钮组（折叠箭头+全屏）收进单一 flex 项钉在行尾永不换行；溢出时左侧徽章组收缩换行 */
+/* @127 标题按钮组（折叠箭头+全屏）收进单一 flex 项钉在行尾永不换行；溢出时左侧徽章组收缩换行
+   @132 徽章组 flex-basis 0 化：flex 换行判定先于收缩，basis:auto 的内容宽会把按钮组挤到第二行；basis:0 后第一行恒容得下按钮组，徽章组吃满剩余空间、内部自行 wrap */
 .sec-ops { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
 /* @44 无统计徽章的卡片（AI 隔离区/转债双低等）：弹性占位把箭头顶到标题最右 */
 .h-spacer { flex: 1 1 4px; min-width: 4px; }
@@ -1544,7 +1545,7 @@ body.pending .card .empty { visibility: hidden; }
 .hist-btn { cursor: pointer; background: transparent; border: 1px dashed var(--px-border); border-radius: 999px; font: inherit; color: inherit; padding: 1px 10px; }
 .hist-btn:hover { border-color: var(--px-accent); color: var(--px-accent-2); }
 
-/* @75 历史中心：聚合面板（@114 表格化 + 分区折叠 + 全部展开/收起） */
+/* @75 历史中心：聚合面板（@114 表格化 + 分区折叠 + 全部展开/收起 + 搜索） */
 #histCtrMask .dialog { width: min(1000px, 96vw); }
 .hc-body { padding: 4px 2px; }
 .hc-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -1633,8 +1634,8 @@ body.pending .card .empty { visibility: hidden; }
 .hist-filter { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .hist-filter select { background: var(--px-card); color: var(--px-text); border: 1px solid var(--px-border); border-radius: 8px; padding: 5px 8px; font-size: .82rem; }
 .sim-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 4px; }
-/* @114 校验提示与空态分层：空态 muted 灰、错误 danger 红加粗（随主题变量走，不再与「暂无数据」混淆） */
 .sim-out { display: flex; flex-direction: column; gap: 12px; }
+/* @114 校验提示与空态分层：空态 muted 灰、错误 danger 红加粗（随主题变量走，不再与「暂无数据」混淆） */
 .sim-out .empty { color: var(--px-muted); font-size: .85rem; padding: 8px 0; }
 .sim-out .empty.err, .sim-tool-out .empty.err { color: var(--px-danger); font-weight: 600; }
 .sim-sec { border: 1px solid var(--px-border); border-radius: 10px; padding: 12px 14px; background: var(--px-metric-bg); }
@@ -1795,6 +1796,13 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
   font-size: .8rem; padding: 2px 4px; border-radius: 5px; display: inline-flex; align-items: center; }
 .ai-title .ai-searchbtn:hover, .ai-title .ai-sharebtn:hover { color: var(--px-accent); background: color-mix(in srgb, var(--px-text) 6%, transparent); }
 .ai-title .ai-searchbtn svg, .ai-title .ai-sharebtn svg { width: 16px; height: 16px; }
+/* @110 关闭按钮真正右上角：头部右侧改纵向两行（第一行 ✕ 顶到最右上角、第二行操作按钮组），
+   不再被按钮行占位挤离右缘（@109 放标题行 margin-left:auto 只到按钮行左侧） */
+.ai-hd-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex: none; }
+.ai-hd-right .ai-close { background: none; border: none; cursor: pointer; color: var(--px-muted);
+  font-size: .8rem; padding: 2px 4px; border-radius: 5px; display: inline-flex; align-items: center; }
+.ai-hd-right .ai-close:hover { color: var(--px-accent); background: color-mix(in srgb, var(--px-text) 6%, transparent); }
+.ai-hd-right .ai-close svg { width: 16px; height: 16px; }
 /* @90 显隐改 .open 类 + max-height 过渡（向下弹出/向上收起）；@77 wrap：窄屏日期框自动折行 */
 .ai-searchbar { display: flex; gap: 6px; align-items: center; padding: 0 10px; max-height: 0; overflow: hidden; border-bottom: 0 solid var(--px-border); background: var(--px-side); flex-wrap: wrap; transition: max-height .3s cubic-bezier(.4,0,.2,1), padding .3s cubic-bezier(.4,0,.2,1), border-bottom-width .3s cubic-bezier(.4,0,.2,1); }
 .ai-searchbar.open { max-height: 132px; padding: 6px 10px; border-bottom-width: 1px; }
@@ -1824,11 +1832,12 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
 .ai-load-more button { font-size: .72rem; color: var(--px-accent); background: none; border: 1px dashed var(--px-border); border-radius: 10px; padding: 4px 12px; cursor: pointer; }
 .ai-load-more button:hover { border-color: var(--px-accent); }
 .ai-msgs mark { background: rgba(251,191,36,.35); color: inherit; border-radius: 2px; padding: 0 1px; }
-.ai-model-bar { display: flex; align-items: center; gap: 6px; margin-top: 3px; min-width: 0; flex-wrap: wrap; }  /* @55 窄抽屉下状态文字换行到第二行占满整行，不被 select 挤成零宽 */
-.ai-model-bar select { max-width: 190px; flex: none; background: var(--px-metric-bg); color: var(--px-text);
+/* @111 模型下拉与状态文字同行（省头部高度）：nowrap 单行 + 状态超宽省略（悬停 title 看全文），
+   不再独占一行（原 @55 wrap 换行设计在窄抽屉才需要，宽抽屉反而浪费一行） */
+.ai-model-bar { display: flex; align-items: center; gap: 6px; margin-top: 3px; min-width: 0; flex-wrap: nowrap; }
+.ai-model-bar select { flex: 0 0 auto; min-width: 92px; max-width: 190px; width: auto; background: var(--px-metric-bg); color: var(--px-text);
   border: 1px solid var(--px-border); border-radius: 7px; font-size: .76rem; padding: 3px 22px 3px 8px; cursor: pointer; }
-/* @55 状态文字弹性占满剩余空间：原 max-width 110px 硬掐断「N 个模型排队，自动降级」；空间不足时换行不截断（信息完整优先） */
-.ai-model-state { font-size: .72rem; color: var(--px-muted); white-space: normal; line-height: 1.4; flex: 1 1 auto; min-width: 0; word-break: break-all; }
+.ai-model-state { font-size: .72rem; color: var(--px-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; flex: 1 1 auto; min-width: 0; }
 .ai-model-state.warn { color: var(--px-accent); }
 .ai-hd-actions { display: flex; gap: 4px; flex: none; }
 .ai-hd-actions button { background: none; border: none; cursor: pointer; color: var(--px-sub);
@@ -2834,9 +2843,11 @@ function applyTheme(name, instant) {
     root.setAttribute("data-theme", hit ? name : "night-gold");
     setTimeout(function () { root.classList.remove("theme-anim"); }, 450);
   }
-  try { localStorage.setItem(NS + "theme", hit ? name : "night-gold"); } catch (e) {}
-  /* @108 全局 key 双写：同一端口下回测报告/登录/管理/分享等二级页读此 key 跟随主题 */
-  try { localStorage.setItem("mentor-theme", hit ? name : "night-gold"); } catch (e) {}
+  try {
+    localStorage.setItem(NS + "theme", hit ? name : "night-gold");
+    /* @108 主题全局跟随：二级页（回测报告/admin/登录/分享）读同源共享 key */
+    localStorage.setItem("mentor-theme", hit ? name : "night-gold");
+  } catch (e) {}
   markSkin();
 }
 function markSkin() {
@@ -2857,8 +2868,9 @@ function buildSkinPanel() {
   });
 }
 var saved = null;
-/* @108 全局 key 优先（二级页切过主题时首页跟随），旧副本 key 兜底（老用户迁移，applyTheme 会写回全局） */
-try { saved = localStorage.getItem("mentor-theme") || localStorage.getItem(NS + "theme"); } catch (e) {}
+try { /* @108 全局跟随：mentor-theme 优先（报告页/admin 切过主题也同步回来），实例 key 兜底 */
+  saved = localStorage.getItem("mentor-theme") || localStorage.getItem(NS + "theme");
+} catch (e) {}
 applyTheme(saved || "night-gold", true);   /* 首调 instant：防首屏颜色渐变与 count-up 叠加 */
 buildSkinPanel();
 /* @108 跨页即时跟随：任一页面切换主题，同端口其它已打开页面即时同步（同值跳过防回声） */
@@ -3022,7 +3034,7 @@ function preopenBacktestTab() {
         '<body style="font-family:sans-serif;color:#9aa4b2;background:#0b1020;min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;margin:0;padding:0 16px;text-align:center">' +
         '<div style="font-size:16px">回测进行中，完成后自动打开报告…</div><div id="st" style="font-size:12px;opacity:.7;max-width:90%;word-break:break-all">等待后台启动…</div>' +
         '<script>!function(){var base=' + JSON.stringify(base) + ';var el=document.getElementById("st");' +
-        'function poll(){fetch(base+"/api/backtest-status",{cache:"no-store"}).then(function(r){if(!r.ok){throw new Error("HTTP "+r.status);}return r.json();}).then(function(j){var st=j&&j.backtest;' +
+        'function poll(){fetch(base+"/api/backtest-status",{cache:"no-store",redirect:"manual"}).then(function(r){if(r.type==="opaqueredirect"||r.status===0){el.textContent="登录已失效，请回主页面重新登录";return;}if(!r.ok){throw new Error("HTTP "+r.status);}return r.json();}).then(function(j){var st=j&&j.backtest;' +
         'if(!st){el.textContent="状态未知，请回主页面查看";return;}' +
         'if(st.running){setTimeout(poll,5000);return;}' +
         'if(st.ok){el.textContent="回测完成，正在打开报告…";var u=j.report_url||"outputs/backtest_report.html";location.href=base+"/"+encodeURI(u);}' +
@@ -3116,15 +3128,15 @@ function renderHistCenter(bt, sg, sm, bk, hd, wl) {
   var btRows = newest(bt).map(function (f) {
     return '<tr data-s="' + esc(String((f.at || "") + " " + (f.range || "") + " " + (f.ret || "") + " " + (f.file || "")).toLowerCase()) + '"><td>' + fmtAt(f.at) + '</td><td>' + esc(f.range || "—") + '</td><td>' + esc(f.ret || "—") + '</td>' +
       '<td class="hc-td-ops">' + opBtn("看报告 →", 'data-hc="bt" data-file="' + esc(f.file || "") + '"') +
-      (CLOUD ? "" : opBtn("删除", 'data-hc-del="bt" data-kind="bt" data-file="' + esc(f.file || "") + '"', "del")) + '</td></tr>';
+      (CLOUD_RO ? "" : opBtn("删除", 'data-hc-del="bt" data-kind="bt" data-file="' + esc(f.file || "") + '"', "del")) + '</td></tr>';
   }).join("");
   var sgRows = newest(sg).map(function (f) {
     return '<tr data-s="' + esc(String((f.at || "") + " 信号快照留档").toLowerCase()) + '"><td>' + fmtAt(f.at) + '</td><td>信号快照留档</td><td class="hc-td-ops">' + opBtn("复盘 →", 'data-hc="hist"') +
-      (CLOUD ? "" : opBtn("删除", 'data-hc-del="sig" data-kind="sig" data-file="' + esc(f.file || "") + '"', "del")) + '</td></tr>';
+      (CLOUD_RO ? "" : opBtn("删除", 'data-hc-del="sig" data-kind="sig" data-file="' + esc(f.file || "") + '"', "del")) + '</td></tr>';
   }).join("");
   var smRows = newest(sm).map(function (f) {
     return '<tr data-s="' + esc(String((f.at || "") + " " + (f.symbol || "") + " " + (f.price != null ? f.price : "")).toLowerCase()) + '"><td>' + fmtAt(f.at) + '</td><td>' + esc(f.symbol || "—") + '</td><td class="num">' + (f.price != null ? esc(String(f.price)) : "—") + '</td><td class="hc-td-ops">' + opBtn("看快照 →", 'data-hc="sim"') +
-      opBtn("删除", 'data-hc-del="sim" data-kind="sim" data-symbol="' + esc(f.symbol || "") + '" data-at="' + esc(f.at || "") + '"', "del") + '</td></tr>';
+      (CLOUD_RO ? "" : opBtn("删除", 'data-hc-del="sim" data-kind="sim" data-symbol="' + esc(f.symbol || "") + '" data-at="' + esc(f.at || "") + '"', "del")) + '</td></tr>';
   }).join("");
   var hdRows = newest(hd, "removed_at").map(function (h) {
     /* @121 清仓价 sell_price（@121 起留档）+ 已实现盈亏；旧数据无 sell_price 显示「—」 */
@@ -3136,8 +3148,8 @@ function renderHistCenter(bt, sg, sm, bk, hd, wl) {
       '<td class="num">' + (hsp != null ? esc(String(hsp)) : "—") + '</td>' +
       '<td class="num' + (hrp != null ? (hrp >= 0 ? " up" : " down") : "") + '">' + (hrp != null ? (hrp >= 0 ? "+" : "") + wMoney(hrp) : "—") + '</td>' +
       '<td>' + esc(h.note || "—") + '</td>' +
-      '<td class="hc-td-ops">' + opBtn("↩ 重新持仓", 'data-hc="rehold" data-code="' + esc(h.code || "") + '" data-at="' + esc(h.removed_at || "") + '"', "restore") +
-      opBtn("删除", 'data-hc-del="hold" data-kind="hold" data-code="' + esc(h.code || "") + '" data-at="' + esc(h.removed_at || "") + '"', "del") + '</td></tr>';
+      '<td class="hc-td-ops">' + (CLOUD_RO ? "" : opBtn("↩ 重新持仓", 'data-hc="rehold" data-code="' + esc(h.code || "") + '" data-at="' + esc(h.removed_at || "") + '"', "restore") +
+      opBtn("删除", 'data-hc-del="hold" data-kind="hold" data-code="' + esc(h.code || "") + '" data-at="' + esc(h.removed_at || "") + '"', "del")) + '</td></tr>';
   }).join("");
   /* @121 已实现收益合计（有 sell_price 的历史条目才计入） */
   var hdRealSum = 0;
@@ -3148,8 +3160,8 @@ function renderHistCenter(bt, sg, sm, bk, hd, wl) {
   var wlRows = newest(wl, "removed_at").map(function (h) {
     return '<tr data-s="' + esc(String((h.removed_at || "") + " " + (h.symbol || "") + " " + (h.name || "") + " " + (h.type || "") + " " + (h.group || "") + " " + (h.note || "")).toLowerCase()) + '"><td>' + fmtAt(h.removed_at) + '</td><td>' + esc(h.symbol || "—") + '</td><td>' + esc(h.name || "—") + '</td><td>' + esc(h.type || "—") + '</td>' +
       '<td>' + esc(h.note || "—") + '</td>' +
-      '<td class="hc-td-ops">' + opBtn("↩ 重新关注", 'data-hc="rewatch" data-symbol="' + esc(h.symbol || "") + '" data-at="' + esc(h.removed_at || "") + '"', "restore") +
-      opBtn("删除", 'data-hc-del="watch" data-kind="watch" data-symbol="' + esc(h.symbol || "") + '" data-at="' + esc(h.removed_at || "") + '"', "del") + '</td></tr>';
+      '<td class="hc-td-ops">' + (CLOUD_RO ? "" : opBtn("↩ 重新关注", 'data-hc="rewatch" data-symbol="' + esc(h.symbol || "") + '" data-at="' + esc(h.removed_at || "") + '"', "restore") +
+      opBtn("删除", 'data-hc-del="watch" data-kind="watch" data-symbol="' + esc(h.symbol || "") + '" data-at="' + esc(h.removed_at || "") + '"', "del")) + '</td></tr>';
   }).join("");
   body.innerHTML =
     hcSec("bt", secTitle("📈 回测历史", (bt ? bt.length : 0) + " 次"),
@@ -3168,13 +3180,13 @@ function renderHistCenter(bt, sg, sm, bk, hd, wl) {
     hcSec("wl", secTitle("👁 关注历史", (wl ? wl.length : 0) + " 条"),
       wlRows ? tWrap('<th>移除时间</th><th>代码</th><th>名称</th><th>类型</th><th>备注</th><th>操作</th>', wlRows)
         : emptySec("还没有关注历史。在「关注池」里删除某行并保存（移除关注）会自动留档，滚动保留 20 条，可一键重新关注。"), true) +
-    (CLOUD ? "" : hcSec("bk",
+    (CLOUD_RO ? "" : hcSec("bk",
       secTitle("🗄 数据备份", bk ? bk.length : 0) + '<button type="button" class="hc-open" data-hc="open-backup-dir">📂 打开备份目录</button>',
       (bk && bk.length)
         ? '<div class="hc-bak-wrap">' + bk.map(function (n) { return '<div class="hc-bak">' + esc(n) + '</div>'; }).join("") + '</div>'
         : '<div class="hc-empty">暂无备份（修改数据后自动生成，backup/ 每类最多留 3 份，内容不对外暴露）</div>', false)) +
     '<div class="hc-foot-line">' +
-      (CLOUD ? "" : '<button type="button" class="btn ghost" data-hc="open-data-dir">📂 打开数据文件夹</button>') +
+      (CLOUD_RO ? "" : '<button type="button" class="btn ghost" data-hc="open-data-dir">📂 打开数据文件夹</button>') +
       '<button type="button" class="btn ghost" data-hc="chat">💬 AI 会话历史在抽屉内管理 →</button></div>';
   body.querySelectorAll("[data-hc]").forEach(function (el) {
     el.addEventListener("click", function () {
@@ -3195,7 +3207,7 @@ function renderHistCenter(bt, sg, sm, bk, hd, wl) {
       else if (a === "chat") aiOpenDrawer();
     });
   });
-  /* @107/@114 留档删除：回测（服务端删报告）/ 持仓历史 / 关注历史（本地 PUT 回写） */
+  /* @107/@114 留档删除：回测/信号（服务端删快照）/ 持仓历史 / 关注历史（本地 PUT 回写）/ 试算快照（PUT 回写） */
   body.querySelectorAll("[data-hc-del]").forEach(function (el) {
     el.addEventListener("click", function (e) {
       e.stopPropagation();
@@ -3324,7 +3336,11 @@ function hcRehold(code, at) {
     obj.history = hist;
     obj.positions = obj.positions || [];
     for (var i = 0; i < obj.positions.length; i++) if (String(obj.positions[i].code) === String(code)) return "该标的已在持仓中";
-    obj.positions.push({ type: h.type || "stock", code: h.code, name: h.name || "", quantity: h.quantity || 0, cost_price: h.cost_price || 0, note: h.note || "", industry: h.industry || "" });
+    var item = { type: h.type || "stock", code: h.code, name: h.name || "", quantity: h.quantity || 0, cost_price: h.cost_price || 0 };
+    if (h.group) item.group = h.group;
+    if (h.note) item.note = h.note;
+    if (h.industry) item.industry = h.industry;
+    obj.positions.push(item);
     obj.updated_at = new Date().toISOString();
   }, "已重新持仓 " + code);
 }
@@ -3338,6 +3354,7 @@ function hcRewatch(sym, at) {
     obj.watch = obj.watch || [];
     for (var i = 0; i < obj.watch.length; i++) if (String(obj.watch[i].symbol) === String(sym)) return "该标的已在关注池中";
     var item = { symbol: h.symbol, name: h.name || "", type: h.type || "stock" };
+    if (h.group) item.group = h.group;
     if (h.note) item.note = h.note;
     obj.watch.push(item);
     obj.updated_at = new Date().toISOString();
@@ -3379,7 +3396,13 @@ function setBacktestBusy(on) {
 }
 function backtestPoll() {
   backtestTimer = null;
-  fetch("api/backtest-status", { cache: "no-store" }).then(function (r) {
+  fetch("api/backtest-status", { cache: "no-store", redirect: "manual" }).then(function (r) {
+    if (r.type === "opaqueredirect" || r.status === 0) {  // 302 → 登录失效
+      setBacktestBusy(false);
+      toast("登录已失效，请重新登录");
+      setTimeout(function () { location.href = "/login"; }, 800);
+      return;
+    }
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
   }).then(function (j) {
@@ -3410,7 +3433,18 @@ document.getElementById("backtestBtn").addEventListener("click", function () {
   var btn = this;
   btn.disabled = true;
   btWin = preopenBacktestTab();
-  fetch("api/backtest", { method: "POST" }).then(function (r) {
+  fetch("api/backtest", { method: "POST", redirect: "manual" }).then(function (r) {
+    if (r.type === "opaqueredirect" || r.status === 0) {
+      btn.disabled = false;
+      toast("登录已失效，请重新登录");
+      setTimeout(function () { location.href = "/login"; }, 800);
+      return;
+    }
+    if (r.status === 403) {
+      btn.disabled = false;
+      toast("访客只读，无法发起回测，请用管理员账号登录");
+      return;
+    }
     if (r.status === 501) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         btn.disabled = false;
@@ -4486,7 +4520,7 @@ function renderPortfolio() {
     (healthWarns.length ? '<b class="pf-health-warn">' + healthWarns.length + ' 项需关注</b>' : '<b class="pf-health-ok">各项良好</b>') + '</span>' +
     '<span class="pf-pnl-i">集中度 最大单一 ' + mxHtml + ' · 前 3 合计 <b' + (cr3 > 50 ? ' class="down"' : '') + '>' + cr3.toFixed(1) + '%</b></span>' +
     '<span class="pf-pnl-i">行业 ' + indHtml + '</span>' +
-    '<span class="pf-expo"><span class="pf-pnl-t">股债暴露</span><span class="pf-expo-bar">' + expSegs.join("") + '</span></span></div>';
+    '<span class="pf-pnl-i pf-expo">股债暴露 <span class="pf-expo-bar">' + expSegs.join("") + '</span></span></div>';
   pb.innerHTML += pnlBar + healthBar + pos.map(function (p) {
     var q = quotes[String(p.code)] || {};
     var price = q.price != null ? q.price : (p.cost_price || 0);
@@ -4863,6 +4897,7 @@ function addHoldRow(p) {
     applyHoldGroupFilter();
   });
   wrap.appendChild(row);
+  return row;
 }
 document.getElementById("holdAdd").addEventListener("click", function () { addHoldRow(); });
 /* @117 分组筛选：chips 从当前表单行实时收集组名；未分组 = __none */
@@ -5595,16 +5630,14 @@ document.getElementById("holdSave").addEventListener("click", function () {
   var positions = collectHoldings(errs);
   var msg = document.getElementById("holdMsg");
   if (errs.length) { showMsg(msg, errs.join("；"), false); return; }
-  /* @114 清仓留档：对比保存前后，被移除的持仓写入 history（滚动 20 条），历史中心可一键恢复 */
+  /* @114 清仓留档：旧有而新无的持仓 → history（滚动 20 条，可一键重新持仓） */
   var holdOld = ((state.hold && state.hold.positions) || []).slice();
   var holdKept = {};
   positions.forEach(function (p) { holdKept[String(p.code)] = true; });
   var holdGone = holdOld.filter(function (p) { return !holdKept[String(p.code)]; });
   var holdNow = new Date().toISOString();
   var holdHist = ((state.hold && state.hold.history) || []).slice();
-  holdGone.forEach(function (p) {
-    holdHist.unshift({ type: p.type || "stock", code: p.code, name: p.name || "", quantity: p.quantity || 0, cost_price: p.cost_price || 0, sell_price: p.current_price || 0, note: p.note || "", group: p.group || "", industry: p.industry || "", removed_at: holdNow });
-  });
+  holdGone.forEach(function (p) { holdHist.unshift({ type: p.type || "stock", code: p.code, name: p.name || "", quantity: p.quantity || 0, cost_price: p.cost_price || 0, sell_price: p.current_price || 0, note: p.note || "", group: p.group || "", industry: p.industry || "", removed_at: holdNow }); });
   var payload = { positions: positions, updated_at: holdNow, history: holdHist.slice(0, HIST_ROLL) };
   fetch("data/holdings.json", {
     method: "PUT",
@@ -5682,6 +5715,12 @@ function addWatchRow(w) {
   });
   var symInput = row.querySelector(".w-sym");
   symInput.addEventListener("input", function () { renderWatchRowData(row); });
+  /* @113 分组：输入即更新行归属 + 重建筛选 chips + 应用当前筛选 */
+  row.querySelector(".w-group").addEventListener("input", function () {
+    row.dataset.group = this.value.trim();
+    renderWatchGroups();
+    applyWatchGroupFilter();
+  });
   row.querySelector('[data-act="sim"]').addEventListener("click", function () {
     var sym = symInput.value.trim();
     if (!/^\d{6}$/.test(sym)) { toast("先填好 6 位代码再试算", false); return; }
@@ -5706,12 +5745,6 @@ function addWatchRow(w) {
     };
     closeMask(watchMask);
     openHoldPrefill();
-  });
-  /* @113 分组：输入即更新行归属 + 重建筛选 chips + 应用当前筛选 */
-  row.querySelector(".w-group").addEventListener("input", function () {
-    row.dataset.group = this.value.trim();
-    renderWatchGroups();
-    applyWatchGroupFilter();
   });
   wrap.appendChild(row);
   renderWatchRowData(row);
@@ -5843,7 +5876,7 @@ function openHoldPrefill() {
       var row = addHoldRow({ code: PENDING_WATCH.symbol, name: PENDING_WATCH.name, type: PENDING_WATCH.type, group: PENDING_WATCH.group });
       if (row.scrollIntoView) row.scrollIntoView({ behavior: "smooth", block: "center" });
     }
-    /* @114 修复：预填行已充当新行，仅当表单最终一行都没有时才补空模板行 */
+    /* @114 修复：预填行已充当新行，仅当表单最终一行都没有时才补空模板行（旧逻辑先加空行再加预填行，空持仓时出现「空行 + 预填行」两行） */
     if (!document.querySelectorAll("#hold-positions .tgt-row").length) addHoldRow();
     HOLD_GROUP_FILTER = "";                   /* @117 预填打开也重置为「全部」，确保预填行可见 */
     var hsr2 = document.getElementById("holdSearch");
@@ -5953,16 +5986,14 @@ document.getElementById("watchSave").addEventListener("click", function () {
   var watch = collectWatch(errs);
   var msg = document.getElementById("watchMsg");
   if (errs.length) { showMsg(msg, errs.join("；"), false); return; }
-  /* @114 移除关注留档：对比保存前后，被移除的关注写入 history（滚动 20 条），历史中心可一键恢复 */
+  /* @114 移除关注留档：旧有而新无的关注 → history（滚动 20 条，可一键重新关注） */
   var wlOld = ((state.watch && state.watch.watch) || []).slice();
   var wlKept = {};
   watch.forEach(function (w) { wlKept[String(w.symbol)] = true; });
   var wlGone = wlOld.filter(function (w) { return !wlKept[String(w.symbol)]; });
   var wlNow = new Date().toISOString();
   var wlHist = ((state.watch && state.watch.history) || []).slice();
-  wlGone.forEach(function (w) {
-    wlHist.unshift({ symbol: w.symbol, name: w.name || "", type: w.type || "stock", note: w.note || "", group: w.group || "", removed_at: wlNow });
-  });
+  wlGone.forEach(function (w) { wlHist.unshift({ symbol: w.symbol, name: w.name || "", type: w.type || "stock", note: w.note || "", group: w.group || "", removed_at: wlNow }); });
   var payload = { version: 1, watch: watch, updated_at: wlNow, history: wlHist.slice(0, HIST_ROLL) };
   fetch("data/watchlist.json", {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
@@ -6838,7 +6869,12 @@ var AI_MSG_PAGE = 50;   /* @70 会话内消息分批渲染：默认渲染最近 
 /* 云部署模式（部署版 serve.py 注入 mentor-role）：模型清单走服务端 config.yaml、
    会话历史按登录主体服务端存储；本地版无此 meta，走 data/ai.json 原逻辑 */
 var CLOUD = !!document.querySelector('meta[name="mentor-role"]');
-
+/* @114 只读访客模式：guest 登录隐藏历史中心的删除/恢复等写操作，admin（主人）完整可用；
+   与 CLOUD（AI 会话等服务端模式）区分——CLOUD 仅 guest/admin 均置位，写操作细粒度交给 CLOUD_RO */
+var CLOUD_RO = (function () {
+  var m = document.querySelector('meta[name="mentor-role"]');
+  return !!(m && String(m.getAttribute("content") || "").trim() === "guest");
+})();
 var _mrMeta = document.querySelector('meta[name="mentor-role"]');
 var IS_ADMIN = !!(CLOUD && _mrMeta && _mrMeta.content === "admin");
 /* @100 标题栏账户入口：部署版 admin=管理下拉（管理页/退出登录），guest=直接退出；本地版隐藏（adminWrap 默认 hidden） */
@@ -6944,18 +6980,12 @@ var aiSaveTimer = null;
 function aiSaveSoon() { clearTimeout(aiSaveTimer); aiSaveTimer = setTimeout(aiSave, 400); }
 /* @116 只重拉会话列表（不碰模型清单/当前会话指针）：模型解读 done 后同步会话归档 */
 function aiReloadChats(cb) {
-  if (CLOUD) {
-    fetch("api/ai/chats").then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    }).then(function (j) {
-      aiState.chats = Array.isArray(j.chats) ? j.chats : [];
-      aiEnsureMsgIds(); aiEnsureMsgDates();
-    }).catch(function () {}).then(function () { cb && cb(); });
-    return;
-  }
-  jget("data/ai.json").then(function (v) {
-    aiState.chats = Array.isArray(v.chats) ? v.chats : [];
+  if (!CLOUD) { cb && cb(); return; }
+  fetch("api/ai/chats").then(function (r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(function (j) {
+    aiState.chats = Array.isArray(j.chats) ? j.chats : [];
     aiEnsureMsgIds(); aiEnsureMsgDates();
   }).catch(function () {}).then(function () { cb && cb(); });
 }
@@ -7092,6 +7122,20 @@ function aiScrollToBottom(force, smooth) {
 }
 
 /* ── 模型下拉 / 状态提示 ── */
+/* @112 模型下拉自适应宽度：select 固有宽度按最长 option 计算（配长模型名时恒占满 190px
+   挤压状态文字）；这里用隐藏 span 按「当前选中项」精确测宽并钳制 [92,190]，宽度随选项走 */
+function aiFitModelSel(sel) {
+  if (!sel || !sel.options.length) return;
+  var opt = sel.options[sel.selectedIndex];
+  if (!opt) return;
+  var probe = document.createElement("span");
+  probe.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;font-size:.76rem;";
+  probe.textContent = opt.text;
+  document.body.appendChild(probe);
+  var w = Math.ceil(probe.getBoundingClientRect().width) + 34; /* 8 左 padding + 22 箭头区 + 边框余量 */
+  document.body.removeChild(probe);
+  sel.style.width = Math.max(92, Math.min(190, w)) + "px";
+}
 function aiRenderModelSel() {
   var sel = aiEl("aiModelSel"), st = aiEl("aiModelState");
   var en = aiState.models.filter(function (m) { return m.enabled; });
@@ -7110,15 +7154,40 @@ function aiRenderModelSel() {
     var hit = aiState.models.filter(function (m) { return m.id === sel.value; })[0];
     st.textContent = hit ? "固定使用 " + hit.name : ""; st.className = "ai-model-state";
   }
+  st.title = st.textContent || "";
+  aiFitModelSel(sel);
 }
 
 /* ── 模型管理弹框 ── */
 function aiOpenModels() {
-  aiRenderModelsList(); aiRenderRadios(); aiModelFormClose();
+  if (CLOUD) { aiRenderCloudModels(); } else { aiRenderModelsList(); aiRenderRadios(); aiModelFormClose(); }
   aiEl("aiModelsModal").classList.add("on");
   aiEl("aiMask").classList.add("on");
 }
 function aiCloseModels() { aiEl("aiModelsModal").classList.remove("on"); aiEl("aiMask").classList.remove("on"); }
+/* @111 部署版模型清单只读展示：模型由服务端 config.yaml 管理（Key 环境变量），
+   本页不提供增删改/排序入口，避免与 config.yaml 权威源脱节 */
+function aiRenderCloudModels() {
+  var dlg = aiEl("aiModelsModal");
+  var tip = dlg.querySelector(".mm-tip");
+  if (tip) { tip.textContent = "部署版模型由服务端 config.yaml 的 ai 段管理（API Key 走环境变量），本页只读展示；修改请在服务器编辑 config.yaml 后重启服务。列表顺序即自动降级顺序。"; }
+  dlg.querySelectorAll(".mm-sec").forEach(function (el) { el.style.display = "none"; });
+  aiEl("aiModelAddBtn").style.display = "none";
+  aiEl("aiModelForm").style.display = "none";
+  aiEl("aiModelRadios").style.display = "none";
+  var box = aiEl("aiModelsList");
+  if (!aiState.models.length) {
+    box.innerHTML = "<div class=\"mm-empty\">服务端未配置模型（config.yaml ai.models）</div>";
+    return;
+  }
+  var html = "";
+  aiState.models.forEach(function (m, i) {
+    html += "<div class=\"mm-item\"><span class=\"mm-idx\">" + (i + 1) + "</span>"
+      + "<div class=\"mm-item-main\"><div class=\"n\">" + esc(m.name) + "</div>"
+      + "<div class=\"u\">" + esc(m.model) + " · " + esc(m.baseUrl) + "</div></div></div>";
+  });
+  box.innerHTML = html;
+}
 function aiRenderModelsList() {
   var box = aiEl("aiModelsList");
   if (!aiState.models.length) {
@@ -8188,16 +8257,7 @@ function aiFabDragInit() {
 }
 function aiInit() {
   if (CLOUD) {
-    // 云部署：模型由服务端 config.yaml 管理（Key 环境变量），页面不提供增删改入口
-    aiEl("aiModelsBtn").style.display = "none";
-    /* @99 部署管理入口：盾牌按钮仅 admin 显示，打开 /admin 管理页（用户管理/登录日志/分享清单/刷新/备份） */
-    var adm = aiEl("aiAdminBtn");
-    if (adm) {
-      if (IS_ADMIN) {
-        adm.style.display = "";
-        adm.addEventListener("click", function () { window.open("/admin", "_blank", "noopener"); });
-      } else adm.style.display = "none";
-    }
+    // 云部署：模型由服务端 config.yaml 管理（Key 环境变量）；齿轮按钮打开只读清单（@111）
     /* @106 会话头部分享按钮：仅 admin 显示，弹窗勾选消息（默认全选）+ 有效期生成链接 */
     var sh = aiEl("aiShareBtn");
     if (sh) sh.style.display = IS_ADMIN ? "" : "none";
@@ -8451,14 +8511,14 @@ window.addEventListener("load", function () { aiEnsureMmd(); });
         </div>
       </div>
     </div>
-    <div class="ai-hd-actions">
-      <button id="aiNewChatBtn" type="button" title="新会话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
-      <button id="aiHistBtn" type="button" title="会话历史"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg></button>
-      <button id="aiModelsBtn" type="button" title="模型管理"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
-      <button id="aiClearBtn" type="button" title="清空当前会话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v2"/><path d="M6.5 7l.8 12a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9l.8-12"/><path d="M10 11v6M14 11v6"/></svg></button>
-      <!-- @99 部署管理入口：仅部署版 admin 显示（aiInit 控制），打开 /admin（用户管理/登录日志/分享清单/数据刷新/备份） -->
-      <button id="aiAdminBtn" type="button" title="部署管理（用户管理 / 登录日志 / 分享链接 / 数据刷新 / 备份）" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.2c0 4.6-3.2 8-7.5 9.8-4.3-1.8-7.5-5.2-7.5-9.8V6z"/><path d="M9.3 12l1.9 1.9 3.6-3.7"/></svg></button>
-      <button id="aiCloseBtn" type="button" title="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="ai-hd-right">
+      <button class="ai-close" id="aiCloseBtn" type="button" title="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="ai-hd-actions">
+        <button id="aiNewChatBtn" type="button" title="新会话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="aiHistBtn" type="button" title="会话历史"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg></button>
+        <button id="aiModelsBtn" type="button" title="模型管理"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button id="aiClearBtn" type="button" title="清空当前会话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v2"/><path d="M6.5 7l.8 12a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9l.8-12"/><path d="M10 11v6M14 11v6"/></svg></button>
+      </div>
     </div>
   </div>
   <div class="ai-body">

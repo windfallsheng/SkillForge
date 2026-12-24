@@ -32,3 +32,6 @@ mentor/deploy/data/*
 
 # 部署版实例 ID（服务器首跑自动生成，不随包分发）
 mentor/deploy/web/.mentor-id
+
+# 本机部署档案（含服务器地址，不进公开仓库）
+mentor/deployments.json
