@@ -136,6 +136,7 @@ disable-model-invocation: true
 @129 补丁（2026-12-24）会话历史改「最近活跃」排序：旧会话有新聊天即置顶（touched 字段，服务端 _review_latest 同步）。版本戳 @128→@129。
 @130 补丁（2026-12-24）会话历史置顶：📌 多会话同时置顶（pinnedAt 字段），置顶组优先（组内最近置顶倒序）+ 非置顶组最近活跃排序。版本戳 @129→@130。
 @131 补丁（2026-12-24）三线一致性审计：reference.html 与 deploy/web/mentor.html 字节级对齐真相源（补 @108/@110/@111/@114 等漏同步），SkillForge 仓库补齐 main.py/refresh.py/user-config 模板。版本戳 @130→@131。
+@136 架构（2026-12-24）部署包移出 skill 双源远程拉取：deploy/ 工程迁入 Pyxis 仓库 mentor-deploy/，skill 包不再内置部署工程（-23MB），改为 GitHub Release 主源 + 华为云 /dl/mentor-deploy.tar.gz 公开端点备源（匿名 curl 拉取，无需 git/账号）；skill 包根新增 deploy-version 文件（版本自检锚点）。deploy@1.73.28。
 @135 补丁（2026-12-24）置顶图标升级：📌 emoji 换 SVG 描边图钉，未置顶斜 45° 空心灰、置顶直立实心金，旋转过渡钉入/拔出动效。版本戳 @134→@135，deploy@1.73.27。
 @134 补丁（2026-12-24）会话操作反馈提示：置顶/取消置顶/重命名/删除会话补 toast 提示（会话名超 12 字截短），标题栏与历史弹框 📌 按钮 :active 点击弹跳动效。版本戳 @133→@134，deploy@1.73.26。
 @133 补丁（2026-12-24）会话抽屉内直接置顶：标题栏新增 📌 按钮（✎ 与 🔍 之间），点一下即置顶/取消置顶当前会话，金色常显 = 已置顶；切换/新建/删除会话自动刷新按钮态，多会话可同时置顶（@130 同源）。版本戳 @132→@133，deploy@1.73.25。
@@ -157,13 +158,17 @@ disable-model-invocation: true
 
 用户说「分析一下 XX / 这个信号什么意思 / 为什么买（卖）XX / 解读下今天的信号」→ 读 `resources/signal-interpreter.md` 按模板执行：读 `<DIR>/outputs/signals.json` → 新鲜度自检（>3 天先警示、>7 天明确过期）→ 按四段结构（是什么/为什么/风险提示/落地建议）解释用户点名的信号（未点名取 priority 前 3 条）→ 硬性纪律：只解释不替代（不发明与规则冲突的指令）、引用不脑补、收尾「历史 ≠ 未来」；`outputs/history/` 有该标的旧信号时顺带一句「上次买点 vs 这次」对比。
 
-## 云部署（deploy/：一键上云 + 升级提示）
+## 云部署（远程拉包：一键上云 + 升级提示）
 
-本 skill 包内置部署版完整工程 `deploy/`（认证外壳 serve.py + core 计算链 + 页面 + vendor 五件套 + presets + geoip 库，结构见 deploy/README.md）。用户说「部署谋定/部署到服务器/云部署/部署到我的云」走任务⑤，说「升级部署/部署版升级」走任务⑥。部署版独有：**消息分享**——AI 会话头部「分享」按钮（仅 admin，与 ✎/🔍 同排放大）弹窗勾选消息（默认全选可手动取消）+ 有效期三档（7 天/30 天/长期有效）生成匿名只读链接 `/share/{id}`（独立夜主题快照页 + 轻 Markdown 渲染 + 多消息分条展示，无需登录即可看；管理页「分享链接」区显示消息数/有效期，可改期或删除——删除即链接失效、过期自动失效）。**通行码完整码留档**（@107）：管理页通行码列表显示完整码 + 每行复制按钮（签发提示条同样可复制，登录人随时查看/转发）；**管理页「打开目录」**（@107）：回测历史/数据备份分区标题行「📂 打开目录」按钮——本机跑服务直接弹 Finder，云端 Linux 无图形环境返回目录路径。
+部署版完整工程（认证外壳 serve.py + core 计算链 + 页面 + vendor 五件套 + presets + geoip 库，结构见包内 README.md）不再随 skill 分发，改为**双源远程拉取**（无需 git、无需账号，任何人 curl 匿名可拉）：
+- **主源 GitHub Release**：`curl -L https://github.com/windfallsheng/Pyxis-Course/releases/download/v1.73.28/mentor-deploy-1.73.28.tar.gz -o /tmp/mentor-deploy.tar.gz`（URL 版本号随 deploy 升级递增）
+- **备源华为云公开端点**：`curl -L http://101.245.106.84:8501/dl/mentor-deploy.tar.gz -o /tmp/mentor-deploy.tar.gz`（恒指向最新包）
+
+主源失败（超时/404/网络不可达）自动降级备源；拉包后 `tar xzf` 解到临时目录再走部署流程（见任务⑤）。用户说「部署谋定/部署到服务器/云部署/部署到我的云」走任务⑤，说「升级部署/部署版升级」走任务⑥。部署版独有：**消息分享**——AI 会话头部「分享」按钮（仅 admin，与 ✎/🔍 同排放大）弹窗勾选消息（默认全选可手动取消）+ 有效期三档（7 天/30 天/长期有效）生成匿名只读链接 `/share/{id}`（独立夜主题快照页 + 轻 Markdown 渲染 + 多消息分条展示，无需登录即可看；管理页「分享链接」区显示消息数/有效期，可改期或删除——删除即链接失效、过期自动失效）。**通行码完整码留档**（@107）：管理页通行码列表显示完整码 + 每行复制按钮（签发提示条同样可复制，登录人随时查看/转发）；**管理页「打开目录」**（@107）：回测历史/数据备份分区标题行「📂 打开目录」按钮——本机跑服务直接弹 Finder，云端 Linux 无图形环境返回目录路径。
 
 **部署档案**：`~/.qoder-cn/skills/mentor/deployments.json`（升级 skill 不覆盖本文件；不存在则视为无部署）。结构：`{"version": 1, "entries": [{"id": "<uuid>", "name": "<服务器别名>", "host": "user@host", "port": 22, "path": "/opt/mentor", "deploy_version": "1.0.0", "service": "mentor", "deployed_at": "<时间戳>", "password_set_at": "<密码设置时间>", "url": "http://host:8511"}]}`。
 
-**版本自检（静默前置，全时机）**：读 `deploy/VERSION`（如 `deploy@1.0.0`）与部署档案 entries 比对；任一 `entry.deploy_version` 低于内置版本 → 轻提示一次：「📦 部署版有升级（1.0.0→1.1.0，影响 <name> 等 N 处部署），说『升级部署』即可（代码覆盖，服务器数据不动）」；用户拒绝本次会话不再提；无部署记录则静默。版本比对只影响提示不影响本次任务。
+**版本自检（静默前置，全时机）**：读本 skill 包根 `deploy-version` 文件（如 `deploy@1.73.28`，随 skill 升级同步更新）与部署档案 entries 比对；任一 `entry.deploy_version` 低于内置版本 → 轻提示一次：「📦 部署版有升级（1.0.0→1.1.0，影响 <name> 等 N 处部署），说『升级部署』即可（代码覆盖，服务器数据不动）」；用户拒绝本次会话不再提；无部署记录则静默。版本比对只影响提示不影响本次任务。
 
 **密码定期自检（与版本自检同处，静默前置）**：读部署档案 entries，任一 entry 的 `password_set_at`（字段缺失时用 `deployed_at` 兜底）距今 ≥ 90 天 → 轻提示一次：「🔐 部署在 <name> 的谋定主密码已 <N> 天未更换，建议定期轮换防被盗；说『改部署密码』我带你在服务器上换好（数据不受影响）」；用户拒绝本次会话不再提；无部署记录则静默。
 
@@ -177,16 +182,16 @@ disable-model-invocation: true
    - 服务端口（默认 8511）——引导：需在云厂商「安全组/防火墙」放行该端口（TCP 入站），否则外网访问不通
    - 服务器别名（部署档案显示用，如「阿里云-香港」）
    - 主密码（用户自定，建议 **8 位以上**含字母与数字；只经环境变量进 systemd，不落明文文件）
-2. **打包前安全检查（隐私硬门禁，必做）**：扫 `deploy/` 下排除清单——`.auth/ data/（除 holdings.example.csv 与 ip2region.xdb 外） logs/ outputs/ .venv/ *.parquet web/.mentor-id .env 及任何带个人持仓/云信息/密钥的文件`，存在一律不进包；`grep -rn` 复核 presets 与 config.yaml 只有示例标的（510300/000300）；打包 `tar czf /tmp/mentor-deploy-<时间戳>.tar.gz -C <skill>/deploy .` → 打包后 `tar tzf` 列清单再复核一次 → `scp -P <port>` 上传 → `ssh` 建目录解压（临时 tar 用完即删）
+2. **拉包 + 安全检查（隐私硬门禁，必做）**：按「云部署」节双源拉包到 `/tmp/mentor-deploy.tar.gz` → `mkdir -p /tmp/mentor-pkg-<时间戳> && tar xzf /tmp/mentor-deploy.tar.gz -C /tmp/mentor-pkg-<时间戳>` 解包 → 扫解包目录排除清单——`.auth/ data/（除 holdings.example.csv 与 ip2region.xdb 外） logs/ outputs/ .venv/ *.parquet web/.mentor-id .env 及任何带个人持仓/云信息/密钥的文件`，存在一律不进包；`grep -rn` 复核 presets 与 config.yaml 只有示例标的（510300/000300）；重新打包 `tar czf /tmp/mentor-deploy-<时间戳>.tar.gz -C /tmp/mentor-pkg-<时间戳> .` → 打包后 `tar tzf` 列清单再复核一次 → `scp -P <port>` 上传 → `ssh` 建目录解压（临时 tar 与解包目录用完即删）
 3. **装依赖**：服务器 `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`（无 venv 模块时引导先装 `python3-venv`/`python3-pip`，或提示用户服务器包管理器名称）
 4. **systemd 常驻（密码走 .env，改密不碰 unit）**：写 `<部署路径>/.env`（`chmod 600`，内容 `MENTOR_ADMIN_PASSWORD=<主密码>`，有 API Key 时追加 `DEEPSEEK_API_KEY=<key>`）→ 写 `/etc/systemd/system/mentor.service`（`WorkingDirectory=<部署路径>`、`EnvironmentFile=<部署路径>/.env`、`ExecStart=<部署路径>/.venv/bin/python serve.py <端口>`、Restart=always）→ `systemctl daemon-reload && systemctl enable --now mentor`
 5. **验证**：`curl http://<host>:<端口>/api/health` 返回 `{"ok": true, ...}` 即成功；提醒用户浏览器访问登录页（首次以主密码登录即可）
-6. **落档案**：读 `deployments.json` 合并写回（新 entry：uuid 用 `python3 -c "import uuid;print(uuid.uuid4())"` 生成 v4，deploy_version = deploy/VERSION 版本号，`password_set_at` = 本次部署时间）→ 收尾汇报访问地址 + 一句「以后部署版有升级、密码该轮换时我会提醒你」
+6. **落档案**：读 `deployments.json` 合并写回（新 entry：uuid 用 `python3 -c "import uuid;print(uuid.uuid4())"` 生成 v4，deploy_version = 解包目录内 `VERSION` 文件版本号（如 deploy@1.73.28），`password_set_at` = 本次部署时间）→ 收尾汇报访问地址 + 一句「以后部署版有升级、密码该轮换时我会提醒你」
 
 ### 任务⑥ 升级部署
 
 1. 读部署档案列清单（entry 名 / 当前版本 / 内置版本），用户说「全部/选几台」后逐个升级。
-2. 逐个升级：打包 deploy/（同任务⑤打包前安全检查）→ scp 上传 → 服务器解压覆盖，**data/、.auth/、config.yaml、.env 永不覆盖**（解压前先 `cp -r data .auth config.yaml .env /tmp/mentor-keep-<时间戳>/`，解压覆盖后还原；config.yaml 与新版相比有新增配置键时，还原旧版并在汇报里列出新增键让用户手动合并）；`systemctl restart mentor` → curl 健康检查 + 页面版本戳确认 → 更新该 entry 的 `deploy_version`（`password_set_at` 不动）。
+2. 逐个升级：双源拉包 + 解包（同任务⑤拉包 + 安全检查）→ scp 上传 → 服务器解压覆盖，**data/、.auth/、config.yaml、.env 永不覆盖**（解压前先 `cp -r data .auth config.yaml .env /tmp/mentor-keep-<时间戳>/`，解压覆盖后还原；config.yaml 与新版相比有新增配置键时，还原旧版并在汇报里列出新增键让用户手动合并）；`systemctl restart mentor` → curl 健康检查 + 页面版本戳确认 → 更新该 entry 的 `deploy_version`（`password_set_at` 不动）。
 3. 收尾汇报升级清单与验证结果；提醒「服务器 data/（持仓/信号/AI 会话）与主密码均未动」。
 
 ### 任务⑦ 修改部署密码（定期轮换）
@@ -199,7 +204,7 @@ disable-model-invocation: true
 
 **安全与纪律**：主密码与 API Key 只经服务器环境变量（.env chmod 600 + systemd EnvironmentFile），不写本地文件不落对话日志；scp/ssh 全程单条命令执行、用户本机零残留（临时 tar 用完即删）；打包前必过隐私硬门禁（排除清单 + 打包后 tar 清单双重复核）；部署目标永远是当前用户自己的服务器，禁止代入助手或第三方云信息；升级只覆盖代码，数据目录/.env 永不覆盖；部署档案与 user-config 同级，升级 skill 不覆盖。
 
-**部署版维护者规则**：deploy/ 工程任何代码/配置改动 → `VERSION` 版本号递增（如 1.0.0→1.1.0）→ CHANGELOG.md 记一条 `## deploy@X.Y.Z` 条目 → 下次用户调用本 skill 时版本自检自动提示升级。**打包纪律**：deploy/ 只允许代码与示例配置（presets/config.yaml 只放示例标的），任何时候不得把 .auth/、运行时 data/、logs/、outputs/、.venv/、.env、web/.mentor-id 或带个人持仓/云信息/密钥的文件放进本目录。
+**部署版维护者规则**：Pyxis 仓库 `mentor-deploy/` 工程任何代码/配置改动 → `VERSION` 版本号递增（如 1.73.28→1.73.29）→ CHANGELOG.md 记一条 `## deploy@X.Y.Z` 条目 → 打包 tar.gz 发 GitHub Release（资产挂 tag vX.Y.Z）+ 上传华为云 `/opt/pyxis/dl/mentor-deploy.tar.gz` 双源刷新 → 更新本 skill 包根 `deploy-version` 文件与 SKILL.md「云部署」节主源 URL 版本号 → 下次用户调用本 skill 时版本自检自动提示升级。**打包纪律**：部署包只允许代码与示例配置（presets/config.yaml 只放示例标的），任何时候不得把 .auth/、运行时 data/、logs/、outputs/、.venv/、.env、web/.mentor-id 或带个人持仓/云信息/密钥的文件打进包。
 
 ## ⚙️ 配置与自定义
 
@@ -247,7 +252,7 @@ disable-model-invocation: true
 - 自动备份双触发：页面 PUT 写回与 refresh 落盘前，旧文件滚动存 <DIR>/backup/（每文件只留最近 3 份）；backup/ 不出 HTTP
 - 刷新信号必须走 refresh.py 全链（拉数→引擎→落盘），不跳过引擎直写 signals.json
 - 数据走 HTTP 访问：file:// 直开 JSON 读取被浏览器拦截（页面有横幅提示），起服务用 serve.py
-- 云部署（deploy/）：部署版工程随 skill 分发，SSH 直传 + systemd 一键上云；升级提示靠 deploy/VERSION 与部署档案比对；升级只覆盖代码，服务器 data/.auth/config.yaml/.env 永不覆盖；主密码与 API Key 只走服务器环境变量（.env chmod 600 + EnvironmentFile）；打包前必过隐私硬门禁（排除运行时数据/个人配置）；部署目标永远是用户自己的服务器，密码每 90 天提醒轮换
+- 云部署：部署版工程双源远程拉包（GitHub Release 主源 + 华为云公开端点备源，匿名 curl 即可，无需 git/账号），SSH 直传 + systemd 一键上云；升级提示靠 deploy-version 文件与部署档案比对；升级只覆盖代码，服务器 data/.auth/config.yaml/.env 永不覆盖；主密码与 API Key 只走服务器环境变量（.env chmod 600 + EnvironmentFile）；打包前必过隐私硬门禁（排除运行时数据/个人配置）；部署目标永远是用户自己的服务器，密码每 90 天提醒轮换
 - 示例数据脱敏：页面演示数据与技能文档零真实身份（示例持仓用占位标的）
 
 ## SkillForge 使用指引（整体咨询时触发）

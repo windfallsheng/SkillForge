@@ -1,3 +1,0 @@
-type,code,name,quantity,cost_price,current_price,note
-etf,510300,沪深300ETF,0,0,,底仓示例：成交后回填数量与成本价
-cb,110059,浦发转债,0,0,,可转债示例：每行一只
