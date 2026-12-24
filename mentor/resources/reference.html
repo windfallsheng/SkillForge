@@ -586,6 +586,19 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
   cursor: pointer; letter-spacing: 0; transition: color .15s, border-color .15s; }
 .ai-gen:hover:not(:disabled) { color: var(--px-accent-2); border-color: var(--px-accent); }
 .ai-gen:disabled { opacity: .5; cursor: default; }
+/* @116 「模型解读」会话化：继续聊按钮 / 上下文提示 / 会话内数据快照折叠卡 / 历史徽章 */
+.ai-go { flex: 0 0 auto; font-size: .72rem; padding: 4px 10px; border-radius: 6px;
+  border: 1px solid var(--px-border); background: transparent; color: var(--px-sub);
+  cursor: pointer; letter-spacing: 0; transition: color .15s, border-color .15s; }
+.ai-go:hover { color: var(--px-accent-2); border-color: var(--px-accent); }
+.ai-rev-hint { margin-top: 8px; font-size: .76rem; color: #f59e0b; }
+.ai-snap { margin: 8px 0 10px; }
+.ai-snap details { border: 1px dashed var(--px-border); border-radius: 8px; background: var(--px-metric-bg); overflow: hidden; }
+.ai-snap summary { cursor: pointer; padding: 7px 12px; font-size: .76rem; color: var(--px-sub); list-style: none; user-select: none; }
+.ai-snap summary::-webkit-details-marker { display: none; }
+.ai-snap summary:hover { color: var(--px-text); }
+.ai-snap pre { margin: 0; padding: 10px 12px; border-top: 1px solid var(--px-border); font-size: .72rem; line-height: 1.5; white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow: auto; color: var(--px-sub); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.ai-hist-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: var(--px-metric-bg); border: 1px solid var(--px-border); font-size: .64rem; color: var(--px-accent-2); vertical-align: 1px; }
 /* @82 配置弹框开关行（checkbox 视觉化为拨动开关） */
 .f-chk { display: flex; align-items: center; gap: 8px; cursor: pointer;
   font-size: .88rem !important; color: var(--px-text) !important; }
@@ -1513,6 +1526,8 @@ body.pending .card .empty { visibility: hidden; }
 .hc-op.del { color: var(--px-sub); }
 .hc-op.del:hover { color: var(--px-danger); border-color: var(--px-danger); background: rgba(248,113,113,.08); }
 .hc-tbl-scroll .tb td.hc-td-ops .hc-op + .hc-op { margin-left: 6px; }
+.hc-tbl-scroll .tb td.hc-td-ops { text-align: center; }
+.hc-tbl-scroll .tb th:last-child { text-align: center; }
 /* @107 历史中心：回测留档删除 / 数据备份分区 / 打开目录按钮 */
 .hc-row { display: flex; gap: 8px; align-items: stretch; }
 .hc-row .hc-item { flex: 1; }
@@ -2176,9 +2191,10 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
 
     <!-- 区块 2 AI 隔离区 -->
     <section class="card" id="sec-ai">
-      <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.5 13.8 9.2 19.5 11 13.8 12.8 12 18.5 10.2 12.8 4.5 11 10.2 9.2z"/><path d="M19 3v3.5M17.2 4.8h3.5"/></svg> AI 提示（隔离区）<button class="ai-gen" id="aiReviewBtn" type="button" title="让 AI 会话里配置的大模型生成解读（只写 ai_review 隔离字段，不参与计算，仅供参考）">✨ 模型解读</button></h2>
+      <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.5 13.8 9.2 19.5 11 13.8 12.8 12 18.5 10.2 12.8 4.5 11 10.2 9.2z"/><path d="M19 3v3.5M17.2 4.8h3.5"/></svg> AI 提示（隔离区）<button class="ai-go" id="aiGoChatBtn" type="button" title="在 AI 会话里接着聊这份解读（数据快照自动带入上下文）" style="display:none">💬 继续聊</button><button class="ai-gen" id="aiReviewBtn" type="button" title="让 AI 会话里配置的大模型生成解读（只写 ai_review 隔离字段，不参与计算，仅供参考）">✨ 模型解读</button></h2>
       <p class="hint">助手口述的解读会写进 signals.json · ai_review 的隔离字段，不污染规则引擎；点「模型解读」让已配置的大模型生成（失败不阻塞、仅供参考）</p>
       <div class="ai-box" id="ai-body">（空）——刷新信号后可让助手补充一句话解读。</div>
+      <div class="ai-rev-hint" id="ai-review-hint" style="display:none"></div>
     </section>
 
     <!-- 区块 3 持仓组合 -->
@@ -4059,40 +4075,115 @@ document.addEventListener("keydown", function (e) {
   if (e.key === "Escape" && document.getElementById("sigPop").classList.contains("on")) closeSigPop();
 });
 
+/* @116 「模型解读」会话化：最新 review 会话的最后一条 AI 回答展示在首页卡片；
+   无 review 会话时回退旧 signals.ai_review 字段；会话上下文接近上限给软提示 */
+function aiReviewChat() {
+  var best = null;
+  (aiState.chats || []).forEach(function (c) {
+    if (c && c.kind === "review" && (!best || (c.createdAt || 0) > (best.createdAt || 0))) best = c;
+  });
+  return best;
+}
+function aiReviewCtxLen(rc) {
+  var n = 0;
+  (rc && rc.messages || []).forEach(function (m) { n += String(m.content || "").length; });
+  return n;
+}
 function renderAI() {
-  var s = state.sig;
-  var v = s ? s.ai_review : "";
   var el = document.getElementById("ai-body");
-  el.textContent = v || "（空）——刷新信号后可让助手补充一句话解读。";
+  var rc = aiReviewChat();
+  var last = null;
+  if (rc) {
+    for (var i = rc.messages.length - 1; i >= 0; i--) {
+      var m = rc.messages[i];
+      if (m.role === "assistant" && m.content) { last = m.content; break; }
+    }
+  }
+  var v = (last != null) ? last : ((state.sig && state.sig.ai_review) || "");
+  if (v) aiRenderMarkdown(String(v), el);
+  else el.textContent = "（空）——刷新信号后点「模型解读」生成第一份解读。";
   /* @41 有内容时加引导条样式，无内容保持虚线空态 */
   el.classList.toggle("has", !!v);
+  var go = document.getElementById("aiGoChatBtn");
+  if (go) go.style.display = rc ? "" : "none";
+  var hint = document.getElementById("ai-review-hint");
+  if (hint) {
+    var len = rc ? aiReviewCtxLen(rc) : 0;
+    if (rc && len > 25600) {
+      hint.textContent = "当前解读会话上下文接近上限（约 " + Math.round(len / 1000) + "K / 32K），下次「模型解读」将自动新开会话";
+      hint.style.display = "";
+    } else hint.style.display = "none";
+  }
 }
 
-/* @82 隔离区「模型解读」：POST api/ai-review 由服务端调大模型，只写 ai_review 隔离字段 */
+/* @116 「模型解读」会话化：POST api/ai-review SSE 流式（服务端归档为 review 会话，超限自动新开）；
+   done 后重拉会话列表刷新首页卡片；「继续聊」直接切入该 review 会话追问 */
 (function () {
   var ab = document.getElementById("aiReviewBtn");
   if (!ab) return;
   var roleMeta = document.querySelector('meta[name="mentor-role"]');
   if (roleMeta && String(roleMeta.getAttribute("content") || "").trim() === "guest") { ab.style.display = "none"; return; }  /* 部署版 guest 只读隐藏；admin 保留按钮走 api/ai-review */
+  var go = document.getElementById("aiGoChatBtn");
+  if (go) {
+    go.addEventListener("click", function () {
+      var rc = aiReviewChat();
+      if (!rc) { toast("还没有解读会话，先点「模型解读」生成一份", false); return; }
+      aiState.curId = rc.id;
+      aiOpenDrawer();
+    });
+  }
   ab.addEventListener("click", function () {
     var btn = this;
     var el = document.getElementById("ai-body");
-    var prev = (state.sig && state.sig.ai_review) || "";
     btn.disabled = true;
     el.textContent = "（模型解读生成中…）";
     el.classList.remove("has");
+    var acc = "", doneInfo = null;
     fetch("api/ai-review", { method: "POST" }).then(function (r) {
-      return r.json().then(function (j) {
-        if (!r.ok || !j.ok) throw new Error(j && j.error ? j.error : "HTTP " + r.status);
-        if (state.sig) state.sig.ai_review = j.review;
-        renderAI();
-        toast("AI 解读已生成", true);
-      });
+      if (!r.ok || !r.body) {
+        return r.json().then(function (j) { throw new Error(j && j.error ? j.error : "HTTP " + r.status); })
+          .catch(function () { throw new Error("HTTP " + r.status); });
+      }
+      var reader = r.body.getReader();
+      var dec = new TextDecoder();
+      var buf = "";
+      function parse(block) {
+        var event = "message", data = "";
+        block.split("\n").forEach(function (line) {
+          if (line.indexOf("event:") === 0) event = line.slice(6).trim();
+          else if (line.indexOf("data:") === 0) data += line.slice(5).trim();
+        });
+        if (!data) return;
+        var obj; try { obj = JSON.parse(data); } catch (e) { return; }
+        if (event === "delta") {
+          acc += obj.text || "";
+          aiRenderMarkdown(acc, el);
+          el.appendChild(document.createElement("span")).className = "ai-caret";
+        } else if (event === "done") doneInfo = obj;
+        else if (event === "error") throw new Error(obj.msg || "解读生成失败");
+      }
+      function pump() {
+        return reader.read().then(function (r2) {
+          if (r2.done) {
+            if (buf.trim()) parse(buf);
+            if (doneInfo && state.sig) state.sig.ai_review = doneInfo.review;
+            aiReloadChats(function () { renderAI(); toast("AI 解读已生成", true); });
+            btn.disabled = false;
+            return;
+          }
+          buf += dec.decode(r2.value, { stream: true });
+          var idx;
+          while ((idx = buf.indexOf("\n\n")) >= 0) {
+            var block = buf.slice(0, idx); buf = buf.slice(idx + 2);
+            parse(block);
+          }
+          return pump();
+        });
+      }
+      return pump();
     }).catch(function (e) {
-      if (state.sig) state.sig.ai_review = prev;
       renderAI();
-      toast("解读生成失败：" + e.message);
-    }).then(function () {
+      if (e && e.message) toast("解读生成失败：" + e.message);
       btn.disabled = false;
     });
   });
@@ -6406,6 +6497,7 @@ function aiLoad() {
     aiEnsureMsgIds(); aiEnsureMsgDates();
     aiState.curId = aiState.chats.length ? aiState.chats[aiState.chats.length - 1].id : null;
     aiRenderModelSel(); aiRenderModelsList(); aiRenderRadios(); aiRenderHist(); aiRenderMsgs(); aiRenderPills();
+    renderAI();  /* @116 首页 AI 卡片从最新 review 会话读最后一条回答 */
   };
   if (CLOUD) {
     fetch("api/ai/models").then(function (r) {
@@ -6452,6 +6544,23 @@ function aiSave() {
 }
 var aiSaveTimer = null;
 function aiSaveSoon() { clearTimeout(aiSaveTimer); aiSaveTimer = setTimeout(aiSave, 400); }
+/* @116 只重拉会话列表（不碰模型清单/当前会话指针）：模型解读 done 后同步会话归档 */
+function aiReloadChats(cb) {
+  if (CLOUD) {
+    fetch("api/ai/chats").then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (j) {
+      aiState.chats = Array.isArray(j.chats) ? j.chats : [];
+      aiEnsureMsgIds(); aiEnsureMsgDates();
+    }).catch(function () {}).then(function () { cb && cb(); });
+    return;
+  }
+  jget("data/ai.json").then(function (v) {
+    aiState.chats = Array.isArray(v.chats) ? v.chats : [];
+    aiEnsureMsgIds(); aiEnsureMsgDates();
+  }).catch(function () {}).then(function () { cb && cb(); });
+}
 function aiCurChat() {
   var hit = null;
   aiState.chats.forEach(function (c) { if (c.id === aiState.curId) hit = c; });
@@ -6856,7 +6965,7 @@ function aiRenderHist() {
   var shown = searching ? list : list.slice(0, aiState.histLimit);
   shown.forEach(function (c) {
     html += "<div class=\"ai-hist-item" + (c.id === aiState.curId ? " on" : "") + "\" data-cid=\"" + esc(c.id) + "\" title=\"点击切换 · 双击重命名\">"
-      + "<span class=\"t\">" + esc(c.title || "新会话") + "</span>"
+      + "<span class=\"t\">" + esc(c.title || "新会话") + (c.kind === "review" ? "<span class=\"ai-hist-badge\">解读</span>" : "") + "</span>"
       + "<span class=\"d\">" + aiHistDate(c.createdAt) + "</span>"
       + "<span class=\"n\">" + c.messages.length + "</span>"
       + "<button class=\"del\" data-hdel=\"" + esc(c.id) + "\" title=\"删除会话\">✕</button></div>";
@@ -7155,6 +7264,11 @@ function aiRenderMsgs() {
     if (!s && i < start) return;
     if (s && s.hits.indexOf(i) < 0) return;
     if (m.d && m.d !== lastD) { lastD = m.d; html += "<div class=\"ai-day-sep\"><span>" + aiDayLabel(m.d) + "</span></div>"; }
+    /* @116 review 会话的数据快照锚消息：折叠卡展示（解读依据，服务端永不裁剪） */
+    if (m.kind === "snap") {
+      html += "<div class=\"ai-snap\" data-mid=\"" + i + "\"><details><summary>📊 规则数据快照 · " + esc(m.at || "") + "（解读依据，永不裁剪）</summary><pre>" + esc(String(m.content || "")) + "</pre></details></div>";
+      return;
+    }
     var bot = m.role === "assistant";
     if (bot && m.fallback) html += "<div class=\"ai-sysline\"><span class=\"warn\">⚠ 首选模型不可用，已自动切换「" + esc(m.modelName || "下一个模型") + "」</span></div>";
     html += "<div class=\"ai-msg " + (bot ? "bot" : "user") + "\" data-mid=\"" + i + "\">"
@@ -7423,11 +7537,17 @@ function aiSend() {
   var c = aiCurChat();
   if (!c.messages.length) c.title = text.slice(0, 24);
   var msgs = [];
-  if (aiEl("aiCtxChk").checked) {
+  /* @116 review 会话追问：数据快照锚消息置前（解读依据原样带上），不再叠加摘要上下文防重复 */
+  if (c.kind === "review") {
+    c.messages.forEach(function (m) { if (m.kind === "snap") msgs.push({ role: "system", content: m.content }); });
+  } else if (aiEl("aiCtxChk").checked) {
     var ctx = aiBuildContext();
     if (ctx) msgs.push({ role: "system", content: "你是「谋定」投资看板的助手。下面是用户看板当前数据（摘要，可能不完整）：\n" + ctx + "\n回答时优先引用这些数据，数据里没有的不要编造；涉及投资建议要提示风险。" });
   }
-  c.messages.slice(-20).forEach(function (m) { msgs.push({ role: m.role, content: m.content }); });
+  c.messages.slice(-20).forEach(function (m) {
+    if (m.kind === "snap") return;  /* @116 快照已置前，跳过防重复 */
+    msgs.push({ role: m.role, content: m.content });
+  });
   msgs.push({ role: "user", content: text });
   c.messages.push({ id: aiUid(), role: "user", content: text, at: aiTime(), d: aiDateStr() });
   var botMsg = { id: aiUid(), role: "assistant", content: "", at: aiTime(), d: aiDateStr(), modelName: "", fallback: false };

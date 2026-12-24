@@ -15,6 +15,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -58,6 +59,7 @@ if CORE_HOME is not None:
     if _venv_py.is_file():
         _CORE_PY = str(_venv_py)
 HISTORY_KEEP = 20  # 信号历史快照上限（outputs/history/ 只留最近 N 份，清单在 outputs/history.json）
+BT_HISTORY_KEEP = 20  # 回测历史快照上限（outputs/backtest-history/，清单 outputs/backtest-history.json）
 
 # 后台刷新任务状态（异步化：点刷新立即返回，跑完页面自动重载）
 _REFRESH_LOCK = threading.Lock()
@@ -293,6 +295,9 @@ def _handle_chat(self):
 # ── AI 解读：POST /api/ai-review（大模型生成审查附注，只写 signals.json 的 ai_review 隔离字段）──
 # 四道防线（与部署版 ai_review.py 同源）：只输出自然语言 / 隔离字段不碰规则数据 / 失败不阻塞 / 带时间戳
 _AI_REVIEW_TIMEOUT = 90  # 解读生成上游超时（秒）
+_REVIEW_CTX_MAX = 32000  # review 会话上下文上限（字符，约 8K token）：超限时「模型解读」自动新开会话
+_CHAT_MAX_CHATS = 30     # 会话数上限（对齐部署版）
+_CHAT_MAX_MSGS = 400     # 单会话消息数上限（对齐部署版）
 _AI_REVIEW_SYSTEM = """你是谋定罗盘系统的 AI 审查附注层。规则引擎已生成今日交易信号，你只做三件事：
 1. 压缩信息：用一两句话说明今日哪些标的触发了什么条件；
 2. 审查合理性：结合行情快照的现价涨跌、因子估值分位、网格档位与持仓集中度，指出当前触发是否合理；
@@ -411,8 +416,168 @@ def _build_review_prompt():
     return "\n".join(parts), None
 
 
+def _load_ai_state():
+    """读 data/ai.json 整体（models/activeModelId/chats）；缺失/损坏返回空结构。"""
+    try:
+        data = json.loads((ROOT / "data" / "ai.json").read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return {"models": [], "activeModelId": "auto", "chats": []}
+        return {
+            "models": data.get("models") if isinstance(data.get("models"), list) else [],
+            "activeModelId": str(data.get("activeModelId") or "auto"),
+            "chats": data.get("chats") if isinstance(data.get("chats"), list) else [],
+        }
+    except Exception:
+        return {"models": [], "activeModelId": "auto", "chats": []}
+
+
+def _save_ai_state(state):
+    """写回 data/ai.json（原子 + 备份），保留 models/activeModelId 原值。"""
+    ai_path = ROOT / "data" / "ai.json"
+    ai_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ai_path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    _backup(ai_path)
+    os.replace(tmp, ai_path)
+
+
+def _review_latest(chats):
+    """最新 review 会话（createdAt 最大）；无则 None。"""
+    revs = [c for c in chats if isinstance(c, dict) and c.get("kind") == "review"]
+    if not revs:
+        return None
+    return max(revs, key=lambda c: c.get("createdAt", 0) or 0)
+
+
+def _review_ctx_len(chat, extra=""):
+    """会话上下文字符量估算：全部消息 content + 额外文本（用于超限判定）。"""
+    total = len(str(extra or ""))
+    for m in (chat.get("messages") or []):
+        if isinstance(m, dict):
+            total += len(str(m.get("content") or ""))
+    return total
+
+
+def _trim_review_msgs(chat):
+    """裁剪会话消息至 _CHAT_MAX_MSGS；kind=snap 锚消息永不裁（保持原始顺序，从尾部保留）。"""
+    msgs = chat.get("messages") or []
+    keep = _CHAT_MAX_MSGS
+    out = []
+    for m in reversed(msgs):
+        if isinstance(m, dict) and m.get("kind") == "snap":
+            out.append(m)
+        elif keep > 0:
+            keep -= 1
+            out.append(m)
+    chat["messages"] = list(reversed(out))
+
+
+def _trim_chats(chats):
+    """容量裁剪：会话数与消息数超限裁最旧，防无限膨胀。"""
+    out = []
+    for c in chats[:_CHAT_MAX_CHATS]:
+        if not isinstance(c, dict):
+            continue
+        msgs = c.get("messages")
+        if isinstance(msgs, list) and len(msgs) > _CHAT_MAX_MSGS:
+            c = dict(c)
+            _trim_review_msgs(c)
+        out.append(c)
+    return out
+
+
+def _write_ai_review_field(txt):
+    """兼容写 signals.json.ai_review（原子落盘 + 备份）；失败静默——不影响主链路。"""
+    sig_path = ROOT / "outputs" / "signals.json"
+    try:
+        data = json.loads(sig_path.read_text(encoding="utf-8"))
+        data["ai_review"] = txt
+        tmp = sig_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        _backup(sig_path)
+        os.replace(tmp, sig_path)
+        return True
+    except Exception:
+        return False
+
+
+def _migrate_old_review():
+    """旧 ai_review 文本迁移：取走字段内容并置空（防止重复迁移）。返回旧文本或空串。"""
+    sig_path = ROOT / "outputs" / "signals.json"
+    try:
+        data = json.loads(sig_path.read_text(encoding="utf-8"))
+    except Exception:
+        return ""
+    old = str(data.get("ai_review") or "").strip()
+    if not old:
+        return ""
+    data["ai_review"] = ""
+    try:
+        tmp = sig_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        _backup(sig_path)
+        os.replace(tmp, sig_path)
+    except Exception:
+        pass
+    return old
+
+
+def _review_open(chats, prompt):
+    """找/建 review 会话并追加锚消息（数据包 snap + 可选迁移消息）。
+    上下文超限自动新开（旧会话完整保留）。返回 (chat, chats, snap_id, migrated_id)。"""
+    now = int(time.time() * 1000)
+    chat = _review_latest(chats)
+    migrated, migrated_id = "", None
+    if chat is None:
+        migrated = _migrate_old_review()
+        chat = {"id": str(uuid.uuid4()), "title": "模型解读 · " + time.strftime("%m-%d %H:%M"),
+                "kind": "review", "createdAt": now, "messages": []}
+        chats.append(chat)
+    elif _review_ctx_len(chat, prompt) > _REVIEW_CTX_MAX:
+        chat = {"id": str(uuid.uuid4()), "title": "模型解读 · " + time.strftime("%m-%d %H:%M"),
+                "kind": "review", "createdAt": now, "messages": []}
+        chats.append(chat)
+    msgs = chat.setdefault("messages", [])
+    if migrated:
+        migrated_id = str(uuid.uuid4())
+        msgs.append({"id": migrated_id, "role": "assistant", "content": migrated,
+                     "at": time.strftime("%H:%M"), "d": time.strftime("%m-%d")})
+    snap_id = str(uuid.uuid4())
+    msgs.append({"id": snap_id, "role": "system", "kind": "snap", "content": prompt,
+                 "at": time.strftime("%H:%M"), "d": time.strftime("%m-%d")})
+    return chat, chats, snap_id, migrated_id
+
+
+def _review_finalize(chats, chat, content, model_name, fallback):
+    """归档：追加 assistant 消息 → 裁剪 → 写 data/ai.json + signals.ai_review。返回 review_txt。"""
+    msgs = chat.setdefault("messages", [])
+    msgs.append({"id": str(uuid.uuid4()), "role": "assistant", "content": content,
+                 "at": time.strftime("%H:%M"), "d": time.strftime("%m-%d"),
+                 "modelName": model_name or "", "fallback": bool(fallback)})
+    _trim_review_msgs(chat)
+    state = _load_ai_state()
+    state["chats"] = _trim_chats(chats)
+    _save_ai_state(state)
+    review_txt = f"[{time.strftime('%Y-%m-%d %H:%M:%S')} · 模型解读] {content}"
+    _write_ai_review_field(review_txt)
+    return review_txt
+
+
+def _review_rollback(chats, chat, snap_id, migrated_id):
+    """失败回滚：撤掉本次锚消息（与迁移消息）；新开且空的会话直接移除；写回 ai.json。"""
+    msgs = [m for m in (chat.get("messages") or []) if m.get("id") not in (snap_id, migrated_id)]
+    if not msgs:
+        chats = [c for c in chats if c is not chat]
+    else:
+        chat["messages"] = msgs
+    state = _load_ai_state()
+    state["chats"] = _trim_chats(chats)
+    _save_ai_state(state)
+
+
 def _gen_ai_review():
-    """调已配置模型生成解读并只写 signals.json 的 ai_review 字段。返回 (note, err)：err 非空表示失败。"""
+    """自动生成（非流式，刷新链后台调用）：调已配置模型生成解读，归档到 review 会话
+    并兼容写 signals.json.ai_review。返回 (note, err)：err 非空表示失败。"""
     prompt, err = _build_review_prompt()
     if err:
         return None, err
@@ -435,17 +600,71 @@ def _gen_ai_review():
             last = str(e)[:200]
     if content is None:
         return None, f"所有模型均不可用（{last}）"
-    sig_path = ROOT / "outputs" / "signals.json"
-    try:
-        data = json.loads(sig_path.read_text(encoding="utf-8"))
-        data["ai_review"] = f"[{time.strftime('%Y-%m-%d %H:%M:%S')} · 模型解读] {content.strip()}"
-        tmp = sig_path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-        _backup(sig_path)
-        os.replace(tmp, sig_path)
-    except Exception as e:
-        return None, f"写入 ai_review 失败: {e}"
-    return data["ai_review"], None
+    state = _load_ai_state()
+    chats = state.get("chats") or []
+    chat, chats, _snap_id, _migrated_id = _review_open(chats, prompt)
+    review_txt = _review_finalize(chats, chat, content.strip(), (m or {}).get("name", ""), False)
+    return review_txt, None
+
+
+def _handle_ai_review(self):
+    """POST /api/ai-review：模型解读会话化（SSE 流式，手动触发）。
+    数据包为锚消息（role=system kind=snap）追加到最新 review 会话；上下文超限自动新开会话
+    （旧会话完整留在会话历史）；首次触发迁移旧 ai_review 文本；完成后归档 data/ai.json
+    + 兼容写 signals.json.ai_review。事件与 /api/chat 同协议。"""
+    prompt, err = _build_review_prompt()
+    if err:
+        self._send_json_error(502, err)
+        return
+    models = [m for m in _load_ai_models() if m.get("enabled")]
+    if not models:
+        self._send_json_error(502, "未配置可用模型：请到 AI 会话 → 模型管理添加（OpenAI 兼容接口）")
+        return
+    state = _load_ai_state()
+    chats = state.get("chats") or []
+    chat, chats, snap_id, migrated_id = _review_open(chats, prompt)
+    payload = {"model": models[0].get("model"),
+               "messages": [{"role": "system", "content": _AI_REVIEW_SYSTEM},
+                            {"role": "user", "content": prompt}],
+               "stream": True, "temperature": 0.2}
+    self.send_response(200)
+    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+    self.send_header("Cache-Control", "no-cache")
+    self.send_header("X-Accel-Buffering", "no")
+    self.end_headers()
+    tried, acc, final_error, last_m = [], "", "", None
+    for m in models:
+        tried.append(m.get("name") or m.get("model") or "?")
+        payload["model"] = m.get("model")
+        try:
+            _sse(self, "start", {"modelName": m.get("name"), "fallback": len(tried) > 1})
+            got = False
+            for delta in _try_model(m, payload):
+                got = True
+                acc += delta
+                _sse(self, "delta", {"text": delta})
+            if not got:
+                raise RuntimeError("上游无输出")
+            last_m = m
+            break
+        except urllib.error.HTTPError as e:
+            final_error = f"HTTP {e.code}"
+        except urllib.error.URLError as e:
+            final_error = f"连接失败: {e.reason}"
+        except TimeoutError as e:
+            final_error = str(e)
+        except Exception as e:
+            final_error = str(e)[:200]
+    if not acc:
+        _review_rollback(chats, chat, snap_id, migrated_id)
+        _sse(self, "error", {"msg": f"所有模型均不可用（已试 {len(tried)} 个）",
+                             "tried": tried, "last": final_error})
+        return
+    acc = acc.strip()
+    review_txt = _review_finalize(chats, chat, acc, (last_m or {}).get("name", ""), len(tried) > 1)
+    _sse(self, "done", {"modelName": (last_m or {}).get("name", ""), "fallback": len(tried) > 1,
+                        "chatId": chat["id"], "chatName": chat["title"], "review": review_txt,
+                        "snap": prompt})
 
 
 def _cfg_ai_review_auto():
@@ -455,6 +674,42 @@ def _cfg_ai_review_auto():
         return bool(data.get("ai_review_auto"))
     except Exception:
         return False
+
+
+def _archive_backtest_history(stdout: str) -> None:
+    """回测成功后把报告快照滚动存档 outputs/backtest-history/，维护 outputs/backtest-history.json 清单（留 BT_HISTORY_KEEP 份）。
+    清单条目 file/at/range/ret：区间与总收益从回测 stdout 解析（解析不到留空）；历史中心「回测历史」分区读同一清单。"""
+    rep_path = ROOT / "outputs" / "backtest_report.html"
+    if not rep_path.exists():
+        return
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    hdir = ROOT / "outputs" / "backtest-history"
+    hdir.mkdir(parents=True, exist_ok=True)
+    hist_json = ROOT / "outputs" / "backtest-history.json"
+    lst: list = []
+    if hist_json.exists():
+        try:
+            lst = json.loads(hist_json.read_text(encoding="utf-8")).get("list", [])
+        except Exception:
+            lst = []
+    dst = hdir / f"backtest-{stamp}.html"
+    shutil.copy2(rep_path, dst)
+    rng, ret = "", ""
+    k = stdout.find("区间 ")
+    if k >= 0:
+        e = stdout.find("（", k)
+        rng = stdout[k + 3:e].strip()
+    k = stdout.find("总收益 ")
+    if k >= 0:
+        e = stdout.find("%", k)
+        ret = stdout[k + 4:e + 1].strip()
+    lst.insert(0, {"file": dst.name, "at": time.strftime("%Y-%m-%d %H:%M"), "range": rng, "ret": ret})
+    keep = lst[:BT_HISTORY_KEEP]
+    for item in lst[BT_HISTORY_KEEP:]:  # 清理超限旧档
+        p = hdir / item["file"]
+        if p.exists():
+            p.unlink()
+    hist_json.write_text(json.dumps({"list": keep}, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 _BACKTEST_LOCK = threading.Lock()
@@ -480,6 +735,7 @@ def _run_backtest_job() -> None:
                 detail = f"回测失败：{tail}"
             else:
                 ok, detail = True, (proc.stdout or "").strip()[-200:]
+                _archive_backtest_history(proc.stdout or "")  # 回测成功才留档，失败不覆盖历史
     except subprocess.TimeoutExpired:
         detail = "回测超时（900s）"
     except Exception as e:
@@ -538,12 +794,22 @@ def _validate(rel: str, data) -> str | None:
         for i, p in enumerate(data["positions"]):
             if not isinstance(p, dict) or not p.get("code") or not p.get("name"):
                 return f"持仓第 {i + 1} 行：code 与 name 不能为空"
+        if "history" in data and not isinstance(data.get("history"), list):
+            return "holdings.json 的 history 必须是数组"
+        for i, h in enumerate(data.get("history") or []):
+            if not isinstance(h, dict) or not h.get("code") or not h.get("removed_at"):
+                return f"持仓历史第 {i + 1} 行：code 与 removed_at 不能为空"
     if rel == "data/watchlist.json":
         if not isinstance(data, dict) or not isinstance(data.get("watch"), list):
             return "watchlist.json 的 watch 必须是数组"
         for i, w in enumerate(data["watch"]):
             if not isinstance(w, dict) or not str(w.get("symbol", "")).isdigit() or len(str(w.get("symbol", ""))) != 6:
                 return f"关注第 {i + 1} 行：symbol 应为 6 位数字"
+        if "history" in data and not isinstance(data.get("history"), list):
+            return "watchlist.json 的 history 必须是数组"
+        for i, h in enumerate(data.get("history") or []):
+            if not isinstance(h, dict) or not h.get("symbol") or not h.get("removed_at"):
+                return f"关注历史第 {i + 1} 行：symbol 与 removed_at 不能为空"
     if rel == "data/simulations.json":
         if not isinstance(data, dict) or not isinstance(data.get("list"), list):
             return "simulations.json 的 list 必须是数组"
@@ -661,22 +927,16 @@ class Handler(SimpleHTTPRequestHandler):
             _handle_chat(self)
             return
         if rel == "api/ai-review":
-            note, err = _gen_ai_review()
-            if err:
-                self._send_json_error(502, err)
-                return
-            body = json.dumps({"ok": True, "review": note}, ensure_ascii=False).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            _handle_ai_review(self)
             return
         if rel == "api/open-dir":
             self._handle_open_dir()
             return
         if rel == "api/backtest-history/delete":
             self._handle_bt_delete()
+            return
+        if rel == "api/signal-history/delete":
+            self._handle_sig_delete()
             return
         self._send_json_error(404, "未知接口")
 
@@ -725,6 +985,33 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception:
                 lst = []
         p = ROOT / "outputs" / "backtest-history" / name
+        if p.exists():
+            p.unlink()
+        lst = [x for x in lst if x.get("file") != name]
+        hist_json.write_text(json.dumps({"list": lst}, ensure_ascii=False, indent=2), encoding="utf-8")
+        body = json.dumps({"ok": True, "deleted": name}, ensure_ascii=False).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _handle_sig_delete(self):
+        """@114 删除单份信号历史快照并同步清单（文件名格式白名单，防穿越）。"""
+        import re
+        data = self._read_json_body() or {}
+        name = str(data.get("file", ""))
+        if not re.fullmatch(r"signals-\d{14}\.json", name):
+            self._send_json_error(400, "非法文件名")
+            return
+        hist_json = ROOT / "outputs" / "history.json"
+        lst = []
+        if hist_json.exists():
+            try:
+                lst = json.loads(hist_json.read_text(encoding="utf-8")).get("list", [])
+            except Exception:
+                lst = []
+        p = ROOT / "outputs" / "history" / name
         if p.exists():
             p.unlink()
         lst = [x for x in lst if x.get("file") != name]

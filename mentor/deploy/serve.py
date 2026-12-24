@@ -1100,6 +1100,7 @@ def _ssl_context():
 # ── AI 解读：POST /api/ai-review（admin 手动触发大模型生成审查附注，只写 signals.json 的 ai_review 隔离字段）──
 # 四道防线（与本地版 serve.py 同源）：只输出自然语言 / 隔离字段不碰规则数据 / 失败不阻塞 / 带时间戳
 _AI_REVIEW_TIMEOUT = 90  # 解读生成上游超时（秒）
+_REVIEW_CTX_MAX = 32000  # review 会话上下文上限（字符，约 8K token）：超限时「模型解读」自动新开会话
 _AI_REVIEW_SYSTEM = """你是谋定罗盘系统的 AI 审查附注层。规则引擎已生成今日交易信号，你只做三件事：
 1. 压缩信息：用一两句话说明今日哪些标的触发了什么条件；
 2. 审查合理性：结合行情快照的现价涨跌、因子估值分位、网格档位与持仓集中度，指出当前触发是否合理；
@@ -1109,23 +1110,6 @@ _AI_REVIEW_SYSTEM = """你是谋定罗盘系统的 AI 审查附注层。规则�
 - 只输出自然语言附注，严禁输出任何结构化指令字段（action/quantity/risk_status/source）；
 - 严禁给出与规则信号冲突或替代规则的买卖指令；
 - 明确标注：你的输出仅供参考，不构成投资建议。"""
-
-
-def _model_once(m, messages, temperature=0.2):
-    """非流式单模型请求（OpenAI 兼容），返回完整文本；失败抛异常。Key 只从环境变量读。"""
-    payload = {"model": m.get("model"), "messages": messages, "stream": False, "temperature": temperature}
-    headers = {"Content-Type": "application/json"}
-    key = os.environ.get(m.get("api_key_env", ""), "")
-    if key.strip():
-        headers["Authorization"] = "Bearer " + key.strip()
-    req = urllib.request.Request(_chat_endpoint(m), data=json.dumps(payload).encode("utf-8"),
-                                 headers=headers, method="POST")
-    resp = urllib.request.urlopen(req, timeout=_AI_REVIEW_TIMEOUT, context=_ssl_context())
-    data = json.loads(resp.read().decode("utf-8"))
-    choices = data.get("choices") or []
-    if not choices:
-        raise ValueError("上游响应无 choices")
-    return (choices[0].get("message") or {}).get("content") or ""
 
 
 def _build_review_prompt():
@@ -1214,41 +1198,81 @@ def _build_review_prompt():
     return "\n".join(parts), None
 
 
-def _gen_ai_review():
-    """调已配置模型生成解读并只写 signals.json 的 ai_review 字段。返回 (note, err)：err 非空表示失败。"""
-    prompt, err = _build_review_prompt()
-    if err:
-        return None, err
-    models = [m for m in _ai_models_from_yaml() if m.get("enabled")]
-    if not models:
-        return None, "未配置可用模型：请到管理页配置 config.yaml 的 ai.models（OpenAI 兼容接口）"
-    messages = [{"role": "system", "content": _AI_REVIEW_SYSTEM}, {"role": "user", "content": prompt}]
-    content, last = None, ""
-    for m in models:
-        try:
-            content = _model_once(m, messages)
-            break
-        except urllib.error.HTTPError as e:
-            last = f"HTTP {e.code}"
-        except urllib.error.URLError as e:
-            last = f"连接失败: {e.reason}"
-        except TimeoutError as e:
-            last = str(e)
-        except Exception as e:
-            last = str(e)[:200]
-    if content is None:
-        return None, f"所有模型均不可用（{last}）"
+# ── @115 模型解读会话化：review 会话定位 / 上下文估算 / 锚消息裁剪保护 / 落盘辅助 ──
+def _review_latest(chats):
+    """最新 review 会话（createdAt 最大）；无则 None。"""
+    revs = [c for c in chats if isinstance(c, dict) and c.get("kind") == "review"]
+    if not revs:
+        return None
+    return max(revs, key=lambda c: c.get("createdAt", 0) or 0)
+
+
+def _review_ctx_len(chat, extra=""):
+    """会话上下文字符量估算：全部消息 content + 额外文本（用于超限判定）。"""
+    total = len(str(extra or ""))
+    for m in (chat.get("messages") or []):
+        if isinstance(m, dict):
+            total += len(str(m.get("content") or ""))
+    return total
+
+
+def _trim_review_msgs(chat):
+    """裁剪会话消息至 AI_CHAT_MSG_MAX；kind=snap 锚消息永不裁（保持原始顺序，从尾部保留）。"""
+    msgs = chat.get("messages") or []
+    keep = AI_CHAT_MSG_MAX
+    out = []
+    for m in reversed(msgs):
+        if isinstance(m, dict) and m.get("kind") == "snap":
+            out.append(m)
+        elif keep > 0:
+            keep -= 1
+            out.append(m)
+    chat["messages"] = list(reversed(out))
+
+
+def _save_chats_file(chat_file, chats):
+    """会话文件原子落盘（裁剪 + tmp + os.replace）。"""
+    AI_CHAT_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = chat_file.with_suffix(chat_file.suffix + ".tmp")
+    tmp.write_text(json.dumps({"chats": _trim_chats(chats)}, ensure_ascii=False, indent=2),
+                   encoding="utf-8")
+    os.replace(tmp, chat_file)
+
+
+def _write_ai_review_field(txt):
+    """兼容写 signals.json.ai_review（原子落盘 + 备份）；失败静默——不影响主链路。"""
     sig_path = OUT_DIR / "signals.json"
     try:
         data = json.loads(sig_path.read_text(encoding="utf-8"))
-        data["ai_review"] = f"[{time.strftime('%Y-%m-%d %H:%M:%S')} · 模型解读] {content.strip()}"
+        data["ai_review"] = txt
         tmp = sig_path.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         _backup(sig_path)
         os.replace(tmp, sig_path)
-    except Exception as e:
-        return None, f"写入 ai_review 失败: {e}"
-    return data["ai_review"], None
+        return True
+    except Exception:
+        return False
+
+
+def _migrate_old_review():
+    """旧 ai_review 文本迁移：取走字段内容并置空（防止重复迁移）。返回旧文本或空串。"""
+    sig_path = OUT_DIR / "signals.json"
+    try:
+        data = json.loads(sig_path.read_text(encoding="utf-8"))
+    except Exception:
+        return ""
+    old = str(data.get("ai_review") or "").strip()
+    if not old:
+        return ""
+    data["ai_review"] = ""
+    try:
+        tmp = sig_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        _backup(sig_path)
+        os.replace(tmp, sig_path)
+    except Exception:
+        pass
+    return old
 
 
 def _try_model_stream(m, payload):
@@ -1292,7 +1316,7 @@ def _ai_chat_file(role, sid):
 
 
 def _trim_chats(chats):
-    """容量裁剪：会话数与消息数超限裁最旧，防无限膨胀。"""
+    """容量裁剪：会话数超限裁最旧；消息数超限裁最旧（review 会话锚消息永不裁）。"""
     out = []
     for c in chats[:AI_CHAT_MAX]:
         if not isinstance(c, dict):
@@ -1300,7 +1324,7 @@ def _trim_chats(chats):
         msgs = c.get("messages")
         if isinstance(msgs, list) and len(msgs) > AI_CHAT_MSG_MAX:
             c = dict(c)
-            c["messages"] = msgs[-AI_CHAT_MSG_MAX:]
+            _trim_review_msgs(c)
         out.append(c)
     return out
 
@@ -1779,14 +1803,10 @@ class Handler(BaseHTTPRequestHandler):
             self._post_backtest()
             return
         if rel == "api/ai-review":
-            # @114 隔离区「模型解读」手动触发：admin 调已配置模型生成解读（只写 ai_review 隔离字段，失败不阻塞）
+            # @115 「模型解读」会话化：admin 触发（SSE 流式）；数据包锚消息进 review 会话，超限自动新开，旧文本自动迁移
             if not self._require("admin"):
                 return
-            note, err = _gen_ai_review()
-            if err:
-                self._json_err(502, err)
-                return
-            self._json({"ok": True, "review": note})
+            self._post_ai_review()
             return
         if rel == "api/chat":
             # AI 会话：登录即可（admin + guest；只读性质对话，不写业务数据）
@@ -1855,6 +1875,96 @@ class Handler(BaseHTTPRequestHandler):
         body = f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n".encode("utf-8")
         self.wfile.write(body)
         self.wfile.flush()
+
+    def _post_ai_review(self):
+        """POST /api/ai-review：模型解读会话化（SSE 流式，admin）。
+
+        数据包为锚消息（role=system kind=snap）append 到最新 review 会话；
+        上下文超限自动新开会话（旧会话完整留在会话历史）；首次触发迁移旧 ai_review 文本；
+        完成后落盘会话文件 + 兼容写 signals.json.ai_review。事件与 api/chat 同协议。
+        """
+        prompt, err = _build_review_prompt()
+        if err:
+            self._json_err(502, err)
+            return
+        models = [m for m in _ai_models_from_yaml() if m.get("enabled")]
+        if not models:
+            self._json_err(502, "未配置可用模型：请到管理页配置 config.yaml 的 ai.models（OpenAI 兼容接口）")
+            return
+        chat_file = _ai_chat_file("admin", self._cookie("px_sid"))
+        chats = _load_chats_file(chat_file)
+        now = int(time.time() * 1000)
+        chat = _review_latest(chats)
+        migrated, migrated_id = "", None
+        if chat is None:
+            migrated = _migrate_old_review()
+            chat = {"id": str(uuid.uuid4()), "title": "模型解读 · " + time.strftime("%m-%d %H:%M"),
+                    "kind": "review", "createdAt": now, "messages": []}
+            chats.append(chat)
+        elif _review_ctx_len(chat, prompt) > _REVIEW_CTX_MAX:
+            chat = {"id": str(uuid.uuid4()), "title": "模型解读 · " + time.strftime("%m-%d %H:%M"),
+                    "kind": "review", "createdAt": now, "messages": []}
+            chats.append(chat)
+        msgs = chat.setdefault("messages", [])
+        if migrated:
+            migrated_id = str(uuid.uuid4())
+            msgs.append({"id": migrated_id, "role": "assistant", "content": migrated,
+                         "at": time.strftime("%H:%M"), "d": time.strftime("%m-%d")})
+        snap_id = str(uuid.uuid4())
+        msgs.append({"id": snap_id, "role": "system", "kind": "snap", "content": prompt,
+                     "at": time.strftime("%H:%M"), "d": time.strftime("%m-%d")})
+        payload = {"model": models[0].get("model"),
+                   "messages": [{"role": "system", "content": _AI_REVIEW_SYSTEM},
+                                {"role": "user", "content": prompt}],
+                   "stream": True, "temperature": 0.2}
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+        tried, acc, final_error, last_m = [], "", "", None
+        for m in models:
+            tried.append(m.get("name") or m.get("model") or "?")
+            payload["model"] = m.get("model")
+            try:
+                self._sse("start", {"modelName": m.get("name"), "fallback": len(tried) > 1})
+                got = False
+                for delta in _try_model_stream(m, payload):
+                    got = True
+                    acc += delta
+                    self._sse("delta", {"text": delta})
+                if not got:
+                    raise RuntimeError("上游无输出")
+                last_m = m
+                break
+            except urllib.error.HTTPError as e:
+                final_error = f"HTTP {e.code}"
+            except urllib.error.URLError as e:
+                final_error = f"连接失败: {e.reason}"
+            except TimeoutError as e:
+                final_error = str(e)
+            except Exception as e:
+                final_error = str(e)[:200]
+        if not acc:
+            # 失败回滚：撤掉本次锚消息（与迁移消息）；新开且空的会话直接移除
+            msgs = [m for m in msgs if m["id"] not in (snap_id, migrated_id)]
+            if not msgs:
+                chats = [c for c in chats if c is not chat]
+            _save_chats_file(chat_file, chats)
+            self._sse("error", {"msg": f"所有模型均不可用（已试 {len(tried)} 个）",
+                                "tried": tried, "last": final_error})
+            return
+        acc = acc.strip()
+        review_txt = f"[{time.strftime('%Y-%m-%d %H:%M:%S')} · 模型解读] {acc}"
+        msgs.append({"id": str(uuid.uuid4()), "role": "assistant", "content": acc,
+                     "at": time.strftime("%H:%M"), "d": time.strftime("%m-%d"),
+                     "modelName": (last_m or {}).get("name", ""), "fallback": len(tried) > 1})
+        _trim_review_msgs(chat)
+        _save_chats_file(chat_file, chats)
+        _write_ai_review_field(review_txt)
+        self._sse("done", {"modelName": (last_m or {}).get("name", ""), "fallback": len(tried) > 1,
+                           "chatId": chat["id"], "chatName": chat["title"], "review": review_txt,
+                           "snap": prompt})
 
     def _post_chat(self):
         """POST /api/chat：SSE 流式对话（与本地版同协议）。
