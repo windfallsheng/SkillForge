@@ -136,7 +136,7 @@ disable-model-invocation: true
 @129 补丁（2026-12-24）会话历史改「最近活跃」排序：旧会话有新聊天即置顶（touched 字段，服务端 _review_latest 同步）。版本戳 @128→@129。
 @130 补丁（2026-12-24）会话历史置顶：📌 多会话同时置顶（pinnedAt 字段），置顶组优先（组内最近置顶倒序）+ 非置顶组最近活跃排序。版本戳 @129→@130。
 @131 补丁（2026-12-24）三线一致性审计：reference.html 与 deploy/web/mentor.html 字节级对齐真相源（补 @108/@110/@111/@114 等漏同步），SkillForge 仓库补齐 main.py/refresh.py/user-config 模板。版本戳 @130→@131。
-@136 架构（2026-12-24）部署包移出 skill 双源远程拉取：deploy/ 工程迁入 Pyxis 仓库 mentor-deploy/，skill 包不再内置部署工程（-23MB），改为 GitHub Release 主源 + 华为云 /dl/mentor-deploy.tar.gz 公开端点备源（匿名 curl 拉取，无需 git/账号）；skill 包根新增 deploy-version 文件（版本自检锚点）。deploy@1.73.28。
+@136 架构（2026-12-24）部署包移出 skill 双源远程拉取：deploy/ 工程迁入 Pyxis 仓库 mentor-deploy/，skill 包不再内置部署工程（-23MB），改为 GitHub 公开包仓库 mentor-all-packages 主源（raw 匿名下载）+ 华为云 /dl/mentor-deploy.tar.gz 公开端点备源（匿名 curl 拉取，无需 git/账号）；skill 包根新增 deploy-version 文件（版本自检锚点）。deploy@1.73.28。
 @135 补丁（2026-12-24）置顶图标升级：📌 emoji 换 SVG 描边图钉，未置顶斜 45° 空心灰、置顶直立实心金，旋转过渡钉入/拔出动效。版本戳 @134→@135，deploy@1.73.27。
 @134 补丁（2026-12-24）会话操作反馈提示：置顶/取消置顶/重命名/删除会话补 toast 提示（会话名超 12 字截短），标题栏与历史弹框 📌 按钮 :active 点击弹跳动效。版本戳 @133→@134，deploy@1.73.26。
 @133 补丁（2026-12-24）会话抽屉内直接置顶：标题栏新增 📌 按钮（✎ 与 🔍 之间），点一下即置顶/取消置顶当前会话，金色常显 = 已置顶；切换/新建/删除会话自动刷新按钮态，多会话可同时置顶（@130 同源）。版本戳 @132→@133，deploy@1.73.25。
@@ -161,7 +161,7 @@ disable-model-invocation: true
 ## 云部署（远程拉包：一键上云 + 升级提示）
 
 部署版完整工程（认证外壳 serve.py + core 计算链 + 页面 + vendor 五件套 + presets + geoip 库，结构见包内 README.md）不再随 skill 分发，改为**双源远程拉取**（无需 git、无需账号，任何人 curl 匿名可拉）：
-- **主源 GitHub Release**：`curl -L https://github.com/windfallsheng/Pyxis-Course/releases/download/v1.73.28/mentor-deploy-1.73.28.tar.gz -o /tmp/mentor-deploy.tar.gz`（URL 版本号随 deploy 升级递增）
+- **主源 GitHub 公开包仓库**：`curl -L https://raw.githubusercontent.com/windfallsheng/mentor-all-packages/main/mentor-deploy-1.73.28.tar.gz -o /tmp/mentor-deploy.tar.gz`（URL 版本号随 deploy 升级递增；国内网络不通时自动降级备源）
 - **备源华为云公开端点**：`curl -L http://101.245.106.84:8501/dl/mentor-deploy.tar.gz -o /tmp/mentor-deploy.tar.gz`（恒指向最新包）
 
 主源失败（超时/404/网络不可达）自动降级备源；拉包后 `tar xzf` 解到临时目录再走部署流程（见任务⑤）。用户说「部署谋定/部署到服务器/云部署/部署到我的云」走任务⑤，说「升级部署/部署版升级」走任务⑥。部署版独有：**消息分享**——AI 会话头部「分享」按钮（仅 admin，与 ✎/🔍 同排放大）弹窗勾选消息（默认全选可手动取消）+ 有效期三档（7 天/30 天/长期有效）生成匿名只读链接 `/share/{id}`（独立夜主题快照页 + 轻 Markdown 渲染 + 多消息分条展示，无需登录即可看；管理页「分享链接」区显示消息数/有效期，可改期或删除——删除即链接失效、过期自动失效）。**通行码完整码留档**（@107）：管理页通行码列表显示完整码 + 每行复制按钮（签发提示条同样可复制，登录人随时查看/转发）；**管理页「打开目录」**（@107）：回测历史/数据备份分区标题行「📂 打开目录」按钮——本机跑服务直接弹 Finder，云端 Linux 无图形环境返回目录路径。
@@ -204,7 +204,7 @@ disable-model-invocation: true
 
 **安全与纪律**：主密码与 API Key 只经服务器环境变量（.env chmod 600 + systemd EnvironmentFile），不写本地文件不落对话日志；scp/ssh 全程单条命令执行、用户本机零残留（临时 tar 用完即删）；打包前必过隐私硬门禁（排除清单 + 打包后 tar 清单双重复核）；部署目标永远是当前用户自己的服务器，禁止代入助手或第三方云信息；升级只覆盖代码，数据目录/.env 永不覆盖；部署档案与 user-config 同级，升级 skill 不覆盖。
 
-**部署版维护者规则**：Pyxis 仓库 `mentor-deploy/` 工程任何代码/配置改动 → `VERSION` 版本号递增（如 1.73.28→1.73.29）→ CHANGELOG.md 记一条 `## deploy@X.Y.Z` 条目 → 打包 tar.gz 发 GitHub Release（资产挂 tag vX.Y.Z）+ 上传华为云 `/opt/pyxis/dl/mentor-deploy.tar.gz` 双源刷新 → 更新本 skill 包根 `deploy-version` 文件与 SKILL.md「云部署」节主源 URL 版本号 → 下次用户调用本 skill 时版本自检自动提示升级。**打包纪律**：部署包只允许代码与示例配置（presets/config.yaml 只放示例标的），任何时候不得把 .auth/、运行时 data/、logs/、outputs/、.venv/、.env、web/.mentor-id 或带个人持仓/云信息/密钥的文件打进包。
+**部署版维护者规则**：Pyxis 仓库 `mentor-deploy/` 工程任何代码/配置改动 → `VERSION` 版本号递增（如 1.73.28→1.73.29）→ CHANGELOG.md 记一条 `## deploy@X.Y.Z` 条目 → 打包 tar.gz 推送 GitHub 公开包仓库 `mentor-all-packages`（raw 匿名可拉）+ 上传华为云 `/opt/pyxis/dl/mentor-deploy.tar.gz` 双源刷新 → 更新本 skill 包根 `deploy-version` 文件与 SKILL.md「云部署」节主源 URL 版本号 → 下次用户调用本 skill 时版本自检自动提示升级。**打包纪律**：部署包只允许代码与示例配置（presets/config.yaml 只放示例标的），任何时候不得把 .auth/、运行时 data/、logs/、outputs/、.venv/、.env、web/.mentor-id 或带个人持仓/云信息/密钥的文件打进包。
 
 ## ⚙️ 配置与自定义
 

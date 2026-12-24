@@ -5,7 +5,7 @@
 ## @136 架构（2026-12-24）部署包移出 skill：双源远程拉取（deploy@1.73.28）
 - 结构变化：部署版工程从 skill 包 `deploy/`（约 23MB）迁入 Pyxis 仓库 `mentor-deploy/`，skill 包不再内置部署工程，体积 35MB→11MB；新增 deploy-version 文件（版本自检锚点，替代 deploy/VERSION）
 - 双源拉包（任何人匿名可拉，无需 git/账号）：
-  - 主源 GitHub Release：https://github.com/windfallsheng/Pyxis-Course/releases/download/v1.73.28/mentor-deploy-1.73.28.tar.gz
+  - 主源 GitHub 公开包仓库：https://raw.githubusercontent.com/windfallsheng/mentor-all-packages/main/mentor-deploy-1.73.28.tar.gz（raw 匿名下载，国内网络自动降级备源）
   - 备源华为云公开端点：http://101.245.106.84:8501/dl/mentor-deploy.tar.gz（恒指向最新包）
 - 部署流程变化：任务⑤/⑥ 由「直接打包 skill 内 deploy/」改为「先双源拉包解包 → 隐私硬门禁安全检查 → 重新打包上传」，隐私排除清单不变
 - 华为云已升级 1.73.28（serve.py /dl 公开下载路由 + core/ 计算链 + refresh.py），部署版自身无功能变化
