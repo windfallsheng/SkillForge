@@ -1203,11 +1203,11 @@ def _build_review_prompt():
 
 # ── @115 模型解读会话化：review 会话定位 / 上下文估算 / 锚消息裁剪保护 / 落盘辅助 ──
 def _review_latest(chats):
-    """最新 review 会话（createdAt 最大）；无则 None。"""
+    """最近活跃的 review 会话（@129 touched 优先，降级 createdAt）；无则 None。"""
     revs = [c for c in chats if isinstance(c, dict) and c.get("kind") == "review"]
     if not revs:
         return None
-    return max(revs, key=lambda c: c.get("createdAt", 0) or 0)
+    return max(revs, key=lambda c: c.get("touched", 0) or c.get("createdAt", 0) or 0)
 
 
 def _review_ctx_len(chat, extra=""):

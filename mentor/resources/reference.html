@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@128">
+<meta name="sf-template" content="mentor@129">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -4213,12 +4213,12 @@ document.addEventListener("keydown", function (e) {
   if (e.key === "Escape" && document.getElementById("sigPop").classList.contains("on")) closeSigPop();
 });
 
-/* @116 「模型解读」会话化：最新 review 会话的最后一条 AI 回答展示在首页卡片；
+/* @116 「模型解读」会话化：最近活跃的 review 会话（@129 touched 优先，降级 createdAt）的最后一条 AI 回答展示在首页卡片；
    无 review 会话时回退旧 signals.ai_review 字段；会话上下文接近上限给软提示 */
 function aiReviewChat() {
   var best = null;
   (aiState.chats || []).forEach(function (c) {
-    if (c && c.kind === "review" && (!best || (c.createdAt || 0) > (best.createdAt || 0))) best = c;
+    if (c && c.kind === "review" && (!best || (c.touched || c.createdAt || 0) > (best.touched || best.createdAt || 0))) best = c;
   });
   return best;
 }
@@ -6956,7 +6956,7 @@ function aiCurChat() {
   var hit = null;
   aiState.chats.forEach(function (c) { if (c.id === aiState.curId) hit = c; });
   if (hit) return hit;
-  hit = { id: aiUid(), title: "新会话", createdAt: Date.now(), messages: [] };
+  hit = { id: aiUid(), title: "新会话", createdAt: Date.now(), touched: Date.now(), messages: [] };
   aiState.chats.push(hit);
   aiState.curId = hit.id;
   return hit;
@@ -7331,17 +7331,17 @@ function aiRenderHist() {
   var dv = (dbox && dbox.value || "").trim();
   /* @80 日期框复用 @77 aiParseDate：今天/昨天/N天前/MM-DD/YYYY-MM-DD/M月D日 → MM-DD 精确匹配（与关键词 AND 组合） */
   var dk = dv ? aiParseDate(dv) : "";
-  /* @80 按创建时间倒序（最新在前），不依赖插入顺序 */
-  var all = aiState.chats.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+  /* @129 按最后活跃时间倒序（最近聊过的在前）；旧数据无 touched 降级 createdAt */
+  var all = aiState.chats.slice().sort(function (a, b) { return (b.touched || b.createdAt || 0) - (a.touched || a.createdAt || 0); });
   /* @36 搜索范围：标题 + 日期文案（今天/昨天/MM-DD）+ 消息内容 */
   var list = all.filter(function (c) {
     if (q) {
       var hitT = (c.title || "新会话").toLowerCase().indexOf(q) >= 0;
-      var hitD = aiHistDate(c.createdAt).toLowerCase().indexOf(q) >= 0;
+      var hitD = aiHistDate(c.touched || c.createdAt).toLowerCase().indexOf(q) >= 0;
       var hitM = c.messages.some(function (m) { return String(m.content || "").toLowerCase().indexOf(q) >= 0; });
       if (!hitT && !hitD && !hitM) return false;
     }
-    if (dk && aiDateFmt(new Date(c.createdAt)) !== dk) return false;
+    if (dk && aiDateFmt(new Date(c.touched || c.createdAt)) !== dk) return false;
     return true;
   });
   var searching = !!(q || dk);
@@ -7357,7 +7357,7 @@ function aiRenderHist() {
   shown.forEach(function (c) {
     html += "<div class=\"ai-hist-item" + (c.id === aiState.curId ? " on" : "") + "\" data-cid=\"" + esc(c.id) + "\" title=\"点击切换 · 双击重命名\">"
       + "<span class=\"t\">" + esc(c.title || "新会话") + (c.kind === "review" ? "<span class=\"ai-hist-badge\">解读</span>" : "") + "</span>"
-      + "<span class=\"d\">" + aiHistDate(c.createdAt) + "</span>"
+      + "<span class=\"d\">" + aiHistDate(c.touched || c.createdAt) + "</span>"
       + "<span class=\"n\">" + c.messages.length + "</span>"
       + "<button class=\"del\" data-hdel=\"" + esc(c.id) + "\" title=\"删除会话\">✕</button></div>";
   });
@@ -7415,7 +7415,7 @@ function aiRenderHist() {
 }
 function aiNewChat() {
   if (aiState.streaming) { toast("正在生成回复，请先停止", false); return; }
-  var c = { id: aiUid(), title: "新会话", createdAt: Date.now(), messages: [] };
+  var c = { id: aiUid(), title: "新会话", createdAt: Date.now(), touched: Date.now(), messages: [] };
   aiState.chats.push(c); aiState.curId = c.id;
   aiCloseHistDlg();
   aiRenderHist(); aiRenderMsgs(); aiSaveSoon();
@@ -7941,6 +7941,7 @@ function aiSend() {
   });
   msgs.push({ role: "user", content: text });
   c.messages.push({ id: aiUid(), role: "user", content: text, at: aiTime(), d: aiDateStr() });
+  c.touched = Date.now();   /* @129 最后活跃时间：会话列表排序与时间标签依据 */
   var botMsg = { id: aiUid(), role: "assistant", content: "", at: aiTime(), d: aiDateStr(), modelName: "", fallback: false };
   c.messages.push(botMsg);
   input.value = ""; aiAutoGrow();
@@ -7975,7 +7976,8 @@ function aiSend() {
     },
     onDone: function (info) {
       botMsg.modelName = info.modelName || botMsg.modelName;
-      botMsg.fallback = botMsg.fallback || !!info.fallback;
+    botMsg.fallback = botMsg.fallback || !!info.fallback;
+      c.touched = Date.now();   /* @129 回复完成时刻 = 最后活跃（跨分钟更准） */
       aiResetSend();
       aiRenderMsgs();
       aiRenderHist();
