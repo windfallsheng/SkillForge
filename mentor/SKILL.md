@@ -136,6 +136,7 @@ disable-model-invocation: true
 @129 补丁（2026-12-24）会话历史改「最近活跃」排序：旧会话有新聊天即置顶（touched 字段，服务端 _review_latest 同步）。版本戳 @128→@129。
 @130 补丁（2026-12-24）会话历史置顶：📌 多会话同时置顶（pinnedAt 字段），置顶组优先（组内最近置顶倒序）+ 非置顶组最近活跃排序。版本戳 @129→@130。
 @131 补丁（2026-12-24）三线一致性审计：reference.html 与 deploy/web/mentor.html 字节级对齐真相源（补 @108/@110/@111/@114 等漏同步），SkillForge 仓库补齐 main.py/refresh.py/user-config 模板。版本戳 @130→@131。
+@133 补丁（2026-12-24）会话抽屉内直接置顶：标题栏新增 📌 按钮（✎ 与 🔍 之间），点一下即置顶/取消置顶当前会话，金色常显 = 已置顶；切换/新建/删除会话自动刷新按钮态，多会话可同时置顶（@130 同源）。版本戳 @132→@133，deploy@1.73.25。
 @132 修复（2026-12-24）卡片标题栏按钮组换行根治：.h-stats flex-basis 0 化（flex 换行判定先于收缩，basis:auto 内容宽会把箭头+全屏按钮挤到第二行；basis:0 后按钮组钉行尾永不换行、徽章组内部自行 wrap）。版本戳 @131→@132。
 
 @104 修复（弹框遮挡 + 原生控件自定义化）：手机端「🛡 管理」下拉被吸顶锚点导航遮挡——@102 的 admin-wrap z-index:51 堆叠上下文困住 adminPop（对外 51 < 锚点导航 60），移动端 z-index 提至 65 并给 adminPop 加按钮 rect 定位（右对齐 + 下方 8px 夹紧视口）；全部 9 个原生 select 包壳 .sel-custom 自定义下拉组件（按钮 + fixed 选项浮层 z-index:500、change 事件同步零改逻辑、MutationObserver 接管动态行、视口夹紧定位），原生 confirm 替换 qdDialog 自定义确认框，number input 隐藏原生增减箭头；修复 MutationObserver 与 textContent 赋值互相触发的主线程死循环（相同值不写 DOM）。版本戳 @103→@104。四处回炉 + Pyxis 仓库。
@@ -218,7 +219,7 @@ disable-model-invocation: true
 
 ## 产物升级（回炉）
 
-看板生成时头部写版本戳 `<meta name="sf-template" content="mentor@131">`（模板升级时递增 @N 并同步 reference.html 与本文档）。用户说「升级谋定/回炉谋定页面」时：扫 `<DIR>` 下 mentor 生成的 html 读版本戳筛旧版（无版本戳或缺少 mentor-id meta 的产物视为 v0 最旧版，一并进清单）→ 列清单（文件/旧版本）→ AskUserQuestion 选全部或部分 → 逐份升级：浅升级（仅 CSS/JS 变化）对旧页替换 `<style>` 块与交互脚本、正文与数据契约不变；深升级（DOM 结构变化）从 reference.html 重建（先备份旧版 `.bak-<时间戳>`，滚动上限：同目录 `mentor.html.bak-*` 只留最近 3 份、超出删旧），**重建必须沿用原页 mentor-id meta 值**（换 ID = 换肤记忆失联），`<DIR>/data/`、`<DIR>/outputs/` 数据文件一概不动。版本递增判定：业务改动（区块/表单/标题体系）、数据格式改动（JSON 字段/存储结构）、页面改动（样式/布局/交互）任一发生即模板升级，版本戳 +1 并同步 reference.html 与本文档，同时在本技能 CHANGELOG.md 记一条（版本/日期/改了什么）；纯措辞润色不 bump。
+看板生成时头部写版本戳 `<meta name="sf-template" content="mentor@133">`（模板升级时递增 @N 并同步 reference.html 与本文档）。用户说「升级谋定/回炉谋定页面」时：扫 `<DIR>` 下 mentor 生成的 html 读版本戳筛旧版（无版本戳或缺少 mentor-id meta 的产物视为 v0 最旧版，一并进清单）→ 列清单（文件/旧版本）→ AskUserQuestion 选全部或部分 → 逐份升级：浅升级（仅 CSS/JS 变化）对旧页替换 `<style>` 块与交互脚本、正文与数据契约不变；深升级（DOM 结构变化）从 reference.html 重建（先备份旧版 `.bak-<时间戳>`，滚动上限：同目录 `mentor.html.bak-*` 只留最近 3 份、超出删旧），**重建必须沿用原页 mentor-id meta 值**（换 ID = 换肤记忆失联），`<DIR>/data/`、`<DIR>/outputs/` 数据文件一概不动。版本递增判定：业务改动（区块/表单/标题体系）、数据格式改动（JSON 字段/存储结构）、页面改动（样式/布局/交互）任一发生即模板升级，版本戳 +1 并同步 reference.html 与本文档，同时在本技能 CHANGELOG.md 记一条（版本/日期/改了什么）；纯措辞润色不 bump。
 
 ## 文档同步自检纪律（维护者必读）
 
