@@ -25,6 +25,7 @@ _COL_MAP = {
     "转股溢价率": "premium_rt", "溢价率": "premium_rt", "premium_rt": "premium_rt",
     "双低": "double_low", "dblow": "double_low",
     "转股价值": "convert_value", "convert_value": "convert_value",
+    "到期税前收益": "ytm", "到期收益率": "ytm", "ytm_rt": "ytm", "ytm": "ytm",
 }
 
 
@@ -70,10 +71,14 @@ def fetch(cb_file: Path, stale_days: int = 7) -> dict:
         missing = [c for c in need if c not in raw.columns]
         if missing:
             raise RuntimeError(f"缺少关键列: {missing}，akshare 上游可能改版")
+        # @125 到期收益率（可选列）：集思录有则带上，供页面轮动排序器多维排序；缺失不 fatal
+        if "ytm" in raw.columns:
+            need.append("ytm")
 
         df = raw[need].copy()
-        for c in ["price", "premium_rt", "double_low"]:
-            df[c] = pd.to_numeric(df[c], errors="coerce")
+        for c in ["price", "premium_rt", "double_low", "ytm"]:
+            if c in df.columns:
+                df[c] = pd.to_numeric(df[c], errors="coerce")
         # 双低缺失时按公式补算：双低 = 价格 + 溢价率 × 100
         df["double_low"] = df["double_low"].fillna(df["price"] + df["premium_rt"] * 100)
         df = df.dropna(subset=["price"]).reset_index(drop=True)

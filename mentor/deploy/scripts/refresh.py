@@ -338,9 +338,9 @@ def main() -> int:
 
     # ── 5.5 大盘指数（A股/港股/美股，新浪轻量源 + BaoStock 备源） ──
     try:
-        idx_list, idx_warns = fetch_indices.fetch()
+        idx_list, idx_vals, idx_warns = fetch_indices.fetch()
     except Exception as e:
-        idx_list, idx_warns = [], [f"指数拉取失败：{e}"]
+        idx_list, idx_vals, idx_warns = [], [], [f"指数拉取失败：{e}"]
     warnings.extend(f"[index] {w}" for w in idx_warns)
 
     # ── 6. 引擎计算 ───────────────────────────────────────
@@ -409,11 +409,30 @@ def main() -> int:
     if warnings:
         health_payload.setdefault("global_warnings", warnings)
 
+    # ── 6.6 转债轮动排行（@125 起）：全量双低排序前 20，供页面轮动排序器多维排序 ──
+    cb_ranking = []
+    try:
+        if cb_file.exists():
+            import pandas as pd
+            _cdf = pd.read_parquet(cb_file)
+            _cols = [c for c in ["code", "name", "price", "premium_rt", "double_low", "ytm"] if c in _cdf.columns]
+            if _cols:
+                _cdf = _cdf[_cols].copy()
+                for _c in ["price", "premium_rt", "double_low", "ytm"]:
+                    if _c in _cdf.columns:
+                        _cdf[_c] = pd.to_numeric(_cdf[_c], errors="coerce")
+                if "double_low" in _cdf.columns:
+                    _cdf = _cdf.sort_values("double_low", na_position="last").head(20)
+                cb_ranking = json.loads(_cdf.to_json(orient="records", force_ascii=False))
+    except Exception:
+        cb_ranking = []
+
     payload = {
         "generated_at": datetime.now().strftime("%Y-%m-%dT%H:%M:%S%z") + "+08:00",
         "source": "RULE",
         "quotes": quotes,
         "market": {"indices": idx_list,
+                   "valuations": idx_vals,
                    "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")},
         "signals": _records(signals),
         "levels": _records(levels),
@@ -422,7 +441,8 @@ def main() -> int:
                       "blocked": risk_statuses.count("blocked"),
                       "observe": risk_statuses.count("observe")},
         "cb": {"candidates": [r for r in _records(cb_sigs) if str(r.get("action", "")).lower() == "buy"],
-               "sells": [r for r in _records(cb_sigs) if str(r.get("action", "")).lower() == "sell"]},
+               "sells": [r for r in _records(cb_sigs) if str(r.get("action", "")).lower() == "sell"],
+               "ranking": cb_ranking},
         "health": health_payload,
         "ai_review": "",
     }

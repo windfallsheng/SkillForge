@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@124">
+<meta name="sf-template" content="mentor@125">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -713,6 +713,20 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
 .mkt-pct.down { color: var(--px-down); background: rgba(74,222,128,.12); }
 .mkt-card.us .mkt-pct.up { color: var(--px-down); background: rgba(74,222,128,.12); }
 .mkt-card.us .mkt-pct.down { color: var(--px-up); background: rgba(248,113,113,.12); }
+/* @125 指数估值带（乐咕乐股宽基 PE 历史分位）+ 转债轮动排行表 + 股息排行 */
+.mkt-ve { margin: 10px 0 2px; padding: 10px 12px; border: 1px solid var(--px-border); border-radius: 10px; background: var(--px-metric-bg); }
+.mkt-ve-title { font-size: .78rem; color: var(--px-muted); margin-bottom: 8px; }
+.mkt-ve-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.mkt-ve-name { flex: 0 0 78px; font-size: .8rem; }
+.mkt-ve-track { flex: 1; position: relative; height: 8px; border-radius: 999px; background: linear-gradient(90deg, #4ade80 0 30%, #d4a72c 30% 70%, #f87171 70% 100%); }
+.mkt-ve-dot { position: absolute; top: -3.5px; width: 15px; height: 15px; border-radius: 50%; background: var(--px-ink); border: 2.5px solid var(--px-acc); transform: translateX(-50%); box-shadow: 0 0 6px rgba(0,0,0,.4); }
+.mkt-ve-val { flex: 0 0 auto; font-size: .76rem; color: var(--px-muted); white-space: nowrap; }
+.cb-rank { margin: 8px 0 10px; }
+.cb-rank .tb th.srt { cursor: pointer; user-select: none; }
+.cb-rank .tb th.srt:hover { color: var(--px-acc); }
+.cb-rank .arrow { opacity: .6; margin-left: 3px; font-size: .7rem; }
+.fa-dy-hot { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: .7rem; border: 1px solid var(--px-warn-border); color: var(--px-warn-text); background: var(--px-warn-bg); }
+.fa-sort-btn.on { border-color: var(--px-acc); color: var(--px-acc); }
 @property --px-bg { syntax: '<color>'; inherits: true; initial-value: #888888; }
 @property --px-card { syntax: '<color>'; inherits: true; initial-value: #888888; }
 @property --px-side { syntax: '<color>'; inherits: true; initial-value: #888888; }
@@ -3803,6 +3817,18 @@ function renderMarket() {
     return '<div class="mkt-group"><div class="mkt-label">' + mk + ' · ' +
       esc(list[0].source || "sina") + '</div><div class="mkt-row">' + cards + '</div></div>';
   }).join("");
+  /* @125 指数估值带：乐咕乐股宽基 PE 历史分位（<30% 低估 / 30-70% 合理 / >70% 高估，越低越便宜） */
+  var vals = (m.valuations || []).filter(function (v) { return v && v.pe != null && v.pe_pct != null; });
+  if (vals.length) {
+    box.innerHTML += '<div class="mkt-ve"><div class="mkt-ve-title">指数估值带（PE 历史分位 · 乐咕乐股，仅参考）</div>' +
+      vals.map(function (v) {
+        var p = Math.max(0, Math.min(100, Number(v.pe_pct)));
+        var zone = p < 30 ? "低估" : (p > 70 ? "高估" : "合理");
+        return '<div class="mkt-ve-row"><span class="mkt-ve-name">' + esc(v.name) + '</span>' +
+          '<span class="mkt-ve-track"><span class="mkt-ve-dot" style="left:' + p.toFixed(1) + '%"></span></span>' +
+          '<span class="mkt-ve-val">PE ' + esc(v.pe) + ' · 分位 ' + p.toFixed(0) + '% · ' + zone + '</span></div>';
+      }).join("") + '</div>';
+  }
   animNums(box);
   loadSparks(box);
   mktDndInit(box);   /* @41 行情卡拖拽排序 */
@@ -4026,6 +4052,7 @@ function histBadge() {
 }
 
 /* 因子打分卡（@22 起）：signals.json · factors —— PE/PB 自身历史分位越低分越高，双因子平均 */
+var faSortDy = false;   /* @125 股息率排行开关（点击统计徽章切换，内存态） */
 function renderFactors() {
   var s = state.sig, box = document.getElementById("fa-body");
   var st = document.getElementById("fa-stats");
@@ -4038,10 +4065,21 @@ function renderFactors() {
   }
   var cnt = { S: 0, A: 0, B: 0, C: 0, D: 0 };
   items.forEach(function (x) { if (cnt[x.grade] != null) cnt[x.grade]++; });
+  /* @125 股息率排行：按 dy 降序（缺失排最后）+ 按钮态 */
+  if (faSortDy) {
+    items = items.slice().sort(function (a, b) {
+      var da = a.dy == null ? -1 : Number(a.dy);
+      var db = b.dy == null ? -1 : Number(b.dy);
+      return db - da;
+    });
+  }
   st.innerHTML = '<span class="h-stat">标的 <b>' + items.length + '</b></span>' +
     ["S", "A", "B", "C", "D"].map(function (g) {
       return cnt[g] ? '<span class="h-stat">' + g + ' <b>' + cnt[g] + '</b></span>' : "";
-    }).join("");
+    }).join("") +
+    '<span class="h-stat act fa-sort-btn' + (faSortDy ? ' on' : '') + '" id="faDyBtn" title="按股息率从高到低排列（缺失排最后）">💧 股息排行</span>';
+  var faDyEl = document.getElementById("faDyBtn");
+  if (faDyEl) faDyEl.addEventListener("click", function () { faSortDy = !faSortDy; renderFactors(); });
   box.innerHTML = items.map(function (x) {
     var q = (s.quotes || {})[String(x.symbol)] || {};
     var kv = "";
@@ -4052,7 +4090,8 @@ function renderFactors() {
     var dir = pct == null ? "" : (pct > 0 ? " pos" : (pct < 0 ? " neg" : ""));
     return '<div class="fa-card">' +
       '<div class="fa-top"><span class="fa-grade ' + esc(x.grade || "—") + '">' + esc(x.grade || "—") + "</span>" +
-      '<span class="fa-name" title="' + esc(x.symbol) + " " + esc(x.name || "") + '">' + esc(x.name || x.symbol) + "</span></div>" +
+      '<span class="fa-name" title="' + esc(x.symbol) + " " + esc(x.name || "") + '">' + esc(x.name || x.symbol) + "</span>" +
+      (faSortDy && x.dy != null && Number(x.dy) >= 4 ? '<span class="fa-dy-hot">高息</span>' : "") + "</div>" +
       '<div class="fa-score">' + (x.score == null ? "—" : '<span data-cu="' + esc(x.score) + '" data-cu-fmt="0">' + esc(x.score) + '</span>') + ' 分</div>' +
       '<div class="fa-kv">' + kv + "</div>" +
       '<div class="fa-note">' + esc(x.note || "") + (pct != null ? ' · 现价 <b class="' + dir + '">' + (pct > 0 ? "+" : "") + pct.toFixed(2) + "%</b>" : "") + "</div></div>";
@@ -4613,6 +4652,44 @@ function renderCB() {
         return '<tr><td>' + esc(r.target_name || r.target_code) + '</td><td>' + esc(r.target_code) +
           '</td><td class="num">' + esc(r.amount) + '</td><td class="reason">' + esc(r.trigger_reason || "") + '</td></tr>';
       }).join("") + '</tbody></table>';
+  }
+  /* @125 转债轮动排序器：全量双低排行前 20，表头点击多维排序（双低/价格/溢价率/到期收益） */
+  var rank = (cb.ranking || []).slice();
+  if (rank.length) {
+    var rkBox = document.createElement("div");
+    rkBox.className = "cb-rank";
+    var sortKey = "double_low", sortAsc = true;
+    function drawRank() {
+      var rows = rank.slice().sort(function (a, b) {
+        var va = a[sortKey], vb = b[sortKey];
+        if (va == null || va === "") return 1;
+        if (vb == null || vb === "") return -1;
+        return sortAsc ? (va - vb) : (vb - va);
+      });
+      rkBox.innerHTML = '<table class="tb"><thead><tr><th>名称</th>' +
+        ["price", "premium_rt", "double_low", "ytm"].map(function (k) {
+          var isKey = sortKey === k;
+          return '<th class="num srt" data-k="' + k + '">' +
+            ({ price: "价格", premium_rt: "溢价率", double_low: "双低", ytm: "到期收益" })[k] +
+            (isKey ? '<span class="arrow">' + (sortAsc ? "▲" : "▼") + "</span>" : "") + "</th>";
+        }).join("") + '</tr></thead><tbody>' + rows.map(function (r) {
+          return '<tr><td>' + esc(r.name || "") + ' <span style="color:var(--px-muted)">' + esc(r.code || "") + '</span></td>' +
+            '<td class="num">' + esc(r.price) + '</td>' +
+            '<td class="num">' + esc(r.premium_rt) + '%</td>' +
+            '<td class="num">' + esc(r.double_low) + '</td>' +
+            '<td class="num">' + (r.ytm != null ? esc(r.ytm) + '%' : "—") + '</td></tr>';
+        }).join("") + '</tbody></table>' +
+        '<div class="hint">轮动排序器：点击表头切换排序（默认双低升序），集思录全量双低排行（需 JSL_COOKIE），仅作选品参考</div>';
+    }
+    drawRank();
+    rkBox.addEventListener("click", function (e) {
+      var th = e.target && e.target.closest ? e.target.closest("th.srt") : null;
+      if (!th) return;
+      var k = th.getAttribute("data-k");
+      if (k === sortKey) sortAsc = !sortAsc; else { sortKey = k; sortAsc = true; }
+      drawRank();
+    });
+    buyTb.parentNode.insertBefore(rkBox, buyTb);
   }
   buyTb.innerHTML = cbTable(cb.candidates, ["候选", "代码", "金额", "理由"]);
   sellTb.innerHTML = cbTable(cb.sells, ["卖出", "代码", "金额", "理由"]);

@@ -11,6 +11,9 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import re
+import threading
+
+import pandas as pd
 
 log = logging.getLogger("core.fetch_indices")
 
@@ -109,10 +112,11 @@ def _baostock_fallback(targets: list[tuple[str, str, str]]) -> list[dict]:
     return out
 
 
-def fetch() -> tuple[list[dict], list[str]]:
-    """返回 (indices, warnings)。
+def fetch() -> tuple[list[dict], list[dict], list[str]]:
+    """返回 (indices, valuations, warnings)。
 
     indices 每项：{code, name, market, price, pct_change, source}，按 _TARGETS 顺序。
+    valuations（@125 起）：宽基指数 PE 历史分位估值带，拉取失败/超时为空列表，不阻塞行情。
     """
     import requests
 
@@ -145,4 +149,61 @@ def fetch() -> tuple[list[dict], list[str]]:
                             "source": got.get("source", "sina-hq")})
         else:
             warnings.append(f"指数 {name}（{code}）无数据")
-    return indices, warnings
+    # @125 指数估值带：乐咕乐股宽基 PE 历史分位（线程沙盒限时，尽力而为）
+    valuations, val_warns = _fetch_valuation_bounded()
+    warnings.extend(val_warns)
+    return indices, valuations, warnings
+
+
+# @125 估值带目标：(乐咕乐股 symbol, 展示代码)——与 _TARGETS 解耦，宽基指数专用
+_VALUATION_TARGETS = [
+    ("沪深300", "000300"),
+    ("中证500", "000905"),
+    ("上证50", "000016"),
+    ("创业板50", "399673"),
+    ("中证1000", "000852"),
+]
+
+
+def _fetch_valuation() -> tuple[list[dict], list[str]]:
+    """拉取宽基指数 PE 历史分位（乐咕乐股 stock_index_pe_lg，静态市盈率口径）。
+
+    逐个指数拉取：失败只跳过该指数；全失败返回空列表。分位 = 当前 PE 在历史序列中的百分位（越低越便宜）。
+    """
+    out: list[dict] = []
+    warns: list[str] = []
+    try:
+        import akshare as ak
+    except Exception as e:
+        return out, [f"指数估值源不可用（akshare 缺失）：{e}"]
+    for name, code in _VALUATION_TARGETS:
+        try:
+            df = ak.stock_index_pe_lg(symbol=name)
+            if df is None or df.empty or "静态市盈率" not in df.columns:
+                warns.append(f"指数估值 {name} 返回空/缺列，跳过")
+                continue
+            s = pd.to_numeric(df["静态市盈率"], errors="coerce").dropna()
+            if s.empty:
+                warns.append(f"指数估值 {name} 无有效 PE，跳过")
+                continue
+            cur = float(s.iloc[-1])
+            pct = float((s <= cur).sum() / len(s) * 100)
+            dstr = None
+            if "日期" in df.columns:
+                dstr = str(df["日期"].iloc[-1])[:10]
+            out.append({"name": name, "code": code, "pe": round(cur, 2),
+                        "pe_pct": round(pct, 1), "date": dstr})
+        except Exception as e:
+            warns.append(f"指数估值 {name} 拉取失败：{str(e)[:120]}")
+    return out, warns
+
+
+def _fetch_valuation_bounded(timeout: float = 60.0) -> tuple[list[dict], list[str]]:
+    """线程沙盒：限时拉估值（akshare 内部请求无超时，须套时限）；超时弃置线程并告警。"""
+    box: dict = {}
+    t = threading.Thread(target=lambda: box.setdefault("v", _fetch_valuation()), daemon=True)
+    t.start()
+    t.join(timeout=timeout)
+    if t.is_alive():
+        return [], [f"指数估值拉取超时（{timeout:.0f}s），本轮跳过估值带"]
+    return box.get("v", ([], []))
