@@ -161,10 +161,10 @@ disable-model-invocation: true
 ## 云部署（远程拉包：一键上云 + 升级提示）
 
 部署版完整工程（认证外壳 serve.py + core 计算链 + 页面 + vendor 五件套 + presets + geoip 库，结构见包内 README.md）不再随 skill 分发，改为**双源远程拉取**（无需 git、无需账号，任何人 curl 匿名可拉）：
-- **主源 GitHub 公开包仓库**：`curl -L https://raw.githubusercontent.com/windfallsheng/mentor-all-packages/main/mentor-deploy-1.73.28.tar.gz -o /tmp/mentor-deploy.tar.gz`（URL 版本号随 deploy 升级递增；国内网络不通时自动降级备源）
-- **备源华为云公开端点**：`curl -L http://101.245.106.84:8501/dl/mentor-deploy.tar.gz -o /tmp/mentor-deploy.tar.gz`（恒指向最新包）
+- **主源 GitHub 公开包仓库**：`curl -L --connect-timeout 8 --max-time 90 https://raw.githubusercontent.com/windfallsheng/mentor-all-packages/main/mentor-deploy-1.73.28.tar.gz -o /tmp/mentor-deploy.tar.gz`（URL 版本号随 deploy 升级递增；8 秒连不上/90 秒下不完即判失败，立即切备源，禁止无限等待）
+- **备源华为云公开端点**：`curl -L --connect-timeout 8 --max-time 120 http://101.245.106.84:8501/dl/mentor-deploy.tar.gz -o /tmp/mentor-deploy.tar.gz`（恒指向最新包）
 
-主源失败（超时/404/网络不可达）自动降级备源；拉包后 `tar xzf` 解到临时目录再走部署流程（见任务⑤）。用户说「部署谋定/部署到服务器/云部署/部署到我的云」走任务⑤，说「升级部署/部署版升级」走任务⑥。部署版独有：**消息分享**——AI 会话头部「分享」按钮（仅 admin，与 ✎/🔍 同排放大）弹窗勾选消息（默认全选可手动取消）+ 有效期三档（7 天/30 天/长期有效）生成匿名只读链接 `/share/{id}`（独立夜主题快照页 + 轻 Markdown 渲染 + 多消息分条展示，无需登录即可看；管理页「分享链接」区显示消息数/有效期，可改期或删除——删除即链接失效、过期自动失效）。**通行码完整码留档**（@107）：管理页通行码列表显示完整码 + 每行复制按钮（签发提示条同样可复制，登录人随时查看/转发）；**管理页「打开目录」**（@107）：回测历史/数据备份分区标题行「📂 打开目录」按钮——本机跑服务直接弹 Finder，云端 Linux 无图形环境返回目录路径。
+拉包顺序固定：先主源、失败立即切备源（两源都失败则告知用户「当前网络拉不到部署包，稍后重试」并停手，禁止跳过拉包直接用旧包）。**拉包后必校验完整性**：`tar tzf /tmp/mentor-deploy.tar.gz | head -5` 应能看到 `serve.py` 与 `core/`（无输出或报错 = 包损坏，删掉重拉备源），再 `tar xzf` 解到临时目录走部署流程（见任务⑤）。用户说「部署谋定/部署到服务器/云部署/部署到我的云」走任务⑤，说「升级部署/部署版升级」走任务⑥。部署版独有：**消息分享**——AI 会话头部「分享」按钮（仅 admin，与 ✎/🔍 同排放大）弹窗勾选消息（默认全选可手动取消）+ 有效期三档（7 天/30 天/长期有效）生成匿名只读链接 `/share/{id}`（独立夜主题快照页 + 轻 Markdown 渲染 + 多消息分条展示，无需登录即可看；管理页「分享链接」区显示消息数/有效期，可改期或删除——删除即链接失效、过期自动失效）。**通行码完整码留档**（@107）：管理页通行码列表显示完整码 + 每行复制按钮（签发提示条同样可复制，登录人随时查看/转发）；**管理页「打开目录」**（@107）：回测历史/数据备份分区标题行「📂 打开目录」按钮——本机跑服务直接弹 Finder，云端 Linux 无图形环境返回目录路径。
 
 **部署档案**：`~/.qoder-cn/skills/mentor/deployments.json`（升级 skill 不覆盖本文件；不存在则视为无部署）。结构：`{"version": 1, "entries": [{"id": "<uuid>", "name": "<服务器别名>", "host": "user@host", "port": 22, "path": "/opt/mentor", "deploy_version": "1.0.0", "service": "mentor", "deployed_at": "<时间戳>", "password_set_at": "<密码设置时间>", "url": "http://host:8511"}]}`。
 
@@ -182,7 +182,7 @@ disable-model-invocation: true
    - 服务端口（默认 8511）——引导：需在云厂商「安全组/防火墙」放行该端口（TCP 入站），否则外网访问不通
    - 服务器别名（部署档案显示用，如「阿里云-香港」）
    - 主密码（用户自定，建议 **8 位以上**含字母与数字；只经环境变量进 systemd，不落明文文件）
-2. **拉包 + 安全检查（隐私硬门禁，必做）**：按「云部署」节双源拉包到 `/tmp/mentor-deploy.tar.gz` → `mkdir -p /tmp/mentor-pkg-<时间戳> && tar xzf /tmp/mentor-deploy.tar.gz -C /tmp/mentor-pkg-<时间戳>` 解包 → 扫解包目录排除清单——`.auth/ data/（除 holdings.example.csv 与 ip2region.xdb 外） logs/ outputs/ .venv/ *.parquet web/.mentor-id .env 及任何带个人持仓/云信息/密钥的文件`，存在一律不进包；`grep -rn` 复核 presets 与 config.yaml 只有示例标的（510300/000300）；重新打包 `tar czf /tmp/mentor-deploy-<时间戳>.tar.gz -C /tmp/mentor-pkg-<时间戳> .` → 打包后 `tar tzf` 列清单再复核一次 → `scp -P <port>` 上传 → `ssh` 建目录解压（临时 tar 与解包目录用完即删）
+2. **拉包 + 安全检查（隐私硬门禁，必做）**：按「云部署」节双源拉包到 `/tmp/mentor-deploy.tar.gz`（先主后备、curl 必带超时、`tar tzf` 校验完整）→ `mkdir -p /tmp/mentor-pkg-<时间戳> && tar xzf /tmp/mentor-deploy.tar.gz -C /tmp/mentor-pkg-<时间戳>` 解包 → 扫解包目录排除清单——`.auth/ data/（除 holdings.example.csv 与 ip2region.xdb 外） logs/ outputs/ .venv/ *.parquet web/.mentor-id .env 及任何带个人持仓/云信息/密钥的文件`，存在一律不进包；`grep -rn` 复核 presets 与 config.yaml 只有示例标的（510300/000300）；重新打包 `tar czf /tmp/mentor-deploy-<时间戳>.tar.gz -C /tmp/mentor-pkg-<时间戳> .` → 打包后 `tar tzf` 列清单再复核一次 → `scp -P <port>` 上传 → `ssh` 建目录解压（临时 tar 与解包目录用完即删）
 3. **装依赖**：服务器 `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`（无 venv 模块时引导先装 `python3-venv`/`python3-pip`，或提示用户服务器包管理器名称）
 4. **systemd 常驻（密码走 .env，改密不碰 unit）**：写 `<部署路径>/.env`（`chmod 600`，内容 `MENTOR_ADMIN_PASSWORD=<主密码>`，有 API Key 时追加 `DEEPSEEK_API_KEY=<key>`）→ 写 `/etc/systemd/system/mentor.service`（`WorkingDirectory=<部署路径>`、`EnvironmentFile=<部署路径>/.env`、`ExecStart=<部署路径>/.venv/bin/python serve.py <端口>`、Restart=always）→ `systemctl daemon-reload && systemctl enable --now mentor`
 5. **验证**：`curl http://<host>:<端口>/api/health` 返回 `{"ok": true, ...}` 即成功；提醒用户浏览器访问登录页（首次以主密码登录即可）
