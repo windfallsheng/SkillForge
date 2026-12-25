@@ -1,3 +1,10 @@
+## deploy@1.73.37（2026-12-25）主页刷新主题零闪烁（首帧主题提前到 head）
+- 主题初始化脚本从 body 中部提前到 <head>（CSS 之后、vendor 脚本之前）：刷新时 body 首帧直接是用户保存的主题，不再「先默认夜金深色 → 再切回用户主题」闪烁
+- 极简无 DOM 依赖（读 localStorage mentor-theme → 白名单校验 → data-theme + theme-instant 零过渡），body 内原主题块保留（幂等重复执行无副作用）
+- 浏览器实测：mint 浅色 ×3、bull-red 深色 ×2 双向刷新，首帧均为目标主题、无中间态、控制台无主题脚本错误
+- 登录页/管理页等二级页主题脚本本就在 head（@139 已修），本次无回归
+- 页面戳 mentor@139→@140
+
 ## deploy@1.73.36（2026-12-25）admin 页完整恢复：底栏悬浮 + 主题同步 + 操作列居中 + 分享 v2
 - 底栏悬浮卡片修复：actions 移出 card + 入场动画 both→backwards（消除 transform containing block 使 fixed 失效的根因）——底栏真悬浮不随页面滚动；触底阻尼回弹 barPulse、多层阴影（顶投影 + 环境光）、内容区底部留白 116px 防遮挡
 - 主题同步：七套主题补 --thead-bg（表头/滑块底色随主题变色，此前恒为透明）、登录/管理/分享/404 页五层科技氛围背景（网格/星点/扫描线/光带全部 color-mix 随主题强调色）、body/card/th 跨主题过渡
