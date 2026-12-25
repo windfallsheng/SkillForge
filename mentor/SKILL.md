@@ -162,7 +162,7 @@ disable-model-invocation: true
 ## 云部署（远程拉包：一键上云 + 升级提示）
 
 部署版完整工程（认证外壳 serve.py + core 计算链 + 页面 + vendor 五件套 + presets + geoip 库，结构见包内 README.md）不再随 skill 分发，改为**双源远程拉取**（无需 git、无需账号，任何人 curl 匿名可拉）：
-- **主源 GitHub 公开包仓库**：`curl -L --connect-timeout 8 --max-time 90 https://raw.githubusercontent.com/windfallsheng/mentor-all-packages/main/mentor-deploy-1.73.49.tar.gz -o /tmp/mentor-deploy.tar.gz`（URL 版本号随 deploy 升级递增；8 秒连不上/90 秒下不完即判失败，立即切备源，禁止无限等待）
+- **主源 GitHub 公开包仓库**：`curl -L --connect-timeout 8 --max-time 90 https://raw.githubusercontent.com/windfallsheng/mentor-all-packages/main/mentor-deploy-1.73.50.tar.gz -o /tmp/mentor-deploy.tar.gz`（URL 版本号随 deploy 升级递增；8 秒连不上/90 秒下不完即判失败，立即切备源，禁止无限等待）
 - **备源华为云公开端点**：`curl -L --connect-timeout 8 --max-time 120 http://101.245.106.84:8501/dl/mentor-deploy.tar.gz -o /tmp/mentor-deploy.tar.gz`（恒指向最新包）
 
 拉包顺序固定：先主源、失败立即切备源（两源都失败则告知用户「当前网络拉不到部署包，稍后重试」并停手，禁止跳过拉包直接用旧包）。**拉包后必校验完整性**：`tar tzf /tmp/mentor-deploy.tar.gz | head -5` 应能看到 `serve.py` 与 `core/`（无输出或报错 = 包损坏，删掉重拉备源），再 `tar xzf` 解到临时目录走部署流程（见任务⑤）。用户说「部署谋定/部署到服务器/云部署/部署到我的云」走任务⑤，说「升级部署/部署版升级」走任务⑥。部署版独有：**消息分享**——AI 会话头部「分享」按钮（仅 admin，与 ✎/🔍 同排放大）弹窗勾选消息（默认全选可手动取消）+ 有效期三档（7 天/30 天/长期有效）生成匿名只读链接 `/share/{id}`（独立夜主题快照页 + 轻 Markdown 渲染 + 多消息分条展示，无需登录即可看；管理页「分享链接」区显示消息数/有效期，可改期或删除——删除即链接失效、过期自动失效）。**通行码完整码留档**（@107）：管理页通行码列表显示完整码 + 每行复制按钮（签发提示条同样可复制，登录人随时查看/转发）；**管理页「打开目录」**（@107）：回测历史/数据备份分区标题行「📂 打开目录」按钮——本机跑服务直接弹 Finder，云端 Linux 无图形环境返回目录路径。**访客权限分组**（@150，只读 + 模块级可见性）：管理页「🔑 权限分组」区预置 4 档角色（完整查看/组合展示/行情速览/极简）+ 自定义分组勾选 9 大模块（大盘行情/行情快照/因子打分卡/今日信号/AI 提示/持仓组合/网格阶梯/转债双低/数据健康）任意组合，预置组可改不可删；访客码/二维码签发时选择分组；改动分组即时对已登录访客生效（无需重签）；访客所见即所属（前端区块隐藏 + 后端数据门控双重防护，越权数据返回空结构）；管理页/签发/审计等主人功能不受分组影响。
