@@ -2,6 +2,11 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N` 写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（Pyxis 仓库 mentor-deploy/）独立记 `## deploy@X.Y.Z` 条目（skill 包根 deploy-version 文件为版本自检锚点）。
 
+## deploy@1.73.60（2026-12-25）变量名正名：--tx/--acc 别名指向 --text/--accent
+- 根因：admin 页主题系统正名是 --text/--accent，历史代码多处误用 --tx/--acc（双 Tab 选中背景、恢复码区文字/边框、QR 弹窗高亮），变量未定义 → 选中 Tab 背景整段失效（白底白字/深底深字隐形）；前两版只修了 color-mix 兼容性没修变量名
+- 修复：_THEME_CSS 补别名 `--tx:var(--text); --acc:var(--accent);`（CSS 自定义属性引用时解析，随主题联动），一行修好全部误用点；Browser 实测 paper 主题选中 Tab = 蓝色实底白字、未选中 = 浅蓝底深字、搜索框占位清晰
+- 冒烟 220/220：新增 [15l] 断言组（别名定义/渲染结果/选中背景引用/恢复码区），全量回归全绿
+
 ## deploy@1.73.59（2026-12-25）双 Tab 选中态隐形修复：移除 color-mix 改主题手写变量
 - 问题：1.73.58 的 Tab 样式用 color-mix() 计算描边/浅底/选中渐变，旧 iOS Safari 与部分 WebView 不支持该函数 → 选中背景整段失效，白字白底「访问与安全」几乎隐形
 - 修复：七套主题手写 --acc-line（描边）/ --acc-soft（浅底）/ --acc-tx（选中文字色）变量，全部 rgba 固定值零计算；选中态 = 主题色实底 + 高对比文字（亮底主题白字 / 暗底主题深字）+ inset 高光；徽章同步改半透明白底
