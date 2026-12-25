@@ -2,6 +2,14 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N` 写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（Pyxis 仓库 mentor-deploy/）独立记 `## deploy@X.Y.Z` 条目（skill 包根 deploy-version 文件为版本自检锚点）。
 
+## deploy@1.73.51（2026-12-25）权限全面复审加固：XSS 反射转义 + 分组删除 fail-closed + PUT 校验补全
+- 反射型 XSS 修复：登录页 err/locked、恢复页 err、管理页 msg 查询串反射此前直插 HTML 未转义，手工构造链接可在未登录页执行任意脚本（钓鱼/内网探测面）；三处统一 html.escape（管理页 _issue_guest 直传的受信 HTML 不经查询串路径，不受影响）
+- 权限分组删除 fail-closed：删除分组后引用该组的在线访客此前回退「完整查看」（权限不降反升），现回退「极简」；session_group 无槽同样按未知组处理；签发侧（通行码/二维码）校验分组存在，未知组 422 拒绝
+- PUT 结构校验补全：ALLOWED_PUT 中 watchlist.json/simulations.json 此前无 _validate 分支可写入任意 JSON，补 items 数组校验
+- api/ai/models 与 chats 同门控：ai 模块不在 scope 的访客组返回空模型清单（此前 chats 空但 models 仍全量可见，信息面不一致）
+- 恢复码尝试限速表窗口滑过清空 key，防长期运行内存缓增
+- 冒烟 138/138：新增 [15e] 权限加固 10 项断言（XSS 转义×3 / 模型门控×2 / PUT 校验×2 / 未知组签发 422 / 删组回退极简×2）与全量回归
+
 ## deploy@1.73.50（2026-12-25）管理页双 tab 分组 + 状态徽章
 - 管理页 9 个区块按「访问与安全」（默认）与「数据与历史」两组 tab 切换，告别单页超长滚动；/admin#data hash 直达数据 tab，数据侧操作（删除回测/打开目录/分享改期）回跳自动落数据 tab
 - 两个 tab 标签带状态徽章：安全 tab 常显访客会话数、24h 失败攻击数 >0 亮红，数据 tab 活跃分享数 >0 亮青——停在哪边都能一眼看到另一边有没有情况
