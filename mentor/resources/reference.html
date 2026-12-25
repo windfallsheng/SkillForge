@@ -2245,8 +2245,8 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
     </div>
     <div class="statusbar" id="statusbar">
       <span class="bd flat" id="st-mkt" title="A股交易时段状态（本地时间判断，节假日以官方公告为准）">市场 —</span>
-      <span class="bd flat clickable" id="st-sig" title="今日信号买卖计数——点击跳转到信号区块">信号 —</span>
-      <span class="bd flat" id="st-gate" title="点击打开风控中心">风控 —</span>
+      <span class="bd flat clickable" id="st-sig" data-mod="sig" title="今日信号买卖计数——点击跳转到信号区块">信号 —</span>
+      <span class="bd flat" id="st-gate" data-mod="risk" title="点击打开风控中心">风控 —</span>
       <nav class="preset-seg" id="st-preset" aria-label="方案分段切换" title="切换方案：预置参数快照（写前自动备份，切换后需重新刷新信号）">
         <span class="preset-seg-label">方案</span>
         <div class="preset-seg-track" id="presetSegTrack"></div>
@@ -2362,19 +2362,19 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
 <div class="dock">
   <div class="skin-panel" id="skinPanel"></div>
   <button class="dock-btn" id="cfgBtn" title="参数配置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1-2.8 2.8-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21h-4v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1-2.8-2.8.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3v-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1 2.8-2.8.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3h4v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1 2.8 2.8-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1h.2v4h-.2a1.6 1.6 0 0 0-1.5 1z"/><circle cx="12" cy="12" r="3" fill="none"/></svg><span>参数</span></button>
-  <button class="dock-btn" id="holdBtn" title="持仓回填"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16.5 14.8h2M16.5 17.5h2"/></svg><span>持仓</span></button>
-  <button class="dock-btn" id="watchBtn" title="关注池：盯着还没买的标的（行情/因子/阶梯预览都覆盖）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5c3.8 0 6.9 2.7 8 6.5-1.1 3.8-4.2 6.5-8 6.5s-6.9-2.7-8-6.5c1.1-3.8 3.2-6.5 8-6.5z"/><circle cx="12" cy="11" r="2.4"/></svg><span>关注</span></button>
-  <button class="dock-btn" id="simBtn" title="情景试算：买入价/数量 → 档位成交表 + 区间收益矩阵 + 风控红线（纯本地计算）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 16V8M12 16V8M16 16v-5"/></svg><span>试算</span></button>
+  <button class="dock-btn" id="holdBtn" data-mod="pos" title="持仓回填"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16.5 14.8h2M16.5 17.5h2"/></svg><span>持仓</span></button>
+  <button class="dock-btn" id="watchBtn" data-mod="watch" title="关注池：盯着还没买的标的（行情/因子/阶梯预览都覆盖）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5c3.8 0 6.9 2.7 8 6.5-1.1 3.8-4.2 6.5-8 6.5s-6.9-2.7-8-6.5c1.1-3.8 3.2-6.5 8-6.5z"/><circle cx="12" cy="11" r="2.4"/></svg><span>关注</span></button>
+  <button class="dock-btn" id="simBtn" data-mod="calc" title="情景试算：买入价/数量 → 档位成交表 + 区间收益矩阵 + 风控红线（纯本地计算）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 16V8M12 16V8M16 16v-5"/></svg><span>试算</span></button>
   <button class="dock-btn" id="skinBtn" title="换肤"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2.2-.8 2.2-1.8 0-1.4-1-2-1-3.3 0-1.2 1-1.9 2.3-1.9h1.3a2.6 2.6 0 0 0 2.6-2.6c0-4.1-3.3-7.4-7.4-7.4z"/><circle cx="7.8" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="10.6" cy="7.4" r="1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="7.2" r="1" fill="currentColor" stroke="none"/></svg><span>换肤</span></button>
   <button class="dock-btn" id="refreshBtn" title="刷新信号：重跑计算链拉最新行情"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 5v5h-5"/><path d="M3.5 12a8.5 8.5 0 0 1 14.6-6L20.5 9"/><path d="M3.5 19v-5h5"/><path d="M20.5 12a8.5 8.5 0 0 1-14.6 6L3.5 15"/></svg><span>刷新</span></button>
-  <button class="dock-btn" id="backtestBtn" title="网格回测：重放历史行情出压力测试报告"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3.5v17h17.5"/><path d="M7 15.5l3.5-4 3 2.5 4.5-6"/><circle cx="7" cy="15.5" r="1" fill="currentColor" stroke="none"/><circle cx="17.5" cy="8" r="1" fill="currentColor" stroke="none"/></svg><span>回测</span></button>
-    <button class="dock-btn" id="histBtn" title="历史中心：聚合回测 / 信号 / 试算记录（AI 会话历史在抽屉内）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>历史</span></button>
-  <button class="dock-btn" id="expBtn" title="导出备份：全部数据 JSON 合成一个文件下载"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11"/><path d="M7 10.5l5 5 5-5"/><path d="M4 17.5v2a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg><span>导出</span></button>
-  <button class="dock-btn" id="impBtn" title="导入恢复：选备份文件校验后写回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17.5v-11"/><path d="M7 10.5l5-5 5 5"/><path d="M4 17.5v2a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg><span>导入</span></button>
+  <button class="dock-btn" id="backtestBtn" data-mod="bt" title="网格回测：重放历史行情出压力测试报告"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3.5v17h17.5"/><path d="M7 15.5l3.5-4 3 2.5 4.5-6"/><circle cx="7" cy="15.5" r="1" fill="currentColor" stroke="none"/><circle cx="17.5" cy="8" r="1" fill="currentColor" stroke="none"/></svg><span>回测</span></button>
+    <button class="dock-btn" id="histBtn" data-mod="hist" title="历史中心：聚合回测 / 信号 / 试算记录（AI 会话历史在抽屉内）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>历史</span></button>
+  <button class="dock-btn" id="expBtn" data-mod="backup" title="导出备份：全部数据 JSON 合成一个文件下载"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11"/><path d="M7 10.5l5 5 5-5"/><path d="M4 17.5v2a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg><span>导出</span></button>
+  <button class="dock-btn" id="impBtn" data-mod="backup" title="导入恢复：选备份文件校验后写回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17.5v-11"/><path d="M7 10.5l5-5 5 5"/><path d="M4 17.5v2a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg><span>导入</span></button>
   <input type="file" id="impFile" accept=".json,application/json" style="display:none">
 </div>
 <!-- @28 AI 会话球独立悬浮：默认右下角（坞栏已上提避让），可拖拽、松手自动吸附左右边缘 -->
-<button class="ai-fab" id="aiFab" type="button" title="谋定助手（AI 会话，按住可拖动，松手吸附左右边）" aria-label="打开 AI 会话">
+<button class="ai-fab" id="aiFab" type="button" data-mod="chat" title="谋定助手（AI 会话，按住可拖动，松手吸附左右边）" aria-label="打开 AI 会话">
   <svg viewBox="0 0 24 24" fill="none"><path class="ai-bubble" d="M8.4 7.2h7.2a3.4 3.4 0 0 1 3.4 3.4v3.8a3.4 3.4 0 0 1-3.4 3.4H8.4a3.4 3.4 0 0 1-3.4-3.4v-3.8a3.4 3.4 0 0 1 3.4-3.4z"/><path class="ai-bubble" d="M3.2 9.5h1.8a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3.2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"/><path class="ai-bubble" d="M19 9.5h1.8a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H19a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"/><path class="ai-star ai-ant" d="M11.3 2.8h1.4v4.4h-1.4z"/><circle class="ai-star-sm ai-ant-ball" cx="12" cy="2.1" r="1.35"/><circle class="ai-star ai-eye" cx="9.35" cy="11.05" r="1.3"/><circle class="ai-star ai-eye" cx="14.65" cy="11.05" r="1.3"/><path class="ai-star ai-mouth" d="M10.05 14.25h3.9a.7.7 0 0 1 .7.7 2.15 2.15 0 0 1-5.3 0 .7.7 0 0 1 .7-.7z"/><path class="ai-spark" d="M19 1.5c.56 1.46 1.18 2.08 2.68 2.64-1.5.56-2.12 1.18-2.68 2.64-.56-1.46-1.18-2.08-2.68-2.64 1.5-.56 2.12-1.18 2.68-2.64z"/></svg>
   <span class="ai-fab-dot" id="aiFabDot"></span>
 </button>
@@ -3005,6 +3005,7 @@ if (READONLY) {
   }
 }
 /* @150 访客权限分组：mentor-scope 列出的模块可见，其余隐藏（admin 注入 "*" 全放行；本地版无此 meta 自动跳过） */
+/* @1.73.58 工具入口（关注池/持仓/试算/历史/回测/导入导出/风控/AI 悬浮球）按 data-mod 隐藏：多值任一允许即显示 */
 (function () {
   var MS = document.querySelector('meta[name="mentor-scope"]');
   if (!MS || MS.content === "*") return;
@@ -3012,6 +3013,11 @@ if (READONLY) {
   document.querySelectorAll("main.grid > section.card").forEach(function (s) {
     var key = s.id.replace(/^sec-/, "");
     if (allowed.indexOf(key) === -1) s.style.display = "none";
+  });
+  document.querySelectorAll("[data-mod]").forEach(function (el) {
+    var mods = el.getAttribute("data-mod").split(",");
+    var vis = mods.some(function (m) { return allowed.indexOf(m) !== -1; });
+    if (!vis) el.style.display = "none";
   });
 })();
 /* ── 刷新按钮：异步化（POST 立即返回 202 后台跑，轮询 status，跑完自动重载） ── */
