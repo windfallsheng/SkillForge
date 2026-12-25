@@ -2,6 +2,12 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N` 写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（Pyxis 仓库 mentor-deploy/）独立记 `## deploy@X.Y.Z` 条目（skill 包根 deploy-version 文件为版本自检锚点）。
 
+## deploy@1.73.48（2026-12-25）权限全面审查修复：路径穿越防护 + 回测报告 h 门控 + AI 解读字段剥离
+- 路径穿越纵深防御：do_GET 开头拒绝含 .. 段的请求路径（此前 assets/../config.yaml 可被已登录访客穿越读取根目录敏感文件，如 config.yaml 的 AI provider 密钥）
+- 回测报告越权读修复：outputs/*.html（回测报告与历史快照）与 outputs/assets/（报告渲染资源）纳入 h 模块门控——访客组无 h 模块时 403，与 backtest-history.json 一致（此前 portfolio/minimal 等组访客可直读含持仓与资金数据的报告）
+- AI 解读字段剥离：outputs/signals.json 对「signals 可见但 ai 不可见」的访客组剥离 ai_review 隔离字段（此前 portfolio 组访客可读到完整 AI 解读文本）
+- 冒烟 102/102：新增 [15] 权限深度审计 13 项断言（穿越 404×3 / 回测报告 403×2+200×3 / ai_review 剥离×3 / minimal 空结构 / 未登录 302）；Browser 验证访客只读视图（写按钮全隐藏 + 区块按组隐藏 + 访客只读徽章）
+
 ## deploy@1.73.47（2026-12-25）登录 Tab 重设计：凹槽容器 + 金色浮起滑块滑动动画 + 语义图标
 - 分段控制器质感升级（参考业内精致做法，融入夜空金主题）：容器改深色凹槽（inset 内阴影下沉感 + 底部微弱高光 + 12px 圆角），选中项改为独立金色浮起滑块（#fde79b→#eab308→#c78a06 垂直渐变 + 金色光晕投影 + 顶部内高光），不再是平铺背景
 - 切换平滑滑动：滑块由 ::before 伪元素驱动 transform 过渡（0.34s cubic-bezier(.5,.1,.2,1)），点击后金色块滑向另一侧而非瞬间跳变；两侧显式 translateX(0)/translateX(100%+gap) 保证全浏览器可插值；reduced-motion 关动画
