@@ -1,3 +1,9 @@
+## deploy@1.73.36（2026-12-25）admin 页完整恢复：底栏悬浮 + 主题同步 + 操作列居中 + 分享 v2
+- 底栏悬浮卡片修复：actions 移出 card + 入场动画 both→backwards（消除 transform containing block 使 fixed 失效的根因）——底栏真悬浮不随页面滚动；触底阻尼回弹 barPulse、多层阴影（顶投影 + 环境光）、内容区底部留白 116px 防遮挡
+- 主题同步：七套主题补 --thead-bg（表头/滑块底色随主题变色，此前恒为透明）、登录/管理/分享/404 页五层科技氛围背景（网格/星点/扫描线/光带全部 color-mix 随主题强调色）、body/card/th 跨主题过渡
+- 操作列左右居中：全部表格操作列恢复 td.op-cell/th.op-cell 水平居中（通行码/分享/回测/备份各表）
+- 功能遗漏全面恢复：复制通行码按钮 + 脱敏眼睛切换、改期自定义下拉（sel-custom）、目录路径徽章/打开目录（_dir_action/_open_in_host）、AJAX 行操作（改期/吊销不刷新整页 + 按钮成功失败闪烁 + 有效期单元格脉冲）、签发通行码 8 档有效期下拉、分享 v2 协议（多消息快照 + ttl 7d/30d/forever + 消息数列 + 改期 + 过期页 404）、回测操作列合并、已失效码清除
+- 隐藏回归修复：auth.py issue_guest 名额按生效码计数但追加基于全量清单（否则吊销/过期留档整批写丢）；_revoke_guest 恢复 JSON 协议（AJAX 吊销此前返回整页 HTML）
 # CHANGELOG · 谋定（mentor）
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N` 写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（Pyxis 仓库 mentor-deploy/）独立记 `## deploy@X.Y.Z` 条目（skill 包根 deploy-version 文件为版本自检锚点）。
