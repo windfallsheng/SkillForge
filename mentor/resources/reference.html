@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@138">
+<meta name="sf-template" content="mentor@139">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -2339,7 +2339,7 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
   <footer class="site-foot">
     <span class="bd flat" id="st-src">—</span>
     <span class="foot-note">行情：新浪 + BaoStock 备源 · 因子：乐咕乐股 · 分时：腾讯。页面仅供个人记录与决策参考，不构成投资建议；投资有风险，入市需谨慎。</span>
-    <span class="foot-ver">谋定 mentor@99</span>
+    <span class="foot-ver">谋定 mentor@139</span>
   </footer>
 </div>
 
@@ -6920,6 +6920,61 @@ var CLOUD = !!document.querySelector('meta[name="mentor-role"]');
 var CLOUD_RO = (function () {
   var m = document.querySelector('meta[name="mentor-role"]');
   return !!(m && String(m.getAttribute("content") || "").trim() === "guest");
+})();
+/* @139 访客只读强化：AI 会话操作与业务写入口统一禁用。
+   历史中心的删除/恢复等此前已按 CLOUD_RO 隐藏；此处补齐首页写入口 + AI 抽屉只读。
+   服务端同时兜底（api/chat、api/ai/chats POST、PUT data/*.json、api/refresh 等均 403）。 */
+(function () {
+  if (!CLOUD_RO) return;
+  document.documentElement.classList.add("guest-ro");
+  function hide(id) { var el = document.getElementById(id); if (el) { el.style.display = "none"; } }
+  function dis(id) { var el = document.getElementById(id); if (el) { el.disabled = true; el.title = "访客只读"; } }
+  /* Dock 写入口：参数/持仓/导入/刷新/回测（试算与历史中心只读保留） */
+  ["cfgBtn", "holdBtn", "impBtn", "refreshBtn", "backtestBtn"].forEach(hide);
+  /* 配置弹框：保存/方案切换/另存/编辑/删除/添加标的禁用（参数可看不可改） */
+  ["cfgSave", "presetSwitch", "presetSave", "presetEdit", "presetDel", "cfgAddTgt"].forEach(dis);
+  /* 持仓弹框：添加/保存禁用 */
+  ["holdAdd", "holdSave"].forEach(dis);
+  /* 关注池：添加/保存禁用 */
+  ["watchAdd", "watchSave"].forEach(dis);
+  /* 风控中心：另存模板禁用 */
+  dis("riskSave");
+  /* 弹框内输入全部禁用（纯展示） */
+  ["watchMask", "holdMask", "cfgMask", "presetMask"].forEach(function (id) {
+    var m = document.getElementById(id);
+    if (!m) return;
+    m.querySelectorAll("input, select, textarea").forEach(function (el) { el.disabled = true; });
+  });
+  /* AI 抽屉只读：输入禁用、写类按钮隐藏（会话历史仍可浏览） */
+  var aiInput = document.getElementById("aiInput");
+  if (aiInput) { aiInput.disabled = true; aiInput.placeholder = "访客只读：只能查看会话历史"; }
+  ["aiSendBtn", "aiNewChatBtn", "aiClearBtn", "aiRenameBtn", "aiPinBtn", "aiShareBtn", "aiModelsBtn"].forEach(hide);
+  /* 动态生成的写按钮统一拦截（捕获阶段兜底：关注行删除/加持仓、持仓行删除、
+     风控模板应用/删除、会话删除/置顶、方案分段切换） */
+  var blockSel = [
+    "#watch-items .rm", "#hold-positions .rm", "[data-act='hold']",
+    "#risk-list [data-risk-apply]", "#risk-list [data-risk-del]",
+    "[data-hdel]", "[data-hpin]", "[data-preset]"
+  ].join(", ");
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest(blockSel)) {
+      e.stopPropagation();
+      e.preventDefault();
+      toast("访客只读，无法执行此操作", false);
+    }
+  }, true);
+  /* 会话双击重命名拦截（单击切换保留） */
+  document.addEventListener("dblclick", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest(".ai-hist-item")) {
+      e.stopPropagation();
+      e.preventDefault();
+      toast("访客只读，无法重命名会话", false);
+    }
+  }, true);
 })();
 var _mrMeta = document.querySelector('meta[name="mentor-role"]');
 var IS_ADMIN = !!(CLOUD && _mrMeta && _mrMeta.content === "admin");

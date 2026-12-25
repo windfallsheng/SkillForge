@@ -226,7 +226,7 @@ disable-model-invocation: true
 
 ## 产物升级（回炉）
 
-看板生成时头部写版本戳 `<meta name="sf-template" content="mentor@138">`（模板升级时递增 @N 并同步 reference.html 与本文档）。用户说「升级谋定/回炉谋定页面」时：扫 `<DIR>` 下 mentor 生成的 html 读版本戳筛旧版（无版本戳或缺少 mentor-id meta 的产物视为 v0 最旧版，一并进清单）→ 列清单（文件/旧版本）→ AskUserQuestion 选全部或部分 → 逐份升级：浅升级（仅 CSS/JS 变化）对旧页替换 `<style>` 块与交互脚本、正文与数据契约不变；深升级（DOM 结构变化）从 reference.html 重建（先备份旧版 `.bak-<时间戳>`，滚动上限：同目录 `mentor.html.bak-*` 只留最近 3 份、超出删旧），**重建必须沿用原页 mentor-id meta 值**（换 ID = 换肤记忆失联），`<DIR>/data/`、`<DIR>/outputs/` 数据文件一概不动。版本递增判定：业务改动（区块/表单/标题体系）、数据格式改动（JSON 字段/存储结构）、页面改动（样式/布局/交互）任一发生即模板升级，版本戳 +1 并同步 reference.html 与本文档，同时在本技能 CHANGELOG.md 记一条（版本/日期/改了什么）；纯措辞润色不 bump。
+看板生成时头部写版本戳 `<meta name="sf-template" content="mentor@139">`（模板升级时递增 @N 并同步 reference.html 与本文档）。用户说「升级谋定/回炉谋定页面」时：扫 `<DIR>` 下 mentor 生成的 html 读版本戳筛旧版（无版本戳或缺少 mentor-id meta 的产物视为 v0 最旧版，一并进清单）→ 列清单（文件/旧版本）→ AskUserQuestion 选全部或部分 → 逐份升级：浅升级（仅 CSS/JS 变化）对旧页替换 `<style>` 块与交互脚本、正文与数据契约不变；深升级（DOM 结构变化）从 reference.html 重建（先备份旧版 `.bak-<时间戳>`，滚动上限：同目录 `mentor.html.bak-*` 只留最近 3 份、超出删旧），**重建必须沿用原页 mentor-id meta 值**（换 ID = 换肤记忆失联），`<DIR>/data/`、`<DIR>/outputs/` 数据文件一概不动。版本递增判定：业务改动（区块/表单/标题体系）、数据格式改动（JSON 字段/存储结构）、页面改动（样式/布局/交互）任一发生即模板升级，版本戳 +1 并同步 reference.html 与本文档，同时在本技能 CHANGELOG.md 记一条（版本/日期/改了什么）；纯措辞润色不 bump。
 
 ## 文档同步自检纪律（维护者必读）
 
