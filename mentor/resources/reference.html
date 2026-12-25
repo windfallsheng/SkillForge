@@ -3004,6 +3004,16 @@ if (READONLY) {
     sb.insertBefore(r, sb.firstChild);
   }
 }
+/* @150 访客权限分组：mentor-scope 列出的模块可见，其余隐藏（admin 注入 "*" 全放行；本地版无此 meta 自动跳过） */
+(function () {
+  var MS = document.querySelector('meta[name="mentor-scope"]');
+  if (!MS || MS.content === "*") return;
+  var allowed = MS.content.split(",");
+  document.querySelectorAll("main.grid > section.card").forEach(function (s) {
+    var key = s.id.replace(/^sec-/, "");
+    if (allowed.indexOf(key) === -1) s.style.display = "none";
+  });
+})();
 /* ── 刷新按钮：异步化（POST 立即返回 202 后台跑，轮询 status，跑完自动重载） ── */
 var refreshTimer = null;
 function setRefreshBusy(on) {
@@ -6671,7 +6681,8 @@ if (location.protocol === "file:") {
 function buildAnchorNav() {
   var nav = document.getElementById("anchorNav");
   if (!nav) return;
-  var secs = Array.prototype.slice.call(document.querySelectorAll("main.grid > section.card"));
+  var secs = Array.prototype.slice.call(document.querySelectorAll("main.grid > section.card"))
+    .filter(function (s) { return s.style.display !== "none"; });   /* @150 权限分组隐藏的区块不进锚点导航 */
   var html = '<button type="button" class="anchor-btn" data-anchor="top">概览</button>';
   secs.forEach(function (s) {
     var label = "";
