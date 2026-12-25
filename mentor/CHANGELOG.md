@@ -2,6 +2,11 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N` 写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（Pyxis 仓库 mentor-deploy/）独立记 `## deploy@X.Y.Z` 条目（skill 包根 deploy-version 文件为版本自检锚点）。
 
+## deploy@1.73.52（2026-12-25）带外重置联动作废旧恢复码 + .auth 文件 600 权限加固
+- .auth 目录文件此前落盘为 644：guest.json 存访客码明文、admin.hash/recovery.hash 存哈希，同机其他用户可直接读走访客码绕过滑块进入；_atomic_write 落盘即 chmod 600，本次起新写入全部 600
+- --reset-password 带外重置此前只改密码不作废旧恢复码：泄露的旧码仍可把新密码再改掉（带外重置形同虚设）；现重置成功后自动作废旧恢复码，提示语同步说明，无码时不动作
+- 冒烟 148/148：新增 [15f] 10 项断言（recovery/admin/guest 三文件 600 + reset 退出码/提示语/删除生效 + reset 后 admin.hash 仍 600 + 新密码登录与读数据）与全量回归
+
 ## deploy@1.73.51（2026-12-25）权限全面复审加固：XSS 反射转义 + 分组删除 fail-closed + PUT 校验补全
 - 反射型 XSS 修复：登录页 err/locked、恢复页 err、管理页 msg 查询串反射此前直插 HTML 未转义，手工构造链接可在未登录页执行任意脚本（钓鱼/内网探测面）；三处统一 html.escape（管理页 _issue_guest 直传的受信 HTML 不经查询串路径，不受影响）
 - 权限分组删除 fail-closed：删除分组后引用该组的在线访客此前回退「完整查看」（权限不降反升），现回退「极简」；session_group 无槽同样按未知组处理；签发侧（通行码/二维码）校验分组存在，未知组 422 拒绝
