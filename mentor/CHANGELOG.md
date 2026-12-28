@@ -2,6 +2,14 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N` 写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（Pyxis 仓库 mentor-deploy/）独立记 `## deploy@X.Y.Z` 条目（skill 包根 deploy-version 文件为版本自检锚点）。
 
+## 环境（2026-12-28）云端传输层 TLS 加密上线（自签 IP 证书 + Nginx 8443 反代）
+- 变更前：公网直连 http://101.245.106.84:8501 明文传输（登录密码/会话/持仓数据链路裸露）
+- 变更后：访问入口 https://101.245.106.84:8443（Nginx TLS 1.2/1.3 反代 → 127.0.0.1:8501）；8501 公网已用 iptables 封锁（netfilter-persistent 持久化，重启自动恢复），仅本机回环可达
+- 证书：openssl 自签（CN=101.245.106.84 + IP SAN，RSA 2048，10 年，2036-12 到期），路径 /etc/nginx/{pyxis.crt,pyxis.key}；本机信任安装一次后无警告
+- Nginx 配置：/etc/nginx/sites-enabled/pyxis-ssl（proxy_buffering off + 600s 读超时，AI SSE 流式不受影响；X-Forwarded-Proto https → 新签访客二维码自动生成 https 链接，已验证）
+- 影响面：生效中的旧 http 二维码全部失效需重新签发；访客首次扫码会提示证书警告，点继续即可（数据已加密）
+- 待办：HTTPS 后 px_sid cookie 可加 Secure 标志（防降级攻击），随下一版本代码变更顺带做
+
 ## deploy@1.73.66（2026-12-28）恢复码脱敏指纹：状态行展示码前 6 位供随时核对抄码
 - 场景：恢复码明文仅签发瞬间展示一次，主人抄码后无法事后核对是否抄错（到忘记密码那天才发现就晚了）
 - 实现：签发时落盘 JSON 多存 prefix 字段（码前 6 位）；管理页安全态势状态行展示「当前指纹 ab12cd••••••••••」，与所抄码前 6 位一致即抄对
