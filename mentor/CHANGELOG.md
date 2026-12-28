@@ -2,6 +2,13 @@
 
 谋定个人投资罗盘技能与看板页面（mentor.html）的版本变更记录。版本戳 `mentor@N` 写在页面 `<meta name="sf-template">` 与 SKILL.md；本文件记录每个版本改了什么，每次升级时同步记一条。部署版工程（Pyxis 仓库 mentor-deploy/）独立记 `## deploy@X.Y.Z` 条目（skill 包根 deploy-version 文件为版本自检锚点）。
 
+## deploy@1.73.61（2026-12-28）访客二维码签发即弹大图 + 弹窗加大 + 底层滚动锁
+- 签发即弹：点「确认生成」后不再只重载到列表，而是 SVG 存 sessionStorage 接力 → 重载完成自动弹出大图弹窗（含有效期至/权限/一次性使用信息行 + 链接预填），免手动找缩略图（之前用户误以为没生成/网速慢）
+- 弹窗加大：大图弹窗卡片 420→540px、二维码 260→340px（选择器限定 #qr-modal，确认弹窗保持紧凑）；SVG 高清化（qrcode 默认 41mm≈155px 放大必糊 → 加 viewBox 固定 620 逻辑像素，弹窗显示与下载 PNG 600px 均清晰）
+- 滚动锁：qr-confirm / qr-modal / perm-modal 三个弹窗打开锁定 body overflow，关闭恢复（计数器防多弹窗互踩）；确认弹窗/大图弹窗均实测滚动锁生效
+- 无障碍：弹窗 open/close 同步 aria-hidden 切换（Browser 实测发现确认弹窗 aria-hidden 未切换）
+- 冒烟 235/235：新增 [15m] 断言组（自动弹出/sessionStorage/data URL/meta 行/加大 CSS/滚动锁/aria-hidden/SVG viewBox 高清化），全量回归全绿
+
 ## deploy@1.73.60（2026-12-25）变量名正名：--tx/--acc 别名指向 --text/--accent
 - 根因：admin 页主题系统正名是 --text/--accent，历史代码多处误用 --tx/--acc（双 Tab 选中背景、恢复码区文字/边框、QR 弹窗高亮），变量未定义 → 选中 Tab 背景整段失效（白底白字/深底深字隐形）；前两版只修了 color-mix 兼容性没修变量名
 - 修复：_THEME_CSS 补别名 `--tx:var(--text); --acc:var(--accent);`（CSS 自定义属性引用时解析，随主题联动），一行修好全部误用点；Browser 实测 paper 主题选中 Tab = 蓝色实底白字、未选中 = 浅蓝底深字、搜索框占位清晰
