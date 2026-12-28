@@ -4,6 +4,14 @@
 
 SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forge`）版本变更记录。
 
+## 1.3.79（2026-12-28）
+
+**谋定 deploy@1.75.3→1.75.4（推送文档补齐 + 权限弹窗空徽章修复）**
+
+- 推送文档补齐：usage-guide 新增「推送提醒（三种通道怎么配）」节（不推送/Telegram/SMTP 三通道配置步骤 + 隐私声明）；data-contract 新增 4.11 push 字段契约（channel/alert_pct/requiet_hours + tg/sm 凭据段 + 三条行为说明）
+- 部署版权限分组弹窗：pm-tag 预置组徽章空内容时仍画空心胶囊——加 `#pm-tag:empty { display:none; }`；编辑预置组「预置组 · 可改不可删」照常显示
+- 云端华为云已同步生效（serve.py 单文件升级 + 服务重启 + 重跑刷新补 version 字段）
+
 ## 1.3.78（2026-12-24）
 
 **谋定 mentor@137+@138 两连发（deploy@1.73.30→1.73.31）**

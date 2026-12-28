@@ -17,6 +17,15 @@ from pathlib import Path
 
 BACKUP_KEEP = 3  # 滚动备份上限：signals.json 只留最近 N 份
 
+
+def _load_skill_version(py_path: Path) -> str:
+    """读 skill 包/产物根 deploy-version 文件（deploy@x.y.z → x.y.z），页脚对外展示用；读不到返回空串（页脚降级只显「谋定」）。"""
+    try:
+        raw = (py_path.parent.parent / "deploy-version").read_text(encoding="utf-8").strip()
+        return raw.split("@", 1)[1] if "@" in raw else raw
+    except Exception:
+        return ""
+
 DEFAULT_CFG = {
     "capital": 50000,
     "grid": {
@@ -536,6 +545,7 @@ def main() -> int:
         cb_ranking = []
 
     payload = {
+        "version": _load_skill_version(Path(__file__).resolve()),
         "generated_at": datetime.now().strftime("%Y-%m-%dT%H:%M:%S%z") + "+08:00",
         "source": "RULE",
         "quotes": quotes,

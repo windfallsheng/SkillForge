@@ -4,6 +4,14 @@
 
 Version history of the SkillForge npm package `skill-forge-hub` (command name `skill-forge`).
 
+## 1.3.79 (2026-12-28)
+
+**Mentor deploy@1.75.3→1.75.4 (push docs + perm-modal empty badge fix)**
+
+- Push docs: usage-guide adds "Push alerts (3 channels)" section (none/Telegram/SMTP setup steps + privacy note); data-contract adds 4.11 push field contract (channel/alert_pct/requiet_hours + tg/sm credentials + 3 behavior notes)
+- Deploy perm-group modal: pm-tag badge renders an empty pill when creating/editing custom groups — `#pm-tag:empty { display:none; }`; preset-group label unaffected
+- Huawei Cloud synced live (serve.py single-file upgrade + service restart + re-refresh to backfill version field)
+
 ## 1.3.78 (2026-12-24)
 
 **Mentor @137 + @138 double release (deploy@1.73.30 → 1.73.31)**

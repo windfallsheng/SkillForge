@@ -113,6 +113,9 @@
   "cb": {"candidates": [], "sells": []},
   "health": {"ok": true, "markets": {"510888": {"source": "baostock", "stale": false,
               "last_success": "09:41:22", "warnings": ["AkShare 主源超时，BaoStock 接棒"]}}},
+  "recommendations": {"battle_plan": {"available": true, "zone": "cold", "recommended": {"preset": "均衡成长", "risk": "均衡"}, "aligned": {"preset": false, "risk": false, "all": false}},
+                     "watch_radar": {"available": true, "ranked": [{"symbol": "600000", "score": 77.2, "reasons": ["距买档 2.5%", "估值 S 级"]}], "pending": [], "sample_note": "关注池 4 只 · 可评 2 只 · 未评级 2 只"},
+                     "rebalance_rx": {"status": "warn", "checks": [{"key": "single", "status": "ok", "value": 16.8, "limit": 20.0}], "exposure": {"stock": 16.5, "etf": 15.7, "cb": 0.0, "cash": 67.7}}},
   "factors": {"items": [{"symbol": "600000", "name": "示例银行", "pe_ttm": 5.2, "pb": 0.6,
               "dy": 4.8, "pe_pct_self": 0.12, "pb_pct_self": 0.08, "score": 90, "grade": "S",
               "note": "自身历史分位打分（估值越低分越高，PE/PB 双因子平均）"}],
@@ -133,7 +136,14 @@
 | cb | 5 转债轮动 | candidates 候选池、sells 卖出清单 |
 | health | 6 数据健康 | ok 布尔；markets 逐标的源/新鲜度/警告/最近成功时间（last_success HH:MM:SS，缓存兜底不写） |
 | factors | 0.6 因子打分卡 | items[] 逐标的估值分（pe_ttm/pb/dy 当前值 + pe_pct_self/pb_pct_self 自身历史分位 + score/grade 打分）；warnings[] 拉取受阻清单。标的池 + 关注池中 type=stock 的标的参评（ETF/指数无市盈率不参评） |
+| recommendations | —（v1.75.0 起） | 三推荐器聚合：battle_plan 今日作战卡（温度→方案/风控映射 + aligned 对齐态）、watch_radar 关注池雷达（三因子打分 TOP3 + pending 待评级）、rebalance_rx 再平衡处方（体检四项 + 超标处方，只处方不执行）。旧页面无此字段自动忽略，零破坏 |
 | ai_review | 2 AI 附注 | 可空字符串；永不与 signals 混排 |
+
+**recommendations 推荐引擎**（@1.75.0）：refresh 链末尾聚合三推荐器，推荐对象是「纪律配置」而非交易指令（不下单/不荐股/需确认/可降级，任一数据缺失降级标注绝不硬算）：
+
+- `battle_plan`（今日作战卡）：市场温度五档 → 方案匣 + 风控模板映射（frozen→进取积极+均衡；cold/neutral→均衡成长+均衡；hot→均衡成长+稳健；overheat→新手稳健+保守）；`reasons` 三行理由（估值/波动/温度走势，缺失替换降级文案）；`aligned` 当前方案（presets.active）与当前风控（config.risk 匹配内置模板）相对推荐的对齐态；温度不可用 → `available:false` 不硬推映射
+- `watch_radar`（关注池雷达）：三因子打分（估值 40% 因子打分卡等级折算 + 距买档 30% + 温度适配 30%）→ TOP3；`grid_dist` 为锚维度——无网格档位的标的直接进 `pending`（note 区分「标的池但档位缺失」与「非网格标的」），估值/温度缺失降级、权重归一；factors 未接入刷新链时估值维整体降级并在 `sample_note` 明示
+- `rebalance_rx`（持仓再平衡处方）：组合体检四项（单一标的/前3集中/行业集中/股债暴露），超标项出处方「若降至上限约释放 X 元 + 按当前温度方向（低温补买档/高温留现金/中性回归网格中枢）」；`max_single` 取组合快照与持仓自算较大者双口径防漏；只处方不执行，实际调整由用户手动完成
 
 **factors 打分口径**（@22）：PE/PB 取乐咕乐股历史序列（akshare `stock_a_indicator_lg`，免费源免登录，JSL_COOKIE 只用于转债不用于因子），各自计算「当前值在自身历史中的分位」，分位越低估值越低、得分越高：`legs = [(1-pe_pct_self)×100, (1-pb_pct_self)×100]`，`score = round(mean(legs))`，双因子缺一按单因子；`grade`：S≥80 / A≥65 / B≥50 / C≥35 / D<35。拉不到序列的标的记入 warnings，不参评。
 
@@ -432,6 +442,34 @@
 - **应用模板** = 深拷贝模板 → 覆盖 config.json 的 risk 段（serve.py 写前自动备份）→ 写回本文件 active；切换后需重新刷新信号才生效。
 - 文件缺失时页面用内置种子兜底展示（不自动落盘），首次应用/另存时才 PUT 写回；删除只删模板不影响当前生效参数。
 - 导出导入：包含在 mentor-backup JSON 的 `risk_presets` 段（可空，旧备份缺段跳过）。
+
+## 4.11 config.json 的 push 推送段（@123）
+
+参数配置弹框「推送」页签 ↔ refresh.py 推送环节（`_push_alerts`）：刷新信号完成后按通道推送「⏰ 到价提醒」与「⚠️ 计划偏离」（命中才推、静默周期内同项不重复，未配置静默跳过）。
+
+```json
+"push": {
+  "channel": "none",        // 通道：none 不推送 / telegram / smtp
+  "alert_pct": 2.0,         // 到价提醒阈值 %（现价距最近买/卖档 < 此值触发，0.5~10）
+  "requiet_hours": 12,      // 同项静默周期小时（周期内同 key 不重复推，1~168）
+  "tg": {                   // channel=telegram 时生效
+    "token": "",            // Bot Token（@BotFather 创建）
+    "chat_id": ""           // 接收人 Chat ID（@userinfobot 获取）
+  },
+  "sm": {                   // channel=smtp 时生效
+    "host": "",             // SMTP 服务器（如 smtp.qq.com）
+    "port": 465,            // 端口（QQ：SSL 465 / STARTTLS 587）
+    "mode": "ssl",          // 加密：ssl / starttls
+    "from": "",             // 发件邮箱
+    "password": "",         // SMTP 授权码（非登录密码）
+    "to": ""                // 收件邮箱
+  }
+}
+```
+
+- **静默去重**：`outputs/push-state.json` 记各提醒项上次推送时刻（key 如 `lv:510888` 到价、`pf:total` 总仓位），静默周期内同项不重复；条件解除即清项、再次命中重新提醒。
+- **降级纪律**：未配置通道（channel=none 或 push 段缺失）静默跳过；推送失败（网络/凭据错）只打日志不阻塞刷新链。
+- **方案快照隔离**：切换方案（applyPreset）保留当前 push 配置——方案快照（presets.json）不含 push 段，方案覆盖只动 config 其余段。
 
 ## 兼容承诺
 

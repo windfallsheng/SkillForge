@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@140">
+<meta name="sf-template" content="mentor@144">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -257,6 +257,11 @@ main.grid > section { scroll-margin-top: 132px; }
 .dock-btn svg { width: 1.2rem; height: 1.2rem; display: block; }
 .dialog-title svg.ico { width: 1.05em; height: 1.05em; vertical-align: -0.15em; }
 .card .hint { color: var(--px-muted); font-size: .78rem; margin-bottom: 10px; }
+/* 数据健康底部脚行：说明文字左、刷新时间右（两端对齐，标题行徽章减负） */
+.card .hint.h-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.card .hint.h-foot .h-refresh { color: var(--px-muted); font-size: .74rem; white-space: nowrap; }
+/* @1.73.71 收起时也保留刷新时间：脚行折叠态保持两端对齐（说明左 + 刷新右，折叠不再隐藏刷新时间） */
+.card.folded .hint.h-foot { display: flex; -webkit-line-clamp: initial; overflow: visible; }
 .card .empty { color: var(--px-muted); font-size: .85rem; padding: 14px 0; }
 
 /* ── @37 入场 stagger / 空状态光点 / 锚点闪烁 / 刷新脉冲 ── */
@@ -734,6 +739,49 @@ table.tb { width: 100%; border-collapse: collapse; font-size: .84rem; }
 .mkt-ve-track { flex: 1; position: relative; height: 8px; border-radius: 999px; background: linear-gradient(90deg, #4ade80 0 30%, #d4a72c 30% 70%, #f87171 70% 100%); }
 .mkt-ve-dot { position: absolute; top: -4.5px; width: 17px; height: 17px; border-radius: 50%; background: #fff; border: 2px solid var(--px-text); transform: translateX(-50%); box-shadow: 0 0 0 2.5px var(--px-card), 0 2px 8px rgba(0,0,0,.45); }
 .mkt-ve-val { flex: 0 0 auto; font-size: .76rem; color: var(--px-muted); white-space: nowrap; }
+/* @1.74.0 市场温度计：五档温度卡（纪律建议 + 越界告警，旧 signals.json 无 thermo 时自动不渲染） */
+.thermo-card { margin-bottom: 10px; padding: 12px; border: 1px solid var(--px-border); border-radius: 10px; background: var(--px-metric-bg); }
+.th-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.th-zone { font-size: 1.02rem; font-weight: 700; }
+.th-score { margin-left: auto; font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.th-score i { font-style: normal; font-size: .72rem; color: var(--px-muted); margin-left: 4px; font-weight: 400; }
+.th-gen { font-size: .72rem; color: var(--px-muted); }
+.th-track { position: relative; height: 10px; border-radius: 999px; margin: 10px 2px 12px; background: linear-gradient(90deg, #60a5fa 0 20%, #34d399 20% 40%, #d4a72c 40% 60%, #f59e0b 60% 80%, #f87171 80% 100%); }
+.th-dot { position: absolute; top: 50%; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 2.5px solid var(--px-text); transform: translate(-50%, -50%); box-shadow: 0 0 0 3px var(--px-card), 0 2px 8px rgba(0,0,0,.45); }
+.th-factors { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+.th-f { display: flex; align-items: center; gap: 8px; font-size: .78rem; }
+.th-f-name { flex: 0 0 66px; color: var(--px-muted); }
+.th-f-detail { flex: 1; color: var(--px-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.th-f-score { flex: 0 0 auto; min-width: 30px; text-align: center; padding: 1px 6px; border-radius: 6px; background: var(--px-card); font-variant-numeric: tabular-nums; }
+.th-f.off .th-f-name, .th-f.off .th-f-detail { color: var(--px-muted); opacity: .65; }
+.th-f.off .th-f-score { visibility: hidden; }
+.th-advice { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 8px; background: var(--px-card); margin-bottom: 8px; }
+.th-a { display: flex; gap: 8px; font-size: .8rem; line-height: 1.55; }
+.th-a-ico { flex: 0 0 auto; }
+.th-alerts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.th-al { display: flex; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px solid; font-size: .78rem; line-height: 1.5; }
+.th-al .th-al-ico { flex: 0 0 auto; }
+.th-al b { display: block; font-size: .8rem; }
+.th-al span { color: var(--px-muted); }
+.th-al.danger { border-color: #f87171aa; background: #f8717118; }
+.th-al.danger b { color: #f87171; }
+.th-al.warn { border-color: #f59e0baa; background: #f59e0b18; }
+.th-al.warn b { color: #f59e0b; }
+.th-al.info { border-color: #60a5faaa; background: #60a5fa18; }
+.th-al.info b { color: #60a5fa; }
+.th-note { font-size: .7rem; color: var(--px-muted); opacity: .8; }
+.th-unavail { padding: 4px 2px; font-size: .8rem; color: var(--px-muted); }
+/* @1.74.1 温度×信号复盘 + 风格轮动 */
+.th-stats, .th-style { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--px-border); }
+.th-sec { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: .78rem; font-weight: 600; color: var(--px-text); margin-bottom: 4px; }
+.th-s-badge { padding: 1px 8px; border-radius: 999px; font-size: .7rem; font-weight: 600; border: 1px solid var(--px-warn-border); color: var(--px-warn-text); background: var(--px-warn-bg); }
+.th-srow { display: flex; align-items: baseline; gap: 8px; padding: 2px 0; font-size: .78rem; }
+.th-srow.off { opacity: .55; }
+.th-s-zone { flex: 0 0 auto; min-width: 84px; color: var(--px-text); }
+.th-s-zone i { font-style: normal; font-size: .68rem; color: var(--px-muted); margin-left: 4px; }
+.th-s-rate { flex: 0 0 64px; font-weight: 700; color: var(--px-warn-text); font-variant-numeric: tabular-nums; }
+.th-s-n { color: var(--px-muted); font-size: .72rem; }
+.th-s-note { font-size: .7rem; color: var(--px-muted); margin-top: 3px; opacity: .85; }
 .cb-rank { margin: 8px 0 10px; }
 .cb-rank .tb th.srt { cursor: pointer; user-select: none; }
 .cb-rank .tb th.srt:hover { color: var(--acc, var(--px-accent)); }
@@ -1642,6 +1690,10 @@ body.pending .card .empty { visibility: hidden; }
 .w-data { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 8px; flex-basis: 100%; width: 100%; }
 .w-chip { font-size: .76rem; color: var(--px-sub); border: 1px solid var(--px-border); border-radius: 8px; padding: 2px 8px; background: var(--px-metric-bg); }
 .w-chip b { color: var(--px-text); }
+/* @144 关注池适配标签三色（适合网格/建议缩档/建议暂停） */
+.w-chip.w-adp-ok { color: #34d399; border-color: rgba(52,211,153,.45); background: rgba(52,211,153,.08); }
+.w-chip.w-adp-warn { color: #fbbf24; border-color: rgba(251,191,36,.45); background: rgba(251,191,36,.08); }
+.w-chip.w-adp-stop { color: #f87171; border-color: rgba(248,113,113,.45); background: rgba(248,113,113,.08); }
 .w-chip b.pos { color: var(--px-danger); }
 .w-chip b.neg { color: var(--px-ok-text); }
 .w-chip b.buy { color: #f87171; }
@@ -2113,6 +2165,22 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
 .as-ft { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 18px;
   border-top: 1px solid var(--px-border); background: var(--px-side); }
 .as-ft button { width: auto; margin: 0; }
+
+/* @142 分享链接结果弹框：二维码白底内衬居中 + 链接行（服务端 SVG；qrcode 未装时隐藏二维码区降级只显链接） */
+.sr-tip { text-align: left; }
+.sr-qr-wrap { display: inline-flex; flex-direction: column; align-items: center; gap: 6px;
+  background: #fff; border: 1px solid var(--px-border); border-radius: 12px; padding: 12px 12px 8px; }
+.sr-qr-wrap svg { display: block; width: 216px; height: 216px; }
+.sr-qr-hint { font-size: .74rem; color: #555; line-height: 1.5; }
+.sr-link-row { display: flex; gap: 6px; margin-top: 12px; }
+.sr-link-row input { flex: 1; min-width: 0; font-size: .8rem; padding: 9px 10px;
+  border: 1px solid var(--px-border); border-radius: 9px; background: var(--px-side); color: var(--px-text); }
+.sr-link-row button { width: auto; margin: 0; flex: 0 0 auto; }
+@media (max-width: 420px) {
+  .sr-qr-wrap svg { width: 180px; height: 180px; }
+  .sr-link-row { flex-wrap: wrap; }
+  .sr-link-row input { flex-basis: 100%; }
+}
 .mm-tip { font-size: .76rem; color: var(--px-sub); line-height: 1.6; margin: 0 0 12px;
   background: color-mix(in srgb, var(--px-text) 4%, transparent); border: 1px solid var(--px-border); border-radius: 9px; padding: 9px 12px; }
 .mm-tip b { color: var(--px-accent-2); }
@@ -2345,7 +2413,7 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
     <!-- 区块 6 数据健康 -->
     <section class="card" id="sec-h">
       <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.2-6.5L12.6 18l2.1-6H21"/></svg> 数据健康<span class="h-stats" id="h-stats"></span></h2>
-      <p class="hint">拉数源可用性与全局告警（signals.json · health）</p>
+      <p class="hint h-foot">拉数源可用性与全局告警（signals.json · health）<span class="h-refresh" id="h-refresh"></span></p>
       <div class="chips" id="h-body"><span class="chip">暂无健康信息</span></div>
     </section>
   </main>
@@ -2354,7 +2422,7 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
   <footer class="site-foot">
     <span class="bd flat" id="st-src">—</span>
     <span class="foot-note">行情：新浪 + BaoStock 备源 · 因子：乐咕乐股 · 分时：腾讯。页面仅供个人记录与决策参考，不构成投资建议；投资有风险，入市需谨慎。</span>
-    <span class="foot-ver">谋定 mentor@139</span>
+    <span class="foot-ver" id="foot-ver">谋定</span>
   </footer>
 </div>
 
@@ -2993,7 +3061,8 @@ window.addEventListener("resize", placeSkinPanel);
 var MROLE = document.querySelector('meta[name="mentor-role"]');
 var READONLY = MROLE && MROLE.content === "guest";
 if (READONLY) {
-  ["cfgBtn", "holdBtn", "impBtn", "refreshBtn", "backtestBtn"].forEach(function (id) {
+  /* @1.73.64 持仓按钮访客可见（表单只读展示，写操作在 @139 段隐藏），其余写入口隐藏 */
+  ["cfgBtn", "impBtn", "refreshBtn", "backtestBtn"].forEach(function (id) {
     var b = document.getElementById(id);
     if (b) b.style.display = "none";
   });
@@ -3641,6 +3710,9 @@ function loadAll() {
   }).catch(function () { state.sims = { version: 1, list: [] }; });
   jget("outputs/signals.json").then(function (v) {
     state.sig = v;
+    /* @143 页脚对外版本：signals.json · version（refresh 读部署包 VERSION 同源）；旧数据/读不到降级只显「谋定」 */
+    var fvEl = document.getElementById("foot-ver");
+    if (fvEl) fvEl.textContent = (v && v.version) ? "谋定 v" + String(v.version).replace(/^v/i, "") : "谋定";
     /* @97 渲染分片让位：10 区块连渲在弱 CPU 手机上占主线程 1-3s，期间触摸/点击
        事件排队（「刚打开拖不动，过一会自己动了」）；每区块渲染后 setTimeout 0
        让出主线程，事件插队执行，fab/抽屉加载期即响应 */
@@ -3849,23 +3921,113 @@ function nameOf(symbol) {
   return symbol;
 }
 
+/* @1.74.0 市场温度计：大盘五档温度 + 因子明细 + 纪律建议 + 越界告警
+   （signals.json · market.thermo；旧数据/全因子缺失自动降级，绝不硬算） */
+function renderThermo(th, m) {
+  if (!th) return "";
+  if (th.score == null) {
+    return '<div class="thermo-card"><div class="th-unavail">🌡️ 市场温度暂不可用' +
+      (th.detail ? '——' + esc(String(th.detail)) : '') + '</div></div>';
+  }
+  var pos = Math.max(0, Math.min(100, Number(th.score)));
+  var adv = th.advice || {};
+  /* @1.74.1 温度×信号命中率分解（signal_stats 独立于温度；无数据静默不渲染） */
+  var statsHtml = "";
+  var m1 = m || {};
+  if (m1.signal_stats && m1.signal_stats.available) {
+    var ss = m1.signal_stats;
+    statsHtml = '<div class="th-stats"><div class="th-sec">📊 温度×信号复盘（历史买点按当时温度分档）</div>' +
+      (ss.rows || []).map(function (r) {
+        var rateTxt = r.rate == null ? "—" : esc(String(r.rate)) + "%";
+        return '<div class="th-srow"><span class="th-s-zone">' + esc(String(r.emoji)) + ' ' + esc(String(r.zone_cn)) + '</span>' +
+          '<span class="th-s-rate">' + rateTxt + '</span>' +
+          '<span class="th-s-n">' + r.wins + ' 赚 / ' + r.losses + ' 亏 · ' + r.buys + ' 买点' + (r.low_sample ? ' · 样本少' : '') + '</span></div>';
+      }).join("") +
+      (ss.detail ? '<div class="th-s-note">' + esc(String(ss.detail)) + '</div>' : '') + '</div>';
+  }
+  /* @1.74.1 风格轮动提示（style 独立存在；不可用静默不渲染） */
+  var styleHtml = "";
+  if (m1.style && m1.style.available) {
+    var st2 = m1.style;
+    /* @144 跨市场/避险两组行（无 tag 的组也兼容） */
+    function rowHtml(r) {
+      return '<div class="th-srow' + (r.ok ? '' : ' off') + '"><span class="th-s-zone">' + esc(String(r.name)) + (r.tag ? '<i>' + esc(String(r.tag)) + '</i>' : '') + '</span>' +
+        '<span class="th-s-rate">' + (r.ok ? (r.mom20 > 0 ? '+' : '') + esc(String(r.mom20)) + '%' : '—') + '</span></div>';
+    }
+    var badges = [st2.size, st2.growth, st2.cross, st2.hedge].filter(Boolean).map(function (x) {
+      return '<span class="th-s-badge">' + esc(String(x.txt)) + '</span>';
+    }).join(" ");
+    styleHtml = '<div class="th-style"><div class="th-sec">🎨 风格轮动（近 20 日动量观察）' + badges + '</div>' +
+      (st2.rows || []).map(rowHtml).join("") +
+      (st2.cross ? '<div class="th-sec">🌍 跨市场（A/港/美）</div>' + (st2.cross.rows || []).map(rowHtml).join("") +
+        (st2.cross.detail ? '<div class="th-s-note">' + esc(String(st2.cross.detail)) + '</div>' : '') : '') +
+      (st2.hedge ? '<div class="th-sec">🛡️ 避险联动（股票 vs 黄金）</div>' + (st2.hedge.rows || []).map(rowHtml).join("") +
+        (st2.hedge.detail ? '<div class="th-s-note">' + esc(String(st2.hedge.detail)) + '</div>' : '') : '') +
+      (st2.hint ? '<div class="th-s-note">' + esc(String(st2.hint)) + '</div>' : '') + '</div>';
+  }
+  var fhtml = (th.factors || []).map(function (f) {
+    var off = !f.ok;
+    return '<div class="th-f' + (off ? ' off' : '') + '">' +
+      '<span class="th-f-name">' + esc(String(f.name)) + ' ' + Math.round(Number(f.weight) * 100) + '%</span>' +
+      '<span class="th-f-detail" title="' + esc(String(f.detail || "")) + '">' + esc(String(f.detail || "")) + '</span>' +
+      '<span class="th-f-score">' + (off ? "" : esc(String(f.score))) + '</span></div>';
+  }).join("");
+  var ahtml = "";
+  if (adv.position_hint) ahtml += '<div class="th-a"><span class="th-a-ico">🎯</span><span><b>仓位参考</b>：' + esc(String(adv.position_hint)) + '</span></div>';
+  if (adv.grid_hint) ahtml += '<div class="th-a"><span class="th-a-ico">📐</span><span><b>网格挂单</b>：' + esc(String(adv.grid_hint)) + '</span></div>';
+  if (adv.risk_hint) ahtml += '<div class="th-a"><span class="th-a-ico">🛡️</span><span><b>风控核对</b>：' + esc(String(adv.risk_hint)) + '</span></div>';
+  /* @144 网格参数自适应建议：温度 + 波动 → 档距/档数/基准价数字建议（用户自定改不改） */
+  var gs = th.grid_suggest;
+  if (gs && gs.ok) {
+    ahtml += '<div class="th-a"><span class="th-a-ico">🧮</span><span><b>网格参数建议</b>：档距 <b>' + esc(String(gs.spread_pct)) + '%</b> · <b>' + esc(String(gs.levels)) + ' 档</b> · ' + esc(String(gs.base_hint)) + ' <i class="th-a-sub">（' + esc(String(gs.detail || "")) + '）</i></span></div>';
+  } else if (gs && !gs.ok) {
+    ahtml += '<div class="th-a"><span class="th-a-ico">🧮</span><span><b>网格参数建议</b>：' + esc(String(gs.detail || "")) + '</span></div>';
+  }
+  var ahtml2 = "";
+  (th.alerts || []).forEach(function (a) {
+    ahtml2 += '<div class="th-al ' + esc(String(a.level || "info")) + '"><span class="th-al-ico">' +
+      (a.level === "danger" ? "🚨" : a.level === "warn" ? "⚠️" : "💡") +
+      '</span><div><b>' + esc(String(a.title || "")) + '</b><span>' + esc(String(a.detail || "")) + '</span></div></div>';
+  });
+  return '<div class="thermo-card" data-zone="' + esc(String(th.zone)) + '">' +
+    '<div class="th-head">' +
+    '<div class="th-zone">' + esc(String(th.emoji || "🌡️")) + ' 市场温度 · ' + esc(String(th.zone_cn)) + '</div>' +
+    '<div class="th-score"><span data-cu="' + esc(String(th.score)) + '" data-cu-fmt="1">' + esc(String(th.score)) + '</span><i>温度分</i></div>' +
+    (th.generated_at ? '<div class="th-gen">�� ' + esc(String(th.generated_at).slice(11, 16)) + '</div>' : "") +
+    '</div>' +
+    '<div class="th-track"><span class="th-dot" style="left:' + pos.toFixed(1) + '%"></span></div>' +
+    '<div class="th-factors">' + fhtml + '</div>' +
+    (ahtml ? '<div class="th-advice">' + ahtml + '</div>' : "") +
+    (ahtml2 ? '<div class="th-alerts">' + ahtml2 + '</div>' : "") +
+    statsHtml + styleHtml +
+    '<div class="th-note">纪律建议由规则生成（估值/趋势/波动/情绪四因子加权），仅供纪律参考，不构成操作指令——谋定永不触碰下单</div>' +
+    '</div>';
+}
+
 function renderMarket() {
   var m = state.sig ? state.sig.market : null;
   var box = document.getElementById("mkt-body");
   var st = document.getElementById("mkt-stats");
-  if (!m || !(m.indices || []).length) {
+  /* @1.74.0 温度有效但实时行情缺失时仍渲染温度卡（估值/日线源与实时源独立） */
+  if (!m || (!(m.indices || []).length && !(m.thermo && m.thermo.score != null))) {
     box.innerHTML = '<div class="empty dotted">暂无大盘行情——请先刷新信号</div>';
     st.innerHTML = "";
     return;
   }
   var order = ["A股", "港股", "美股", "贵金属"];
   var uo = mktOrder();   /* @41 用户自定义组内排序（localStorage 记忆） */
-  st.innerHTML = order.map(function (mk) {
+  /* @1.74.0 标题徽章加市场温度档位 */
+  var thBadge = "";
+  var th0 = m.thermo || null;
+  if (th0 && th0.score != null) {
+    thBadge = '<span class="h-stat" title="市场温度计：' + esc(String(th0.zone_cn)) + ' ' + esc(String(th0.score)) + ' 分（四因子加权，详见本区块顶部温度卡）">🌡️ ' + esc(String(th0.zone_cn)) + ' <b>' + esc(String(th0.score)) + '</b></span>';
+  }
+  st.innerHTML = thBadge + order.map(function (mk) {
     var n = m.indices.filter(function (x) { return x.market === mk; }).length;
     return n ? '<span class="h-stat">' + mk + ' <b>' + n + '</b></span>' : "";
   }).join("") +
     (m.updated_at ? '<span class="h-stat" title="行情数据拉取时间（signals.json · market.updated_at）">🕐 更新 ' + esc(String(m.updated_at).slice(11, 16)) + '</span>' : "");
-  box.innerHTML = order.map(function (mk) {
+  box.innerHTML = renderThermo(m.thermo, m) + order.map(function (mk) {
     var list = m.indices.filter(function (x) { return x.market === mk; });
     if (!list.length) return "";
     if (uo.length) {
@@ -4777,7 +4939,8 @@ function renderHealth() {
   var h = s ? s.health : null;
   var body = document.getElementById("h-body");
   var st = document.getElementById("h-stats");
-  if (!h) { body.innerHTML = '<span class="chip">暂无健康信息</span>'; st.innerHTML = ""; return; }
+  if (!h) { body.innerHTML = '<span class="chip">暂无健康信息</span>'; st.innerHTML = "";
+    var rf0 = document.getElementById("h-refresh"); if (rf0) rf0.textContent = ""; return; }
   /* 健康统计：源级三态计数（正常 = 无告警不 stale；告警 = 有 warnings 或 stale） */
   var okN = 0, warnN = 0, srcN = 0;
   Object.keys(h.markets || {}).forEach(function (sym) {
@@ -4791,9 +4954,10 @@ function renderHealth() {
     '<span class="h-stat warn">⚠ 告警 <b>' + (warnN + gWarn) + '</b></span>' +
     (h.ok === false ? '<span class="h-stat bad">✗ 服务降级</span>' : "") +
     '<span class="h-stat">源 <b>' + srcN + '</b></span>' +
-    /* @114 健康面板触发时间（后端 health_payload.generated_at）+ 一键重新拉取 */
-    '<span class="h-stat" title="本次健康面板的生成时刻（完整时间）">刷新 ' + esc(h.generated_at ? String(h.generated_at).slice(5) : "—") + '</span>' +
+    /* @114 一键重新拉取（刷新时间已移至卡片底部 h-refresh，标题行减负） */
     '<span class="h-stat act" id="hRerunStat" title="重新触发：重跑计算链拉最新行情，完成后自动重载页面">🔄 重拉</span>';
+  var rfEl = document.getElementById("h-refresh");
+  if (rfEl) rfEl.textContent = '刷新 ' + (h.generated_at ? String(h.generated_at).slice(5) : '—');
   var hRerunEl = document.getElementById("hRerunStat");
   if (hRerunEl) hRerunEl.addEventListener("click", function () {
     var rb = document.getElementById("refreshBtn");
@@ -5826,6 +5990,10 @@ function renderWatchRowData(row) {
   var parts = [];
   /* @113 关注与持仓可并存：关注卡标记是否已在持仓 */
   if (isHeld(sym)) parts.push('<span class="w-chip" title="该标的已在持仓（关注与持仓可同时保留）">💼 已在持仓</span>');
+  /* @144 关注池适配标签：温度 + 波动 + 估值三维建议（recommendations.watch_adapters，旧数据静默无角标） */
+  var adp = null;
+  (((s.recommendations || {}).watch_adapters || {}).items || []).forEach(function (x) { if (String(x.symbol) === sym) adp = x; });
+  if (adp) parts.push('<span class="w-chip w-adp-' + esc(adp.tag || "ok") + '" title="' + esc(adp.reason || "") + '">🧭 ' + esc(adp.label) + '</span>');
   if (q.price != null) {
     var pct = q.pct_change == null ? null : Number(q.pct_change);
     var dir = pct == null ? "" : (pct > 0 ? " pos" : pct < 0 ? " neg" : "");
@@ -6811,8 +6979,9 @@ function initCardFold() {
     }
     c.appendChild(body);
     h2.addEventListener("click", function (e) {
-      /* 点击标题空白处切换折叠；统计徽章/按钮区域不拦截（复盘入口等仍可点） */
-      if (e.target && e.target.closest && e.target.closest(".h-stats, .h-stat, button")) return;
+      /* @1.73.72 点击标题行空白即可折叠：徽章组 .h-stats 因 flex:1 撑满整行空白，
+         拦截范围收窄到徽章本体与按钮（点空白折叠、点徽章/按钮仍可各自响应） */
+      if (e.target && e.target.closest && e.target.closest(".h-stat, button")) return;
       c.classList.toggle("folded");
       refreshFoldBadge();   /* @43 单卡切换后同步全局徽章文案 */
     });
@@ -6961,12 +7130,15 @@ var CLOUD_RO = (function () {
   document.documentElement.classList.add("guest-ro");
   function hide(id) { var el = document.getElementById(id); if (el) { el.style.display = "none"; } }
   function dis(id) { var el = document.getElementById(id); if (el) { el.disabled = true; el.title = "访客只读"; } }
-  /* Dock 写入口：参数/持仓/导入/刷新/回测（试算与历史中心只读保留） */
-  ["cfgBtn", "holdBtn", "impBtn", "refreshBtn", "backtestBtn"].forEach(hide);
+  /* Dock 写入口：参数/导入/刷新/回测隐藏（试算与历史中心只读保留）；
+     @1.73.64 持仓按钮不再隐藏——访客可见入口，弹框纯展示（添加/保存隐藏、输入禁用） */
+  ["cfgBtn", "impBtn", "refreshBtn", "backtestBtn"].forEach(hide);
+  var _holdBtn = document.getElementById("holdBtn");
+  if (_holdBtn) _holdBtn.title = "持仓（访客只读，仅展示）";
   /* 配置弹框：保存/方案切换/另存/编辑/删除/添加标的禁用（参数可看不可改） */
   ["cfgSave", "presetSwitch", "presetSave", "presetEdit", "presetDel", "cfgAddTgt"].forEach(dis);
-  /* 持仓弹框：添加/保存禁用 */
-  ["holdAdd", "holdSave"].forEach(dis);
+  /* @1.73.64 持仓弹框：添加/保存对访客不可见（表单只读展示，输入已由 holdMask 统一禁用） */
+  ["holdAdd", "holdSave"].forEach(hide);
   /* 关注池：添加/保存禁用 */
   ["watchAdd", "watchSave"].forEach(dis);
   /* 风控中心：另存模板禁用 */
@@ -7131,6 +7303,24 @@ function aiCurChat() {
   aiState.curId = hit.id;
   return hit;
 }
+/* @142 分享结果链接复制：clipboard → execCommand 双保险，全失败提示长按手动复制 */
+function copyShareResultLink() {
+  var val = aiEl("shareResultLink").value;
+  if (!val) return;
+  function ok() { toast("链接已复制，发给朋友即可"); }
+  function fb() {
+    try {
+      var t = document.createElement("textarea");
+      t.value = val; t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select();
+      var fine = document.execCommand("copy");
+      document.body.removeChild(t);
+      if (fine) ok(); else toast("复制失败：请长按链接手动复制", false);
+    } catch (e) { toast("复制失败：请长按链接手动复制", false); }
+  }
+  if (navigator.clipboard) navigator.clipboard.writeText(val).then(ok).catch(fb);
+  else fb();
+}
 /* @106 消息分享（仅部署版 admin）：会话头部「分享」按钮 → 弹窗勾选消息（默认全选）
    + 有效期三档（7 天/30 天/长期有效），生成匿名只读快照链接；管理页「分享链接」区可改期/删除。
    @99 复制兜底：手机 HTTP 环境无 navigator.clipboard（非安全上下文），回退 execCommand；
@@ -7180,29 +7370,27 @@ function aiShareGo() {
     body: JSON.stringify({ chat: c.id, indexes: indexes, ttl: ttl })
   }).then(function (r) { return r.json(); }).then(function (d) {
     if (!d.ok) { toast(d.error || "分享失败", false); return; }
-    var url = location.origin + d.url;
-    var label = AI_SHARE_TTL_LABEL[ttl] || ttl;
-    qdDialog({
-      title: "分享 " + d.count + " 条消息（任何人可看）",
-      body: "链接已生成，有效期「" + label + "」（管理页「分享链接」区可改期或删除）。复制后发给朋友，对方无需登录即可匿名查看。",
-      input: true, def: url, okText: "复制链接"
-    }).then(function (val) {
-      if (!val) return;
-      function ok() { toast("链接已复制，发给朋友即可"); }
-      function fb() {
-        try {
-          var t = document.createElement("textarea");
-          t.value = val; t.style.position = "fixed"; t.style.opacity = "0";
-          document.body.appendChild(t); t.select();
-          var fine = document.execCommand("copy");
-          document.body.removeChild(t);
-          if (fine) ok(); else toast("复制失败：请长按输入框中的链接手动复制", false);
-        } catch (e) { toast("复制失败：请长按输入框中的链接手动复制", false); }
-      }
-      if (navigator.clipboard) navigator.clipboard.writeText(val).then(ok).catch(fb);
-      else fb();
-    });
+    aiShowShareResult(d, ttl);
   }).catch(function () { toast("分享失败", false); });
+}
+
+/* @142 分享链接结果弹框：二维码（服务端 qrcode 库生成 SVG，纯图形无脚本）+ 链接 + 复制/打开；
+   qr_svg 空串（qrcode 未装）→ 隐藏二维码区只显链接，降级不阻塞 */
+function aiShowShareResult(d, ttl) {
+  var mask = document.getElementById("shareResultMask");
+  if (!mask) return;
+  var absUrl = d.abs_url || (location.origin + d.url);
+  aiEl("shareResultTip").textContent = "已分享 " + d.count + " 条消息 · 有效期「" +
+    (AI_SHARE_TTL_LABEL[ttl] || "7 天") + "」（管理页「分享链接」区可改期或撤销）";
+  var qrWrap = document.getElementById("shareResultQrWrap");
+  if (d.qr_svg) {
+    document.getElementById("shareResultQr").innerHTML = d.qr_svg;
+    qrWrap.style.display = "";
+  } else {
+    qrWrap.style.display = "none";
+  }
+  aiEl("shareResultLink").value = absUrl;
+  openMask(mask);
 }
 
 /* ── 抽屉开关 ── */
@@ -8426,10 +8614,19 @@ function aiInit() {
   var shBtn = aiEl("aiShareBtn");
   if (shBtn) shBtn.addEventListener("click", aiOpenShare);
   var asMask = document.getElementById("aiShareMask");
+  var srMask = document.getElementById("shareResultMask");  /* @142 分享结果弹框 */
   if (asMask) {
     aiEl("aiShareClose").addEventListener("click", function () { closeMask(asMask); });
     aiEl("aiShareCancel").addEventListener("click", function () { closeMask(asMask); });
     aiEl("aiShareGo").addEventListener("click", aiShareGo);
+    aiEl("shareResultClose").addEventListener("click", function () { closeMask(srMask); });
+    aiEl("shareResultDone").addEventListener("click", function () { closeMask(srMask); });
+    aiEl("shareResultCopy").addEventListener("click", function () { copyShareResultLink(); });
+    aiEl("shareResultOpen").addEventListener("click", function () {
+      var u = aiEl("shareResultLink").value;
+      if (u) window.open(u, "_blank", "noopener");
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMask(srMask); });
     aiEl("aiShareAll").addEventListener("change", function () {
       var on = aiEl("aiShareAll").checked;
       asMask.querySelectorAll(".as-item input").forEach(function (b) { b.checked = on; });
@@ -8773,6 +8970,29 @@ window.addEventListener("load", function () { aiEnsureMmd(); });
   <div class="as-ft">
     <button class="ghost" id="aiShareCancel" type="button">取消</button>
     <button id="aiShareGo" type="button">生成分享链接</button>
+  </div>
+</div>
+
+<!-- @142 分享链接结果弹框：二维码（服务端 SVG，纯图形无脚本）+ 链接 + 复制/打开（qrcode 库未装自动降级只显链接） -->
+<div class="ai-share-mask" id="shareResultMask" role="dialog" aria-label="分享链接已生成">
+  <div class="as-hd">
+    <h3>⤴ 分享链接已生成</h3>
+    <button class="as-close" id="shareResultClose" type="button">✕</button>
+  </div>
+  <div class="as-body" style="text-align:center">
+    <p class="as-tip sr-tip" id="shareResultTip"></p>
+    <div class="sr-qr-wrap" id="shareResultQrWrap" style="display:none">
+      <div id="shareResultQr"></div>
+      <div class="sr-qr-hint">📱 手机扫码即可匿名查看（无需登录）</div>
+    </div>
+    <div class="sr-link-row">
+      <input type="text" id="shareResultLink" readonly aria-label="分享链接">
+      <button id="shareResultCopy" type="button">复制</button>
+      <button id="shareResultOpen" type="button" class="ghost">打开</button>
+    </div>
+  </div>
+  <div class="as-ft">
+    <button id="shareResultDone" type="button">完成</button>
   </div>
 </div>
 
