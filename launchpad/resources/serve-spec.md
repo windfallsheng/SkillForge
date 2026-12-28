@@ -62,6 +62,8 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 | GET | `/api/delegate-log/<key>` | 兼容接口（页面「日志」按钮在用）：返回该委派/自定义卡片的 `{ok, key, log(尾部 64KB 全文), running}`；新代码与 AI 排障优先用 `/api/logs`（带行数控制与归档清单） |
 | GET | `/api/card-browsers` | 卡片级浏览器映射 `{mapping: {卡片key: 浏览器id}}`（页面渲染卡片徽标用） |
 | GET | `/api/recommended` | 推荐未安装的技能清单（页面「推荐安装」区数据源） |
+| GET | `/api/page-upgrade` | 页面升级检测（@1.3.67）：落盘页面 vs 技能包模板 → `{current, latest, modified, upgradable, changes, prompt, skipped}`。`upgradable` = 有新版可升；`modified` = 用户改过页面（检测时对未改过的旧版静默自愈同步）；`changes` 汇总 `PAGE_CHANGELOG` 里 `current+1..latest` 的变更要点；`skipped` = 该版本被「不再提示」记住 |
+| POST | `/api/page-upgrade` | 按确认升级页面（横幅「立即升级」/ 启动器弹框选「立即升级」）：旧页自动备份 `.bak-<时间戳>` → 以技能包 `resources/launch.html` 覆盖落盘页面 → `{ok, current}` |
 | POST | `/api/recent-del` | 最近打开移除：`{url}` 删单条 / `{all:true}` 清空 |
 | GET | `/screenshot/<file>` | 技能截图静态服务：优先 `<部署目录>/docs/images/`，回退技能包目录 |
 | GET | `/api/open-pages` | 系统文件管理器打开收藏架目录（macOS `open` / Windows `explorer` / Linux `xdg-open`） |

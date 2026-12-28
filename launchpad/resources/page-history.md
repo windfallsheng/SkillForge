@@ -32,6 +32,13 @@
 - 「最近打开」chips 行从页底（收藏架之后、banner 之前）移至页首（wrap 内第一个 section，技能台上方）：高频回访快捷入口首屏可见，不再沉底；CSS 注释原写「页首横幅下」与 DOM 位置长期脱节，本次按注释原意归位
 - `.sec-recent` 下间距 14px → 22px（与技能台标题拉开呼吸感）；空时隐藏逻辑（display:none + renderRecent 判空）不变，零 JS 改动
 
+## 启动自动打开与最近打开打磨（@146→@150）
+
+- @146 委派技能「▶ 启动服务」成功后自动打开页面（此前启动成功还要再点一次「打开 ↗」）：探测到 `running` 直接 `openUrl`；`failed` 状态只渲染不打开
+- @147/@148 最近打开 chip 的 ✕ 由常显改为 hover / focus 滑出（`max-width 0→20px`、`margin-left 0→6px`、`opacity 0→1`，0.18s 缓动），行内不再常驻删除图标；同批给无 body 的 POST 统一补 `Content-Type: application/json`（写入守卫要求，漏带直接 400）
+- @149 触摸设备（`hover: none`）✕ 常显兜底：hover 才滑出会让手机用户无法移除单条
+- @150 原生 select / confirm / prompt 全部替换为自定义组件：下拉包壳（原 select 保留做数据源、`display:none` + 按钮 + fixed 弹层 + MutationObserver 接管动态行）、Promise 式确认框（okText/cancelText 可配）、输入弹框（Enter 确认 / Esc 取消 / 点遮罩取消）；弹层 z-index 盖过氛围层（扫描线 / 光带 / logo 预览），不再被遮挡或截断
+
 ## 列表与交互（功能侧，保留在 SKILL.md）
 
 页面列表文件树化（@25→@26）、产物架截断 + 全部弹框（@34）属于功能约束，仍在 `SKILL.md`「规则速览」，不迁入本文件。
