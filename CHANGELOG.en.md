@@ -4,6 +4,36 @@
 
 Version history of the SkillForge npm package `skill-forge-hub` (command name `skill-forge`).
 
+## 1.3.97 (2026-12-29)
+
+**Mentor deploy@1.75.5→1.75.6 + prompt-prep v7 + launchpad semantic version 1.0.0**
+
+- **Mentor deploy@1.75.5**: captcha triple fix (rotation removed / slot icon brightened / trajectory heuristic relaxed / loadSeq anti-race) + admin share QR code (SVG endpoint + QR column + copy/download) + presets AppleDouble guard + optional HTTPS (MENTOR_SSL_CERT/KEY)
+- **Mentor deploy@1.75.6**: share-link UI polish — action buttons in .qr-ops compact container (fixes giant gold-gradient buttons), 🔍 view-large + "click to zoom" hint, 🗑 delete with "delete & revoke" confirm modal, share section moved to Access & Security tab (badge follows)
+- **prompt-prep v7**: prep-history console (lazy-init HTML artifact + session grouping + filtering + one-click save to pouch) + template management (edit/delete/set-default via AI writing shared dir) + reference.html committed + history save toggles (--no-history/--history)
+- **launchpad**: external semantic versioning (launchpad.py VERSION 1.0.0 shown in footer "星港 vX.Y.Z", internal upgrade detection still page-stamp) + serve-spec update + 3 new skill entry card images (deck-stage/memory-recap/prompt-coach) + magic-deck card update
+
+## 1.3.96 (2026-12-28)
+
+> Backfill: 1.3.84~1.3.95 npm publishes blocked by registry staged-state 409; 1.3.96 actually shipped.
+
+**Mentor deploy@1.73.62→1.73.65**
+
+- Slider follow/smoothness polish; QR SVG clipping fix (drop mm units, align viewBox); holdings entry guest read-only view (pos renamed to holdings form); QR action-column consolidation
+- docs: cloud TLS rollout (self-signed cert + Nginx 8443 reverse proxy)
+
+## 1.3.82 (2026-12-25)
+
+> Backfill: 1.3.83 blocked by 409, skipped.
+
+**Mentor deploy@1.73.58→1.73.61**
+
+- Permission group modal + 17-module list + dual-tab identity rework; dual-tab active-state invisible fix (drop color-mix, hand-written vars for 7 themes); mobile slider missing shape fix (star bare path data + WebView fill defect, SVG flattened); guest QR popup-on-issue + larger modal + scroll lock; --tx/--acc alias rename
+
+## 1.3.80 (2026-12-25)
+
+> Backfill: 1.3.79 blocked by registry staged-state 409, re-shipped as 1.3.80 (no content change).
+
 ## 1.3.79 (2026-12-28)
 
 **Mentor deploy@1.75.3→1.75.4 (push docs + perm-modal empty badge fix)**

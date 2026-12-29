@@ -1,3 +1,22 @@
+## deploy@1.75.6（2026-12-29）管理页分享链接 UI 优化
+
+### 改动
+
+- **deploy/serve.py 管理页分享链接五处 UI 优化**：①操作按钮进 `.qr-ops` 小尺寸容器（此前 📋/⬇ 裸按钮继承全局金色渐变默认态，渲染成占满单元格的巨型按钮）；②新增 🔍 查看大图按钮 + 缩略图下「点击放大」提示（点击弹大图浮层，含访客链接地址）；③删除改为 🗑 图标 + 二次确认弹窗（「删除并吊销」，明示删除后链接立即失效、已收链接的访客无法再打开，POST /api/share/revoke 确认后执行）；④分享链接分区从「数据与历史」tab 整体迁到「访问与安全」tab（活跃会话之后），分享数徽章随迁；⑤大图浮层复用 qr-modal，删除确认弹窗复用 qr-modal 样式族（share-del-confirm）
+
+### 验证
+
+- 本地渲染检查 10/10 通过：qr-ops 容器、🔍/🗑 按钮、点击放大提示、删除确认弹窗、分区位于 panel-security 内、徽章位于 sec tab、JS 绑定与 revoke fetch 全部就位
+
+## deploy@1.75.5（2026-12-29）验证码三连修 + 管理页分享二维码 + HTTPS 可选
+
+### 改动
+
+- **deploy/serve.py 拼图验证码三连修**：①旋转取消——`_SLIDER_ANGLE` 8→0，微信 WebView 对 SVG `rotate` transform 渲染有缺陷（槽块角度视觉不一致、图标错位感），装饰旋转取消（形状/位置/图标随机保留）；②槽内图标提亮——`fill-opacity` 0.3→0.6，槽底图标与块内亮色图标视觉一致；③轨迹启发式放宽——≥4 采样点/≥300ms → ≥3 点/≥200ms，人类快速拖动（200ms 级）不再被误判；错误提示区分——位置不对「没对齐，再试一次」vs 拖太快「拖得太慢，请稍慢再试一次」；滑块 JS 加 `loadSeq` 请求序号——快速连续换图时过期响应丢弃，杜绝 bg/piece 与一次性凭证 sid 错配导致的「明明对齐了还报错」偶发
+- **deploy/serve.py 管理页分享二维码**：新增 `/api/admin/share_qr_svg` 接口（admin 门控，按分享 id 现渲 SVG）；「分享链接」列表新增**二维码**列（缩略图点击看大图）+ 📋 复制链接 + ⬇ 下载 PNG 按钮（此前列表只有改期/删除，二维码只能从访客码区看）；表头 colspan 6→7；`bindQrGallery` 通用化（`data-src`/`data-dl` + 相对 URL 按 origin 拼绝对地址）
+- **deploy/serve.py presets AppleDouble 防护**：`_sync_presets_json` 过滤 `._` 前缀文件（macOS 打包残留的 AppleDouble 二进制）并对坏文件容错跳过——服务器 presets/ 残留 `._*.yaml` 时启动不再 UnicodeDecodeError 崩溃（云端 1.75.5 部署首启即触发，本修复即补）
+- **deploy/serve.py HTTPS 可选**：`MENTOR_SSL_CERT`/`MENTOR_SSL_KEY` 环境变量启用 TLS（配置正规 CA 证书后微信可直开分享链接；自签证书微信不信任，仅建议正规 CA 方案使用）
+
 ## deploy@1.75.4（2026-12-28）推送文档补齐 + 权限弹窗空徽章修复
 
 ### 改动

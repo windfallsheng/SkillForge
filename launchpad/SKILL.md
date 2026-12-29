@@ -104,6 +104,7 @@ disable-model-invocation: false
 - **页面与数据分离**：launch.html 是纯静态入口（样式真相源 `resources/launch.html`），配置在部署目录 `launchpad.local.json`（人机双笔，AI 编辑前先重读合并）。
 - **页面与 API 解耦**：页面文件可经 user-config.md `HTML_DIR` 移到用户指定目录（环境变量 `LAUNCHPAD_HTML`），服务照常提供全部 `/api/*`——多前端托管能力与页面位置无关；HTML_DIR 指向的文件不存在时自动回退技能包自带页面。
 - **服务代码落盘（锦囊式）**：`launchpad.py` 与 `launchpad.local.json` 在部署目录（SERVER_DIR，默认 `~/starport/`），技能包只是默认模板——服务代码归用户所有：改过的不覆盖、没改过则模板升级自动同步（.launchpad-template.sha256 哈希戳判定）；配置备份 backup/ 随部署目录；启动器与 AI 起服务均指部署目录（LP_SKILL_DIR 指向技能包取资源模板）。
+- **对外语义化版本（v1.0.0 起）**：页脚「星港 vX.Y.Z」展示 launchpad.py 顶部 `VERSION`（服务端注入、页脚动态渲染，读不到只显「星港」）；发版纪律——功能/交互/服务任一升级时 bump VERSION 给用户看的语义化号，对内升级检测仍用页面戳 `launchpad@N`（sf-template），两者解耦互不影响。
 - **页面交互增强（@22）**：⌘K/Ctrl+K 聚焦搜索、Esc 清空、卡片整行点击即打开；工具栏「👁 隐藏未装」过滤未安装卡片（浏览器 localStorage 记忆）；收藏架区拖 html 文件直接上架（POST /api/pages-put：仅 .html/.htm、单文件 ≤8MB、同名覆盖）；三区空态引导（无结果清空搜索 / 无服务引导添加 / 空收藏架引导丢文件或拖放）。
 - **工程目录模式（@24）**：目录 html 递归扫描（≤4 级子目录，跳噪声目录），收藏架/自定义目录均支持；入口页三级解析（用户配置 ext_entry/pages_entry → 根 index.html → 列表第一个），页面列表带「入口」徽章。
 - **列表分组展示（@25→@26）**：页面列表文件树化——目录组块（深色抽屉底 + 边框 + 组间距）包住「组头（文件夹图标 + 目录名 + 计数）+ 缩进文件行（细分隔线 + hover 高亮）」，根文件直接列出；自定义目录同款组块（`~` 缩写显示名 + 「N 页」徽章 + 操作组），整行点击与「打开 ↗」同走入口；搜索命中仍按组展示。

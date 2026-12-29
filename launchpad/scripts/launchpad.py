@@ -417,7 +417,7 @@ FAIL_FILE = DEPLOY_DIR / ".lp-failed.json"  # 启动失败记录 key → {ts, re
 FAIL_REASON = {}                          # key -> {"ts": 时间戳, "reason": 文本}（内存视图，与 FAIL_FILE 同步）
 FAIL_LOCK = threading.RLock()             # FAIL_REASON/FAIL_FILE 读改写互斥
 
-VERSION = "0.2"
+VERSION = "1.0.0"  # 对外语义化版本（页脚「星港 vX.Y.Z」，服务端注入动态渲染）：功能/交互/服务任一升级时 bump；对内升级检测用页面戳 launchpad@N（sf-template），两者解耦
 # @1.3.63 服务代码指纹（sha256 前 8 位）：手写 VERSION 会漏 bump，升级后用它确认部署目录代码是否真的更新
 _CODE_FP = hashlib.sha256(Path(__file__).resolve().read_bytes()).hexdigest()[:8]
 

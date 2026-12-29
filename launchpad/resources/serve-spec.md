@@ -62,8 +62,6 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 | GET | `/api/delegate-log/<key>` | 兼容接口（页面「日志」按钮在用）：返回该委派/自定义卡片的 `{ok, key, log(尾部 64KB 全文), running}`；新代码与 AI 排障优先用 `/api/logs`（带行数控制与归档清单） |
 | GET | `/api/card-browsers` | 卡片级浏览器映射 `{mapping: {卡片key: 浏览器id}}`（页面渲染卡片徽标用） |
 | GET | `/api/recommended` | 推荐未安装的技能清单（页面「推荐安装」区数据源） |
-| GET | `/api/page-upgrade` | 页面升级检测（@1.3.67）：落盘页面 vs 技能包模板 → `{current, latest, modified, upgradable, changes, prompt, skipped}`。`upgradable` = 有新版可升；`modified` = 用户改过页面（检测时对未改过的旧版静默自愈同步）；`changes` 汇总 `PAGE_CHANGELOG` 里 `current+1..latest` 的变更要点；`skipped` = 该版本被「不再提示」记住 |
-| POST | `/api/page-upgrade` | 按确认升级页面（横幅「立即升级」/ 启动器弹框选「立即升级」）：旧页自动备份 `.bak-<时间戳>` → 以技能包 `resources/launch.html` 覆盖落盘页面 → `{ok, current}` |
 | POST | `/api/recent-del` | 最近打开移除：`{url}` 删单条 / `{all:true}` 清空 |
 | GET | `/screenshot/<file>` | 技能截图静态服务：优先 `<部署目录>/docs/images/`，回退技能包目录 |
 | GET | `/api/open-pages` | 系统文件管理器打开收藏架目录（macOS `open` / Windows `explorer` / Linux `xdg-open`） |
@@ -113,7 +111,7 @@ python3 launchpad.py [PORT] [HOST] [--open] [--init-local]
 
 - 静态文件按 `st_mtime_ns + st_size` 生成弱 `ETag` 并回 `Last-Modified`，命中 `If-None-Match` 返回 `304`（`Cache-Control: no-cache` 保留：文件变即换新）。
 - 目录扫描（`_scan_html` / 产物扫描）带 2 秒 TTL 缓存，避免一次页面加载触发数十次遍历。
-- `/api/services` 额外返回 `server_version`（服务代码版本）、`code_fp`（服务代码指纹，sha256 前 8 位——`server_version` 手写易漏 bump，升级后看它确认部署目录代码是否真的更新，@1.3.63）与 `page_stamp`（当前页面 `sf-template` 版本戳），每条委派另带 `failed_at`（失败时间戳或 null）与 `last_error`（失败原因，无则空串）——排障先看这四个字段。
+- `/api/services` 额外返回 `server_version`（服务代码对外语义化版本，v1.0.0 起——页脚「星港 vX.Y.Z」同源，功能/交互/服务任一升级时手写 bump）、`code_fp`（服务代码指纹，sha256 前 8 位——`server_version` 手写易漏 bump 时看它确认部署目录代码是否真的更新，@1.3.63）与 `page_stamp`（当前页面 `sf-template` 版本戳），每条委派另带 `failed_at`（失败时间戳或 null）与 `last_error`（失败原因，无则空串）——排障先看这四个字段。
 
 ## 委派声明（service.json，加技能不改代码）
 
