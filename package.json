@@ -56,7 +56,9 @@
     "README.en.md",
     "CHANGELOG.en.md",
     "SKILLS_CATALOG.md",
-    "!**/__pycache__"
+    "!**/__pycache__",
+    "!mentor/user-config.merge-prompt.md",
+    "!mentor/user-config.upstream.md"
   ],
   "keywords": [
     "skillforge",
