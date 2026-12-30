@@ -4,13 +4,45 @@
 
 SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forge`）版本变更记录。
 
+## 1.3.101（2026-12-30）
+
+**谋定 deploy@1.76.0 / mentor.html @148 交易流水账本 + 复盘报告 + 每日复盘推送，@148.1 打磨与 @148.2 登录加载态**
+
+- **谋定 deploy@1.76.0 / mentor.html @148**：交易流水账本弹窗（手动添加 + CSV 导入向导：编码/分隔符/表头检测 + 8 字段列映射 + 去重追加，FIFO 逐笔盈亏 + 近 12 个月盈亏日历热力图，数据 data/trades.json 契约 4.12）+ 复盘报告弹窗（一键生成当日复盘 markdown → 预览/复制/下载/发 AI 会话）+ 每日复盘推送（push.report_daily 开关，每天最多推一次）+ AI 会话上下文注入最近流水摘要
+- **@148.1 流水弹窗打磨**：13 处间距呼吸感 + 三处二次确认（未保存关闭/删除流水/CSV 导入落盘）+ 实测修复三 bug（新增行删除无事件、CSV 导入成功态缺失、HTML 注释嵌套泄漏）
+- **@148.2 登录按钮加载态 + 品牌文案统一**：登录/设置/访客提交按钮「验证中…」+ 旋转 spinner + 置灰防双击（最小展示 800ms 放行）；根因修复——密码眼睛明文副本克隆时剥离 required/minlength/pattern（此前未点眼睛时副本恒空导致原生校验拦死提交、loading 永不触发）；「进入罗盘/创建并进入罗盘」等 6 处动作文案统一为「进入 谋定」（投资罗盘品类词保留）
+
+## 1.3.100（2026-12-30）
+
+**谋定 deploy@1.75.8~1.75.11 密码眼睛/登录页/滑块验证系列增强 + mentor.html @147**
+
+- **谋定 deploy@1.75.8**：登录页密码眼睛「点了没反应」根因修复——登录页与内嵌恢复码卡各嵌一份绑定脚本（恢复码卡只是视觉翻转、DOM 常驻），主密码框眼睛被绑两次 → 点击一次 toggle 两次 = 桌面/手机同样无反应；修复为登录页脚本收敛一份（覆盖登录+恢复码卡全部密码框）+ 双 input 叠加方案（明文副本 display 切换，不再依赖 input.type 动态切换）+ dataset 防重复绑定兜底，/recover 独立页单独嵌入
+- **谋定 deploy@1.75.9**：登录页辅助链接（忘记密码/返回登录）移动端可点性——灰蓝纯文字改桌面金色下划线链接 + 移动端（hover:none）全宽描边幽灵按钮，:active 按压反馈
+- **谋定 deploy@1.75.10**：滑块验证假缺口迷惑——背景图与真槽同水平带放 0~2 个同族暗色虚影槽（虚线 20% 透明、无图标、心距真槽 ≥70px），抗 cv2 模板匹配定位；后端校验仍只认 gap_x 零误判，前端零改动
+- **谋定 deploy@1.75.11 / mentor.html @147**：密码眼睛明文态图标修正为标准 eye-off——此前明文态只显示一条斜线（易误读为删除/禁用），改为「睁眼轮廓 + 斜线」完整叠加（Chrome/Safari/GitHub 通用形态）；云端 5 个密码框与本机看板 2 个密码框同步修正，SVG 不动仅 CSS 显隐规则
+
+## 1.3.99（2026-12-29）
+
+**谋定 deploy@1.75.7 密码眼睛加固 + mentor.html @145/@146 + 私有部署信息脱敏**
+
+- **谋定 deploy@1.75.7**：登录/设置页密码眼睛移动端加固——部分 WebView 对聚焦密码框直接赋 input.type 偶发失效，切换改为 blur 收键盘 → setAttribute 双保险 → 值保留 → 焦点恢复（登录页/管理页/访客设置共用同一绑定脚本，一处修复全生效）
+- **谋定 mentor.html @145/@146**：@145 本机看板补全密码眼睛——SMTP 授权码（cfg-push_sm_pass）与 AI 模型 API Key（mmf-apiKey）两个 password 框此前无眼睛，补与云端同款眼睛组件与切换逻辑；@146 配置表单间距优化——标签与控件 4→7px、行距 12→16px（.f-row/.f-item 全局共用，所有配置弹框统一受益）+ 推送子区块上边距 14px + 说明文字 12px + AI 模型表单网格 9→12px
+- **私有部署信息脱敏**：mentor/SKILL.md 与 mentor/CHANGELOG.md 中的华为云服务器 IP 改为占位符（私有部署配置不随 npm 包外扩；云端推送邮箱配置仅存在于部署实例 data/config.json，本地与仓库默认不给）
+
+## 1.3.98（2026-12-29）
+
+**提示词预检历史管理台挂星港技能区 + 星港 v1.1.0**
+
+- **prompt-prep v8**：提示词预检历史管理台挂星港发射台技能区（与锦囊同区，新增 LAUNCH: skill + DIR 配置区）；产物目录收敛 ~/prompt-prep（v7 及以前 ~/forge-pages/prompt-prep 自动迁移）；页面模板 @18/@19 对齐锦囊（@18 卡片 hover 70ms 迟滞防扫过波浪 + 主题发光边框与光晕；@19 「＋ 新建分组」移入「全部」行右侧迷你入口、容器加宽 1440px 边距收窄、标题栏 logo 最左 + 统计胶囊贴最右、棱镜 logo 光束描画循环 + 光晕呼吸 + 点击 lightbox 放大预览；@20 全称统一「提示词预检」（星港卡片/页面文案/文档全局替换，不再出现裸「预检」）+ 字号对齐锦囊（logo 50px、品牌标题 21px 加粗、胶囊/按钮 13px、侧栏 13.5px）+ 棱镜 favicon；@21 标题栏 hero-in 改全宽——logo/品牌贴屏幕最左、统计胶囊贴屏幕最右（宽屏不再被 1440 居中容器挤在中间），主体保持 1440 居中）；SKILL.md/usage-guide 同步
+- **launchpad v1.1.0**：技能区静态类新增「提示词预检 · 历史管理台」（STATIC 内置表 + SKILL_SRC 映射，卡片依据 <DIR>/prompt-prep.html 显示「已生成/未生成」）；技能目录探测输出「锦囊类」更正为「静态类」；serve-spec/usage-guide/SKILL.md 同步
+
 ## 1.3.97（2026-12-29）
 
 **谋定 deploy@1.75.5→1.75.6 + prompt-prep v7 + launchpad 语义化版本 1.0.0**
 
 - **谋定 deploy@1.75.5**：验证码三连修（旋转取消/槽内图标提亮/轨迹启发式放宽/loadSeq 防串扰）+ 管理页分享二维码（SVG 接口 + 二维码列 + 复制/下载）+ presets AppleDouble 防护 + HTTPS 可选（MENTOR_SSL_CERT/KEY）
 - **谋定 deploy@1.75.6**：管理页分享链接五处 UI 优化——操作按钮进 .qr-ops 小尺寸容器（修复继承金色渐变默认态的巨型按钮）、新增 🔍 查看大图 + 缩略图「点击放大」提示、删除改 🗑 图标 + 「删除并吊销」二次确认弹窗、分享链接分区迁至「访问与安全」tab（徽章随迁）
-- **prompt-prep v7**：预检历史管理台（懒初始化 HTML 产物 + 会话分组 + 时间/内容筛选 + 一键存锦囊）+ 模板管理入口（改/删/设默认 AI 代笔直写共享目录）+ reference.html 入仓 + 历史保存临时开关（--no-history/--history 口语与参数均可）
+- **prompt-prep v7**：提示词预检历史管理台（懒初始化 HTML 产物 + 会话分组 + 时间/内容筛选 + 一键存锦囊）+ 模板管理入口（改/删/设默认 AI 代笔直写共享目录）+ reference.html 入仓 + 历史保存临时开关（--no-history/--history 口语与参数均可）
 - **launchpad**：对外语义化版本机制（launchpad.py VERSION 1.0.0 页脚「星港 vX.Y.Z」动态渲染，对内升级检测仍用页面戳）+ serve-spec 更新 + 新增 3 张技能入口卡图（deck-stage/memory-recap/prompt-coach）+ magic-deck 卡图更新
 
 ## 1.3.96（2026-12-28）
@@ -110,17 +142,17 @@ SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forg
 
 ## 1.3.70（2026-12-18）
 
-**谋定 mentor 技能版 @44→@90 全量进仓 + 云部署工程包 deploy@1.48.0 + 教练 prompt-coach @18→@19 + 预检 prompt-prep v4→v6**
+**谋定 mentor 技能版 @44→@90 全量进仓 + 云部署工程包 deploy@1.48.0 + 教练 prompt-coach @18→@19 + 提示词预检 prompt-prep v4→v6**
 
 - **谋定 mentor @44→@90**：技能版与仓库同线对齐（此前仓库停留在 @43）——AI 隔离区（转债双低 + 模型解读 + 共享链接）、信号色块/卡片体系/仓位进度条/环形图/响应式适配、会话内消息搜索 + 会话历史弹框（名字/日期双搜索）、机器人图标四部件动画、历史弹框独立化、@90 搜索条交互重构（放大镜变纯显隐开关 + 滑出动画 + 独立搜索按钮）等全部增强一次性进仓
 - **谋定云部署工程包 deploy/**（deploy@1.48.0）：认证外壳 + 页面服务 + AI 会话 API（serve.py）+ 计算链（core/ 十模块：行情拉取/信号计算/网格引擎/回测/AI 审查/风控闸门等）+ 部署版页面 web/mentor.html（服务端注入 CLOUD 分支）+ AI 渲染五件套 vendor 库（marked/DOMPurify/mermaid/highlight.js/KaTeX + 字体）+ 刷新链 scripts/refresh.py + 方案预设 presets/（default/均衡成长/新手稳健/进取积极）+ 持仓示例与 IP 归属地库；打包纪律硬门禁（运行时数据/密钥/会话一律不进包）；deploy@1.47.0→1.48.0 搜索条交互重构
-- **prompt-coach @18→@19**：诊断时扫模板库消费预检沉淀信号（edited/bad 多或存了就忘的模板 → 针对性练习选题，优先插入教学顺序）；模板取用并入预检 my-templates 增加降级路径（预检没装或目录不存在 → 静默跳过）；feedbackLog 支持 `edited` 判词（预检 v5 起写入，不计 👍/👎）；教学示范优先锚定用户自有模板（预检存过的优先于教练台预置）
-- **prompt-prep v4→v6**：分层门控 CLARITY_GATE（relaxed/balanced/strict 三档 + 确定性预筛两端直断 + 可解释声明 + 礼貌性试探语用判断先行）；场景路由显式化（升级原「模板库对照」）；大改信号 verdict:"edited" 反馈（预检写 → 教练消费的教学闭环）；模板库 JSON 损坏兑底（坏文件改名 .corrupt 留档、流程不阻断）；收尾轻提教练话术带会话数据；CONFIG_VERSION 4→5（CLARITY_GATE 新增字段）；全部功能适配双文件（templates.preset.json 预置库 + templates.user.json 用户库）
+- **prompt-coach @18→@19**：诊断时扫模板库消费提示词预检沉淀信号（edited/bad 多或存了就忘的模板 → 针对性练习选题，优先插入教学顺序）；模板取用并入提示词预检 my-templates 增加降级路径（提示词预检没装或目录不存在 → 静默跳过）；feedbackLog 支持 `edited` 判词（提示词预检 v5 起写入，不计 👍/👎）；教学示范优先锚定用户自有模板（提示词预检存过的优先于教练台预置）
+- **prompt-prep v4→v6**：分层门控 CLARITY_GATE（relaxed/balanced/strict 三档 + 确定性预筛两端直断 + 可解释声明 + 礼貌性试探语用判断先行）；场景路由显式化（升级原「模板库对照」）；大改信号 verdict:"edited" 反馈（提示词预检写 → 教练消费的教学闭环）；模板库 JSON 损坏兑底（坏文件改名 .corrupt 留档、流程不阻断）；收尾轻提教练话术带会话数据；CONFIG_VERSION 4→5（CLARITY_GATE 新增字段）；全部功能适配双文件（templates.preset.json 预置库 + templates.user.json 用户库）
 - **仓库纪律**：.gitignore 收窄 mentor 运行态（.installed-manifest 安装清单 / .tmp-docs 调试产物 / deploy data 运行时 JSON），持仓示例与 IP 库保留为发行物
 
 ## 1.3.69（2026-12-14）
 
-**新增两个提示词技能：教练（prompt-coach）+ 预检（prompt-prep）；教练台锦囊化五主题与回顶；教练台 @3 精选模板/锦囊联动/业内资源；教练台 @4 区块收起/展开与资源数据化；教练台 @5 锦囊入口改走星港发射台/轮次进阶/教练哨 logo 动画；船坞 dock@17 小船动画综合真实化与空值防御；dock@18 小船造型与轨迹修复**；船坞 dock@19 小船轨迹/主题换肤/帆形再修；船坞 dock@20 小船「头朝下」采样级根治与帆脚索/桅杆旗造型；船坞 dock@21 小船纵深转身（透视缩短）；教练台 prompt-coach@6 标题栏滚动隐藏；元锻炉 meta-forge 页面族设计系统；船坞 dock@22 小船水面调头与经典航海配色；船坞 dock@23 大粗条根因修复与帆形加大；船坞 dock@24 光束随机巡游与海浪重设计；船坞 dock@25 弹框锚定定位修复；船坞 dock@26 帆形重设计与锦囊式氛围；船坞 dock@27 桅杆后倾角修正；船坞 dock@28 起点停留延长；船坞 dock@29 主帆方向修正与绕行速度再分配；船坞 dock@30 绕行归来停留修复；船坞 dock@31 前帆帆脚索与光束透帆修正；船坞 dock@32 月亮呼吸光晕；船坞 dock@33 泊港转正修复
+**新增两个提示词技能：教练（prompt-coach）+ 提示词预检（prompt-prep）；教练台锦囊化五主题与回顶；教练台 @3 精选模板/锦囊联动/业内资源；教练台 @4 区块收起/展开与资源数据化；教练台 @5 锦囊入口改走星港发射台/轮次进阶/教练哨 logo 动画；船坞 dock@17 小船动画综合真实化与空值防御；dock@18 小船造型与轨迹修复**；船坞 dock@19 小船轨迹/主题换肤/帆形再修；船坞 dock@20 小船「头朝下」采样级根治与帆脚索/桅杆旗造型；船坞 dock@21 小船纵深转身（透视缩短）；教练台 prompt-coach@6 标题栏滚动隐藏；元锻炉 meta-forge 页面族设计系统；船坞 dock@22 小船水面调头与经典航海配色；船坞 dock@23 大粗条根因修复与帆形加大；船坞 dock@24 光束随机巡游与海浪重设计；船坞 dock@25 弹框锚定定位修复；船坞 dock@26 帆形重设计与锦囊式氛围；船坞 dock@27 桅杆后倾角修正；船坞 dock@28 起点停留延长；船坞 dock@29 主帆方向修正与绕行速度再分配；船坞 dock@30 绕行归来停留修复；船坞 dock@31 前帆帆脚索与光束透帆修正；船坞 dock@32 月亮呼吸光晕；船坞 dock@33 泊港转正修复
 
 - **prompt-coach 提示词教练**：7 概念学习路径（说清目标 → 给足上下文 → 补约束边界 → 指定输出格式 → 给示例引导 → 拆复杂任务 → 迭代反馈）+ 用户真实输入做教材（改写示范 + 微练习即时反馈）+ 苏格拉底式提问 + 掌握门控推进，进度落盘断点续学；配套教练台 HTML 页面（学习进度 / 模板库 / 画像 / 案例库，serve.py 写前备份滚动 3 份；页面披锦囊同款四层科技氛围——网格/星点/扫描线/移动光带，卡片背景随五套主题切换（暖棕金默认 / 深蓝科技 / IDEA 黑亮 / IDEA 白亮 / 薄荷绿，右下角换肤坞随点随换、localStorage 记忆上次选择、切换 650ms 渐变过渡），右下角回到顶部按钮滚动超一屏淡入、点击平滑回顶；@3 起教练哨 logo 三动画（哨身摇摆/音波扩散/光晕呼吸，reduced-motion 自动关闭）——模板库内置精选模板 8 条一键入库（同名去重）、锦囊推荐横幅直达锦囊管理台、业内免费资源 8 外链（Anthropic/OpenAI/Google 官方指南、Learn Prompting、promptingguide.ai、Awesome ChatGPT Prompts、Claude 官方提示词库、阿里云百炼）；学习路径 7 概念全掌握后可「开启下一轮」进阶复学（第 1 轮入门 → 第 2 轮进阶 → 第 3 轮起高级，轮次记入 roundHistory）
 - **prompt-prep 提示词预检**：仅手动触发（disable-model-invocation，日常对话绝不介入）——四维评估（目标/上下文/约束/格式）→ 节制追问
@@ -211,7 +243,7 @@ SkillForge（技能锻造坊）npm 包 `skill-forge-hub`（命令名 `skill-forg
 - **备份滚动排序修正**：三处（配置池 / PUT 写回 / backup/list）统一按文件名时间戳排序——`copy2` 保留原 mtime，按 `st_mtime` 排序会错乱（滚动删除可能误删新备份）
 - **并发写安全**：7 个读-改-写端点（items / items-remove / items-restore / card-browsers / backup-restore / ext-entry / pages-dir）统一进 `CONFIG_LOCK` 互斥包装（`_mutate_local` 辅助函数），消除连点 / 双标签页并发丢更新窗口；items 添加的 key 递增进锁，不再撞 key
 - **服务版本指纹**：`/api/services` 返回 `code_fp`（服务代码 sha256 前 8 位）+ `Server` 头 `Launchpad/{VERSION}`，升级后可确认部署目录代码是否真更新（手写 VERSION 漏 bump 不再无感）
-- **接口语义修正**：api/start 启动失败 404 → 500（启动失败 ≠ 资源不存在）；do_OPTIONS 半截 CORS 实现改 405（同源设计无需预检）；_recent_save 临时文件 + `os.replace` 原子写（并发读不再读到半截 JSON）
+- **接口语义修正**：api/start 启动失败 404 → 500（启动失败 ≠ 资源不存在）；do_OPTIONS 半截 CORS 实现改 405（同源设计无需提示词预检）；_recent_save 临时文件 + `os.replace` 原子写（并发读不再读到半截 JSON）
 - **安装器与启动器**：install.command 统一用探测出的 `$PY_OK`（不再裸 `python3`）；launcher 日志超 1MB 自动旋转留 `.old`（长跑不撑爆磁盘）
 - **文档同步**：SKILL.md / usage-guide「滚动留 3 份」→「10 份」；serve-spec 的扫描根 / 滚动排序 / 截断 / 状态码描述对齐实现；launch.html 版本戳 @138
 

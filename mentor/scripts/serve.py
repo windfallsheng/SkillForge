@@ -23,7 +23,8 @@ from pathlib import Path
 ROOT = Path(sys.argv[1]).expanduser().resolve() if len(sys.argv) > 1 else Path.home() / "mentor"
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8933
 ALLOWED_PUT = {"data/config.json", "data/holdings.json", "data/presets.json", "data/watchlist.json",
-               "data/simulations.json", "data/ai.json", "data/risk-presets.json", "outputs/signals.json"}  # 白名单（相对 ROOT）
+               "data/simulations.json", "data/ai.json", "data/risk-presets.json", "data/trades.json",
+               "outputs/signals.json"}  # 白名单（相对 ROOT）
 BACKUP_KEEP = 3  # 滚动备份上限：每文件只留最近 N 份
 OPEN_DIR_TARGETS = {"root": lambda: ROOT, "backup": lambda: ROOT / "backup",
                     "outputs": lambda: ROOT / "outputs"}  # @107 「打开目录」白名单
@@ -831,6 +832,27 @@ def _validate(rel: str, data) -> str | None:
             return "activeModelId 必须是字符串（'auto' 或模型 id）"
         if not isinstance(data.get("chats"), list):
             return "ai.json 的 chats 必须是数组"
+    if rel == "data/trades.json":
+        if not isinstance(data, dict) or data.get("version") != 1:
+            return "trades.json 必须含 version: 1"
+        if not isinstance(data.get("trades"), list):
+            return "trades.json 的 trades 必须是数组"
+        for i, tr in enumerate(data["trades"]):
+            if not isinstance(tr, dict):
+                return f"流水第 {i + 1} 行：必须是对象"
+            at = str(tr.get("at", ""))
+            if not (len(at) == 10 and at[4] == "-" and at[7] == "-"
+                    and at[:4].isdigit() and at[5:7].isdigit() and at[8:].isdigit()):
+                return f"流水第 {i + 1} 行：at 应为 YYYY-MM-DD"
+            if not str(tr.get("code", "")).isdigit() or len(str(tr.get("code", ""))) != 6:
+                return f"流水第 {i + 1} 行：code 应为 6 位数字"
+            if tr.get("dir") not in ("buy", "sell"):
+                return f"流水第 {i + 1} 行：dir 应为 buy/sell"
+            for key in ("price", "qty"):
+                if not isinstance(tr.get(key), (int, float)) or tr.get(key) <= 0:
+                    return f"流水第 {i + 1} 行：{key} 必须大于 0"
+            if not isinstance(tr.get("fee"), (int, float)) or tr.get("fee") < 0:
+                return f"流水第 {i + 1} 行：fee 不能为负"
     if rel == "outputs/signals.json":
         if not isinstance(data, dict) or "generated_at" not in data or not isinstance(data.get("signals"), list):
             return "signals.json 必须含 generated_at 与 signals 数组"
@@ -857,7 +879,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_PUT(self):
         rel = self.path.lstrip("/").split("?")[0]
         if rel not in ALLOWED_PUT:
-            self._send_json_error(403, "PUT 仅允许 data/config.json、data/holdings.json、data/presets.json、data/watchlist.json、data/simulations.json、data/risk-presets.json 与 outputs/signals.json")
+            self._send_json_error(403, "PUT 仅允许 data/config.json、data/holdings.json、data/presets.json、data/watchlist.json、data/simulations.json、data/risk-presets.json、data/trades.json 与 outputs/signals.json")
             return
         length = int(self.headers.get("Content-Length", 0))
         if length <= 0 or length > 2 * 1024 * 1024:

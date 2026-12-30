@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="sf-template" content="mentor@144">
+<meta name="sf-template" content="mentor@148">
 <meta name="mentor-id" content="REPLACE-WITH-INSTANCE-ID">
 <title>谋定 · 个人投资罗盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f9dd7d'/%3E%3Cstop offset='1' stop-color='%23c98a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='21.5' fill='%232b251f' stroke='%23f0b90b' stroke-width='2.5'/%3E%3Ctext x='24' y='24.5' text-anchor='middle' dominant-baseline='central' font-size='18' font-weight='800' fill='url(%23g)'%3E谋%3C/text%3E%3C/svg%3E">
@@ -1298,8 +1298,8 @@ body.pending .card .empty { visibility: hidden; }
 }
 
 /* ── 表单控件：随主题（写回 JSON 的输入项） ── */
-.f-row { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; }
-.f-item { display: flex; flex-direction: column; gap: 4px; min-width: 130px; }
+.f-row { display: flex; flex-wrap: wrap; gap: 16px 18px; align-items: center; } /* @146 行距 12→16px */
+.f-item { display: flex; flex-direction: column; gap: 7px; min-width: 130px; } /* @146 间距 4→7px */
 .f-item label { font-size: .78rem; color: var(--px-sub); letter-spacing: .3px; }
 .f-item input, .f-item select {
   background: var(--px-metric-bg); color: var(--px-text);
@@ -1308,6 +1308,13 @@ body.pending .card .empty { visibility: hidden; }
   transition: border-color .15s; width: 100%; box-sizing: border-box;
 }
 .f-item input:focus, .f-item select:focus { border-color: var(--px-accent); }
+/* @145 密码眼睛：SMTP 授权码 / AI 模型 API Key 明文切换（与云端 serve.py 同款组件） */
+.pwd-wrap { position: relative; display: block; }
+.f-item .pwd-wrap input, .mm-grid .pwd-wrap input { padding-right: 36px; }
+.m-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; padding: 0; margin: 0; border: none; background: none; color: var(--px-sub); cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 6px; }
+.m-eye:hover { color: var(--px-accent); background: rgba(240,185,11,.1); }
+.m-eye .eye-slash { display: none; }
+.m-eye.on .eye-slash { display: block; }
 /* @104 自定义下拉组件（替代原生 select 弹层：深色主题原生 option 白底突兀、手机端体验差） */
 .sel-custom { position: relative; width: 100%; min-width: 0; }
 .sel-custom .sel-btn { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%;
@@ -1327,8 +1334,51 @@ body.pending .card .empty { visibility: hidden; }
 /* @104 number 输入去原生增减箭头（与主题不协调） */
 .f-item input[type="number"]::-webkit-outer-spin-button, .f-item input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .f-item input[type="number"] { -moz-appearance: textfield; }
-.f-note { font-size: .76rem; color: var(--px-muted); margin: 6px 0 0; }
+.f-note { font-size: .76rem; color: var(--px-muted); margin: 12px 0 0; }
+/* @146 推送子区块（TG/SMTP）与上方通道行此前零间距，拉开呼吸感 */
+.push-sec { margin-top: 14px; }
 .f-save { margin-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+/* @148 交易流水账本：汇总条 + 盈亏日历热力图 + 流水表格 + CSV 导入向导 + 复盘报告 */
+.td-summary { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.td-chip { flex: 1 1 118px; background: var(--px-metric-bg); border: 1px solid var(--px-border);
+  border-radius: 8px; padding: 10px 12px; text-align: center; min-width: 0; }
+.td-chip .k { display: block; font-size: .68rem; color: var(--px-muted); margin-bottom: 4px; }
+.td-chip .v { font-size: .95rem; font-weight: 700; white-space: nowrap; }
+.td-chip .v.up { color: var(--px-up); }
+.td-chip .v.down { color: var(--px-down); }
+.td-cal-t { font-size: .72rem; color: var(--px-muted); margin: 0 0 10px; }
+.td-cal { display: grid; grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 8px; margin-bottom: 18px; }
+.td-cell { position: relative; border: 1px solid var(--px-border); border-radius: 8px; padding: 9px 6px 8px;
+  text-align: center; background: var(--px-metric-bg); }
+.td-cell.win { background: color-mix(in srgb, var(--px-up) var(--td-alpha, 10%), var(--px-metric-bg)); }
+.td-cell.loss { background: color-mix(in srgb, var(--px-down) var(--td-alpha, 10%), var(--px-metric-bg)); }
+.td-cell.zero { opacity: .6; }
+.td-cell .m { display: block; font-size: .64rem; color: var(--px-muted); margin-bottom: 3px; }
+.td-cell .amt { display: block; font-size: .78rem; font-weight: 700; white-space: nowrap; }
+.td-cell .amt.up { color: var(--px-up); }
+.td-cell .amt.down { color: var(--px-down); }
+.td-cell .n { display: block; font-size: .62rem; color: var(--px-muted); }
+.td-dir { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: .72rem; font-weight: 700; }
+.td-dir.buy { color: var(--px-up); background: color-mix(in srgb, var(--px-up) 13%, transparent); }
+.td-dir.sell { color: var(--px-down); background: color-mix(in srgb, var(--px-down) 13%, transparent); }
+.td-tb input { width: 100%; background: transparent; border: 1px solid transparent; border-radius: 5px;
+  color: var(--px-text); font-size: .8rem; padding: 4px 8px; }
+.td-tb input:focus { border-color: var(--px-accent); background: var(--px-hover); }
+.td-tb select { background: var(--px-metric-bg); border: 1px solid var(--px-border); border-radius: 5px;
+  color: var(--px-text); font-size: .8rem; padding: 3px 4px; }
+.td-row-rm { background: none; border: 0; color: var(--px-muted); cursor: pointer; font-size: .85rem; padding: 2px 6px; }
+.td-row-rm:hover { color: var(--px-danger); }
+.csv-steps { font-size: .78rem; color: var(--px-muted); margin-bottom: 12px; }
+.csv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 14px 0; }
+.csv-grid .f-item { margin: 0; }
+.csv-prev { max-height: 200px; overflow: auto; }
+.report-body { padding: 8px 2px; }
+.report-acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.td-hint { font-size: .74rem; color: var(--px-muted); margin: 12px 0 0; }
+/* @148.1 流水弹窗局部留白：工具栏与添加按钮和内容区拉开呼吸感（不动通用 grp-bar） */
+#tradeMask .grp-bar { padding-top: 12px; padding-bottom: 10px; }
+#tradeMask #tradeAdd { margin-top: 12px; }
+
 .f-msg { font-size: .82rem; min-height: 1.2em; }
 .f-msg.ok { color: var(--px-ok-text); }
 .f-msg.bad { color: var(--px-danger); }
@@ -1586,6 +1636,15 @@ body.pending .card .empty { visibility: hidden; }
 .dialog-mask:has(#fsChk7:checked) .dialog,
 .dialog-mask:has(#fsChk8:checked) .dialog,
 .dialog-mask:has(#fsChk9:checked) .dialog {
+  width: 100vw; height: 100vh; width: 100dvw; height: 100dvh; border-radius: 0; border: none; box-shadow: none;
+}
+/* @148 交易流水 / 复盘报告弹框全屏态 */
+.dialog-mask:has(#fsChkT:checked) .dlg-tgl,
+.dialog-mask:has(#fsChkR:checked) .dlg-tgl { color: var(--px-accent-2); border-color: var(--px-accent); }
+.dialog-mask:has(#fsChkT:checked) .dlg-tgl span::before,
+.dialog-mask:has(#fsChkR:checked) .dlg-tgl span::before { content: "⤡"; }
+.dialog-mask:has(#fsChkT:checked) .dialog,
+.dialog-mask:has(#fsChkR:checked) .dialog {
   width: 100vw; height: 100vh; width: 100dvw; height: 100dvh; border-radius: 0; border: none; box-shadow: none;
 }
 
@@ -2216,9 +2275,9 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
 .mm-radio .hint { color: var(--px-muted); font-size: .72rem; }
 .mm-form { background: var(--px-metric-bg); border: 1px dashed var(--px-border); border-radius: 12px; padding: 12px; margin-top: 8px; }
 .mm-form h4 { margin: 0 0 10px; font-size: .86rem; color: var(--px-text); }
-.mm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.mm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } /* @146 网格间距 9→12px */
 .mm-grid .full { grid-column: 1 / -1; }
-.mm-grid label { display: block; font-size: .72rem; color: var(--px-sub); margin-bottom: 3px; }
+.mm-grid label { display: block; font-size: .72rem; color: var(--px-sub); margin-bottom: 6px; }
 .mm-grid input { width: 100%; box-sizing: border-box; background: var(--px-side); color: var(--px-text);
   border: 1px solid var(--px-border); border-radius: 8px; padding: 7px 9px; font-size: .82rem; }
 .mm-grid input:focus { outline: none; border-color: var(--px-accent); }
@@ -2437,6 +2496,8 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
   <button class="dock-btn" id="refreshBtn" title="刷新信号：重跑计算链拉最新行情"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 5v5h-5"/><path d="M3.5 12a8.5 8.5 0 0 1 14.6-6L20.5 9"/><path d="M3.5 19v-5h5"/><path d="M20.5 12a8.5 8.5 0 0 1-14.6 6L3.5 15"/></svg><span>刷新</span></button>
   <button class="dock-btn" id="backtestBtn" data-mod="bt" title="网格回测：重放历史行情出压力测试报告"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3.5v17h17.5"/><path d="M7 15.5l3.5-4 3 2.5 4.5-6"/><circle cx="7" cy="15.5" r="1" fill="currentColor" stroke="none"/><circle cx="17.5" cy="8" r="1" fill="currentColor" stroke="none"/></svg><span>回测</span></button>
     <button class="dock-btn" id="histBtn" data-mod="hist" title="历史中心：聚合回测 / 信号 / 试算记录（AI 会话历史在抽屉内）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>历史</span></button>
+  <button class="dock-btn" id="tradeBtn" data-mod="pos" title="交易流水账本：记录每笔买卖 → 逐笔盈亏 / 盈亏日历 / CSV 导入"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5h10a3.5 3.5 0 0 1 3.5 3.5v13.5H8a3.5 3.5 0 0 1-3.5-3.5V3.5z"/><path d="M5.5 3.5v17"/><path d="M9 8.5h5M9 12h5M9 15.5h3"/></svg><span>流水</span></button>
+  <button class="dock-btn" id="reportBtn" data-mod="calc" title="复盘报告：一键生成当日复盘（温度/信号/持仓/流水/风控）→ 复制 / 下载 / 发给 AI 会话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14.5 3.5V8H19"/><path d="M9.5 14.5l2.5-2.5 2.5 1.8 3-3.3"/></svg><span>复盘</span></button>
   <button class="dock-btn" id="expBtn" data-mod="backup" title="导出备份：全部数据 JSON 合成一个文件下载"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11"/><path d="M7 10.5l5 5 5-5"/><path d="M4 17.5v2a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg><span>导出</span></button>
   <button class="dock-btn" id="impBtn" data-mod="backup" title="导入恢复：选备份文件校验后写回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17.5v-11"/><path d="M7 10.5l5-5 5 5"/><path d="M4 17.5v2a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg><span>导入</span></button>
   <input type="file" id="impFile" accept=".json,application/json" style="display:none">
@@ -2569,11 +2630,16 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
           </div>
           <div class="f-row">
             <div class="f-item"><label>发件邮箱</label><input type="text" id="cfg-push_sm_from" autocomplete="off" placeholder="you@qq.com"></div>
-            <div class="f-item"><label>授权码 / 密码</label><input type="password" id="cfg-push_sm_pass" autocomplete="off"></div>
+            <div class="f-item"><label>授权码 / 密码</label><span class="pwd-wrap"><input type="password" id="cfg-push_sm_pass" autocomplete="off"><button type="button" class="m-eye" aria-label="显示/隐藏密码" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="eye" d="M2.5 12S5.7 6 12 6s9.5 6 9.5 6-3.2 6-9.5 6S2.5 12 2.5 12z"/><circle class="eye" cx="12" cy="12" r="2.7"/><path class="eye-slash" d="M4.5 4.5l15 15"/></svg></button></span></div>
             <div class="f-item"><label>收件邮箱</label><input type="text" id="cfg-push_sm_to" autocomplete="off" placeholder="you@qq.com"></div>
           </div>
         </div>
-        <p class="f-note">刷新信号完成后，按通道推送「⏰ 到价提醒」与「⚠️ 计划偏离」（命中才推、静默周期内同项不重复，未配置静默跳过）。凭据只存本地 data/config.json（refresh.py 直接读取），推送直连 Telegram / 邮件服务器，不经过任何第三方中转。</p>
+                <div class="push-sec">
+          <div class="f-row">
+            <div class="f-item"><label>每日复盘推送</label><label class="f-chk"><input type="checkbox" id="cfg-push_report_daily"><i></i> 刷新信号完成后附送当日复盘摘要（每天最多一次）</label></div>
+          </div>
+        </div>
+        <p class="f-note">刷新信号完成后，按通道推送「⏰ 到价提醒」与「⚠️ 计划偏离」（命中才推、静默周期内同项不重复，未配置静默跳过）；开启「每日复盘推送」则额外附送一条当日复盘摘要（市场温度 / 信号概要 / 仓位与组合 / 本月已实现盈亏，每天最多一次）。凭据只存本地 data/config.json（refresh.py 直接读取），推送直连 Telegram / 邮件服务器，不经过任何第三方中转。</p>
       </div>
     </div>
     <div class="dialog-foot">
@@ -2788,6 +2854,84 @@ body.ai-talking .ai-ant-ball { animation-duration: .7s; }
 </div>
 
 <!-- ══ @35 弹框六：风控中心（data/risk-presets.json：风控参数模板库，独立于方案） ══ -->
+<!-- ══ @148 弹框八：交易流水（data/trades.json：流水账本 + 逐笔盈亏 + 盈亏日历） ══ -->
+<div class="dialog-mask" id="tradeMask">
+  <div class="dialog md" role="dialog" aria-label="交易流水">
+    <div class="dialog-head">
+      <div class="dialog-title"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5h10a3.5 3.5 0 0 1 3.5 3.5v13.5H8a3.5 3.5 0 0 1-3.5-3.5V3.5z"/><path d="M5.5 3.5v17"/><path d="M9 8.5h5M9 12h5M9 15.5h3"/></svg> 交易流水</div>
+      <label class="dlg-tgl" title="全屏：点击铺满视口，再点恢复浮起"><input type="checkbox" id="fsChkT"><span></span></label>
+      <button class="dlg-close" id="tradeClose" title="关闭">✕</button>
+    </div>
+    <div class="grp-bar">
+      <input type="search" class="grp-search" id="tradeSearch" placeholder="搜索：代码 / 名称" autocomplete="off" title="按代码或名称过滤流水行">
+      <div class="chips" id="tradeDirs"></div>
+      <button class="btn ghost" id="tradeCsvBtn" type="button" title="从券商导出的 CSV 导入流水（列映射向导）">📥 CSV 导入</button>
+    </div>
+    <div class="dialog-body">
+      <div class="td-summary" id="trade-summary"></div>
+      <p class="td-cal-t">盈亏日历（最近 12 个月已实现盈亏，FIFO 配对；赚红亏绿 = 全站涨跌惯例）</p>
+      <div class="td-cal" id="trade-cal"></div>
+      <div class="tb-wrap"><table class="tb td-tb">
+        <thead><tr><th>日期</th><th>代码</th><th>名称</th><th>方向</th><th class="num">价格</th><th class="num">数量</th><th class="num">费用</th><th>备注</th><th></th></tr></thead>
+        <tbody id="trade-tbody"></tbody>
+      </table></div>
+      <button class="btn ghost" id="tradeAdd" type="button">＋ 添加流水</button>
+      <p class="f-note">记录每笔买入/卖出（含手续费）：逐笔盈亏按同标的 FIFO 配对计算，卖出与买入队列配对出已实现盈亏与胜率；日历按月汇总。券商账单可「CSV 导入」（同花顺/东方财富等导出的 CSV 均支持，自动识别列）。</p>
+    </div>
+    <div class="dialog-foot">
+      <span class="f-msg" id="tradeMsg"></span>
+      <div class="dlg-btns">
+        <button class="btn ghost" id="tradeCancel" type="button">取消</button>
+        <button class="btn" id="tradeSave" type="button">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ @148 弹框九：CSV 导入向导（列映射 + 预览 + 去重导入） ══ -->
+<div class="dialog-mask" id="csvMask">
+  <div class="dialog" role="dialog" aria-label="CSV 导入">
+    <div class="dialog-head">
+      <div class="dialog-title"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11"/><path d="M7 10.5l5 5 5-5"/><path d="M4 17.5v2a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg> CSV 导入向导</div>
+      <button class="dlg-close" id="csvClose" title="关闭">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div class="csv-steps" id="csv-steps"></div>
+      <div class="csv-grid" id="csv-grid"></div>
+      <div class="csv-prev" id="csv-prev"></div>
+    </div>
+    <div class="dialog-foot">
+      <span class="f-msg" id="csvMsg"></span>
+      <div class="dlg-btns">
+        <button class="btn ghost" id="csvCancel" type="button">取消</button>
+        <button class="btn" id="csvOk" type="button">导入</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ @148 弹框十：复盘报告（一键生成 → 预览 / 复制 / 下载 / 发给 AI 会话） ══ -->
+<div class="dialog-mask" id="reportMask">
+  <div class="dialog md" role="dialog" aria-label="复盘报告">
+    <div class="dialog-head">
+      <div class="dialog-title"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14.5 3.5V8H19"/><path d="M9.5 14.5l2.5-2.5 2.5 1.8 3-3.3"/></svg> 复盘报告</div>
+      <label class="dlg-tgl" title="全屏：点击铺满视口，再点恢复浮起"><input type="checkbox" id="fsChkR"><span></span></label>
+      <button class="dlg-close" id="reportClose" title="关闭">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div class="report-body" id="report-body"></div>
+    </div>
+    <div class="dialog-foot">
+      <span class="f-msg" id="reportMsg"></span>
+      <div class="dlg-btns report-acts">
+        <button class="btn ghost" id="reportAi" type="button" title="把报告带进 AI 会话，让已配置的大模型写复盘解读">🤖 发给 AI 会话</button>
+        <button class="btn ghost" id="reportCopy" type="button" title="复制 Markdown 原文">📋 复制 Markdown</button>
+        <button class="btn ghost" id="reportDl" type="button" title="下载为 .md 文件">⬇ 下载 .md</button>
+        <button class="btn ghost" id="reportDone" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="dialog-mask" id="riskMask">
   <div class="dialog md" role="dialog" aria-label="风控中心">
     <div class="dialog-head">
@@ -3708,6 +3852,11 @@ function loadAll() {
   jget("data/simulations.json").then(function (v) {
     state.sims = v && Array.isArray(v.list) ? v : { version: 1, list: [] };
   }).catch(function () { state.sims = { version: 1, list: [] }; });
+  // 交易流水（@148 起）：data/trades.json，缺失/损坏时用空清单兜底（纯本地、无种子）
+  jget("data/trades.json").then(function (v) {
+    state.trades = v && Array.isArray(v.trades) ? v : { version: 1, trades: [] };
+    renderPortfolio();   /* 持仓组合徽章含本月已实现盈亏，需流水就绪后重渲 */
+  }).catch(function () { state.trades = { version: 1, trades: [] }; });
   jget("outputs/signals.json").then(function (v) {
     state.sig = v;
     /* @143 页脚对外版本：signals.json · version（refresh 读部署包 VERSION 同源）；旧数据/读不到降级只显「谋定」 */
@@ -4596,6 +4745,14 @@ function renderPortfolio() {
   var st = document.getElementById("pf-stats");
   var posN = (state.hold && state.hold.positions) || [];
   st.innerHTML = posN.length ? '<span class="h-stat">持仓 <b>' + posN.length + '</b> 只</span>' : "";
+  /* @148 交易流水：本月已实现盈亏徽章（有流水记录才显示，赚红亏绿） */
+  (function () {
+    var tcl = tradeCalc(tradeList());
+    var rec = tcl.byMonth[curYm()];
+    if (!rec) return;
+    st.innerHTML += '<span class="h-stat" title="来自交易流水账本（FIFO 配对）">本月已实现 <b style="color:' +
+      (rec.pnl >= 0 ? "var(--px-up)" : "var(--px-down)") + '">' + fmtMoneyShort(rec.pnl) + '</b> 元</span>';
+  })();
   if (!snap || !Object.keys(snap).length) {
     pm.innerHTML = "";
     document.getElementById("pf-body").innerHTML = '<div class="empty dotted">暂无持仓——右下角「持仓回填」添加后刷新信号' + holdEmptyHint() + '</div>';
@@ -5202,6 +5359,7 @@ function openCfg() {
     /* @123 推送通道配置回填（旧配置无 push 段时用默认值） */
     var pu = cfg.push || {};
     document.getElementById("cfg-push_channel").value = pu.channel || "none";
+    document.getElementById("cfg-push_report_daily").checked = !!pu.report_daily;
     document.getElementById("cfg-push_alert_pct").value = pu.alert_pct != null ? pu.alert_pct : 2;
     document.getElementById("cfg-push_requiet_hours").value = pu.requiet_hours || 12;
     document.getElementById("cfg-push_tg_token").value = (pu.telegram || {}).token || "";
@@ -5824,6 +5982,7 @@ document.getElementById("cfgSave").addEventListener("click", function () {
       channel: document.getElementById("cfg-push_channel").value,
       alert_pct: num("cfg-push_alert_pct"),
       requiet_hours: iint("cfg-push_requiet_hours"),
+      report_daily: document.getElementById("cfg-push_report_daily").checked,
       telegram: { token: document.getElementById("cfg-push_tg_token").value.trim(), chat_id: document.getElementById("cfg-push_tg_chat").value.trim() },
       smtp: {
         host: document.getElementById("cfg-push_sm_host").value.trim(),
@@ -6767,9 +6926,10 @@ document.getElementById("expBtn").addEventListener("click", function () {
     jget("data/presets.json").catch(function () { return null; }),
     jget("data/watchlist.json").catch(function () { return null; }),
     jget("data/simulations.json").catch(function () { return null; }),
-    jget("data/risk-presets.json").catch(function () { return null; })
+    jget("data/risk-presets.json").catch(function () { return null; }),
+    jget("data/trades.json").catch(function () { return null; })
   ]).then(function (arr) {
-    var payload = { exported_at: new Date().toISOString(), config: arr[0], holdings: arr[1], signals: arr[2], presets: arr[3], watchlist: arr[4], simulations: arr[5], risk_presets: arr[6] };
+    var payload = { exported_at: new Date().toISOString(), config: arr[0], holdings: arr[1], signals: arr[2], presets: arr[3], watchlist: arr[4], simulations: arr[5], risk_presets: arr[6], trades: arr[7] };
     var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -6803,6 +6963,7 @@ function vBackup(d) {
   if (d.watchlist != null && (typeof d.watchlist !== "object" || !Array.isArray(d.watchlist.watch))) return "watchlist 段格式非法";
   if (d.simulations != null && (typeof d.simulations !== "object" || !Array.isArray(d.simulations.list))) return "simulations 段格式非法";
   if (d.risk_presets != null && (typeof d.risk_presets !== "object" || typeof d.risk_presets.presets !== "object")) return "risk_presets 段格式非法";
+  if (d.trades != null && (typeof d.trades !== "object" || !Array.isArray(d.trades.trades))) return "trades 段格式非法";
   return null;
 }
 document.getElementById("impBtn").addEventListener("click", function () {
@@ -6824,6 +6985,7 @@ document.getElementById("impFile").addEventListener("change", function (ev) {
     if (data.watchlist != null) seq.push(["data/watchlist.json", data.watchlist]);
     if (data.simulations != null) seq.push(["data/simulations.json", data.simulations]);
     if (data.risk_presets != null) seq.push(["data/risk-presets.json", data.risk_presets]);
+    if (data.trades != null) seq.push(["data/trades.json", data.trades]);
     var chain = Promise.resolve();
     seq.forEach(function (pair) {
       chain = chain.then(function () {
@@ -6844,6 +7006,510 @@ document.getElementById("impFile").addEventListener("change", function (ev) {
     });
   };
   rd.readAsText(f);
+});
+
+/* ═══════════ @148 交易流水账本（data/trades.json）+ 复盘报告 ═══════════ */
+var TRADE_RO = typeof CLOUD_RO !== "undefined" && CLOUD_RO;   /* 部署版只读访客：流水只读 */
+var TRADE_DIR_FILTER = "";
+var TRADE_DIRTY = false;   /* 未保存编辑标记：关闭/取消/Esc/遮罩前提示 */
+var CSV_STATE = null;
+
+function tradeList() {
+  return state.trades && Array.isArray(state.trades.trades) ? state.trades.trades : [];
+}
+/* FIFO 配对：同标的分组、按日期排序，卖出从最早买入队列配对 → 已实现盈亏 / 胜率 / 月度汇总 */
+function tradeCalc(list) {
+  var byCode = {};
+  list.forEach(function (t) { var c = String(t.code || ""); if (c) (byCode[c] = byCode[c] || []).push(t); });
+  var realized = 0, wins = 0, sells = 0, byMonth = {};
+  Object.keys(byCode).forEach(function (code) {
+    var rows = byCode[code].slice().sort(function (a, b) {
+      return String(a.at || "9999-99-99").localeCompare(String(b.at || "9999-99-99"));
+    });
+    var q = [];
+    rows.forEach(function (t) {
+      var price = Number(t.price) || 0, qty = Number(t.qty) || 0, fee = Number(t.fee) || 0;
+      if (t.dir === "buy") {
+        if (qty > 0 && price > 0) q.push({ qty: qty, cost: price + fee / qty });
+      } else if (t.dir === "sell" && qty > 0 && price > 0) {
+        sells++;
+        var left = qty, pnl = 0, used = 0;
+        var unitNet = price - fee / qty;
+        while (left > 0 && q.length) {
+          var head = q[0], take = Math.min(left, head.qty);
+          pnl += (unitNet - head.cost) * take;
+          head.qty -= take; left -= take; used += take;
+          if (head.qty <= 1e-9) q.shift();
+        }
+        if (used > 0) {
+          realized += pnl;
+          if (pnl > 0) wins++;
+          var ym = String(t.at || "").slice(0, 7);
+          if (/^\d{4}-\d{2}$/.test(ym)) {
+            byMonth[ym] = byMonth[ym] || { pnl: 0, n: 0 };
+            byMonth[ym].pnl += pnl; byMonth[ym].n++;
+          }
+        }
+      }
+    });
+  });
+  return { realized: realized, wins: wins, sells: sells, byMonth: byMonth };
+}
+function curYm() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2); }
+function fmtMoneyShort(v) {
+  var sign = v >= 0 ? "+" : "-";
+  var abs = Math.abs(v);
+  var s = abs >= 10000 ? (abs / 10000).toFixed(1).replace(/\.0$/, "") + "万" : String(Math.round(abs));
+  return sign + s;
+}
+/* ── 汇总条 ── */
+function renderTradeSummary() {
+  var list = tradeList();
+  var c = tradeCalc(list);
+  var rec = c.byMonth[curYm()];
+  var el = document.getElementById("trade-summary");
+  el.innerHTML =
+    '<div class="td-chip"><span class="k">总笔数</span><span class="v">' + list.length + '</span></div>' +
+    '<div class="td-chip"><span class="k">已实现盈亏</span><span class="v ' + (c.realized >= 0 ? "up" : "down") + '">' + fmtMoneyShort(c.realized) + '</span></div>' +
+    '<div class="td-chip"><span class="k">卖出配对</span><span class="v">' + c.sells + ' 笔</span></div>' +
+    '<div class="td-chip"><span class="k">胜率</span><span class="v">' + (c.sells ? Math.round(c.wins / c.sells * 100) + "%" : "—") + '</span></div>' +
+    '<div class="td-chip"><span class="k">本月已实现</span><span class="v ' + (rec && rec.pnl >= 0 ? "up" : "down") + '">' + (rec ? fmtMoneyShort(rec.pnl) : "—") + '</span></div>';
+}
+/* ── 盈亏日历热力图（最近 12 个月） ── */
+function renderTradeCal() {
+  var c = tradeCalc(tradeList());
+  var now = new Date();
+  var maxAbs = 0;
+  Object.keys(c.byMonth).forEach(function (k) { maxAbs = Math.max(maxAbs, Math.abs(c.byMonth[k].pnl)); });
+  var cells = [];
+  for (var i = 11; i >= 0; i--) {
+    var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    var ym = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2);
+    var rec = c.byMonth[ym];
+    var label = (d.getMonth() + 1) + "月" + (i === 0 ? "·本月" : "");
+    if (!rec) {
+      cells.push('<div class="td-cell zero"><span class="m">' + label + '</span><span class="amt">—</span></div>');
+    } else {
+      var alpha = maxAbs > 0 ? Math.max(12, Math.round(Math.abs(rec.pnl) / maxAbs * 70)) : 12;
+      cells.push('<div class="td-cell ' + (rec.pnl >= 0 ? "win" : "loss") + '" style="--td-alpha:' + alpha + '%" title="' +
+        esc(ym) + '：已实现 ' + fmtMoneyShort(rec.pnl) + ' 元 · ' + rec.n + ' 笔卖出配对">' +
+        '<span class="m">' + label + '</span>' +
+        '<span class="amt ' + (rec.pnl >= 0 ? "up" : "down") + '">' + fmtMoneyShort(rec.pnl) + '</span>' +
+        '<span class="n">' + rec.n + ' 笔</span></div>');
+    }
+  }
+  document.getElementById("trade-cal").innerHTML = cells.join("");
+}
+/* ── 流水表格（编辑行） ── */
+function tradeRowHtml(t, isNew) {
+  return '<tr data-id="' + esc(t.id || "") + '">' +
+    '<td><input type="date" class="td-at" value="' + esc(String(t.at || "").slice(0, 10)) + '"></td>' +
+    '<td><input type="text" class="td-code" maxlength="6" placeholder="6 位代码" value="' + esc(t.code || "") + '"></td>' +
+    '<td><input type="text" class="td-name" value="' + esc(t.name || "") + '"></td>' +
+    '<td><select class="td-dir"><option value="buy"' + (t.dir !== "sell" ? " selected" : "") + '>买入</option><option value="sell"' + (t.dir === "sell" ? " selected" : "") + '>卖出</option></select></td>' +
+    '<td><input type="number" class="td-price" min="0" step="0.001" value="' + (t.price != null ? t.price : "") + '"></td>' +
+    '<td><input type="number" class="td-qty" min="0" step="1" value="' + (t.qty != null ? t.qty : "") + '"></td>' +
+    '<td><input type="number" class="td-fee" min="0" step="0.01" value="' + (t.fee != null ? t.fee : "") + '"></td>' +
+    '<td><input type="text" class="td-note" value="' + esc(t.note || "") + '"></td>' +
+    '<td><button class="td-row-rm" type="button" title="删除该行">✕</button></td></tr>';
+}
+function renderTradeTb() {
+  var list = tradeList();
+  var kw = String(document.getElementById("tradeSearch").value || "").trim().toLowerCase();
+  var rows = list.slice().sort(function (a, b) { return String(b.at || "").localeCompare(String(a.at || "")); });
+  var html = "";
+  rows.forEach(function (t) {
+    if (TRADE_DIR_FILTER && t.dir !== TRADE_DIR_FILTER) return;
+    if (kw && String(t.code + " " + (t.name || "")).toLowerCase().indexOf(kw) < 0) return;
+    html += tradeRowHtml(t);
+  });
+  var tb = document.getElementById("trade-tbody");
+  tb.innerHTML = html || '<tr><td colspan="9" class="empty dotted">暂无流水——手动添加或「📥 CSV 导入」券商账单</td></tr>';
+}
+function renderTrades() {
+  if (TRADE_RO) {
+    document.getElementById("tradeCsvBtn").style.display = "none";
+    document.getElementById("tradeAdd").style.display = "none";
+    document.getElementById("tradeSave").style.display = "none";
+  }
+  renderTradeSummary();
+  renderTradeCal();
+  renderTradeTb();
+  /* 方向筛选 chips */
+  var chips = document.getElementById("tradeDirs");
+  chips.innerHTML =
+    '<button class="chip' + (!TRADE_DIR_FILTER ? " on" : "") + '" data-d="all">全部</button>' +
+    '<button class="chip' + (TRADE_DIR_FILTER === "buy" ? " on" : "") + '" data-d="buy">买入</button>' +
+    '<button class="chip' + (TRADE_DIR_FILTER === "sell" ? " on" : "") + '" data-d="sell">卖出</button>';
+  chips.querySelectorAll(".chip").forEach(function (c) {
+    c.addEventListener("click", function () {
+      TRADE_DIR_FILTER = c.getAttribute("data-d") === "all" ? "" : c.getAttribute("data-d");
+      renderTrades();
+    });
+  });
+}
+/* ── 打开 / 保存 ── */
+function openTrade() { TRADE_DIRTY = false; openMask(document.getElementById("tradeMask")); renderTrades(); }
+document.getElementById("tradeBtn").addEventListener("click", openTrade);
+function tradeTryClose() {
+  /* @148.1 有未保存修改时先确认再关（Esc/遮罩/✕/取消 共用） */
+  if (!TRADE_DIRTY) { closeMask(document.getElementById("tradeMask")); return; }
+  qdDialog({ title: "放弃修改？", body: "有未保存的流水修改，关闭将丢弃这些改动。", okText: "放弃", danger: true })
+    .then(function (v) { if (v) { TRADE_DIRTY = false; closeMask(document.getElementById("tradeMask")); } });
+}
+document.getElementById("tradeClose").addEventListener("click", tradeTryClose);
+document.getElementById("tradeCancel").addEventListener("click", tradeTryClose);
+document.getElementById("tradeSearch").addEventListener("input", renderTradeTb);
+document.getElementById("trade-tbody").addEventListener("input", function () { TRADE_DIRTY = true; });
+document.getElementById("trade-tbody").addEventListener("change", function () { TRADE_DIRTY = true; });
+document.getElementById("trade-tbody").addEventListener("click", function (e) {
+  /* @148.1 事件委托：新增行（insertAdjacentHTML 直插）也带删除确认 */
+  var b = e.target;
+  while (b && b !== e.currentTarget && !(b.classList && b.classList.contains("td-row-rm"))) b = b.parentElement;
+  if (!b || b === e.currentTarget) return;
+  if (TRADE_RO) return;
+  var row = b.closest("tr");
+  qdDialog({ title: "删除流水", body: "删除该笔流水？（保存后生效，盈亏统计随之变化）", okText: "删除", danger: true })
+    .then(function (v) { if (v) { row.remove(); TRADE_DIRTY = true; } });
+});
+document.getElementById("tradeAdd").addEventListener("click", function () {
+  TRADE_DIRTY = true;
+  var tb = document.getElementById("trade-tbody");
+  var empty = tb.querySelector(".empty");
+  if (empty) tb.innerHTML = "";
+  tb.insertAdjacentHTML("beforeend", tradeRowHtml({ id: "", at: curYm() + "-01", dir: "buy" }));
+});
+document.getElementById("tradeSave").addEventListener("click", function () {
+  var rows = document.querySelectorAll("#trade-tbody tr[data-id], #trade-tbody tr");
+  var trades = [], err = null;
+  rows.forEach(function (row) {
+    if (err) return;
+    if (!row.querySelector(".td-at")) return;   /* 空态提示行 */
+    var at = String(row.querySelector(".td-at").value || "").trim();
+    var code = String(row.querySelector(".td-code").value || "").trim();
+    var name = String(row.querySelector(".td-name").value || "").trim();
+    var dir = row.querySelector(".td-dir").value;
+    var price = Number(row.querySelector(".td-price").value);
+    var qty = Number(row.querySelector(".td-qty").value);
+    var fee = Number(row.querySelector(".td-fee").value) || 0;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(at)) { err = "有行日期未填（格式 YYYY-MM-DD）"; return; }
+    if (!/^\d{6}$/.test(code)) { err = "有行代码非 6 位数字"; return; }
+    if (!(price > 0) || !(qty > 0)) { err = "有行价格/数量未填"; return; }
+    trades.push({ id: row.getAttribute("data-id") || aiUid(), at: at, code: code, name: name || code,
+      dir: dir, price: price, qty: qty, fee: fee, note: String(row.querySelector(".td-note").value || "").trim() });
+  });
+  if (err) { document.getElementById("tradeMsg").textContent = err; document.getElementById("tradeMsg").className = "f-msg bad"; return; }
+  state.trades = { version: 1, trades: trades, updated_at: new Date().toISOString() };
+  fetch("data/trades.json", {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(state.trades)
+  }).then(function (r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    TRADE_DIRTY = false;
+    document.getElementById("tradeMsg").textContent = "已保存 ✔（FIFO 盈亏与日历同步更新）";
+    document.getElementById("tradeMsg").className = "f-msg ok";
+    renderTrades(); renderPortfolio();
+    toast("交易流水已保存 ✔", true);
+  }).catch(function (e) {
+    document.getElementById("tradeMsg").textContent = "保存失败：" + e.message;
+    document.getElementById("tradeMsg").className = "f-msg bad";
+    toast("流水保存失败：" + e.message, false);
+  });
+});
+
+/* ═══════════ @148 CSV 导入向导 ═══════════ */
+var CSV_FIELDS = [
+  ["date", "日期（必填）"], ["code", "代码（必填）"], ["name", "名称"],
+  ["dir", "方向（必填）"], ["price", "价格（必填）"], ["qty", "数量（必填）"],
+  ["fee", "手续费"], ["note", "备注"]
+];
+function csvLine(l, sep) {
+  var out = [], cur = "", inQ = false;
+  for (var i = 0; i < l.length; i++) {
+    var ch = l[i];
+    if (inQ) {
+      if (ch === '"') { if (l[i + 1] === '"') { cur += '"'; i++; } else inQ = false; }
+      else cur += ch;
+    } else {
+      if (ch === '"') inQ = true;
+      else if (ch === sep) { out.push(cur.trim()); cur = ""; }
+      else cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+function csvGuess(rows) {
+  var r0 = rows[0] || [];
+  var looksData = r0.length && r0.every(function (x) { return /^[\d.\-: ]*$/.test(x); });
+  var head = looksData ? null : r0;
+  var dataRows = head ? rows.slice(1) : rows;
+  var cols = (head || r0).map(function (h, i) { return String(h || "列" + (i + 1)).trim(); });
+  var samples = cols.map(function (_c, i) {
+    return dataRows.slice(0, 20).map(function (r) { return String(r[i] || "").trim(); });
+  });
+  var used = {};
+  function okRatio(j, test) {
+    var nz = samples[j].filter(function (v) { return !!v; }).length;
+    if (nz < 2) return 0;
+    return samples[j].filter(function (v) { return v && test(v); }).length / nz;
+  }
+  function pick(headRe, valFn, minRatio) {
+    var i;
+    for (i = 0; i < cols.length; i++) if (headRe(cols[i].toLowerCase())) break;
+    if (i < cols.length && !used[i]) { used[i] = true; return i; }
+    for (i = 0; i < cols.length; i++) {
+      if (!used[i] && okRatio(i, valFn) >= (minRatio || 0.7)) { used[i] = true; return i; }
+    }
+    return -1;
+  }
+  var map = {};
+  map.date = pick(function (h) { return /日期|时间|成交日/.test(h); }, function (v) { return /^\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}/.test(v); });
+  map.code = pick(function (h) { return /代码|code|symbol/.test(h); }, function (v) { return /^\d{6}$/.test(v); });
+  map.name = pick(function (h) { return /名称|name|证券/.test(h); }, function (v) { return /[\u4e00-\u9fa5A-Za-z]/.test(v) && v.length <= 16; }, 0.6);
+  map.dir = pick(function (h) { return /方向|操作|买卖|业务|action|side/.test(h); }, function (v) { return /买入|卖出|申购|赎回|buy|sell/i.test(v); });
+  map.price = pick(function (h) { return /价格|成交价|单价/.test(h); }, function (v) { return /^\d+(\.\d+)?$/.test(v); });
+  map.qty = pick(function (h) { return /数量|股数|份额|成交数量/.test(h); }, function (v) { return /^\d+(\.\d+)?$/.test(v); });
+  map.fee = pick(function (h) { return /手续费|费用|佣金/.test(h); }, function (v) { return /^\d+(\.\d+)?$/.test(v); });
+  map.note = pick(function (h) { return /备注|说明/.test(h); }, function () { return true; }, 0.5);
+  return { head: head, dataRows: dataRows, cols: cols, map: map };
+}
+function normDate(v) {
+  var m = String(v || "").match(/^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+  if (m) return m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2);
+  m = String(v || "").match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (m) return m[1] + "-" + m[2] + "-" + m[3];
+  return null;
+}
+function normDir(v) {
+  v = String(v || "").toLowerCase();
+  if (/买|申购|buy|purchase/.test(v)) return "buy";
+  if (/卖|赎回|sell|redeem/.test(v)) return "sell";
+  return null;
+}
+function csvRenderWizard() {
+  var st = CSV_STATE;
+  var g = st.guess;
+  var steps = document.getElementById("csv-steps");
+  steps.textContent = "文件 " + st.fname + " · 共 " + g.dataRows.length + " 行数据" +
+    (g.head ? "（第 1 行为表头）" : "（无表头，首行即数据）") + " · 分隔符：" + (st.sep === "\t" ? "Tab" : st.sep);
+  var grid = document.getElementById("csv-grid");
+  grid.innerHTML = CSV_FIELDS.map(function (f) {
+    var sel = f[0] === "date" || f[0] === "code" || f[0] === "dir" || f[0] === "price" || f[0] === "qty";
+    var opts = ['<option value="">忽略</option>'].concat(g.cols.map(function (c, i) {
+      var pre = (g.map[f[0]] === i ? "（自动识别）" : "");
+      return '<option value="' + i + '"' + (g.map[f[0]] === i ? " selected" : "") + '>' + esc(c) + pre + "</option>";
+    })).join("");
+    return '<div class="f-item"><label>' + f[1] + '</label><select class="csv-map" data-f="' + f[0] + '">' + opts + "</select></div>";
+  }).join("");
+  var prev = document.getElementById("csv-prev");
+  var rows = g.dataRows.slice(0, 5).map(function (r) {
+    return "<tr>" + g.cols.map(function (_c, i) { return "<td>" + esc(String(r[i] || "").slice(0, 12)) + "</td>"; }).join("") + "</tr>";
+  }).join("");
+  prev.innerHTML = '<div class="tb-wrap"><table class="tb small"><thead><tr>' +
+    g.cols.map(function (c) { return "<th>" + esc(String(c).slice(0, 10)) + "</th>"; }).join("") +
+    "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
+    '<p class="f-note">预览前 5 行。日期/代码/方向/价格/数量为必选；买入或卖出无法识别的行自动跳过；与已有流水完全相同（日期+代码+方向+价格+数量）的记录自动去重。</p>';
+}
+function openTradeCsv() {
+  if (TRADE_RO) return;
+  var inp = document.createElement("input");
+  inp.type = "file"; inp.accept = ".csv,.txt,text/csv";
+  inp.onchange = function () {
+    var f = inp.files[0];
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var buf = rd.result;
+      var text;
+      try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+      catch (e) { try { text = new TextDecoder("gbk").decode(buf); } catch (e2) { text = new TextDecoder("utf-8").decode(buf); } }
+      var lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(function (l) { return l.trim(); });
+      if (!lines.length) { toast("文件为空", false); return; }
+      var sep = ",";
+      var cands = ["\t", ",", ";"];
+      var best = 0;
+      cands.forEach(function (c) { var n = lines.slice(0, 3).join("").split(c).length - 1; if (n > best) { best = n; sep = c; } });
+      var rows = lines.map(function (l) { return csvLine(l, sep); });
+      CSV_STATE = { fname: f.name, sep: sep, guess: csvGuess(rows) };
+      csvRenderWizard();
+      openMask(document.getElementById("csvMask"));
+    };
+    rd.readAsArrayBuffer(f);
+  };
+  inp.click();
+}
+document.getElementById("tradeCsvBtn").addEventListener("click", openTradeCsv);
+document.getElementById("csvClose").addEventListener("click", function () { closeMask(document.getElementById("csvMask")); });
+document.getElementById("csvCancel").addEventListener("click", function () { closeMask(document.getElementById("csvMask")); });
+document.getElementById("csvOk").addEventListener("click", function () {
+  var st = CSV_STATE;
+  if (!st) return;
+  var map = {};
+  document.querySelectorAll("#csv-grid .csv-map").forEach(function (s) {
+    if (s.value !== "") map[s.getAttribute("data-f")] = Number(s.value);
+  });
+  if (map.date == null || map.code == null || map.dir == null || map.price == null || map.qty == null) {
+    document.getElementById("csvMsg").textContent = "日期/代码/方向/价格/数量必须全部映射";
+    document.getElementById("csvMsg").className = "f-msg bad";
+    return;
+  }
+  var exist = tradeList();
+  var dupKey = {};
+  exist.forEach(function (t) { dupKey[t.at + "|" + t.code + "|" + t.dir + "|" + t.price + "|" + t.qty] = true; });
+  var added = 0, skipped = 0, dup = 0, batch = [];
+  st.guess.dataRows.forEach(function (r) {
+    var at = normDate(r[map.date]);
+    var code = String(r[map.code] || "").replace(/\D/g, "").slice(-6);
+    var dir = normDir(r[map.dir]);
+    var price = Number(String(r[map.price] || "").replace(/,/g, ""));
+    var qty = Number(String(r[map.qty] || "").replace(/,/g, ""));
+    if (!at || !/^\d{6}$/.test(code) || !dir || !(price > 0) || !(qty > 0)) { skipped++; return; }
+    var key = at + "|" + code + "|" + dir + "|" + price + "|" + qty;
+    if (dupKey[key]) { dup++; return; }
+    dupKey[key] = true;
+    var fee = map.fee != null ? (Number(String(r[map.fee] || "").replace(/,/g, "")) || 0) : 0;
+    batch.push({
+      id: aiUid(), at: at, code: code,
+      name: (map.name != null ? String(r[map.name] || "").trim() : "") || code,
+      dir: dir, price: price, qty: qty, fee: fee,
+      note: map.note != null ? String(r[map.note] || "").trim() : ""
+    });
+    added++;
+  });
+  if (!added) {
+    document.getElementById("csvMsg").textContent = "没有可导入的新行（全部跳过或已去重）";
+    document.getElementById("csvMsg").className = "f-msg bad";
+    return;
+  }
+  /* @148.1 落盘前二次确认：展示新增/跳过/去重统计 */
+  qdDialog({ title: "确认导入", body: "将新增 " + added + " 笔 · 跳过 " + skipped + " 笔 · 去重 " + dup + " 笔，确认写入交易流水？", okText: "导入" })
+    .then(function (v) {
+      if (!v) return;
+      state.trades = { version: 1, trades: exist.concat(batch), updated_at: new Date().toISOString() };
+      fetch("data/trades.json", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(state.trades)
+      }).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        closeMask(document.getElementById("csvMask"));
+        CSV_STATE = null;
+        TRADE_DIRTY = false;
+        document.getElementById("tradeMsg").textContent = "已保存 ✔（CSV 导入已写入，盈亏与日历同步更新）";
+        document.getElementById("tradeMsg").className = "f-msg ok";
+        renderTrades(); renderPortfolio();
+        toast("CSV 导入完成：新增 " + added + " 笔 · 跳过 " + skipped + " · 去重 " + dup, true);
+      }).catch(function (e) {
+        document.getElementById("csvMsg").textContent = "导入失败：" + e.message;
+        document.getElementById("csvMsg").className = "f-msg bad";
+      });
+    });
+});
+
+/* ═══════════ @148 复盘报告（一键生成 → 预览 / 复制 / 下载 / 发给 AI 会话） ═══════════ */
+var REP_LAST = "";
+function repBuild() {
+  var s = state.sig || {};
+  var d = new Date();
+  function p2(n) { return (n < 10 ? "0" : "") + n; }
+  var ds = d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+  var md = ["# 谋定复盘报告 · " + ds, ""];
+  var mkt = s.market || {}, th = mkt.thermo;
+  md.push("## 一、市场温度");
+  if (th && th.score != null) {
+    md.push("- 温度分：" + th.score + "（" + (th.zone_cn || "—") + "）" + (th.advice ? " · 纪律建议：" + th.advice : ""));
+  } else { md.push("- 暂不可用（刷新信号后生成）"); }
+  md.push("", "## 二、今日信号");
+  var sigs = s.signals || [];
+  if (sigs.length) {
+    sigs.slice(0, 10).forEach(function (x) {
+      md.push("- " + (x.symbol || "") + " " + (x.name || "") + "：" + (x.action || "-") +
+        (x.price != null ? " @ " + x.price : "") + (x.trigger_reason ? " —— " + String(x.trigger_reason).slice(0, 60) : ""));
+    });
+  } else { md.push("- 暂无信号"); }
+  md.push("", "## 三、持仓组合");
+  var pf = s.portfolio || {};
+  if (Object.keys(pf).length) {
+    md.push("- 总资产 " + Math.round(pf.total_asset || 0).toLocaleString() + " 元 · 现金 " + Math.round(pf.cash || 0).toLocaleString() +
+      " 元 · 仓位 " + (pf.position_pct || 0) + "% · 组合盈亏 " + (pf.combo_pnl_pct || 0) + "%");
+  } else { md.push("- 暂无（刷新信号后生成）"); }
+  md.push("", "## 四、本月交易流水");
+  var c = tradeCalc(tradeList());
+  var rec = c.byMonth[curYm()];
+  md.push("- 本月已实现盈亏：" + (rec ? fmtMoneyShort(rec.pnl) + " 元（" + rec.n + " 笔卖出配对）" : "0 元"));
+  md.push("- 累计已实现盈亏：" + fmtMoneyShort(c.realized) + " 元 · 卖出配对 " + c.sells + " 笔 · 胜率 " +
+    (c.sells ? Math.round(c.wins / c.sells * 100) + "%" : "—"));
+  md.push("", "## 五、风控状态");
+  var rg = s.risk_gate || {};
+  md.push("- 市场状态：" + (rg.market_status || "normal") +
+    (rg.single_side_down_days ? " · 连续下跌 " + rg.single_side_down_days + " 天" : ""));
+  md.push("", "## 六、数据健康");
+  var warns = (s.health && s.health.warnings) || [];
+  md.push(warns.length ? warns.map(function (w) { return "- " + w; }).join("\n") : "- 拉数正常");
+  md.push("", "> 本报告由谋定看板自动生成，仅供个人复盘参考，不构成投资建议。");
+  return md.join("\n");
+}
+function openReport() {
+  REP_LAST = repBuild();
+  aiRenderMarkdown(REP_LAST, document.getElementById("report-body"));
+  openMask(document.getElementById("reportMask"));
+}
+document.getElementById("reportBtn").addEventListener("click", openReport);
+document.getElementById("reportClose").addEventListener("click", function () { closeMask(document.getElementById("reportMask")); });
+document.getElementById("reportDone").addEventListener("click", function () { closeMask(document.getElementById("reportMask")); });
+document.getElementById("reportCopy").addEventListener("click", function () {
+  var md = REP_LAST || repBuild();
+  var fallback = function () {
+    var ta = document.createElement("textarea");
+    ta.value = md; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+    toast(ok ? "报告 Markdown 已复制 ✔" : "复制失败，请手动复制", ok);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(md).then(function () { toast("报告 Markdown 已复制 ✔", true); }, fallback);
+  } else fallback();
+});
+document.getElementById("reportDl").addEventListener("click", function () {
+  var md = REP_LAST || repBuild();
+  var blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "mentor-review-" + stamp() + ".md";
+  document.body.appendChild(a);
+  a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 8000);
+  toast("报告已下载 ✔", true);
+});
+document.getElementById("reportAi").addEventListener("click", function () {
+  var md = REP_LAST || repBuild();
+  aiOpenDrawer();
+  var input = aiEl("aiInput");
+  input.value = "请复盘我今天的投资情况。以下是谋定看板自动生成的复盘报告：\n\n```md\n" + md + "\n```\n\n请按「收益归因 / 操作得失 / 明日关注」三段做复盘解读，只依据报告数据，不要编造。";
+  aiAutoGrow();
+  aiSend();
+});
+
+/* ── 新弹窗遮罩点击关闭 + Esc（@148；@148.1 流水有未保存修改时先确认） ── */
+[["tradeMask"], ["csvMask"], ["reportMask"]].forEach(function (pair) {
+  var m = document.getElementById(pair[0]);
+  if (!m) return;
+  m.addEventListener("click", function (e) {
+    if (e.target !== m) return;
+    if (m.id === "tradeMask" && TRADE_DIRTY) tradeTryClose();
+    else closeMask(m);
+  });
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key !== "Escape") return;
+  ["tradeMask", "csvMask", "reportMask"].forEach(function (id) {
+    var m = document.getElementById(id);
+    if (!m || !m.classList.contains("open")) return;
+    if (m.id === "tradeMask" && TRADE_DIRTY) tradeTryClose();
+    else closeMask(m);
+  });
 });
 
 /* ── 12. file:// 拦截横幅 ───────────────────────────────── */
@@ -7419,6 +8085,9 @@ function aiOpenDrawer() {
   aiScrollToBottom(true);
 }
 function aiCloseDrawer() {
+  /* @148 关抽屉前释放内部焦点，避免 aria-hidden 保留焦点告警（a11y） */
+  var _f = document.activeElement;
+  if (_f && aiEl("aiDrawer").contains(_f)) _f.blur();
   /* @76 关抽屉退出消息搜索态，避免下次打开残留搜索条（@90 搜索条开着 = .open 类） */
   if (aiState.search || aiEl("aiSearchBar").classList.contains("open")) aiCloseSearch();
   aiEl("aiDrawer").classList.remove("on");
@@ -8275,6 +8944,20 @@ function aiBuildContext() {
     }).join("\n");
     parts.push("持仓回填：\n" + hp);
   }
+  /* @148 交易流水上下文：最近 20 笔 + 累计已实现盈亏/胜率（供收益归因复盘） */
+  var tl = tradeList();
+  if (tl.length) {
+    var tc = tradeCalc(tl);
+    var tlTxt = tl.slice().sort(function (a, b) { return String(b.at || "").localeCompare(String(a.at || "")); })
+      .slice(0, 20).map(function (x) {
+        return (x.at || "") + " " + (x.code || "") + " " + (x.name || "") + " " +
+          (x.dir === "buy" ? "买入" : "卖出") + " " + (x.price != null ? x.price : "-") +
+          "×" + (x.qty != null ? x.qty : "-");
+      }).join("\n");
+    parts.push("交易流水（最近 20 笔）：\n" + tlTxt +
+      "\n累计已实现盈亏：" + fmtMoneyShort(tc.realized) + " 元 · 卖出配对 " + tc.sells + " 笔 · 胜率 " +
+      (tc.sells ? Math.round(tc.wins / tc.sells * 100) + "%" : "—"));
+  }
   var cfg = state.cfg;
   if (cfg && cfg.capital) parts.push("总资金: " + cfg.capital);
   if (cfg && cfg.grid && cfg.grid.targets && cfg.grid.targets.length) {
@@ -8925,7 +9608,7 @@ window.addEventListener("load", function () { aiEnsureMmd(); });
         <label>显示名 <input id="mmf-name" placeholder="如：DeepSeek 主力"></label>
         <label>模型名 <input id="mmf-model" placeholder="如：deepseek-chat"></label>
         <label class="full">接口地址（Base URL，http(s):// 开头）<input id="mmf-baseUrl" placeholder="如：https://api.deepseek.com/v1"></label>
-        <label class="full">API Key（可选，本机明文存储）<input id="mmf-apiKey" type="password" placeholder="sk-…"></label>
+        <label class="full">API Key（可选，本机明文存储）<span class="pwd-wrap"><input id="mmf-apiKey" type="password" placeholder="sk-…"><button type="button" class="m-eye" aria-label="显示/隐藏密码" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="eye" d="M2.5 12S5.7 6 12 6s9.5 6 9.5 6-3.2 6-9.5 6S2.5 12 2.5 12z"/><circle class="eye" cx="12" cy="12" r="2.7"/><path class="eye-slash" d="M4.5 4.5l15 15"/></svg></button></span></label>
       </div>
       <div class="mm-presets">
         <button type="button" data-preset="openai">OpenAI</button>
@@ -9090,6 +9773,22 @@ new MutationObserver(function () {
   syncCustomSel();
 }).observe(document.body, { childList: true, subtree: true });
 /* @104-fix：syncTxt/syncCustomSel 相同值不写 DOM，观察器不会自我触发循环 */
+</script>
+<script>
+/* @145 密码眼睛切换（与云端 serve.py @1.75.7 同款加固：blur 收键盘 → setAttribute → 值保留 → 焦点恢复） */
+document.querySelectorAll('.m-eye').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var i = b.parentElement.querySelector('input');
+    if (!i) return;
+    var show = i.type === 'password';
+    var v = i.value;
+    try { i.blur(); } catch (e) {}
+    i.setAttribute('type', show ? 'text' : 'password');
+    b.classList.toggle('on', show);
+    if (v) { try { i.value = v; } catch (e) {} }
+    try { i.focus(); } catch (e) {}
+  });
+});
 </script>
 </body>
 </html>

@@ -160,7 +160,7 @@
 
 - 备份命名：`<原名>.bak-YYYYMMDD-HHMMSS`（同秒多次写回追加 `-1`/`-2`）；滚动上限：每文件只留最近 3 份，超出自动删旧
 - backup/ 目录不对 HTTP 暴露（serve.py 一律 404），历史数据只在本地磁盘
-- 导出文件结构：`{exported_at, config, holdings, signals, presets, watchlist, simulations, risk_presets}`（signals/presets/watchlist/simulations/risk_presets 可空，旧备份缺段时导入跳过）
+- 导出文件结构：`{exported_at, config, holdings, signals, presets, watchlist, simulations, risk_presets, trades}`（signals/presets/watchlist/simulations/risk_presets/trades 可空，旧备份缺段时导入跳过）
 - 导入本身就是写回，写回前旧档同样自动留档——导入前状态永远可找回，可反悔
 
 ## 4.5 data/presets.json —— 方案匣（多套参数快照的保存/切换/删除）
@@ -452,6 +452,7 @@
   "channel": "none",        // 通道：none 不推送 / telegram / smtp
   "alert_pct": 2.0,         // 到价提醒阈值 %（现价距最近买/卖档 < 此值触发，0.5~10）
   "requiet_hours": 12,      // 同项静默周期小时（周期内同 key 不重复推，1~168）
+  "report_daily": false,   // @148 每日复盘推送：true 时每天最多推一次当日复盘摘要
   "tg": {                   // channel=telegram 时生效
     "token": "",            // Bot Token（@BotFather 创建）
     "chat_id": ""           // 接收人 Chat ID（@userinfobot 获取）
@@ -469,7 +470,35 @@
 
 - **静默去重**：`outputs/push-state.json` 记各提醒项上次推送时刻（key 如 `lv:510888` 到价、`pf:total` 总仓位），静默周期内同项不重复；条件解除即清项、再次命中重新提醒。
 - **降级纪律**：未配置通道（channel=none 或 push 段缺失）静默跳过；推送失败（网络/凭据错）只打日志不阻塞刷新链。
+- **每日复盘推送**（@148，`_push_report`）：report_daily=true 时刷新完成后推当日复盘摘要（市场风控 / 今日信号买卖计数 / 总仓位与单一标的占比 / 本月已实现盈亏与胜率 / 数据健康），push-state.json 记 `report:YYYY-MM-DD` 键当天去重，`_push_alerts` 的条件解除清理不会误删 report: 键。
 - **方案快照隔离**：切换方案（applyPreset）保留当前 push 配置——方案快照（presets.json）不含 push 段，方案覆盖只动 config 其余段。
+
+## 4.12 data/trades.json —— 交易流水账本（@148，页面表单 ↔ FIFO 配对）
+
+流水账本弹窗（右下角「流水」）：逐笔记录买卖（手动添加 + CSV 导入），页面按 code 分组、按 at 排序做 FIFO 配对，算出逐笔已实现盈亏 / 累计盈亏 / 胜率 / 近 12 个月盈亏日历热力图；AI 会话上下文自动注入最近流水摘要；复盘报告弹窗引用本月盈亏与胜率。**本文件只做记录与统计，不参与网格计算。**
+
+```json
+{
+  "version": 1,                 // 契约版本（固定 1）
+  "trades": [
+    {
+      "at": "2026-12-10",       // 交易日期 YYYY-MM-DD（FIFO 排序键）
+      "code": "510888",         // 6 位数字代码
+      "name": "沪深300ETF",      // 标的名称（展示用，可空字符串）
+      "dir": "buy",             // 方向：buy 买入 / sell 卖出
+      "price": 3.985,           // 成交单价（>0）
+      "qty": 1000,              // 成交数量（>0，基金份额 / 股票股数）
+      "fee": 5.0,               // 手续费（>=0，含佣金过户费等）
+      "note": ""                // 备注（可选，如「网格买入第 3 档」）
+    }
+  ]
+}
+```
+
+- **FIFO 配对口径**：同 code 的买入按时间入队（含费单价 = price + fee/qty），卖出从队首配对（净得单价 = price - fee/qty），逐笔盈亏 = (净得 - 含费成本) × 配对数量；盈亏归属卖出笔的 at 所在月份。胜率 = 盈亏 > 0 的卖出笔 / 卖出笔总数（无卖出时显示「暂无卖出」）。
+- **CSV 导入向导**：UTF-8/GBK 编码自动检测 + 分隔符检测（逗号/制表符）+ 表头检测 + 8 字段列映射自动猜测（date/code/name/dir/price/qty/fee/note 按表头关键字 + 值正则比例 ≥0.7），日期归一（2024/5/6、2024.05.06、20240506 → YYYY-MM-DD），方向归一（买/申购/buy → buy，卖/赎回/sell → sell），按 `at|code|dir|price|qty` 去重后追加。
+- **写回通道**：页面保存经 serve.py 白名单 PUT（`data/trades.json`，写前自动留档），契约校验同 4.2 级——version==1、trades 数组、at 格式、code 6 位数字、dir∈buy/sell、price/qty>0、fee>=0。
+- **权限分组**：流水挂「持仓」权限组（data-mod="pos"），只读访客（CLOUD_RO）不可见写操作；本地 file:// 模式全功能。
 
 ## 兼容承诺
 

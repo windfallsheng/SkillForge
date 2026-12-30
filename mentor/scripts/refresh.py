@@ -278,7 +278,7 @@ def _push_alerts(wd: Path, cfg: dict, payload: dict) -> None:
     state = _load_json(state_path, {"items": {}})
     items = state.get("items", {}) if isinstance(state, dict) else {}
     now = time.time()
-    live = set(k for k, _c, _t in hits)
+    live = set(k for k, _c, _t in hits) | set(k for k in items.keys() if k.startswith("report:"))  # @148 report: 键由 _push_report 维护，不参与解除清理
     fresh = []
     for key, _c, _t in hits:
         if float(items.get(key) or 0) + quiet <= now:
@@ -311,6 +311,108 @@ def _push_alerts(wd: Path, cfg: dict, payload: dict) -> None:
             _smtp_send(p.get("smtp") or {}, body)
     except Exception as e:
         print("[谋定] 推送失败：%s（不阻塞刷新链）" % e, file=sys.stderr)
+
+
+def _trades_stats(wd: Path) -> dict:
+    """@148 交易流水 FIFO 配对：累计已实现盈亏 + 胜率 + 本月已实现盈亏。
+
+    与页面交易流水弹窗同口径：按 code 分组、按 at 排序，买入入队（含费单价），
+    卖出从队首配对，逐笔盈亏归属卖出笔的 at 所在月份；无流水文件时全为 0。
+    """
+    out = {"total": 0.0, "wins": 0, "sells": 0, "month": 0.0}
+    td = _load_json(wd / "data" / "trades.json", None)
+    if not isinstance(td, dict) or not isinstance(td.get("trades"), list):
+        return out
+    ym = datetime.now().strftime("%Y-%m")
+    queue: dict = {}
+    for t in sorted(td["trades"], key=lambda x: str(x.get("at", ""))):
+        code = str(t.get("code", ""))
+        at = str(t.get("at", ""))
+        qty = float(t.get("qty") or 0)
+        price = float(t.get("price") or 0)
+        fee = float(t.get("fee") or 0)
+        if not (code and qty > 0 and price > 0):
+            continue
+        if t.get("dir") == "buy":
+            queue.setdefault(code, []).append([price + fee / qty, qty])
+        elif t.get("dir") == "sell":
+            unit_net = price - fee / qty
+            q = queue.setdefault(code, [])
+            take, pnl = qty, 0.0
+            while q and take > 1e-9:
+                head = q[0]
+                if head[1] <= take + 1e-9:
+                    pnl += (unit_net - head[0]) * head[1]
+                    take -= head[1]
+                    q.pop(0)
+                else:
+                    pnl += (unit_net - head[0]) * take
+                    head[1] -= take
+                    take = 0.0
+            out["total"] += pnl
+            out["sells"] += 1
+            if pnl > 0:
+                out["wins"] += 1
+            if at.startswith(ym):
+                out["month"] += pnl
+    return out
+
+
+def _push_report(wd: Path, cfg: dict, payload: dict) -> None:
+    """@148 每日复盘推送：push.report_daily 开启时，每天最多推一次当日复盘摘要。
+
+    摘要覆盖：市场风控状态 / 今日信号买卖计数 / 总仓位与单一标的占比 / 本月已实现
+    盈亏与胜率（data/trades.json FIFO 配对）/ 数据健康。静默去重：push-state.json
+    记 report:YYYY-MM-DD 键，当天已推即跳过；未配置通道或推送失败均不阻塞刷新链。
+    """
+    p = cfg.get("push") if isinstance(cfg, dict) else None
+    if not isinstance(p, dict) or str(p.get("channel", "none")) not in ("telegram", "smtp"):
+        return
+    if not p.get("report_daily"):
+        return
+
+    state_path = wd / "outputs" / "push-state.json"
+    state = _load_json(state_path, {"items": {}})
+    items = state.get("items", {}) if isinstance(state, dict) else {}
+    key = "report:" + datetime.now().strftime("%Y-%m-%d")
+    if key in items:
+        return
+    items[key] = time.time()
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    state_path.write_text(json.dumps({"items": items}, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    rg = payload.get("risk_gate") or {}
+    ms = str(rg.get("market_status") or "normal")
+    ms_cn = {"normal": "正常", "observe": "观察", "blocked": "阻断"}.get(ms, ms)
+    sigs = payload.get("signals") or []
+    buys = sum(1 for s in sigs if str(s.get("action", "")).lower() == "buy")
+    sells = sum(1 for s in sigs if str(s.get("action", "")).lower() == "sell")
+    snap = payload.get("portfolio") or {}
+    ts = _trades_stats(wd)
+    rate = ("%.0f%%" % (ts["wins"] / ts["sells"] * 100)) if ts["sells"] else "暂无卖出"
+    h = payload.get("health") or {}
+    warns = len(h.get("global_warnings") or [])
+    sign = "+" if ts["month"] >= 0 else "-"
+
+    body = "📋 谋定 · 每日复盘 " + datetime.now().strftime("%m-%d") + "\n"
+    body += "\n· 市场风控：%s（阻断 %d · 观察 %d）" % (ms_cn, int(rg.get("blocked") or 0), int(rg.get("observe") or 0))
+    body += "\n· 今日信号：买入 %d · 卖出 %d" % (buys, sells)
+    body += "\n· 仓位：总仓位 %.1f%% · 单一标的最高 %.1f%%" % (
+        float(snap.get("position_pct") or 0), float(snap.get("max_single") or 0))
+    body += "\n· 本月已实现盈亏：%s%.2f 元（胜率 %s）" % (sign, abs(ts["month"]), rate)
+    body += "\n· 数据健康：%s（警告 %d 条）" % ("OK" if h.get("ok") else "异常", warns)
+    body += "\n\n（自动消息，仅供复盘参考，不构成操作指令）"
+
+
+
+
+    try:
+        if str(p.get("channel")) == "telegram":
+            _telegram_send(p.get("telegram") or {}, body)
+        else:
+            _smtp_send(p.get("smtp") or {}, body)
+    except Exception as e:
+        print("[谋定] 复盘推送失败：%s（不阻塞刷新链）" % e, file=sys.stderr)
 
 
 def main() -> int:
@@ -585,6 +687,7 @@ def main() -> int:
 
     # ── 9.5 推送通道（@123 起）：到价提醒 + 计划偏离，未配置静默跳过 ──
     _push_alerts(wd, cfg, payload)
+    _push_report(wd, cfg, payload)  # @148 每日复盘推送（report_daily 开启时每天最多一次）
 
     return 0
 
